@@ -59,7 +59,8 @@ export function curvasDoMapa(grade: HTMLElement, realce = '') {
 const ESCALA = 3;
 const COR = {
   fundo: '#FFFFFF', painel: '#FAFBFC', grade: '#EEF1F4', borda: '#E6E8EC', texto: '#2B3D55', texto2: '#5A6372', rotulo: '#6B7280',
-  no: '#9EDDF8', ceu: '#3CB4E9', ceuClaro: '#F2FAFE', escuro: '#075985', linha: '#7CCBEF', vazio: '#D8DCE3',
+  no: '#9EDDF8', ceu: '#3CB4E9', atual: '#FFF6EA', // o fundo do processo atual (pedido do Rafael)
+  escuro: '#075985', linha: '#7CCBEF', vazio: '#D8DCE3',
 };
 const MARGEM = 56, COLUNA = 330, CENTRO = 300, VAO = 130, NO_PAD = 14, ICONE = 28, ENTRE_NOS = 14;
 
@@ -265,7 +266,7 @@ export async function imagemDoMapa({ processo, local, anteriores, posteriores }:
   for (const s of setas) s();
 
   retangulo(ctx, central, 16);
-  ctx.fillStyle = COR.ceuClaro; ctx.fill();
+  ctx.fillStyle = COR.atual; ctx.fill();
   ctx.strokeStyle = COR.ceu; ctx.lineWidth = 2; ctx.stroke();
   ctx.textAlign = 'center';
   let cy = central.y + 24 + 12;
