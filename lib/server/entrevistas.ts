@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { FINALIDADES, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, limparMarcasDeSom, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
+import { contextoDoProcesso } from './contexto-do-processo';
 import { carteiroConfigurado, enviarEmail } from './carteiro';
 import { ErroApi } from './http';
 import { chamarEstruturado, type UsoIa } from './ia';
@@ -456,7 +457,8 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
     const data = new Date((l.iniciada_em ?? l.criado_em) as string).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     return `<conversa numero="${i + 1}" entrevistado="${quem.replace(/"/g, "'")}" data="${data}">\n${resumo ? `<resumo_da_maia>\n${resumo}\n</resumo_da_maia>\n` : ''}<transcricao>\n${transcricao}\n</transcricao>\n</conversa>`;
   });
-  return `<processo>\nNome do processo: ${proc.data.nome}\n</processo>\n\n${blocos.join('\n\n')}`;
+  // O bloco <processo> (nome, área, descrição e Mapa de conexões) vem antes das conversas (decisão 163).
+  return `${await contextoDoProcesso(processoId)}\n\n${blocos.join('\n\n')}`;
 }
 
 /** As entrevistas de um processo, para a seção "Entrevistas com a Maia" da página dele. */

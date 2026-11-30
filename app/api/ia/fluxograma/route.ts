@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
 import { textoParaFluxograma } from '@/lib/server/entrevistas';
+import { contextoDoProcesso } from '@/lib/server/contexto-do-processo';
 import { criar } from '@/lib/server/fluxogramas';
 import { ErroApi, responder } from '@/lib/server/http';
 import { extrairFluxo } from '@/lib/server/ia';
@@ -23,13 +24,15 @@ export const POST = (req: Request) =>
   responder(async () => {
     const p = Pedido.parse(await req.json());
     let texto: string;
+    let contexto = ''; // o bloco <processo>; nas conversas com a Maia ele já vem dentro do texto
     if (p.origem === 'entrevista') {
       if (!p.processo_id || !p.entrevistas?.length) throw new ErroApi(400, 'Escolha pelo menos uma conversa com a Maia deste processo.');
       texto = await textoParaFluxograma(p.processo_id, p.entrevistas);
     } else {
       if ((p.texto ?? '').length < 30) throw new ErroApi(400, 'Descreva o processo com mais detalhes.');
       texto = p.texto!;
+      if (p.processo_id) contexto = await contextoDoProcesso(p.processo_id);
     }
-    const fluxo = await extrairFluxo(texto, p.origem);
+    const fluxo = await extrairFluxo(texto, p.origem, contexto);
     return criar({ nome: p.nome || fluxo.titulo, xml: gerarXml(fluxo), origem: 'ia', schema: fluxo, processo_id: p.processo_id, substituir: p.substituir });
   });

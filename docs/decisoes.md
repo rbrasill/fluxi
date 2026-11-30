@@ -1388,6 +1388,16 @@ O Rafael pediu uma forma de registrar que um processo não tem processo anterior
 
 O Rafael pediu para tirar o cartão "Entrevistas com a Maia" (com "Convidar pessoa" e "Ver entrevistas") da visão geral do processo. As entrevistas continuam na aba "Entrevistas", com o convite e a contagem; o "Resumo" continua mostrando quantas há.
 
+## 163. Fluxograma por IA: mais contexto, instruções reforçadas e esforço alto
+
+O Rafael gerou o fluxograma do Onboarding a partir da conversa do Gabriel Motta com a Maia e pediu uma análise da geração. O desenho seguia a entrevista, mas: copiou do resumo da Maia uma etapa com o responsável trocado (o RH "apresentando o colaborador ao setor", quando depois o Gabriel diz que o líder apresenta o time), deixou a restrição "só nos setores administrativos" como alerta em vez de decisão e juntou três anotações num nó. A IA também só recebia o nome do processo e as conversas.
+
+- **Contexto do processo:** a IA passa a receber um bloco com o nome, a área, a descrição cadastrada e o Mapa de conexões (decisão 160), em qualquer origem (conversas com a Maia, descrição ou transcrição). A descrição é contexto: etapa que só aparece nela não é desenhada. Processos anteriores viram "link de entrada" ligados à primeira etapa; os posteriores viram "link de saída" no fim do caminho principal (com mais de um, um paralelo abre um link para cada). Lado marcado como "não possui" (decisão 161) fica sem link.
+- **Instruções reforçadas (conversas com a Maia):** resumo e transcrição divergentes: vale a transcrição, com alerta obrigatório no nó; a pessoa dizendo duas coisas: vale a mais recente, também com alerta. Etapa que só vale para parte dos casos vira decisão, com o caminho conhecido e o alerta do que não foi explicado. Exceção comentada sem ponto na sequência, ou que acontece antes do gatilho, fica como nota, sem criar caminho. Ponto em aberto sobre etapa citada e não explicada vira alerta no nó mais próximo. No máximo um alerta e uma nota por nó.
+- **Regras gerais do desenho:** o encerramento pode ser "fim" ou "link de saída"; o "link de entrada" não precisa de conexão de entrada.
+- **Esforço alto:** a geração do fluxograma passa de esforço médio para alto (limite de 32 mil tokens, por causa do raciocínio). Custa um pouco mais por geração.
+- **Como foi testado:** a chave da IA não fica no ambiente de desenvolvimento. As instruções foram simuladas com a conversa real do Gabriel, com e sem Mapa de conexões, e os desenhos passaram pelo gerador do draw.io sem erro. Vale conferir com uma geração de verdade.
+
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
