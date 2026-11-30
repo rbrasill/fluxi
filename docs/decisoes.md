@@ -1375,6 +1375,15 @@ O Rafael pediu para vincular, em cada processo, os processos que acontecem antes
 - **Ampliar e baixar:** na página pública, clicar no mapa (fora dos links) ou em "Ampliar" abre a visualização ampliada em tela cheia: arrastar move, a roda do mouse, a pinça e os botões +/− dão zoom (até 400%), "Ajustar à tela" volta ao mapa inteiro, clique duplo aproxima, Esc fecha. É a mesma imagem em alta resolução que "Baixar imagem" baixa. O cartão do app ganhou o mesmo "Ampliar".
 - **Banco:** tabela `processo_conexoes` (migração 0035), uma linha por par (anterior, posterior). Sem a migração aplicada, a página do processo abre normalmente, sem o cartão.
 
+## 161. Mapa de conexões: "Não possui processo anterior/posterior"
+
+O Rafael pediu uma forma de registrar que um processo não tem processo anterior ou posterior, em vez de o lado vazio parecer algo que falta vincular.
+
+- **Onde fica:** no Mapa de conexões do processo, embaixo do lado que está sem vínculos, a caixa "Não possui processo anterior" (ou "posterior"). Marcada, o lado mostra "Não possui processo anterior · Este processo inicia a sequência." (ou "encerra a sequência"), sem seta, e o botão de vincular daquele lado some. Desmarcar volta ao normal. Só aparece com o lado vazio; num processo arquivado, só leitura.
+- **Coerência:** com o lado sinalizado, o processo não recebe vínculo daquele lado, nem a partir de outro processo: na janela de vincular, o processo sinalizado aparece indisponível ("Sem processo anterior" / "Sem processo posterior"), e o servidor recusa com a explicação.
+- **Imagem e página pública:** a imagem baixada e o mapa público mostram "Não possui processo anterior/posterior" no lado sinalizado. Na página pública, como o resto do mapa, vale o que foi publicado: marcar ou desmarcar conta como alteração a publicar (só entra na impressão digital quando marcado).
+- **Banco:** colunas `sem_processo_anterior` e `sem_processo_posterior` em `processos` (migração 0036). Sem a migração, a opção não aparece e o resto do mapa funciona.
+
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

@@ -46,7 +46,7 @@ export function MapaDeConexoesPublico({ processo, local, mapa, href, novaAba = f
 
   const dados = useMemo<DadosDoMapa>(() => {
     const no = (x: NoDoMapaPublico) => ({ nome: x.nome, area: x.area, cores: x.cores, icone: x.icone });
-    return { processo: { nome: processo.nome, area: null, cores: mapa.cores, icone: mapa.icone }, local, anteriores: mapa.anteriores.map(no), posteriores: mapa.posteriores.map(no) };
+    return { processo: { nome: processo.nome, area: null, cores: mapa.cores, icone: mapa.icone }, local, anteriores: mapa.anteriores.map(no), posteriores: mapa.posteriores.map(no), semAnterior: mapa.sem_anterior, semPosterior: mapa.sem_posterior };
   }, [processo.nome, local, mapa]);
 
   async function baixar() {
@@ -70,7 +70,10 @@ export function MapaDeConexoesPublico({ processo, local, mapa, href, novaAba = f
             );
           })}
         </ul>
-      ) : <p className="mapa-vazio">{lado === 'anterior' ? 'Nenhum processo anterior' : 'Nenhum processo posterior'}</p>}
+      ) : (lado === 'anterior' ? mapa.sem_anterior : mapa.sem_posterior)
+        // Sinalizado no processo (decisão 161): o começo ou o fim da sequência.
+        ? <p className="mapa-fim"><Icone nome="check" tamanho={16} /><span><strong>{lado === 'anterior' ? 'Não possui processo anterior' : 'Não possui processo posterior'}</strong>{lado === 'anterior' ? 'Este processo inicia a sequência.' : 'Este processo encerra a sequência.'}</span></p>
+        : <p className="mapa-vazio">{lado === 'anterior' ? 'Nenhum processo anterior' : 'Nenhum processo posterior'}</p>}
     </div>
   );
 
@@ -97,7 +100,7 @@ export function MapaDeConexoesPublico({ processo, local, mapa, href, novaAba = f
               <div className="mapa-central">
                 <span className="mapa-central-rotulo">Este processo</span>
                 <span className="mapa-central-nome"><Quadro cores={mapa.cores} icone={mapa.icone} tamanho={18} /><strong>{processo.nome}</strong></span>
-                <span className="mapa-central-conta">{plural(mapa.anteriores.length, 'anterior', 'anteriores')} · {plural(mapa.posteriores.length, 'posterior', 'posteriores')}</span>
+                <span className="mapa-central-conta">{mapa.sem_anterior ? 'Sem anterior' : plural(mapa.anteriores.length, 'anterior', 'anteriores')} · {mapa.sem_posterior ? 'sem posterior' : plural(mapa.posteriores.length, 'posterior', 'posteriores')}</span>
               </div>
             </div>
             {ramo('posterior', mapa.posteriores)}

@@ -2564,3 +2564,13 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
   .mapa-vis-titulo { flex-basis: 100%; }
   .mapa-vis-dica { display: none; }
 }
+
+/* "Não possui processo anterior/posterior" (decisão 161): o começo ou o fim da sequência, sem seta; a caixa de marcar
+   fica embaixo do lado vazio. */
+.mapa-fim { margin: 0; display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--neutro-borda); border-radius: 12px; background: #F6F7F9; color: var(--neutro-texto); }
+.mapa-fim svg { flex: none; margin-top: 1px; color: var(--verde-700); }
+.mapa-fim span { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--neutro-texto-2); }
+.mapa-fim strong { font-size: 14px; font-weight: 600; color: var(--neutro-texto); }
+.mapa-sinal { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; font-size: 13px; font-weight: 500; color: var(--neutro-texto-2); cursor: pointer; }
+.mapa-sinal input { width: 16px; height: 16px; margin: 0; accent-color: var(--indigo-700); cursor: inherit; }
+.mapa-sinal:has(input:disabled) { opacity: .6; cursor: default; }

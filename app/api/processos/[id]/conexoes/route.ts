@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { desvincular, vincular } from '@/lib/server/conexoes';
+import { desvincular, sinalizados, sinalizar, vincular } from '@/lib/server/conexoes';
 import { responder } from '@/lib/server/http';
 import { pessoaLogada } from '@/lib/server/sessao';
 
@@ -10,6 +10,7 @@ const Id = z.string().uuid();
 const Relacao = z.enum(['anterior', 'posterior']);
 const Vincular = z.object({ relacao: Relacao, processos: z.array(Id).min(1).max(50) });
 const Desvincular = z.object({ relacao: Relacao, processo: Id });
+const Sinalizar = z.object({ relacao: Relacao, sem: z.boolean() });
 
 export const dynamic = 'force-dynamic';
 export const POST = (req: Request, { params }: Ctx) => responder(async () => {
@@ -23,3 +24,11 @@ export const DELETE = (req: Request, { params }: Ctx) => responder(async () => {
   const c = Desvincular.parse({ relacao: q.get('relacao'), processo: q.get('processo') });
   return desvincular(id, c.relacao, c.processo);
 });
+/** "Não possui processo anterior/posterior" (decisão 161): marca ou desmarca. */
+export const PATCH = (req: Request, { params }: Ctx) => responder(async () => {
+  const id = Id.parse((await params).id);
+  const c = Sinalizar.parse(await req.json());
+  return sinalizar(id, c.relacao, c.sem);
+});
+/** Os processos sinalizados como sem anterior ou sem posterior (a janela de vincular os mostra indisponíveis). */
+export const GET = () => responder(sinalizados);

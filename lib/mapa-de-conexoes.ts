@@ -7,7 +7,8 @@ import { coresDoProcesso, TRACO_DOS_ICONES, type IconeDoProcesso } from '@/lib/i
 export type CoresDoQuadro = { fundo: string; miolo: string; tinta: string };
 /** Um processo no mapa, como a imagem precisa dele. */
 export type NoDoMapa = { nome: string; area: string | null; cores: CoresDoQuadro; icone: IconeDoProcesso | null };
-export type DadosDoMapa = { processo: NoDoMapa; local: string; anteriores: NoDoMapa[]; posteriores: NoDoMapa[] };
+/** `semAnterior`/`semPosterior`: o processo sinalizou que não tem processo daquele lado (decisão 161). */
+export type DadosDoMapa = { processo: NoDoMapa; local: string; anteriores: NoDoMapa[]; posteriores: NoDoMapa[]; semAnterior?: boolean; semPosterior?: boolean };
 
 /** Um processo do app (com id) no formato do mapa. */
 export const noDoMapa = (x: { id: string; nome: string; icone: IconeDoProcesso | null; area?: { nome: string } | null }): NoDoMapa =>
@@ -156,7 +157,7 @@ const dataDeHoje = () => new Date().toLocaleDateString('pt-BR');
 const nomeDoArquivo = (nome: string) => `mapa-de-conexoes-${nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'processo'}.png`;
 
 /** O PNG do mapa, em alta resolução. */
-export async function imagemDoMapa({ processo, local, anteriores, posteriores }: DadosDoMapa): Promise<Blob> {
+export async function imagemDoMapa({ processo, local, anteriores, posteriores, semAnterior, semPosterior }: DadosDoMapa): Promise<Blob> {
   await document.fonts?.ready;
   const familia = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
   const fonte = (peso: number, tamanho: number) => `${peso} ${tamanho}px ${familia}`;
@@ -222,7 +223,7 @@ export async function imagemDoMapa({ processo, local, anteriores, posteriores }:
   const meio = painel.y + painel.h / 2;
   const central: Caixa = { x: xCen, y: meio - alturaCentral / 2, w: CENTRO, h: alturaCentral };
 
-  const desenharColuna = async (l: No[], x: number, titulo: string, vazio: string, antes: boolean) => {
+  const desenharColuna = async (l: No[], x: number, titulo: string, vazio: string, antes: boolean, sem = false) => {
     let y = meio - alturaDaColuna(l) / 2;
     ctx.fillStyle = COR.rotulo;
     ctx.font = fonte(700, 11.5);
@@ -230,6 +231,17 @@ export async function imagemDoMapa({ processo, local, anteriores, posteriores }:
     ctx.fillText(`${titulo.toUpperCase()}${l.length ? `  ·  ${l.length}` : ''}`, x, y + 12);
     if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
     y += ROTULO;
+    if (!l.length && sem) {
+      // Sinalizado "Não possui" (decisão 161): o começo ou o fim da sequência, sem seta.
+      const c = { x, y, w: COLUNA, h: VAZIO };
+      retangulo(ctx, c, 12);
+      ctx.fillStyle = '#F6F7F9'; ctx.fill();
+      ctx.strokeStyle = COR.borda; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = COR.texto; ctx.font = fonte(600, 13.5); ctx.textAlign = 'center';
+      ctx.fillText(vazio.replace('Nenhum', 'Não possui'), x + COLUNA / 2, y + VAZIO / 2 + 5);
+      ctx.textAlign = 'left';
+      return;
+    }
     if (!l.length) {
       const c = { x, y, w: COLUNA, h: VAZIO };
       ctx.setLineDash([5, 5]);
@@ -261,8 +273,8 @@ export async function imagemDoMapa({ processo, local, anteriores, posteriores }:
     }
   };
   const setas: (() => void)[] = [];
-  await desenharColuna(ant, xAnt, 'Processos anteriores', 'Nenhum processo anterior vinculado', true);
-  await desenharColuna(pos, xPos, 'Processos posteriores', 'Nenhum processo posterior vinculado', false);
+  await desenharColuna(ant, xAnt, 'Processos anteriores', semAnterior ? 'Não possui processo anterior' : 'Nenhum processo anterior vinculado', true, semAnterior);
+  await desenharColuna(pos, xPos, 'Processos posteriores', semPosterior ? 'Não possui processo posterior' : 'Nenhum processo posterior vinculado', false, semPosterior);
   for (const s of setas) s();
 
   retangulo(ctx, central, 16);
@@ -282,7 +294,7 @@ export async function imagemDoMapa({ processo, local, anteriores, posteriores }:
   cy += 6;
   const p = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
   ctx.fillStyle = COR.texto2; ctx.font = fonte(500, 13);
-  ctx.fillText(`${p(ant.length, 'anterior', 'anteriores')} · ${p(pos.length, 'posterior', 'posteriores')}`, central.x + CENTRO / 2, cy);
+  ctx.fillText(`${semAnterior ? 'Sem anterior' : p(ant.length, 'anterior', 'anteriores')} · ${semPosterior ? 'sem posterior' : p(pos.length, 'posterior', 'posteriores')}`, central.x + CENTRO / 2, cy);
   ctx.textAlign = 'left';
 
   // 4. Rodapé.

@@ -24,7 +24,7 @@ export type ReferenciadoPublico = ReferenciaPublica & { relacoes: Relacao[] };
 /** Um processo no Mapa de conexões da página pública (decisão 160): com link só se a página dele também está no ar. */
 export type NoDoMapaPublico = { nome: string; area: string | null; organizacao: string | null; icone: IconeDoProcesso | null; cores: { fundo: string; miolo: string; tinta: string }; link_publico: string | null };
 /** O Mapa de conexões da versão publicada; `cores` e `icone` são os do próprio processo. */
-export type MapaPublico = { anteriores: NoDoMapaPublico[]; posteriores: NoDoMapaPublico[]; cores: { fundo: string; miolo: string; tinta: string }; icone: IconeDoProcesso | null };
+export type MapaPublico = { anteriores: NoDoMapaPublico[]; posteriores: NoDoMapaPublico[]; sem_anterior: boolean; sem_posterior: boolean; cores: { fundo: string; miolo: string; tinta: string }; icone: IconeDoProcesso | null };
 export type ProcessoPublico = {
   nome: string; codigo: string; descricao: string; onde: Onde;
   publicado_em: string; // a versão publicada do processo (decisão 129)

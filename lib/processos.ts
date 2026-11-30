@@ -14,7 +14,8 @@ export type ProcessoResumo = {
 /** Conexão entre processos (decisão 160): os processos que acontecem antes e depois de um processo. */
 export type RelacaoEntreProcessos = 'anterior' | 'posterior';
 export type ProcessoVinculado = { id: string; nome: string; icone: IconeDoProcesso | null; area: { nome: string; organizacao: { nome: string } | null } | null };
-export type ConexoesDoProcesso = { anteriores: ProcessoVinculado[]; posteriores: ProcessoVinculado[] };
+/** `sem_anterior`/`sem_posterior`: sinalizado "Não possui processo anterior/posterior" (decisão 161); `sinalizar`: a opção existe (migração 0036). */
+export type ConexoesDoProcesso = { anteriores: ProcessoVinculado[]; posteriores: ProcessoVinculado[]; sem_anterior: boolean; sem_posterior: boolean; sinalizar: boolean };
 export type Processo = Omit<ProcessoResumo, 'total'> & {
   link_publico: string; link_publico_ativo: boolean; // página pública /pr/<link> (decisão 35)
   publicado_em: string | null; alteracoes_nao_publicadas: boolean; // versão publicada (decisão 129)
@@ -82,6 +83,9 @@ export const definirLinkPublicoProcesso = (id: string, ativo: boolean) =>
 /** Vincula processos como anteriores ou posteriores (decisão 160); devolve as conexões como ficaram. */
 export const vincularProcessos = (id: string, relacao: RelacaoEntreProcessos, processos: string[]) =>
   api<ConexoesDoProcesso>(`/api/processos/${id}/conexoes`, { method: 'POST', body: JSON.stringify({ relacao, processos }) });
+export const sinalizarSemProcesso = (id: string, relacao: RelacaoEntreProcessos, sem: boolean) =>
+  api<ConexoesDoProcesso>(`/api/processos/${id}/conexoes`, { method: 'PATCH', body: JSON.stringify({ relacao, sem }) });
+export const processosSinalizados = (id: string) => api<{ sem_anterior: string[]; sem_posterior: string[] }>(`/api/processos/${id}/conexoes`);
 export const desvincularProcesso = (id: string, relacao: RelacaoEntreProcessos, processo: string) =>
   api<ConexoesDoProcesso>(`/api/processos/${id}/conexoes?relacao=${relacao}&processo=${processo}`, { method: 'DELETE' });
 /** Só processo arquivado: apaga com os POPs, gravações e fluxograma dele. */

@@ -8,15 +8,15 @@ import { listarAreas, type AreaResumo } from '@/lib/areas';
 import { baixarMapa, curvasDoMapa, noDoMapa, type DadosDoMapa } from '@/lib/mapa-de-conexoes';
 import { VisualizadorDoMapa } from '@/components/VisualizadorDoMapa';
 import type { IconeDoProcesso } from '@/lib/icones';
-import { desvincularProcesso, listarProcessos, vincularProcessos, type ConexoesDoProcesso as Conexoes, type ProcessoResumo, type ProcessoVinculado, type RelacaoEntreProcessos as Relacao } from '@/lib/processos';
+import { desvincularProcesso, listarProcessos, processosSinalizados, sinalizarSemProcesso, vincularProcessos, type ConexoesDoProcesso as Conexoes, type ProcessoResumo, type ProcessoVinculado, type RelacaoEntreProcessos as Relacao } from '@/lib/processos';
 
 // Conexão entre processos (decisão 160): na visão geral do processo, um mapa da cadeia. O processo atual fica no centro,
 // os anteriores à esquerda e os posteriores à direita, ligados a ele por curvas com seta (no celular, de cima para
 // baixo). O vínculo feito aqui aparece também no outro processo.
 
-const TEXTOS: Record<Relacao, { titulo: string; vazio: string; vincular: string; janela: string; contrario: string }> = {
-  anterior: { titulo: 'Processos anteriores', vazio: 'Nenhum processo anterior vinculado', vincular: 'Vincular processo anterior', janela: 'Vincular processos anteriores', contrario: 'Vinculado como posterior' },
-  posterior: { titulo: 'Processos posteriores', vazio: 'Nenhum processo posterior vinculado', vincular: 'Vincular processo posterior', janela: 'Vincular processos posteriores', contrario: 'Vinculado como anterior' },
+const TEXTOS: Record<Relacao, { titulo: string; vazio: string; vincular: string; janela: string; contrario: string; nao_possui: string; fim: string; sinalizado: string }> = {
+  anterior: { titulo: 'Processos anteriores', vazio: 'Nenhum processo anterior vinculado', vincular: 'Vincular processo anterior', janela: 'Vincular processos anteriores', contrario: 'Vinculado como posterior', nao_possui: 'Não possui processo anterior', fim: 'Este processo inicia a sequência.', sinalizado: 'Sem processo posterior' },
+  posterior: { titulo: 'Processos posteriores', vazio: 'Nenhum processo posterior vinculado', vincular: 'Vincular processo posterior', janela: 'Vincular processos posteriores', contrario: 'Vinculado como anterior', nao_possui: 'Não possui processo posterior', fim: 'Este processo encerra a sequência.', sinalizado: 'Sem processo anterior' },
 };
 const onde = (a: ProcessoVinculado['area']) => [a?.organizacao?.nome, a?.nome].filter(Boolean).join(' · ');
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -34,6 +34,7 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
   const [realce, setRealce] = useState('');
   const [baixando, setBaixando] = useState(false);
   const [ampliado, setAmpliado] = useState(false);
+  const [sinalizando, setSinalizando] = useState<Relacao | null>(null);
   const grade = useRef<HTMLDivElement>(null);
   const linhas = useRef<SVGGElement>(null);
 
@@ -51,7 +52,16 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
   const dadosDoMapa = useMemo<DadosDoMapa>(() => ({
     processo: noDoMapa({ id: pid, nome: pnome, icone: picone }), local,
     anteriores: conexoes.anteriores.map(noDoMapa), posteriores: conexoes.posteriores.map(noDoMapa),
+    semAnterior: conexoes.sem_anterior, semPosterior: conexoes.sem_posterior,
   }), [pid, pnome, picone, local, conexoes]);
+
+  // "Não possui processo anterior/posterior" (decisão 161): só com aquele lado sem vínculos.
+  async function sinalizar(relacao: Relacao, sem: boolean) {
+    setSinalizando(relacao);
+    try { aoMudar(await sinalizarSemProcesso(processo.id, relacao, sem)); }
+    catch (e) { void avisar('Não foi possível salvar.', e instanceof Error ? e.message : 'Tente de novo em instantes.'); }
+    finally { setSinalizando(null); }
+  }
 
   // A imagem é desenhada à parte, no tamanho certo para impressão e apresentações (decisão 160).
   async function baixar() {
@@ -71,11 +81,12 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
 
   const ramo = (relacao: Relacao, itens: ProcessoVinculado[]) => {
     const t = TEXTOS[relacao];
+    const sem = relacao === 'anterior' ? conexoes.sem_anterior : conexoes.sem_posterior;
     return (
       <div className={`mapa-ramo ${relacao}`}>
         <h4 className="mapa-rotulo">{t.titulo}{itens.length > 0 && <span className="conexoes-conta">{itens.length}</span>}</h4>
-        {/* O botão de vincular fica no topo de cada lado. */}
-        {!somenteLeitura && <button type="button" className="mapa-vincular" onClick={() => setVinculando(relacao)}><Icone nome="mais" tamanho={16} />{t.vincular}</button>}
+        {/* O botão de vincular fica no topo de cada lado; some quando o processo sinalizou que não há processo deste lado. */}
+        {!somenteLeitura && !sem && <button type="button" className="mapa-vincular" onClick={() => setVinculando(relacao)}><Icone nome="mais" tamanho={16} />{t.vincular}</button>}
         {itens.length > 0 ? (
           <ul className="mapa-lista">
             {itens.map((x) => (
@@ -92,7 +103,16 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
               </li>
             ))}
           </ul>
+        ) : sem ? (
+          <p className="mapa-fim"><Icone nome="check" tamanho={16} /><span><strong>{t.nao_possui}</strong>{t.fim}</span></p>
         ) : <p className="mapa-vazio">{t.vazio}</p>}
+        {!itens.length && conexoes.sinalizar && !somenteLeitura && (
+          <label className="mapa-sinal">
+            {/* Enquanto salva, a caixa já mostra a escolha nova. */}
+            <input type="checkbox" checked={sinalizando === relacao ? !sem : sem} disabled={sinalizando === relacao} onChange={(e) => void sinalizar(relacao, e.target.checked)} />
+            {t.nao_possui}
+          </label>
+        )}
       </div>
     );
   };
@@ -123,7 +143,7 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
             <div className="mapa-central">
               <span className="mapa-central-rotulo">Processo atual</span>
               <span className="mapa-central-nome"><QuadroDoProcesso id={processo.id} icone={processo.icone} tamanho={18} /><strong>{processo.nome}</strong></span>
-              <span className="mapa-central-conta">{plural(anteriores.length, 'anterior', 'anteriores')} · {plural(posteriores.length, 'posterior', 'posteriores')}</span>
+              <span className="mapa-central-conta">{conexoes.sem_anterior ? 'Sem anterior' : plural(anteriores.length, 'anterior', 'anteriores')} · {conexoes.sem_posterior ? 'sem posterior' : plural(posteriores.length, 'posterior', 'posteriores')}</span>
             </div>
           </div>
           {ramo('posterior', posteriores)}
@@ -153,6 +173,7 @@ function VincularProcessos({ processo, relacao, conexoes, aoVincular, aoFechar }
   const t = TEXTOS[relacao];
   const [areas, setAreas] = useState<AreaResumo[] | null>(null);
   const [processos, setProcessos] = useState<ProcessoResumo[] | null>(null);
+  const [sinalizados, setSinalizados] = useState<Set<string>>(new Set());
   const [orgId, setOrgId] = useState('');
   const [areaId, setAreaId] = useState('');
   const [marcados, setMarcados] = useState<string[]>([]);
@@ -160,10 +181,12 @@ function VincularProcessos({ processo, relacao, conexoes, aoVincular, aoFechar }
   const [erro, setErro] = useState('');
 
   useEffect(() => {
-    Promise.all([listarAreas(), listarProcessos()])
-      .then(([a, l]) => { setAreas(a); setProcessos(l.filter((x) => x.id !== processo.id)); })
+    // Os processos sinalizados como "não possui" (decisão 161) aparecem indisponíveis; se a lista não vier, o servidor recusa.
+    const vazio = { sem_anterior: [] as string[], sem_posterior: [] as string[] };
+    Promise.all([listarAreas(), listarProcessos(), processosSinalizados(processo.id).catch(() => vazio)])
+      .then(([a, l, sinal]) => { setAreas(a); setProcessos(l.filter((x) => x.id !== processo.id)); setSinalizados(new Set(relacao === 'anterior' ? sinal.sem_posterior : sinal.sem_anterior)); })
       .catch(() => { setAreas([]); setProcessos([]); setErro('Não foi possível carregar os processos.'); });
-  }, [processo.id]);
+  }, [processo.id, relacao]);
 
   const carregando = areas === null || processos === null;
   const SEM_ORG = '_sem';
@@ -231,12 +254,13 @@ function VincularProcessos({ processo, relacao, conexoes, aoVincular, aoFechar }
                       {processosDaArea.map((x) => {
                         const ja = jaVinculados.has(x.id);
                         const contrario = noSentidoContrario.has(x.id);
+                        const sinalizado = !ja && !contrario && sinalizados.has(x.id);
                         return (
-                          <label key={x.id} className={`vincular-opcao${ja || contrario ? ' indisponivel' : ''}`}>
-                            <input type="checkbox" checked={ja || marcados.includes(x.id)} disabled={ja || contrario || enviando} onChange={() => alternar(x.id)} />
+                          <label key={x.id} className={`vincular-opcao${ja || contrario || sinalizado ? ' indisponivel' : ''}`} title={sinalizado ? `Este processo está sinalizado como "${t.sinalizado.replace('Sem', 'Não possui')}".` : undefined}>
+                            <input type="checkbox" checked={ja || marcados.includes(x.id)} disabled={ja || contrario || sinalizado || enviando} onChange={() => alternar(x.id)} />
                             <QuadroDoProcesso id={x.id} icone={x.icone} tamanho={15} />
                             <span className="vincular-nome">{x.nome}</span>
-                            {(ja || contrario) && <span className="vincular-estado">{ja ? 'Já vinculado' : t.contrario}</span>}
+                            {(ja || contrario || sinalizado) && <span className="vincular-estado">{ja ? 'Já vinculado' : contrario ? t.contrario : t.sinalizado}</span>}
                           </label>
                         );
                       })}
