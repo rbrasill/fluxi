@@ -2460,7 +2460,7 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
    O botão de vincular fica no topo de cada lado. */
 .conexoes-processo { gap: 18px; container-type: inline-size; grid-column: 1 / -1; }
 .conexoes-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
-.conexoes-topo > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 320px; }
+.conexoes-topo > .conexoes-titulo { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 320px; }
 .conexoes-topo p { margin: 0; font-size: 14px; color: var(--neutro-texto-2); }
 .conexoes-conta { min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 999px; background: #DDF2FC; color: #075985; font-size: 12px; font-weight: 700; letter-spacing: 0; }
 .mapa-conexoes { border: 1px solid var(--neutro-borda); border-radius: 15px; padding: 28px 26px; background-color: #FAFBFC; background-image: linear-gradient(#EDF0F4 1px, transparent 1px), linear-gradient(90deg, #EDF0F4 1px, transparent 1px); background-size: 28px 28px; background-position: -1px -1px; }
@@ -2527,7 +2527,7 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .vincular-conta { margin-right: auto; font-size: 13px; color: var(--neutro-texto-2); }
 
 /* Mapa de conexões: as ações do cartão no app (decisão 160). */
-.conexoes-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.conexoes-acoes { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* Na página pública e na prévia: o mesmo mapa, só leitura; clicar fora dos links abre a visualização ampliada. */
 .pub-mapa { container-type: inline-size; cursor: zoom-in; }
 .pub-mapa .mapa-conexoes { transition: border-color .15s; }

@@ -101,7 +101,7 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
   return (
     <section className="cartao conexoes-processo" aria-labelledby="titulo-conexoes">
       <div className="conexoes-topo">
-        <div>
+        <div className="conexoes-titulo">
           <h3 id="titulo-conexoes">Mapa de conexões</h3>
           <p>A sequência em que este processo se encaixa: o que acontece antes e o que acontece depois dele.</p>
         </div>
