@@ -3,11 +3,13 @@ import type { ConteudoPop } from '@/lib/pop/schema';
 import { historicoDasVersoes } from '@/lib/pop/versao';
 import type { PedidoDePublicacao } from '@/lib/versao';
 import * as anexos from './anexos';
+import * as conexoes from './conexoes';
 import { ErroApi } from './http';
 import * as pops from './pops';
 import * as processos from './processos';
 import * as referencias from './referencias';
 import { lerOrigemPublica, rotuloDoc, type ReferenciaResolvida } from '@/lib/referencias';
+import { coresDoProcesso, type IconeDoProcesso } from '@/lib/icones';
 import { TENANT_PADRAO, supabase } from './supabase';
 import * as telas from './telas';
 import * as versoes from './versoes';
@@ -36,6 +38,8 @@ export type PublicacaoProcesso = {
   versao?: string; // X.Y.Z (decisão 139); as publicações de antes do versionamento não têm
   nome: string; codigo: string; descricao: string;
   fluxograma: { nome: string; link_publico: string; atualizado_em: string } | null;
+  /** Os processos ligados no Mapa de conexões no dia da publicação (decisão 160). Sem conexões, não vem. */
+  conexoes?: conexoes.ConexoesPublicadas;
 };
 
 const extensao = (caminho: string) => caminho.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() ?? 'png';
@@ -245,18 +249,19 @@ export async function abrirArquivoPublico(link: string, arquivoId: string) {
 /** A página pública do processo (decisão 35): descrição, fluxograma e os POPs publicados e no ar. */
 export async function processoPublico(link: string) {
   const db = supabase();
-  const { data, error } = await db.from('processos').select('id, arquivado_em, link_publico_ativo, publicacao, area:areas(nome, organizacao:organizacoes(nome))')
+  const { data, error } = await db.from('processos').select('id, icone, arquivado_em, link_publico_ativo, publicacao, area:areas(nome, organizacao:organizacoes(nome))')
     .eq('link_publico', link).maybeSingle();
   if (error) throw error;
   // Só a versão que a pessoa publicou (decisão 129): o que mudou depois fica de fora até publicar de novo.
   const pub = data?.publicacao as PublicacaoProcesso | null | undefined;
   if (!data || !pub || data.arquivado_em || !data.link_publico_ativo) throw new ErroApi(404, 'Este processo não está disponível.');
   const area = data.area as unknown as { nome: string; organizacao: { nome: string } | null } | null;
-  const [o, refs, referenciado_em] = await Promise.all([
+  const [o, refs, referenciado_em, mapa] = await Promise.all([
     db.from('pops').select('id, nome, identificacao, codigo, versao, link_publico, publicado_em').eq('tenant_id', TENANT_PADRAO).eq('processo_id', data.id)
       .eq('status', 'publicado').eq('link_publico_ativo', true).is('arquivado_em', null).order('identificacao').order('nome'),
     referencias.resolverDosTextos([pub.descricao]),
     referenciadoPublico({ tipo: 'processo', id: data.id as string }),
+    conexoes.mapaPublico(pub.conexoes), // o mapa da versão publicada (decisão 160)
   ]);
   if (o.error) throw o.error;
   return {
@@ -266,6 +271,7 @@ export async function processoPublico(link: string) {
     pops: (o.data ?? []).map((x) => ({ nome: x.nome as string, identificacao: (x.identificacao as string) || null, codigo: x.codigo as string, versao: x.versao as string, link_publico: x.link_publico as string, publicado_em: x.publicado_em as string | null })),
     referencias: paraPublico(refs),
     referenciado_em,
+    mapa: mapa ? { ...mapa, cores: coresDoProcesso(data.id as string, (data.icone as IconeDoProcesso | null) ?? null), icone: (data.icone as IconeDoProcesso | null) ?? null } : null,
   };
 }
 
@@ -353,7 +359,8 @@ export async function publicarProcesso(id: string, pedido: PedidoDePublicacao = 
   if (e2) throw e2;
   if (f && !f.svg) throw new ErroApi(409, 'O fluxograma ainda não tem a imagem para a página pública. Abra o fluxograma uma vez (a imagem é gerada ao abrir) e publique de novo.');
   const descricao = (p.descricao as string | null) ?? '';
-  const hash = processos.hashDoProcesso({ nome: p.nome as string, descricao }, f ? { nome: f.nome as string, xml: (f.xml as string | null) ?? '' } : null);
+  const ligados = conexoes.paraPublicacao(await conexoes.doProcesso(id));
+  const hash = processos.hashDoProcesso({ nome: p.nome as string, descricao }, f ? { nome: f.nome as string, xml: (f.xml as string | null) ?? '' } : null, conexoes.paraHash(ligados));
 
   const anterior = await versoes.doProcesso.ultima(id);
   if (anterior && (p as unknown as { publicacao_hash: string | null }).publicacao_hash === hash) throw new ErroApi(409, `Não há alterações para publicar: o processo está igual à versão ${anterior.versao}.`);
@@ -366,6 +373,7 @@ export async function publicarProcesso(id: string, pedido: PedidoDePublicacao = 
     versao,
     nome: p.nome as string, codigo: p.codigo as string, descricao,
     fluxograma: f ? { nome: f.nome as string, link_publico: f.link_publico as string, atualizado_em: f.atualizado_em as string } : null,
+    ...(ligados ? { conexoes: ligados } : {}),
   };
   const svg = (f?.svg as string | null) ?? null;
   // Primeiro a versão: se duas pessoas publicarem ao mesmo tempo, a segunda é recusada aqui.

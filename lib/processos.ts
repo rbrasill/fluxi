@@ -1,7 +1,7 @@
 // Cliente da API de processos (a "pasta" de cada processo).
 import { ErroCliente } from './fluxogramas';
 import type { IconeDoProcesso } from './icones';
-import type { ReferenciaPublica } from './publico';
+import type { MapaPublico, ReferenciaPublica } from './publico';
 import type { ReferenciaResolvida, ReferenciadoEm } from './referencias';
 import type { PedidoDePublicacao, TipoDeVersao, VersaoPublicada } from './versao';
 
@@ -70,6 +70,7 @@ export type PreviaDoProcesso = {
   fluxograma: { id: string; nome: string; tem_svg: boolean } | null;
   pops: { nome: string; identificacao: string | null; codigo: string; versao: string; link_publico: string; publicado_em: string | null }[];
   referencias: Record<string, ReferenciaPublica>;
+  mapa: MapaPublico | null; // o Mapa de conexões como sairia publicado (decisão 160)
   previa: { pendente: boolean; versao_publicada: string | null; alterado_em: string };
 };
 export const obterPreviaDoProcesso = (id: string) => api<PreviaDoProcesso>(`/api/processos/${id}/previa`);

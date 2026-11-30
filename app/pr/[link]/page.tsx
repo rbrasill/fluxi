@@ -8,6 +8,7 @@ import { ReferenciadoEm, RicoPublico, VoltarPara } from '@/components/publico/Re
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { comOrigem } from '@/lib/referencias';
 import { ICONE_DOC } from '@/components/SeloDocumento';
+import { MapaDeConexoesPublico } from '@/components/publico/MapaDeConexoesPublico';
 import { dataBr, obterProcessoPublico, urlSvg, type ProcessoPublico } from '@/lib/publico';
 
 // Página pública do processo (decisão 35): descrição, fluxograma e os POPs publicados e no ar. É o
@@ -69,6 +70,9 @@ function ProcessoPublicoPage() {
               : <p className="notice">O fluxograma deste processo ainda está sendo preparado para publicação.</p>}
           </section>
         )}
+
+        {/* Mapa de conexões (decisão 160): o da versão publicada. */}
+        {p.mapa && <MapaDeConexoesPublico processo={{ nome: p.nome }} local={[p.onde.organizacao, p.onde.area].filter(Boolean).join(' · ')} mapa={p.mapa} href={(l) => comOrigem(`/pr/${l}`, origem)} />}
 
         <section className="pub-secao" id="pops">
           <h2>POPs deste processo</h2>

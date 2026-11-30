@@ -5,6 +5,7 @@ import { AvisoDePrevia, PreviaIndisponivel } from '@/components/AvisoDePrevia';
 import { Icone } from '@/components/Icone';
 import { RicoPublico } from '@/components/publico/Referencias';
 import { ICONE_DOC } from '@/components/SeloDocumento';
+import { MapaDeConexoesPublico } from '@/components/publico/MapaDeConexoesPublico';
 import { VoltarAoTopo } from '@/components/VoltarAoTopo';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { obterPreviaDoProcesso, type PreviaDoProcesso } from '@/lib/processos';
@@ -60,6 +61,9 @@ export default function PreviaDoProcessoPage() {
               : <p className="notice">O fluxograma ainda não tem a imagem para a página pública. Abra o fluxograma uma vez (a imagem é gerada ao abrir) antes de publicar.</p>}
           </section>
         )}
+        {/* Mapa de conexões (decisão 160): como sairia publicado agora. */}
+        {p.mapa && <MapaDeConexoesPublico processo={{ nome: p.nome }} local={[p.onde.organizacao, p.onde.area].filter(Boolean).join(' · ')} mapa={p.mapa} href={(l) => `/pr/${l}`} novaAba />}
+
         <section className="pub-secao" id="pops">
           <h2>POPs deste processo</h2>
           {p.pops.length === 0

@@ -1,11 +1,12 @@
 import 'server-only';
-import type { IconeDoProcesso } from '@/lib/icones';
+import { coresDoProcesso, type IconeDoProcesso } from '@/lib/icones';
 import { ErroApi } from './http';
 import { TENANT_PADRAO, supabase } from './supabase';
 
 // Conexão entre processos (decisão 160, migração 0035): quais processos acontecem antes e quais acontecem depois de
 // cada um. Uma linha (anterior, posterior) serve aos dois lados: o vínculo feito num processo aparece no outro.
-// É organização interna: vale na hora, não entra na versão publicada nem na página pública.
+// No app, o mapa vale na hora. Na página pública, entra com a publicação do processo, como o resto: a versão publicada
+// guarda os processos ligados naquele dia, e mudar as conexões conta como alteração a publicar.
 
 export type Relacao = 'anterior' | 'posterior';
 export type ProcessoVinculado = { id: string; nome: string; icone: IconeDoProcesso | null; area: { nome: string; organizacao: { nome: string } | null } | null };
@@ -79,4 +80,50 @@ export async function desvincular(id: string, relacao: Relacao, outro: string) {
   const { error } = await supabase().from(TABELA).delete().eq('tenant_id', TENANT_PADRAO).eq('anterior_id', l.anterior_id).eq('posterior_id', l.posterior_id);
   if (error) { if (semTabela(error)) throw new ErroApi(503, FALTA_MIGRACAO); throw error; }
   return (await doProcesso(id))!;
+}
+
+// ——— Página pública ———
+
+/** Um processo ligado, como fica guardado na versão publicada (o nome e o lugar daquele dia). */
+export type ConexaoPublicada = { id: string; nome: string; area: string | null; organizacao: string | null };
+export type ConexoesPublicadas = { anteriores: ConexaoPublicada[]; posteriores: ConexaoPublicada[] };
+/** Um processo ligado na página pública: sem o id; com o link só se a página dele também está no ar. */
+export type NoPublico = { nome: string; area: string | null; organizacao: string | null; icone: IconeDoProcesso | null; cores: { fundo: string; miolo: string; tinta: string }; link_publico: string | null };
+export type MapaPublico = { anteriores: NoPublico[]; posteriores: NoPublico[] };
+
+const vazio = (c: { anteriores: unknown[]; posteriores: unknown[] } | null | undefined) => !c || (!c.anteriores.length && !c.posteriores.length);
+
+/** O que entra na impressão digital da publicação (ver processos.hashDoProcesso): os ids, em ordem. Nulo sem conexões. */
+export const paraHash = (c: Conexoes | ConexoesPublicadas | null | undefined) =>
+  vazio(c) ? null : { a: c!.anteriores.map((x) => x.id).sort(), p: c!.posteriores.map((x) => x.id).sort() };
+
+/** As conexões de hoje no formato que a versão publicada guarda. */
+export const paraPublicacao = (c: Conexoes | null): ConexoesPublicadas | null => vazio(c) ? null : {
+  anteriores: c!.anteriores.map((x) => ({ id: x.id, nome: x.nome, area: x.area?.nome ?? null, organizacao: x.area?.organizacao?.nome ?? null })),
+  posteriores: c!.posteriores.map((x) => ({ id: x.id, nome: x.nome, area: x.area?.nome ?? null, organizacao: x.area?.organizacao?.nome ?? null })),
+};
+
+/**
+ * O mapa para a página pública (e para a prévia). O processo ligado que foi arquivado depois sai do mapa. O que tem a
+ * página pública no ar vira link para ela, com o nome publicado; o que não tem aparece só com o nome guardado. O ícone e
+ * a cor são os de hoje (aparência, não conteúdo).
+ */
+export async function mapaPublico(c: ConexoesPublicadas | null | undefined): Promise<MapaPublico | null> {
+  if (vazio(c)) return null;
+  const ids = [...new Set([...c!.anteriores, ...c!.posteriores].map((x) => x.id))];
+  const { data, error } = await supabase().from('processos')
+    .select('id, icone, arquivado_em, link_publico, link_publico_ativo, publicado_em, nome_publicado:publicacao->>nome')
+    .eq('tenant_id', TENANT_PADRAO).in('id', ids);
+  if (error) throw error;
+  type Linha = { id: string; icone: IconeDoProcesso | null; arquivado_em: string | null; link_publico: string; link_publico_ativo: boolean; publicado_em: string | null; nome_publicado: string | null };
+  const porId = new Map(((data ?? []) as unknown as Linha[]).map((x) => [x.id, x]));
+  const no = (x: ConexaoPublicada): NoPublico | null => {
+    const v = porId.get(x.id);
+    if (!v || v.arquivado_em) return null;
+    const noAr = !!v.publicado_em && v.link_publico_ativo;
+    return { nome: noAr && v.nome_publicado ? v.nome_publicado : x.nome, area: x.area, organizacao: x.organizacao, icone: v.icone, cores: coresDoProcesso(x.id, v.icone), link_publico: noAr ? v.link_publico : null };
+  };
+  const lista = (l: ConexaoPublicada[]) => l.map(no).filter((x): x is NoPublico => !!x).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const mapa = { anteriores: lista(c!.anteriores), posteriores: lista(c!.posteriores) };
+  return vazio(mapa) ? null : mapa;
 }

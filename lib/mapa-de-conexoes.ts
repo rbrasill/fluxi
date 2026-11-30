@@ -1,7 +1,60 @@
-// A imagem do Mapa de conexões (decisão 160): o mesmo mapa da página do processo, desenhado à parte num canvas, em
-// alta resolução (3×), com o título, o processo e a data. Só no navegador.
+// O Mapa de conexões (decisão 160) fora do React: as curvas que ligam os processos no mapa da tela e a imagem do mapa,
+// desenhada à parte num canvas em alta resolução (3×), com o título, o processo e a data. Serve à página do processo,
+// à página pública e à visualização ampliada. Só no navegador.
 import { coresDoProcesso, TRACO_DOS_ICONES, type IconeDoProcesso } from '@/lib/icones';
-import type { ConexoesDoProcesso, ProcessoVinculado } from '@/lib/processos';
+
+/** As cores do quadro de um processo (as da pasta): a página pública recebe as cores prontas, sem o id do processo. */
+export type CoresDoQuadro = { fundo: string; miolo: string; tinta: string };
+/** Um processo no mapa, como a imagem precisa dele. */
+export type NoDoMapa = { nome: string; area: string | null; cores: CoresDoQuadro; icone: IconeDoProcesso | null };
+export type DadosDoMapa = { processo: NoDoMapa; local: string; anteriores: NoDoMapa[]; posteriores: NoDoMapa[] };
+
+/** Um processo do app (com id) no formato do mapa. */
+export const noDoMapa = (x: { id: string; nome: string; icone: IconeDoProcesso | null; area?: { nome: string } | null }): NoDoMapa =>
+  ({ nome: x.nome, area: x.area?.nome ?? null, cores: coresDoProcesso(x.id, x.icone), icone: x.icone });
+
+/**
+ * As curvas do mapa da tela, recalculadas a cada mudança de tamanho. Lado a lado: uma curva de cada processo até o
+ * processo atual, com um ponto na saída e a seta na chegada, no sentido da sequência. Empilhado (tela estreita): uma
+ * curva só, do bloco até o processo atual. A curva do processo sob o mouse fica em destaque. As medidas são divididas
+ * pela escala, para o mapa funcionar também dentro de um zoom.
+ */
+export function curvasDoMapa(grade: HTMLElement, realce = '') {
+  const base = grade.getBoundingClientRect();
+  const escala = grade.offsetWidth ? base.width / grade.offsetWidth : 1;
+  const central = grade.querySelector('.mapa-central');
+  if (!central) return '';
+  const r = (e: Element) => {
+    const x = e.getBoundingClientRect();
+    const l = (x.left - base.left) / escala, t = (x.top - base.top) / escala, w = x.width / escala, h = x.height / escala;
+    return { l, r: l + w, t, b: t + h, x: l + w / 2, y: t + h / 2 };
+  };
+  const c = r(central);
+  const f = (n: number) => n.toFixed(1);
+  const curva = (x1: number, y1: number, x2: number, y2: number, cls: string, vertical = false) => {
+    const k = vertical ? (y2 - y1) * .55 : (x2 - x1) * .55;
+    const d = vertical ? `M${f(x1)} ${f(y1)}C${f(x1)} ${f(y1 + k)},${f(x2)} ${f(y2 - k)},${f(x2)} ${f(y2)}` : `M${f(x1)} ${f(y1)}C${f(x1 + k)} ${f(y1)},${f(x2 - k)} ${f(y2)},${f(x2)} ${f(y2)}`;
+    return `<path class="${cls}" marker-end="url(#mapa-ponta)" d="${d}"/><circle class="${cls}" cx="${f(x1)}" cy="${f(y1)}" r="3.5"/>`;
+  };
+  let d = '';
+  for (const antes of [true, false]) {
+    const ramo = grade.querySelector(antes ? '.mapa-ramo.anterior' : '.mapa-ramo.posterior');
+    const nos = ramo ? [...ramo.querySelectorAll<HTMLElement>('.mapa-no, .mapa-vazio')] : [];
+    if (!ramo || !nos.length) continue;
+    const R = r(ramo);
+    if (antes ? R.r <= c.l : R.l >= c.r) {
+      for (const n of nos) {
+        const N = r(n);
+        const cls = n.classList.contains('mapa-vazio') ? 'tracejada' : realce && n.dataset.id === realce ? 'ativa' : '';
+        d += antes ? curva(N.r, N.y, c.l - 2, c.y, cls) : curva(c.r, c.y, N.l - 3, N.y, cls);
+      }
+    } else {
+      // Empilhado: a curva liga o bloco inteiro (do rótulo ao último processo) ao processo atual.
+      d += antes ? curva(R.x, R.b + 4, c.x, c.t - 2, '', true) : curva(c.x, c.b, R.x, R.t - 7, '', true);
+    }
+  }
+  return d;
+}
 
 const ESCALA = 3;
 const COR = {
@@ -11,7 +64,7 @@ const COR = {
 const MARGEM = 56, COLUNA = 330, CENTRO = 300, VAO = 130, NO_PAD = 14, ICONE = 28, ENTRE_NOS = 14;
 
 type Caixa = { x: number; y: number; w: number; h: number };
-type No = { item: ProcessoVinculado; nome: string[]; area: string; h: number };
+type No = { item: NoDoMapa; nome: string[]; area: string; h: number };
 
 function quebrar(ctx: CanvasRenderingContext2D, texto: string, largura: number, maxLinhas: number) {
   const palavras = texto.split(/\s+/).filter(Boolean);
@@ -58,8 +111,8 @@ function imagemDoIcone(icone: IconeDoProcesso, cor: string): Promise<HTMLImageEl
   });
 }
 
-async function quadro(ctx: CanvasRenderingContext2D, id: string, icone: IconeDoProcesso | null, x: number, y: number, lado: number) {
-  const c = coresDoProcesso(id, icone);
+async function quadro(ctx: CanvasRenderingContext2D, n: NoDoMapa, x: number, y: number, lado: number) {
+  const c = n.cores, icone = n.icone;
   ctx.fillStyle = c.fundo;
   retangulo(ctx, { x, y, w: lado, h: lado }, lado * .29);
   ctx.fill();
@@ -101,8 +154,8 @@ function seta(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number,
 const dataDeHoje = () => new Date().toLocaleDateString('pt-BR');
 const nomeDoArquivo = (nome: string) => `mapa-de-conexoes-${nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'processo'}.png`;
 
-/** Gera o PNG do mapa e baixa. */
-export async function baixarMapa({ processo, local, conexoes }: { processo: { id: string; nome: string; icone: IconeDoProcesso | null }; local: string; conexoes: ConexoesDoProcesso }) {
+/** O PNG do mapa, em alta resolução. */
+export async function imagemDoMapa({ processo, local, anteriores, posteriores }: DadosDoMapa): Promise<Blob> {
   await document.fonts?.ready;
   const familia = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
   const fonte = (peso: number, tamanho: number) => `${peso} ${tamanho}px ${familia}`;
@@ -110,15 +163,15 @@ export async function baixarMapa({ processo, local, conexoes }: { processo: { id
 
   // 1. As medidas: cada processo ocupa a altura do nome (até 3 linhas) mais a área.
   const larguraTexto = COLUNA - NO_PAD * 2 - ICONE - 12;
-  const medir = (item: ProcessoVinculado): No => {
+  const medir = (item: NoDoMapa): No => {
     medidor.font = fonte(600, 15);
     const nome = quebrar(medidor, item.nome, larguraTexto, 3);
     medidor.font = fonte(500, 12.5);
-    const area = quebrar(medidor, item.area?.nome ?? '', larguraTexto, 1)[0] ?? '';
+    const area = quebrar(medidor, item.area ?? '', larguraTexto, 1)[0] ?? '';
     return { item, nome, area, h: Math.max(ICONE, nome.length * 20 + (area ? 18 : 0)) + NO_PAD * 2 };
   };
-  const ant = conexoes.anteriores.map(medir);
-  const pos = conexoes.posteriores.map(medir);
+  const ant = anteriores.map(medir);
+  const pos = posteriores.map(medir);
   const VAZIO = 48, ROTULO = 30;
   const alturaDaColuna = (l: No[]) => ROTULO + (l.length ? l.reduce((s, n) => s + n.h, 0) + ENTRE_NOS * (l.length - 1) : VAZIO);
   medidor.font = fonte(700, 19);
@@ -198,7 +251,7 @@ export async function baixarMapa({ processo, local, conexoes }: { processo: { id
       ctx.fillStyle = '#fff'; ctx.fill();
       ctx.strokeStyle = COR.no; ctx.lineWidth = 1.5; ctx.stroke();
       const blocoTexto = n.nome.length * 20 + (n.area ? 18 : 0);
-      await quadro(ctx, n.item.id, n.item.icone, x + NO_PAD, y + (n.h - ICONE) / 2, ICONE);
+      await quadro(ctx, n.item, x + NO_PAD, y + (n.h - ICONE) / 2, ICONE);
       let ty = y + (n.h - blocoTexto) / 2 + 15;
       ctx.fillStyle = COR.texto; ctx.font = fonte(600, 15);
       for (const linha of n.nome) { ctx.fillText(linha, x + NO_PAD + ICONE + 12, ty); ty += 20; }
@@ -221,7 +274,7 @@ export async function baixarMapa({ processo, local, conexoes }: { processo: { id
   ctx.fillText('PROCESSO ATUAL', central.x + CENTRO / 2, cy);
   if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
   cy += 16;
-  await quadro(ctx, processo.id, processo.icone, central.x + (CENTRO - 44) / 2, cy, 44);
+  await quadro(ctx, processo, central.x + (CENTRO - 44) / 2, cy, 44);
   cy += 44 + 12 + 19;
   ctx.fillStyle = COR.texto; ctx.font = fonte(700, 19);
   for (const linha of nomeCentral) { ctx.fillText(linha, central.x + CENTRO / 2, cy); cy += 25; }
@@ -237,10 +290,16 @@ export async function baixarMapa({ processo, local, conexoes }: { processo: { id
 
   const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'));
   if (!blob) throw new Error('Não foi possível gerar a imagem.');
+  return blob;
+}
+
+/** Baixa o PNG do mapa (gerado agora ou já pronto, como o da visualização ampliada). */
+export async function baixarMapa(dados: DadosDoMapa, pronto?: Blob) {
+  const blob = pronto ?? await imagemDoMapa(dados);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = nomeDoArquivo(processo.nome);
+  a.download = nomeDoArquivo(dados.processo.nome);
   document.body.appendChild(a);
   a.click();
   a.remove();

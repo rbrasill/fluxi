@@ -15,11 +15,15 @@ import * as versoes from './versoes';
 const CAMPOS = 'id, codigo, nome, descricao, icone, area_id, arquivado_em, link_publico, link_publico_ativo, publicado_em, criado_em, atualizado_em, area:areas(id, nome, organizacao:organizacoes(id, nome))';
 
 /**
- * Impressão digital do que vai para a página pública do processo (decisão 129): o nome, a descrição e o desenho do
- * fluxograma (o XML, não a imagem, que o editor refaz ao abrir). Diferente da publicada: "Alterações não publicadas".
+ * Impressão digital do que vai para a página pública do processo (decisão 129): o nome, a descrição, o desenho do
+ * fluxograma (o XML, não a imagem, que o editor refaz ao abrir) e os processos ligados no Mapa de conexões. Diferente da publicada: "Alterações não publicadas".
  */
-export function hashDoProcesso(p: { nome: string; descricao: string | null }, fluxo: { nome: string; xml: string | null } | null) {
-  return createHash('sha256').update(JSON.stringify([p.nome, p.descricao ?? '', fluxo ? [fluxo.nome, fluxo.xml ?? ''] : null])).digest('hex');
+export function hashDoProcesso(p: { nome: string; descricao: string | null }, fluxo: { nome: string; xml: string | null } | null, ligados: ReturnType<typeof conexoes.paraHash> = null) {
+  // As conexões (decisão 160) entram só quando há alguma: sem conexões, a impressão é a mesma de antes, e os processos
+  // já publicados não passam a mostrar "Alterações não publicadas" à toa.
+  const base: unknown[] = [p.nome, p.descricao ?? '', fluxo ? [fluxo.nome, fluxo.xml ?? ''] : null];
+  if (ligados) base.push(ligados);
+  return createHash('sha256').update(JSON.stringify(base)).digest('hex');
 }
 
 /** Quantos itens de uma relação embutida não estão arquivados. */
@@ -90,7 +94,7 @@ export async function obter(id: string) {
   const { publicacao_hash, ...processo } = p.data as typeof p.data & { publicacao_hash: string | null };
   const { xml, ...fluxograma } = (f.data ?? {}) as { xml?: string | null } & Record<string, unknown>;
   const alteracoes_nao_publicadas = !!processo.publicado_em
-    && publicacao_hash !== hashDoProcesso(processo as { nome: string; descricao: string | null }, f.data ? { nome: f.data.nome as string, xml: xml ?? '' } : null);
+    && publicacao_hash !== hashDoProcesso(processo as { nome: string; descricao: string | null }, f.data ? { nome: f.data.nome as string, xml: xml ?? '' } : null, conexoes.paraHash(ligados));
   return {
     ...processo,
     alteracoes_nao_publicadas,

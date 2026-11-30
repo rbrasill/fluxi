@@ -1,6 +1,8 @@
 import 'server-only';
 import { historicoDasVersoes } from '@/lib/pop/versao';
 import * as anexos from './anexos';
+import * as conexoes from './conexoes';
+import { coresDoProcesso, type IconeDoProcesso } from '@/lib/icones';
 import { ErroApi } from './http';
 import * as pops from './pops';
 import * as processos from './processos';
@@ -62,7 +64,7 @@ export async function previaDoPop(id: string) {
 export async function previaDoProcesso(id: string) {
   const db = supabase();
   const [p, f, o, lista] = await Promise.all([
-    db.from('processos').select('id, nome, codigo, descricao, publicado_em, atualizado_em, publicacao_hash:publicacao->>versao_hash, area:areas(nome, organizacao:organizacoes(nome))').eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle(),
+    db.from('processos').select('id, nome, codigo, descricao, icone, publicado_em, atualizado_em, publicacao_hash:publicacao->>versao_hash, area:areas(nome, organizacao:organizacoes(nome))').eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle(),
     db.from('fluxogramas').select('id, nome, xml, tem_svg').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).maybeSingle(),
     // Como na página pública: só os POPs publicados e no ar (cada POP tem a sua prévia).
     db.from('pops').select('nome, identificacao, codigo, versao, link_publico, publicado_em').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id)
@@ -71,11 +73,14 @@ export async function previaDoProcesso(id: string) {
   ]);
   for (const r of [p, f, o]) if (r.error) throw r.error;
   if (!p.data) throw new ErroApi(404, 'Processo não encontrado');
-  const processo = p.data as unknown as { nome: string; codigo: string; descricao: string | null; publicado_em: string | null; atualizado_em: string; publicacao_hash: string | null; area: Area };
+  const processo = p.data as unknown as { nome: string; codigo: string; descricao: string | null; icone: IconeDoProcesso | null; publicado_em: string | null; atualizado_em: string; publicacao_hash: string | null; area: Area };
+  // O Mapa de conexões como sairia publicado agora (decisão 160).
+  const ligados = conexoes.paraPublicacao(await conexoes.doProcesso(id));
+  const mapa = await conexoes.mapaPublico(ligados);
   const fluxo = f.data as { id: string; nome: string; xml: string | null; tem_svg: boolean | null } | null;
   const descricao = processo.descricao ?? '';
   const publicada = lista[0]?.versao ?? null;
-  const pendente = !processo.publicado_em || processo.publicacao_hash !== processos.hashDoProcesso({ nome: processo.nome, descricao }, fluxo ? { nome: fluxo.nome, xml: fluxo.xml ?? '' } : null);
+  const pendente = !processo.publicado_em || processo.publicacao_hash !== processos.hashDoProcesso({ nome: processo.nome, descricao }, fluxo ? { nome: fluxo.nome, xml: fluxo.xml ?? '' } : null, conexoes.paraHash(ligados));
   return {
     nome: processo.nome, codigo: processo.codigo, descricao,
     onde: { organizacao: processo.area?.organizacao?.nome ?? null, area: processo.area?.nome ?? null, processo: null },
@@ -83,6 +88,7 @@ export async function previaDoProcesso(id: string) {
     fluxograma: fluxo ? { id: fluxo.id, nome: fluxo.nome, tem_svg: !!fluxo.tem_svg } : null,
     pops: (o.data ?? []).map((x) => ({ nome: x.nome as string, identificacao: (x.identificacao as string) || null, codigo: x.codigo as string, versao: x.versao as string, link_publico: x.link_publico as string, publicado_em: x.publicado_em as string | null })),
     referencias: paraPublico(await referencias.resolverDosTextos([descricao])),
+    mapa: mapa ? { ...mapa, cores: coresDoProcesso(id, processo.icone), icone: processo.icone } : null,
     previa: { pendente, versao_publicada: publicada, alterado_em: processo.atualizado_em },
   };
 }

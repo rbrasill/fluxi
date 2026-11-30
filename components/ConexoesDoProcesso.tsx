@@ -5,7 +5,8 @@ import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { QuadroDoProcesso } from '@/components/IconeDoProcesso';
 import { listarAreas, type AreaResumo } from '@/lib/areas';
-import { baixarMapa } from '@/lib/mapa-de-conexoes';
+import { baixarMapa, curvasDoMapa, noDoMapa, type DadosDoMapa } from '@/lib/mapa-de-conexoes';
+import { VisualizadorDoMapa } from '@/components/VisualizadorDoMapa';
 import type { IconeDoProcesso } from '@/lib/icones';
 import { desvincularProcesso, listarProcessos, vincularProcessos, type ConexoesDoProcesso as Conexoes, type ProcessoResumo, type ProcessoVinculado, type RelacaoEntreProcessos as Relacao } from '@/lib/processos';
 
@@ -20,43 +21,6 @@ const TEXTOS: Record<Relacao, { titulo: string; vazio: string; vincular: string;
 const onde = (a: ProcessoVinculado['area']) => [a?.organizacao?.nome, a?.nome].filter(Boolean).join(' · ');
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/**
- * As curvas do mapa, recalculadas a cada mudança de tamanho. Lado a lado: uma curva de cada processo até o processo
- * atual, com um ponto na saída e a seta na chegada, no sentido da sequência. Empilhado (tela estreita): uma curva só,
- * do bloco até o processo atual. A curva do processo sob o mouse fica em destaque.
- */
-function curvas(grade: HTMLElement, realce: string) {
-  const base = grade.getBoundingClientRect();
-  const central = grade.querySelector('.mapa-central');
-  if (!central) return '';
-  const r = (e: Element) => { const x = e.getBoundingClientRect(); return { l: x.left - base.left, r: x.right - base.left, t: x.top - base.top, b: x.bottom - base.top, x: x.left - base.left + x.width / 2, y: x.top - base.top + x.height / 2 }; };
-  const c = r(central);
-  const f = (n: number) => n.toFixed(1);
-  const curva = (x1: number, y1: number, x2: number, y2: number, cls: string, vertical = false) => {
-    const k = vertical ? (y2 - y1) * .55 : (x2 - x1) * .55;
-    const d = vertical ? `M${f(x1)} ${f(y1)}C${f(x1)} ${f(y1 + k)},${f(x2)} ${f(y2 - k)},${f(x2)} ${f(y2)}` : `M${f(x1)} ${f(y1)}C${f(x1 + k)} ${f(y1)},${f(x2 - k)} ${f(y2)},${f(x2)} ${f(y2)}`;
-    return `<path class="${cls}" marker-end="url(#mapa-ponta)" d="${d}"/><circle class="${cls}" cx="${f(x1)}" cy="${f(y1)}" r="3.5"/>`;
-  };
-  let d = '';
-  for (const antes of [true, false]) {
-    const ramo = grade.querySelector(antes ? '.mapa-ramo.anterior' : '.mapa-ramo.posterior');
-    const nos = ramo ? [...ramo.querySelectorAll<HTMLElement>('.mapa-no, .mapa-vazio')] : [];
-    if (!ramo || !nos.length) continue;
-    const R = r(ramo);
-    if (antes ? R.r <= c.l : R.l >= c.r) {
-      for (const n of nos) {
-        const N = r(n);
-        const cls = n.classList.contains('mapa-vazio') ? 'tracejada' : n.dataset.id === realce ? 'ativa' : '';
-        d += antes ? curva(N.r, N.y, c.l - 2, c.y, cls) : curva(c.r, c.y, N.l - 3, N.y, cls);
-      }
-    } else {
-      // Empilhado: a curva liga o bloco inteiro (do rótulo ao último processo) ao processo atual.
-      d += antes ? curva(R.x, R.b + 4, c.x, c.t - 2, '', true) : curva(c.x, c.b, R.x, R.t - 7, '', true);
-    }
-  }
-  return d;
-}
-
 export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, aoMudar }: {
   processo: { id: string; nome: string; icone: IconeDoProcesso | null; area_id: string | null };
   /** Organização e área do processo, para o cabeçalho da imagem. */
@@ -69,23 +33,30 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
   const [removendo, setRemovendo] = useState('');
   const [realce, setRealce] = useState('');
   const [baixando, setBaixando] = useState(false);
+  const [ampliado, setAmpliado] = useState(false);
   const grade = useRef<HTMLDivElement>(null);
   const linhas = useRef<SVGGElement>(null);
 
   useLayoutEffect(() => {
     const g = grade.current;
     if (!g) return;
-    const desenhar = () => { if (linhas.current) linhas.current.innerHTML = curvas(g, realce); };
+    const desenhar = () => { if (linhas.current) linhas.current.innerHTML = curvasDoMapa(g, realce); };
     desenhar();
     const obs = new ResizeObserver(desenhar);
     obs.observe(g);
     return () => obs.disconnect();
   }, [conexoes, processo.nome, somenteLeitura, realce]);
 
+  const { id: pid, nome: pnome, icone: picone } = processo;
+  const dadosDoMapa = useMemo<DadosDoMapa>(() => ({
+    processo: noDoMapa({ id: pid, nome: pnome, icone: picone }), local,
+    anteriores: conexoes.anteriores.map(noDoMapa), posteriores: conexoes.posteriores.map(noDoMapa),
+  }), [pid, pnome, picone, local, conexoes]);
+
   // A imagem é desenhada à parte, no tamanho certo para impressão e apresentações (decisão 160).
   async function baixar() {
     setBaixando(true);
-    try { await baixarMapa({ processo, local, conexoes }); }
+    try { await baixarMapa(dadosDoMapa); }
     catch { void avisar('Não foi possível gerar a imagem.', 'Tente de novo em instantes.'); }
     finally { setBaixando(false); }
   }
@@ -134,9 +105,12 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
           <h3 id="titulo-conexoes">Mapa de conexões</h3>
           <p>A sequência em que este processo se encaixa: o que acontece antes e o que acontece depois dele.</p>
         </div>
-        <button type="button" className="btn" onClick={() => void baixar()} disabled={baixando} title="Baixa o mapa como imagem PNG em alta resolução">
-          <Icone nome="baixar" tamanho={16} />{baixando ? 'Gerando imagem…' : 'Baixar imagem'}
-        </button>
+        <div className="conexoes-acoes">
+          <button type="button" className="btn" onClick={() => setAmpliado(true)} title="Abre o mapa em tela cheia, com zoom"><Icone nome="expandir" tamanho={16} />Ampliar</button>
+          <button type="button" className="btn" onClick={() => void baixar()} disabled={baixando} title="Baixa o mapa como imagem PNG em alta resolução">
+            <Icone nome="baixar" tamanho={16} />{baixando ? 'Gerando imagem…' : 'Baixar imagem'}
+          </button>
+        </div>
       </div>
       <div className="mapa-conexoes">
         <div className="mapa-grade" ref={grade}>
@@ -155,6 +129,7 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
           {ramo('posterior', posteriores)}
         </div>
       </div>
+      {ampliado && <VisualizadorDoMapa dados={dadosDoMapa} aoFechar={() => setAmpliado(false)} />}
       {vinculando && (
         <VincularProcessos processo={processo} relacao={vinculando} conexoes={conexoes} aoFechar={() => setVinculando(null)}
           aoVincular={(c) => { aoMudar(c); setVinculando(null); }} />
