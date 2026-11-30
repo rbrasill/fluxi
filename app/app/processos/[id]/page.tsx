@@ -400,12 +400,6 @@ function ProcessoPage() {
             )}
           </section>
 
-          {/* Conexão entre processos (decisão 160): o que acontece antes e depois deste processo. */}
-          {p.conexoes && (
-            <ConexoesDoProcesso processo={{ id: p.id, nome: nome.trim() || p.nome, icone: p.icone }} conexoes={p.conexoes} somenteLeitura={arquivado}
-              aoMudar={(conexoes) => setP((x) => x && { ...x, conexoes })} />
-          )}
-
           {p.referenciado_em.length > 0 && (
             <section className="cartao" aria-labelledby="titulo-referenciado">
               <h3 id="titulo-referenciado" className="cartao-titulo"><Icone nome="link" tamanho={18} />Referenciado em</h3>
@@ -446,6 +440,11 @@ function ProcessoPage() {
             {(!semEntrevistas || !gestor || arquivado) && entrevistas !== null && <button type="button" className="btn btn-largo" onClick={() => irPara('entrevistas')}>Ver entrevistas</button>}
           </section>
         </aside>
+        {/* Conexão entre processos (decisão 160): o mapa do que acontece antes e depois, na largura toda da visão geral. */}
+        {p.conexoes && (
+          <ConexoesDoProcesso processo={{ id: p.id, nome: nome.trim() || p.nome, icone: p.icone }} conexoes={p.conexoes} somenteLeitura={arquivado}
+            aoMudar={(conexoes) => setP((x) => x && { ...x, conexoes })} />
+        )}
       </div>
 
       {/* POPs (decisão 78): a visão micro, um POP por atividade. Filtro por situação, busca e, por linha, o que falta
