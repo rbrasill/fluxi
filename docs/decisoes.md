@@ -1360,11 +1360,11 @@ O Rafael pediu uma barra deslizante, como a de volume, para ajustar a espessura 
 - **Como funciona:** vale para as próximas marcações; com uma marcação selecionada, muda a dela (como a cor). Trocar para uma ferramenta de desenho tira a seleção, para a escolha não mudar a marcação que acabou de ser desenhada.
 - **Banco:** cada marcação guarda a espessura junto (`espessura`, opcional, nas anotações). As marcações antigas não têm o campo e continuam com a espessura de antes. Sem migração.
 
-## 160. Conexão entre processos: anteriores e posteriores
+## 160. Mapa de conexões: processos anteriores e posteriores
 
 O Rafael pediu para vincular, em cada processo, os processos que acontecem antes e os que acontecem depois dele, para enxergar a cadeia inteira (ex.: Organização do evento → Porta da Esperança → Entrega dos prêmios). Processos em paralelo ficam para uma etapa futura.
 
-- **Onde aparece:** na visão geral do processo, abaixo da descrição, do fluxograma e da coluna lateral, ocupando a largura toda, no cartão "Conexões do processo". É um mapa, como um mapa mental: o processo atual no centro, os anteriores à esquerda e os posteriores à direita, ligados a ele por curvas com seta no sentido da sequência. No celular, fica de cima para baixo. Cada processo do mapa é um link para a página dele.
+- **Onde aparece:** na visão geral do processo, abaixo da descrição, do fluxograma e da coluna lateral, ocupando a largura toda, no cartão "Mapa de conexões" (nome escolhido pelo Rafael). É um mapa, como um mapa mental: o processo atual no centro, os anteriores à esquerda e os posteriores à direita, ligados a ele por curvas com seta no sentido da sequência. No celular, fica de cima para baixo. Cada processo do mapa é um link para a página dele.
 - **Como vincular:** o botão "Vincular processo anterior" (ou posterior) fica no topo de cada lado, como o Rafael pediu; o "+" de cada lado do processo atual faz o mesmo. Abre uma janela com busca por nome ou área, os processos agrupados por área e seleção de vários de uma vez. O "×", que aparece ao passar o mouse num processo, remove o vínculo, com confirmação.
 - **Vale para os dois lados:** o vínculo é um só. Se A é anterior de B, B aparece sozinho como posterior de A.
 - **Regras:** um processo não se vincula a ele mesmo nem pode ser anterior e posterior do mesmo processo ao mesmo tempo. Processo arquivado não entra na seleção e some das conexões enquanto estiver arquivado (volta ao ser restaurado); num processo arquivado as conexões ficam só para leitura. Excluir um processo apaga os vínculos dele. A cópia de um processo nasce sem conexões.
