@@ -1360,7 +1360,19 @@ O Rafael pediu uma barra deslizante, como a de volume, para ajustar a espessura 
 - **Como funciona:** vale para as próximas marcações; com uma marcação selecionada, muda a dela (como a cor). Trocar para uma ferramenta de desenho tira a seleção, para a escolha não mudar a marcação que acabou de ser desenhada.
 - **Banco:** cada marcação guarda a espessura junto (`espessura`, opcional, nas anotações). As marcações antigas não têm o campo e continuam com a espessura de antes. Sem migração.
 
+## 160. Conexão entre processos: anteriores e posteriores
+
+O Rafael pediu para vincular, em cada processo, os processos que acontecem antes e os que acontecem depois dele, para enxergar a cadeia inteira (ex.: Organização do evento → Porta da Esperança → Entrega dos prêmios). Processos em paralelo ficam para uma etapa futura.
+
+- **Onde aparece:** na visão geral do processo, no cartão "Conexões do processo": "Processos anteriores" à esquerda, o processo atual no meio e "Processos posteriores" à direita (no celular, de cima para baixo). Cada processo vinculado é um link para a página dele.
+- **Como vincular:** "Vincular processo anterior" (ou posterior) abre uma janela com busca por nome ou área, os processos agrupados por área e seleção de vários de uma vez. O "×" remove o vínculo, com confirmação.
+- **Vale para os dois lados:** o vínculo é um só. Se A é anterior de B, B aparece sozinho como posterior de A.
+- **Regras:** um processo não se vincula a ele mesmo nem pode ser anterior e posterior do mesmo processo ao mesmo tempo. Processo arquivado não entra na seleção e some das conexões enquanto estiver arquivado (volta ao ser restaurado); num processo arquivado as conexões ficam só para leitura. Excluir um processo apaga os vínculos dele. A cópia de um processo nasce sem conexões.
+- **Publicação:** é organização interna da plataforma. Vale na hora, não entra na versão publicada, não conta como "alteração não publicada" e não aparece na página pública nem na prévia.
+- **Banco:** tabela `processo_conexoes` (migração 0035), uma linha por par (anterior, posterior). Sem a migração aplicada, a página do processo abre normalmente, sem o cartão.
+
 ## Em aberto
+- Conexão entre processos (decisão 160): processos em paralelo; mostrar as conexões na página pública
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
 - Entrevista com IA (Maia): o estado atual e os pontos em aberto estão em `docs/entrevista-maia.md` (acesso aberto e risco de custo, que o convite com login resolve, microfone na abertura, "pode encerrar" sem oferecer as quatro perguntas, cargos deduzidos na análise, próximo passo: criar o processo a partir do resultado)
 - Permissões por área e nível (decisão 31: "consultar: toda a organização; editar: só a área dona"), agora sobre o login da decisão 50

@@ -11,11 +11,16 @@ export type ProcessoResumo = {
   icone: IconeDoProcesso | null; // ícone escolhido para o processo (decisão 133)
   total: { fluxogramas: number; gravacoes: number; pops: number };
 };
+/** Conexão entre processos (decisão 160): os processos que acontecem antes e depois de um processo. */
+export type RelacaoEntreProcessos = 'anterior' | 'posterior';
+export type ProcessoVinculado = { id: string; nome: string; icone: IconeDoProcesso | null; area: { nome: string; organizacao: { nome: string } | null } | null };
+export type ConexoesDoProcesso = { anteriores: ProcessoVinculado[]; posteriores: ProcessoVinculado[] };
 export type Processo = Omit<ProcessoResumo, 'total'> & {
   link_publico: string; link_publico_ativo: boolean; // página pública /pr/<link> (decisão 35)
   publicado_em: string | null; alteracoes_nao_publicadas: boolean; // versão publicada (decisão 129)
   versoes: VersaoPublicada[]; // as versões publicadas, da mais nova para a mais antiga (decisão 139)
   referencias: Record<string, ReferenciaResolvida>; referenciado_em: ReferenciadoEm[];
+  conexoes: ConexoesDoProcesso | null; // nulo: o banco ainda sem a tabela (migração 0035)
   fluxograma: { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string } | null; // um por processo
   gravacoes: { id: string; nome: string; status: string; duracao_ms: number | null; processamento: string; criado_em: string; pop_nome: string | null; total_marcacoes: number }[];
   pops: { id: string; nome: string; codigo: string; identificacao: string; versao: string; status: string; link_publico_ativo: boolean; arquivado_em: string | null; atualizado_em: string }[];
@@ -73,6 +78,11 @@ export const urlSvgDaVersaoDoProcesso = (id: string, versao: string) => `/api/pr
 /** Liga (online) ou desliga (offline) a página pública do processo (só depois de publicado). */
 export const definirLinkPublicoProcesso = (id: string, ativo: boolean) =>
   api<{ link_publico_ativo: boolean }>(`/api/processos/${id}/link-publico`, { method: 'PUT', body: JSON.stringify({ ativo }) });
+/** Vincula processos como anteriores ou posteriores (decisão 160); devolve as conexões como ficaram. */
+export const vincularProcessos = (id: string, relacao: RelacaoEntreProcessos, processos: string[]) =>
+  api<ConexoesDoProcesso>(`/api/processos/${id}/conexoes`, { method: 'POST', body: JSON.stringify({ relacao, processos }) });
+export const desvincularProcesso = (id: string, relacao: RelacaoEntreProcessos, processo: string) =>
+  api<ConexoesDoProcesso>(`/api/processos/${id}/conexoes?relacao=${relacao}&processo=${processo}`, { method: 'DELETE' });
 /** Só processo arquivado: apaga com os POPs, gravações e fluxograma dele. */
 export const excluirProcesso = (id: string) => api(`/api/processos/${id}`, { method: 'DELETE' });
 

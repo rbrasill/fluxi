@@ -1,0 +1,25 @@
+import { z } from 'zod';
+import { desvincular, vincular } from '@/lib/server/conexoes';
+import { responder } from '@/lib/server/http';
+import { pessoaLogada } from '@/lib/server/sessao';
+
+// Conexão entre processos (decisão 160): vincula e desvincula os processos anteriores e posteriores. As duas rotas
+// devolvem as conexões do processo como ficaram.
+type Ctx = { params: Promise<{ id: string }> };
+const Id = z.string().uuid();
+const Relacao = z.enum(['anterior', 'posterior']);
+const Vincular = z.object({ relacao: Relacao, processos: z.array(Id).min(1).max(50) });
+const Desvincular = z.object({ relacao: Relacao, processo: Id });
+
+export const dynamic = 'force-dynamic';
+export const POST = (req: Request, { params }: Ctx) => responder(async () => {
+  const id = Id.parse((await params).id);
+  const c = Vincular.parse(await req.json());
+  return vincular(id, c.relacao, c.processos, (await pessoaLogada())?.id ?? null);
+});
+export const DELETE = (req: Request, { params }: Ctx) => responder(async () => {
+  const id = Id.parse((await params).id);
+  const q = new URL(req.url).searchParams;
+  const c = Desvincular.parse({ relacao: q.get('relacao'), processo: q.get('processo') });
+  return desvincular(id, c.relacao, c.processo);
+});

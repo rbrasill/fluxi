@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
+import { ConexoesDoProcesso } from '@/components/ConexoesDoProcesso';
 import { Icone } from '@/components/Icone';
 import { CentralDeArquivos } from '@/components/arquivos/CentralDeArquivos';
 import { listarArquivosDoProcesso, type PopComArquivos } from '@/lib/anexos';
@@ -398,6 +399,12 @@ function ProcessoPage() {
               </>
             )}
           </section>
+
+          {/* Conexão entre processos (decisão 160): o que acontece antes e depois deste processo. */}
+          {p.conexoes && (
+            <ConexoesDoProcesso processo={{ id: p.id, nome: nome.trim() || p.nome, icone: p.icone }} conexoes={p.conexoes} somenteLeitura={arquivado}
+              aoMudar={(conexoes) => setP((x) => x && { ...x, conexoes })} />
+          )}
 
           {p.referenciado_em.length > 0 && (
             <section className="cartao" aria-labelledby="titulo-referenciado">
