@@ -7,7 +7,7 @@ import { ErroApi } from './http';
 import { chamarEstruturado, type UsoIa } from './ia';
 import { emProducao, type Pessoa } from './login';
 import { perfilParaAMaia } from './perfil';
-import { AnaliseRegrasSchema, SISTEMA_REGRAS, bancoTemRegras, contextoDaAnalise, guardarSugestoes, montarPedidoRegras, regrasParaAMaia, type RegrasParaAMaia } from './regras';
+import { AnaliseRegrasSchema, ConferenciaDePendenciasSchema, INSTRUCAO_CONFERENCIA, SISTEMA_REGRAS, pendenciasConferidas, bancoTemRegras, contextoDaAnalise, guardarSugestoes, montarPedidoRegras, regrasParaAMaia, type RegrasParaAMaia } from './regras';
 import { TENANT_PADRAO, supabase } from './supabase';
 
 // Entrevista por voz com a Maia, só com o GPT-Live da OpenAI (decisão 41). Nasce dentro do processo, por
@@ -995,7 +995,8 @@ const ResultadoSchema = z.object({
     })).describe('Na ordem em que acontecem'),
     dificuldades: z.array(z.string()),
   }),
-  pendencias: z.array(z.string()).describe(`Perguntas que a própria pessoa entrevistada pode responder numa próxima conversa: só o que faz falta para descrever o processo, no máximo ${MAX_PENDENCIAS}`),
+  conferencia_pendencias: ConferenciaDePendenciasSchema,
+  pendencias: z.array(z.string()).describe(`As perguntas de "conferencia_pendencias" com "falta" preenchido: só o que faz falta para descrever o processo, no máximo ${MAX_PENDENCIAS}`),
   pendencias_outra_pessoa: z.array(z.object({
     pergunta: z.string().describe('A pergunta, curta'),
     quem_sabe: z.string().describe('A área ou o cargo que saberia responder, como a pessoa disse ou como fica claro na conversa (ex.: "Financeiro")'),
@@ -1022,6 +1023,7 @@ Produza, em português do Brasil:
    - Pergunta respondida está fechada, mesmo que a resposta seja curta ou negativa ("não", "não tem prazo", "normalmente não dá problema", "é o próprio analista"). Não peça mais detalhe do que foi dado e não repita, com outras palavras, uma pergunta que o entrevistador já fez e a pessoa respondeu.
    - O que foi dito depois corrige o que foi dito antes: vale a resposta mais recente e mais clara, e isso não é contradição. Só há pendência por contradição quando as duas falas são igualmente vagas e nenhuma foi confirmada.
    - Curiosidade não é pendência: se o processo já dá para descrever sem a resposta, não pergunte.
+   - ${INSTRUCAO_CONFERENCIA}
    "pendencias_outra_pessoa": o que a pessoa disse não saber, não ter acesso ou ser de outra área ("isso é com o financeiro", "não sei como eles fazem"): a pergunta e "quem_sabe", a área ou o cargo que saberia responder (o que ela indicou ou o que fica claro na conversa); se ela citou o nome de quem cuida disso, ponha o nome junto, entre parênteses ("Suprimentos (Ana)"). Não adivinhe: se a conversa não mostra quem saberia, escreva "A definir". O que vai para uma lista não vai para a outra.
 4. Fidelidade ao que foi dito: "dificuldades" só traz o que a pessoa relatou como problema, demora, retrabalho, dependência que a incomoda ou reclamação, nas palavras dela; volume de trabalho, picos e dependências descritos de forma neutra não são dificuldades. Se ela não relatou nenhuma, a lista fica vazia; a pergunta ("o que costuma dar problema?") só vai para as pendências se o entrevistador não chegou a fazê-la (se ele perguntou e ela disse que não costuma dar problema, está respondida). "responsavel" só com o cargo ou a área que a pessoa disse. O bloco <processo> (organização, área, descrição do cadastro e as observações de quem convidou, que vêm como "Pedido de quem convidou") serve para entender a conversa, não é fato relatado: não o use para preencher responsáveis, dificuldades ou etapas.
 5. "entrevistado": a área ou o setor da pessoa e o que ela faz (cargo e atividades), só com o que ela contou sobre si na conversa ou com o que vier no bloco <pessoa> (dito por ela em outra conversa). Não deduza do processo nem do bloco <processo>; o que ela não disse fica vazio, e isso não vira pendência.
@@ -1114,10 +1116,11 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
     const conhecido = await perfilConhecido(linha.entrevistado_id).catch(() => null);
     const antes = anterior ? { pendencias: anterior.pendencias, escolhidas: volta!.pendencias } : null;
     const opcoes = { modelo: MODELO_ANALISE, maxTokens: 12000, esforco: 'medium' as const, aoUsar: (u: UsoIa) => { uso = u; } };
-    const fecharPendencias = (r: Pick<z.infer<typeof ReanaliseSchema>, 'pendencias' | 'pendencias_outra_pessoa' | 'situacao_pendencias'>) => (anterior
+    const fecharPendencias = (r: Pick<z.infer<typeof ReanaliseSchema>, 'pendencias' | 'pendencias_outra_pessoa' | 'situacao_pendencias'> & { conferencia_pendencias?: z.infer<typeof ConferenciaDePendenciasSchema> }) => (anterior
       ? pendenciasDepoisDoComplemento(anterior, r.situacao_pendencias ?? [])
       : {
-        pendencias: r.pendencias.map((p) => p.trim()).filter(Boolean).slice(0, MAX_PENDENCIAS),
+        // Só entra a pergunta que passou na conferência com a conversa inteira (decisão 157).
+        pendencias: pendenciasConferidas(r).map((p) => p.trim()).filter(Boolean).slice(0, MAX_PENDENCIAS),
         pendencias_outra_pessoa: r.pendencias_outra_pessoa.map((x) => ({ pergunta: x.pergunta.trim(), quem_sabe: x.quem_sabe.trim() || 'Outra área' })).filter((x) => x.pergunta),
       });
     let resultado: ResultadoEntrevista;

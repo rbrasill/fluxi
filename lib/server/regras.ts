@@ -400,6 +400,27 @@ export async function regrasParaAMaia(processoId: string): Promise<RegrasParaAMa
   };
 }
 
+/**
+ * A conferência de cada pergunta candidata a pendência contra a conversa inteira (decisão 157): o que a pessoa já
+ * disse sobre o assunto e o que ainda falta. Vem antes da lista de pendências, para a análise conferir antes de
+ * perguntar: a pergunta que a conversa já respondeu ("falta" vazio) não vira pendência.
+ */
+export const ConferenciaDePendenciasSchema = z.array(z.object({
+  pergunta: z.string().describe('A pergunta, pedindo só o que falta'),
+  ja_dito: z.string().describe('O que a pessoa já disse sobre o assunto em qualquer ponto da conversa, em uma frase; vazio se nada'),
+  falta: z.string().describe('O que ainda falta saber, em uma frase; vazio se o que ela disse já responde a pergunta'),
+})).describe('Uma entrada para cada pergunta candidata a pendência, conferida contra a conversa inteira');
+export type ConferenciaDePendencias = z.infer<typeof ConferenciaDePendenciasSchema>;
+
+/** A instrução da conferência, igual nas duas análises (processo e regras). */
+export const INSTRUCAO_CONFERENCIA = `Conferência antes de fechar a lista: para cada pergunta candidata a pendência, releia a conversa inteira e preencha uma entrada em "conferencia_pendencias". A resposta pode estar longe da pergunta: em uma correção que a pessoa fez enquanto a entrevistadora recapitulava, em um "sim" ou "correto" dado a uma recapitulação, ou espalhada em mais de uma fala. Em "ja_dito", escreva o que a pessoa já disse sobre o assunto (vazio se nada); em "falta", o que ainda falta saber (vazio se o que ela disse já responde). Se "ja_dito" responde a pergunta, "falta" fica vazio e a pergunta não entra em "pendencias". Se responde só em parte, a pergunta pede só o que falta e parte do que já foi dito, sem perguntar de novo o que a pessoa já respondeu ("Depois do dia a mais de prazo, o pedido é cancelado?", e não "O que acontece quando o prazo vence?"). Pergunta com duas partes em que uma já foi respondida fica só com a outra. "pendencias" traz, na mesma ordem, só as perguntas com "falta" preenchido.`;
+
+/** As pendências que passam na conferência: só as perguntas em que ainda falta alguma coisa. Sem conferência (formato antigo), vale a lista. */
+export function pendenciasConferidas(r: { pendencias: string[]; conferencia_pendencias?: ConferenciaDePendencias | null }) {
+  const c = r.conferencia_pendencias;
+  return c?.length ? c.filter((x) => x.falta.trim() && x.pergunta.trim()).map((x) => x.pergunta) : r.pendencias;
+}
+
 export const AnaliseRegrasSchema = z.object({
   entrevistado: z.object({
     area: z.string().describe('A área ou o setor da pessoa entrevistada, como ela disse; vazio se ela não disse'),
@@ -420,7 +441,8 @@ export const AnaliseRegrasSchema = z.object({
     resposta: z.string().describe('O que a pessoa respondeu sobre a dúvida, em uma ou duas frases'),
     trecho: z.string().describe('A fala dela, como foi dita, até 300 caracteres'),
   })).describe('Só as dúvidas de <duvidas> que a pessoa respondeu; vazio se não há o bloco'),
-  pendencias: z.array(z.string()).describe(`Perguntas que a própria pessoa pode responder numa próxima conversa, no máximo ${MAX_PENDENCIAS}`),
+  conferencia_pendencias: ConferenciaDePendenciasSchema,
+  pendencias: z.array(z.string()).describe(`As perguntas de "conferencia_pendencias" com "falta" preenchido, no máximo ${MAX_PENDENCIAS}`),
   pendencias_outra_pessoa: z.array(z.object({ pergunta: z.string(), quem_sabe: z.string() })),
   situacao_pendencias: z.array(z.object({
     numero: z.number().int(),
@@ -450,6 +472,7 @@ Produza, em português do Brasil:
 2. "esclarecimentos": só quando vier o bloco <duvidas> (pontos que a entrevistadora ficou de esclarecer nesta conversa). Para cada dúvida que a pessoa respondeu: o número, a resposta em uma ou duas frases e o trecho da fala. Dúvida sem resposta não entra. A resposta a uma dúvida não vira regra nova em "regras", a não ser que traga uma regra diferente da que está na dúvida.
 3. "resumo": a descrição geral da conversa, curta e organizada, em HTML simples (só <p>, <ul>, <li> e <strong>). Primeiro, um parágrafo de uma ou duas frases: de que processo se falou e que assuntos de regra apareceram; se a conversa ficou em um assunto só ou em um caso só, diga isso aqui ("A conversa tratou só de ..."). Depois, uma lista (<ul>) com um item por assunto, cada item com o assunto em <strong>, dois-pontos e, em uma frase curta, o que ficou estabelecido ("<strong>Exceções:</strong> o gerente da área avalia e a diretoria aprova."). Por fim, só se houver, um parágrafo começando por "Ficou em aberto:" com o que faltou, na forma geral (os assuntos do processo, não o caso citado). Frases curtas, na ordem direta, tom de documento, sem "o entrevistado disse" e sem copiar o texto das regras palavra por palavra.
 4. "pendencias": o que faz falta para fechar uma regra e que a própria pessoa pode responder, escrito como perguntas para uma próxima conversa com ela (vazio se nada). No máximo ${MAX_PENDENCIAS}, as mais importantes primeiro. Entra: regra citada sem o valor, o prazo ou a condição; exceção citada sem quem autoriza; o que sustenta a regra e ficou implícito: um grupo de coisas citado sem a lista ("os critérios", "os documentos"), um percentual sem a base (de quê?), a quem ou em que fase a regra se aplica, um termo ou uma sigla de que a regra depende e que ninguém explicou. O "Pedido de quem convidou", no bloco <processo>, são observações de quem convidou: pontos que a conversa devia abordar e validar, não o assunto inteiro. Ponto que não foi abordado vira pendência, escrita na forma geral (a regra do processo, e não o caso citado: "Que critérios definem se um fornecedor pode ser contratado?", e não "O fornecedor X pode ser contratado?"). Visão geral: se a conversa ficou em um assunto só ou em um caso só e a pessoa deu sinal de que há outros (outros critérios, outros tipos de caso, outras partes do processo com regra), entra uma pendência que abre esses outros assuntos. Não entra: como uma tarefa é feita (formato, canal, ferramenta, antecedência), a não ser que a pessoa tenha dito que existe regra sobre isso. Pergunta respondida está fechada, mesmo que a resposta seja curta ou negativa. Curiosidade não é pendência.
+   ${INSTRUCAO_CONFERENCIA}
    "pendencias_outra_pessoa": o que a pessoa disse não saber ou ser de outra área: a pergunta e "quem_sabe" (a área ou o cargo que saberia responder). O que vai para uma lista não vai para a outra.
 5. "entrevistado": a área ou o setor da pessoa e o que ela faz, só com o que ela contou sobre si na conversa ou com o que vier no bloco <pessoa>. O que ela não disse fica vazio.
 A conversa pode ter uma continuação, em que a pessoa voltou para responder pontos em aberto. Nesse caso vem o bloco <pendencias_anteriores>: preencha "situacao_pendencias" com a situação de cada uma (respondida: a pessoa respondeu, mesmo em poucas palavras; outra_pessoa: disse não saber ou ser de outra área, com "quem_sabe"; em_aberto: não houve resposta) e deixe "pendencias" vazio. Sem o bloco, "situacao_pendencias" fica vazio.

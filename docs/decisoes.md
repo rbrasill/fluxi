@@ -1338,6 +1338,14 @@ O Rafael pediu para testar o fundo da plataforma em #fafbf7de (um off-white leve
 - **O que muda:** o fundo das páginas do app, inclusive a base das telas do processo e do POP (por baixo dos brilhos azul e verde). Os cartões continuam brancos. O tom cinza usado dentro de cartões e menus (passar o mouse, caixas de apoio) continua o de antes, para não sumir sobre o branco. As páginas públicas não mudam.
 - **Para voltar:** a cor de antes (#F6F7F9) está guardada em `app/globals.css`, na variável `--fundo-plataforma-anterior`. Basta trocar o valor de `--fundo-plataforma` por ela.
 
+## 157. Pendência da entrevista só entra depois de conferida com a conversa inteira
+
+Na entrevista de regras da Cleise (Recrutamento e Seleção | Obra), a análise deixou em aberto perguntas que ela já tinha respondido: a lista de documentos (respondida em várias falas) e quem cancela a vaga (respondida numa correção durante a recapitulação). A instrução "pergunta respondida está fechada" já existia, mas a análise não conferia cada pergunta contra a conversa toda.
+
+- **O que muda:** nas duas análises (processo e regras), antes da lista de pendências a IA preenche uma conferência para cada pergunta candidata: o que a pessoa já disse sobre o assunto e o que ainda falta. A resposta pode estar numa correção, num "correto" dado a uma recapitulação ou espalhada em várias falas.
+- **Quem decide é o código:** só vira pendência a pergunta em que a conferência diz que falta alguma coisa. Se a pessoa respondeu em parte, a pergunta pede só o que falta.
+- Nada muda no banco nem nas telas. Na volta para completar (decisão 66), a lista continua saindo da situação de cada pendência anterior.
+
 ## Em aberto
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
 - Entrevista com IA (Maia): o estado atual e os pontos em aberto estão em `docs/entrevista-maia.md` (acesso aberto e risco de custo, que o convite com login resolve, microfone na abertura, "pode encerrar" sem oferecer as quatro perguntas, cargos deduzidos na análise, próximo passo: criar o processo a partir do resultado)
