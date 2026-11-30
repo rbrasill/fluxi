@@ -1352,6 +1352,14 @@ O Rafael pediu uma confirmação antes de tirar o print de um passo no editor do
 
 - **O que muda:** "Remover imagem" abre a janela "Deseja remover a imagem deste passo?", só com a pergunta (o Rafael pediu sem texto explicativo). "Remover", em vermelho, tira o print; "Cancelar" mantém.
 
+## 159. Espessura das marcações na tela
+
+O Rafael pediu uma barra deslizante, como a de volume, para ajustar a espessura das setas e das caixas no editor de marcação das telas, e também nas outras marcações em que fizer sentido.
+
+- **A barra:** fica na barra de ferramentas, ao lado das cores, de 0,5× (fino) a 3× (grosso) a espessura padrão, em passos de 0,25. Na caixa e na seta muda a grossura do traço; no número e no texto muda o tamanho, e a barra passa a se chamar "Tamanho". No borrão e no recorte ela fica desligada.
+- **Como funciona:** vale para as próximas marcações; com uma marcação selecionada, muda a dela (como a cor). Trocar para uma ferramenta de desenho tira a seleção, para a escolha não mudar a marcação que acabou de ser desenhada.
+- **Banco:** cada marcação guarda a espessura junto (`espessura`, opcional, nas anotações). As marcações antigas não têm o campo e continuam com a espessura de antes. Sem migração.
+
 ## Em aberto
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
 - Entrevista com IA (Maia): o estado atual e os pontos em aberto estão em `docs/entrevista-maia.md` (acesso aberto e risco de custo, que o convite com login resolve, microfone na abertura, "pode encerrar" sem oferecer as quatro perguntas, cargos deduzidos na análise, próximo passo: criar o processo a partir do resultado)

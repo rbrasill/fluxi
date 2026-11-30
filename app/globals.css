@@ -548,6 +548,20 @@ a.linha-pop { text-decoration: none; color: var(--ink); }
 .em-ferr[aria-pressed="true"] { background: #fff; color: #0b1f24; }
 .em-cor { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); cursor: pointer; padding: 0; }
 .em-cor[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px #0b1f24, 0 0 0 4px #fff; }
+/* Barra deslizante de espessura das marcações (decisão 159), como a de volume: a parte já percorrida em azul. */
+.em-espessura { gap: 8px; color: #fff; }
+.em-espessura.desligada { opacity: .4; }
+.em-esp-rotulo { font-size: 13px; color: rgba(255,255,255,.8); }
+.em-esp-fino, .em-esp-grosso { display: inline-block; width: 14px; border-radius: 99px; background: #fff; }
+.em-esp-fino { height: 2px; }
+.em-esp-grosso { height: 6px; }
+.em-espessura input[type=range] { -webkit-appearance: none; appearance: none; width: 120px; height: 6px; border-radius: 99px; cursor: pointer;
+  background: linear-gradient(to right, #3DAEEB 0 var(--preenchido, 20%), rgba(255,255,255,.25) var(--preenchido, 20%) 100%); }
+.em-espessura input[type=range]:disabled { cursor: not-allowed; }
+.em-espessura input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #3DAEEB; border: 2px solid #fff; }
+.em-espessura input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #3DAEEB; border: 2px solid #fff; }
+.em-espessura input[type=range]::-moz-range-track { background: transparent; }
+.em-espessura input[type=range]:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .em-acoes { display: flex; gap: 8px; margin-left: auto; }
 .em-sub { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 16px; font-size: 13px; color: #b7cdd0; flex-wrap: wrap; }
 .em-sub .btn-ghost { color: #fff; }
