@@ -1350,7 +1350,7 @@ Na entrevista de regras da Cleise (Recrutamento e Seleção | Obra), a análise 
 
 O Rafael pediu uma confirmação antes de tirar o print de um passo no editor do POP.
 
-- **O que muda:** "Remover imagem" abre a janela "Remover a imagem deste passo?", que diz qual passo e qual etapa, avisa que o texto do passo continua e lembra que dá para pôr outro print com "Anexar print". O botão "Remover imagem" da janela é vermelho; "Cancelar" mantém o print.
+- **O que muda:** "Remover imagem" abre a janela "Deseja remover a imagem deste passo?", só com a pergunta (o Rafael pediu sem texto explicativo). "Remover", em vermelho, tira o print; "Cancelar" mantém.
 
 ## Em aberto
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

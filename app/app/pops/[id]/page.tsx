@@ -334,7 +334,7 @@ function EditorPop() {
   // Pede confirmação antes de tirar o print do passo (decisão 158).
   async function removerImagem(i: number, k: number) {
     const s = c.procedimentos[i].passos[k];
-    if (!(await confirmar({ titulo: 'Remover a imagem deste passo?', mensagem: `O print sai do passo ${k + 1} da etapa ${i + 1}. O texto do passo continua. Para pôr outro print depois, use "Anexar print".`, acao: 'Remover imagem', perigo: true }))) return;
+    if (!(await confirmar({ titulo: 'Deseja remover a imagem deste passo?', acao: 'Remover', perigo: true }))) return;
     setPasso(i, k, { imagem_caminho: undefined, imagem_largura: undefined, imagem_altura: undefined, marcacao_id: undefined });
     if (s.marcacao_id && pop!.telas[s.marcacao_id]?.pop_id) void excluirTelaDoPop(id, s.marcacao_id).catch(() => {});
   }
