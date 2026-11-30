@@ -1346,6 +1346,12 @@ Na entrevista de regras da Cleise (Recrutamento e Seleção | Obra), a análise 
 - **Quem decide é o código:** só vira pendência a pergunta em que a conferência diz que falta alguma coisa. Se a pessoa respondeu em parte, a pergunta pede só o que falta.
 - Nada muda no banco nem nas telas. Na volta para completar (decisão 66), a lista continua saindo da situação de cada pendência anterior.
 
+## 158. Confirmação antes de remover a imagem do passo
+
+O Rafael pediu uma confirmação antes de tirar o print de um passo no editor do POP.
+
+- **O que muda:** "Remover imagem" abre a janela "Remover a imagem deste passo?", que diz qual passo e qual etapa, avisa que o texto do passo continua e lembra que dá para pôr outro print com "Anexar print". O botão "Remover imagem" da janela é vermelho; "Cancelar" mantém o print.
+
 ## Em aberto
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
 - Entrevista com IA (Maia): o estado atual e os pontos em aberto estão em `docs/entrevista-maia.md` (acesso aberto e risco de custo, que o convite com login resolve, microfone na abertura, "pode encerrar" sem oferecer as quatro perguntas, cargos deduzidos na análise, próximo passo: criar o processo a partir do resultado)

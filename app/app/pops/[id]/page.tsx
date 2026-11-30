@@ -331,8 +331,10 @@ function EditorPop() {
     try { await adicionarTelasDaGravacao(id, gravacaoId); setPop(await obterPop(id)); } catch { void avisar('Não foi possível levar as telas para o POP.', 'Tente de novo em instantes.'); } finally { setLevando(''); }
   }
 
-  function removerImagem(i: number, k: number) {
+  // Pede confirmação antes de tirar o print do passo (decisão 158).
+  async function removerImagem(i: number, k: number) {
     const s = c.procedimentos[i].passos[k];
+    if (!(await confirmar({ titulo: 'Remover a imagem deste passo?', mensagem: `O print sai do passo ${k + 1} da etapa ${i + 1}. O texto do passo continua. Para pôr outro print depois, use "Anexar print".`, acao: 'Remover imagem', perigo: true }))) return;
     setPasso(i, k, { imagem_caminho: undefined, imagem_largura: undefined, imagem_altura: undefined, marcacao_id: undefined });
     if (s.marcacao_id && pop!.telas[s.marcacao_id]?.pop_id) void excluirTelaDoPop(id, s.marcacao_id).catch(() => {});
   }
@@ -666,7 +668,7 @@ function EditorPop() {
                           </button>
                         )}
                         <button className="btn btn-ghost" onClick={() => setAnexando({ i, k })} title="Captura, cola ou escolhe outro print para este passo"><Icone nome="camera" tamanho={15} />Trocar print</button>
-                        <button className="btn btn-ghost btn-excluir" onClick={() => removerImagem(i, k)}><Icone nome="lixo" tamanho={15} />Remover imagem</button>
+                        <button className="btn btn-ghost btn-excluir" onClick={() => void removerImagem(i, k)}><Icone nome="lixo" tamanho={15} />Remover imagem</button>
                       </span>
                     </div>
                   ) : (
