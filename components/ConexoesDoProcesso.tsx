@@ -62,7 +62,7 @@ export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, 
   }
 
   async function remover(relacao: Relacao, x: ProcessoVinculado) {
-    if (!(await confirmar({ titulo: `Remover o vínculo com "${x.nome}"?`, mensagem: `Ele deixa de aparecer como processo ${relacao} de "${processo.nome}". Os dois processos continuam como estão.`, acao: 'Remover vínculo' }))) return;
+    if (!(await confirmar({ titulo: 'Remover vínculo?', mensagem: `"${x.nome}" deixará de ser vinculado como processo de "${processo.nome}".`, acao: 'Remover vínculo' }))) return;
     setRemovendo(x.id);
     try { aoMudar(await desvincularProcesso(processo.id, relacao, x.id)); }
     catch (e) { void avisar('Não foi possível remover o vínculo.', e instanceof Error ? e.message : 'Tente de novo em instantes.'); }
