@@ -442,7 +442,7 @@ function ProcessoPage() {
         </aside>
         {/* Conexão entre processos (decisão 160): o mapa do que acontece antes e depois, na largura toda da visão geral. */}
         {p.conexoes && (
-          <ConexoesDoProcesso processo={{ id: p.id, nome: nome.trim() || p.nome, icone: p.icone }} conexoes={p.conexoes} somenteLeitura={arquivado}
+          <ConexoesDoProcesso processo={{ id: p.id, nome: nome.trim() || p.nome, icone: p.icone, area_id: p.area_id }} local={[p.area?.organizacao?.nome, p.area?.nome].filter(Boolean).join(' · ')} conexoes={p.conexoes} somenteLeitura={arquivado}
             aoMudar={(conexoes) => setP((x) => x && { ...x, conexoes })} />
         )}
       </div>

@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { QuadroDoProcesso } from '@/components/IconeDoProcesso';
+import { listarAreas, type AreaResumo } from '@/lib/areas';
+import { baixarMapa } from '@/lib/mapa-de-conexoes';
 import type { IconeDoProcesso } from '@/lib/icones';
 import { desvincularProcesso, listarProcessos, vincularProcessos, type ConexoesDoProcesso as Conexoes, type ProcessoResumo, type ProcessoVinculado, type RelacaoEntreProcessos as Relacao } from '@/lib/processos';
 
@@ -15,62 +17,78 @@ const TEXTOS: Record<Relacao, { titulo: string; vazio: string; vincular: string;
   anterior: { titulo: 'Processos anteriores', vazio: 'Nenhum processo anterior vinculado', vincular: 'Vincular processo anterior', janela: 'Vincular processos anteriores', contrario: 'Vinculado como posterior' },
   posterior: { titulo: 'Processos posteriores', vazio: 'Nenhum processo posterior vinculado', vincular: 'Vincular processo posterior', janela: 'Vincular processos posteriores', contrario: 'Vinculado como anterior' },
 };
-const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const onde = (a: ProcessoVinculado['area']) => [a?.organizacao?.nome, a?.nome].filter(Boolean).join(' · ');
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /**
  * As curvas do mapa, recalculadas a cada mudança de tamanho. Lado a lado: uma curva de cada processo até o processo
- * atual. Empilhado (tela estreita): uma curva só, do bloco até o processo atual.
+ * atual, com um ponto na saída e a seta na chegada, no sentido da sequência. Empilhado (tela estreita): uma curva só,
+ * do bloco até o processo atual. A curva do processo sob o mouse fica em destaque.
  */
-function curvas(grade: HTMLElement) {
+function curvas(grade: HTMLElement, realce: string) {
   const base = grade.getBoundingClientRect();
   const central = grade.querySelector('.mapa-central');
   if (!central) return '';
   const r = (e: Element) => { const x = e.getBoundingClientRect(); return { l: x.left - base.left, r: x.right - base.left, t: x.top - base.top, b: x.bottom - base.top, x: x.left - base.left + x.width / 2, y: x.top - base.top + x.height / 2 }; };
   const c = r(central);
-  const hor = (x1: number, y1: number, x2: number, y2: number, cls: string) => { const k = (x2 - x1) / 2; return `<path class="${cls}" marker-end="url(#mapa-ponta)" d="M${x1} ${y1}C${x1 + k} ${y1},${x2 - k} ${y2},${x2} ${y2}"/>`; };
-  const ver = (x1: number, y1: number, x2: number, y2: number) => { const k = (y2 - y1) / 2; return `<path marker-end="url(#mapa-ponta)" d="M${x1} ${y1}C${x1} ${y1 + k},${x2} ${y2 - k},${x2} ${y2}"/>`; };
+  const f = (n: number) => n.toFixed(1);
+  const curva = (x1: number, y1: number, x2: number, y2: number, cls: string, vertical = false) => {
+    const k = vertical ? (y2 - y1) * .55 : (x2 - x1) * .55;
+    const d = vertical ? `M${f(x1)} ${f(y1)}C${f(x1)} ${f(y1 + k)},${f(x2)} ${f(y2 - k)},${f(x2)} ${f(y2)}` : `M${f(x1)} ${f(y1)}C${f(x1 + k)} ${f(y1)},${f(x2 - k)} ${f(y2)},${f(x2)} ${f(y2)}`;
+    return `<path class="${cls}" marker-end="url(#mapa-ponta)" d="${d}"/><circle class="${cls}" cx="${f(x1)}" cy="${f(y1)}" r="3.5"/>`;
+  };
   let d = '';
   for (const antes of [true, false]) {
     const ramo = grade.querySelector(antes ? '.mapa-ramo.anterior' : '.mapa-ramo.posterior');
-    const nos = ramo ? [...ramo.querySelectorAll('.mapa-no, .mapa-vazio')] : [];
+    const nos = ramo ? [...ramo.querySelectorAll<HTMLElement>('.mapa-no, .mapa-vazio')] : [];
     if (!ramo || !nos.length) continue;
     const R = r(ramo);
     if (antes ? R.r <= c.l : R.l >= c.r) {
       for (const n of nos) {
         const N = r(n);
-        const cls = n.classList.contains('mapa-vazio') ? 'tracejada' : '';
-        d += antes ? hor(N.r, N.y, c.l - 16, c.y, cls) : hor(c.r + 16, c.y, N.l - 2, N.y, cls);
+        const cls = n.classList.contains('mapa-vazio') ? 'tracejada' : n.dataset.id === realce ? 'ativa' : '';
+        d += antes ? curva(N.r, N.y, c.l - 2, c.y, cls) : curva(c.r, c.y, N.l - 3, N.y, cls);
       }
     } else {
-      // Empilhado: a curva liga o bloco inteiro (do rótulo ao último processo) ao processo atual, sem cruzar o botão.
-      d += antes ? ver(R.x, R.b + 4, c.x, c.t - 16) : ver(c.x, c.b + 16, R.x, R.t - 6);
+      // Empilhado: a curva liga o bloco inteiro (do rótulo ao último processo) ao processo atual.
+      d += antes ? curva(R.x, R.b + 4, c.x, c.t - 2, '', true) : curva(c.x, c.b, R.x, R.t - 7, '', true);
     }
   }
   return d;
 }
 
-export function ConexoesDoProcesso({ processo, conexoes, somenteLeitura, aoMudar }: {
-  processo: { id: string; nome: string; icone: IconeDoProcesso | null };
+export function ConexoesDoProcesso({ processo, local, conexoes, somenteLeitura, aoMudar }: {
+  processo: { id: string; nome: string; icone: IconeDoProcesso | null; area_id: string | null };
+  /** Organização e área do processo, para o cabeçalho da imagem. */
+  local: string;
   conexoes: Conexoes;
   somenteLeitura: boolean;
   aoMudar: (c: Conexoes) => void;
 }) {
   const [vinculando, setVinculando] = useState<Relacao | null>(null);
   const [removendo, setRemovendo] = useState('');
+  const [realce, setRealce] = useState('');
+  const [baixando, setBaixando] = useState(false);
   const grade = useRef<HTMLDivElement>(null);
   const linhas = useRef<SVGGElement>(null);
 
   useLayoutEffect(() => {
     const g = grade.current;
     if (!g) return;
-    const desenhar = () => { if (linhas.current) linhas.current.innerHTML = curvas(g); };
+    const desenhar = () => { if (linhas.current) linhas.current.innerHTML = curvas(g, realce); };
     desenhar();
     const obs = new ResizeObserver(desenhar);
     obs.observe(g);
     return () => obs.disconnect();
-  }, [conexoes, processo.nome, somenteLeitura]);
+  }, [conexoes, processo.nome, somenteLeitura, realce]);
+
+  // A imagem é desenhada à parte, no tamanho certo para impressão e apresentações (decisão 160).
+  async function baixar() {
+    setBaixando(true);
+    try { await baixarMapa({ processo, local, conexoes }); }
+    catch { void avisar('Não foi possível gerar a imagem.', 'Tente de novo em instantes.'); }
+    finally { setBaixando(false); }
+  }
 
   async function remover(relacao: Relacao, x: ProcessoVinculado) {
     if (!(await confirmar({ titulo: `Remover o vínculo com "${x.nome}"?`, mensagem: `Ele deixa de aparecer como processo ${relacao} de "${processo.nome}". Os dois processos continuam como estão.`, acao: 'Remover vínculo' }))) return;
@@ -90,7 +108,7 @@ export function ConexoesDoProcesso({ processo, conexoes, somenteLeitura, aoMudar
         {itens.length > 0 ? (
           <ul className="mapa-lista">
             {itens.map((x) => (
-              <li key={x.id} className="mapa-no">
+              <li key={x.id} className="mapa-no" data-id={x.id} onMouseEnter={() => setRealce(x.id)} onMouseLeave={() => setRealce('')} onFocus={() => setRealce(x.id)} onBlur={() => setRealce('')}>
                 <Link href={`/app/processos/${x.id}`} className="mapa-no-link" title={`Abrir o processo ${x.nome}`}>
                   <QuadroDoProcesso id={x.id} icone={x.icone} tamanho={15} />
                   <span className="mapa-no-texto"><strong>{x.nome}</strong>{x.area?.nome && <span title={onde(x.area)}>{x.area.nome}</span>}</span>
@@ -112,23 +130,26 @@ export function ConexoesDoProcesso({ processo, conexoes, somenteLeitura, aoMudar
   return (
     <section className="cartao conexoes-processo" aria-labelledby="titulo-conexoes">
       <div className="conexoes-topo">
-        <h3 id="titulo-conexoes">Mapa de conexões</h3>
-        <p>A sequência em que este processo se encaixa: o que acontece antes e o que acontece depois dele.</p>
+        <div>
+          <h3 id="titulo-conexoes">Mapa de conexões</h3>
+          <p>A sequência em que este processo se encaixa: o que acontece antes e o que acontece depois dele.</p>
+        </div>
+        <button type="button" className="btn" onClick={() => void baixar()} disabled={baixando} title="Baixa o mapa como imagem PNG em alta resolução">
+          <Icone nome="baixar" tamanho={16} />{baixando ? 'Gerando imagem…' : 'Baixar imagem'}
+        </button>
       </div>
       <div className="mapa-conexoes">
         <div className="mapa-grade" ref={grade}>
           <svg className="mapa-linhas" aria-hidden="true">
-            <defs><marker id="mapa-ponta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L9 5L0 9z" /></marker></defs>
+            <defs><marker id="mapa-ponta" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M2.5 2.2 10 6l-7.5 3.8a1 1 0 0 1-1.4-1.1L2.2 6 1.1 3.3a1 1 0 0 1 1.4-1.1Z" /></marker></defs>
             <g ref={linhas} />
           </svg>
           {ramo('anterior', anteriores)}
           <div className="mapa-centro">
             <div className="mapa-central">
-              {!somenteLeitura && <button type="button" className="mapa-mais antes" onClick={() => setVinculando('anterior')} title={TEXTOS.anterior.vincular} aria-label={TEXTOS.anterior.vincular}><Icone nome="mais" tamanho={15} /></button>}
               <span className="mapa-central-rotulo">Processo atual</span>
               <span className="mapa-central-nome"><QuadroDoProcesso id={processo.id} icone={processo.icone} tamanho={18} /><strong>{processo.nome}</strong></span>
               <span className="mapa-central-conta">{plural(anteriores.length, 'anterior', 'anteriores')} · {plural(posteriores.length, 'posterior', 'posteriores')}</span>
-              {!somenteLeitura && <button type="button" className="mapa-mais depois" onClick={() => setVinculando('posterior')} title={TEXTOS.posterior.vincular} aria-label={TEXTOS.posterior.vincular}><Icone nome="mais" tamanho={15} /></button>}
             </div>
           </div>
           {ramo('posterior', posteriores)}
@@ -142,40 +163,51 @@ export function ConexoesDoProcesso({ processo, conexoes, somenteLeitura, aoMudar
   );
 }
 
-/** A janela de seleção: busca por nome ou área e marca um ou mais processos de uma vez. */
+/**
+ * A janela de seleção. O processo se escolhe em etapas, com a mesma lógica do "Mover ou copiar" (decisão 103):
+ * organização, área e, por fim, os processos daquela área, cada etapa só com o que pertence à escolha anterior. Dá para
+ * marcar processos de áreas diferentes: trocar de área mantém o que já foi marcado.
+ */
 function VincularProcessos({ processo, relacao, conexoes, aoVincular, aoFechar }: {
-  processo: { id: string; nome: string };
+  processo: { id: string; nome: string; area_id: string | null };
   relacao: Relacao;
   conexoes: Conexoes;
   aoVincular: (c: Conexoes) => void;
   aoFechar: () => void;
 }) {
   const t = TEXTOS[relacao];
+  const [areas, setAreas] = useState<AreaResumo[] | null>(null);
   const [processos, setProcessos] = useState<ProcessoResumo[] | null>(null);
-  const [busca, setBusca] = useState('');
+  const [orgId, setOrgId] = useState('');
+  const [areaId, setAreaId] = useState('');
   const [marcados, setMarcados] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
 
   useEffect(() => {
-    listarProcessos().then((l) => setProcessos(l.filter((x) => x.id !== processo.id))).catch(() => { setProcessos([]); setErro('Não foi possível carregar os processos.'); });
+    Promise.all([listarAreas(), listarProcessos()])
+      .then(([a, l]) => { setAreas(a); setProcessos(l.filter((x) => x.id !== processo.id)); })
+      .catch(() => { setAreas([]); setProcessos([]); setErro('Não foi possível carregar os processos.'); });
   }, [processo.id]);
+
+  const carregando = areas === null || processos === null;
+  const SEM_ORG = '_sem';
+  const orgDaArea = (a: AreaResumo) => a.organizacao?.id ?? SEM_ORG;
+  const organizacoes = useMemo(() => {
+    const m = new Map<string, { id: string; nome: string }>();
+    for (const a of areas ?? []) m.set(orgDaArea(a), { id: orgDaArea(a), nome: a.organizacao?.nome ?? 'Sem organização' });
+    return [...m.values()].sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+  }, [areas]);
+  const areasDaOrg = useMemo(() => (areas ?? []).filter((a) => orgDaArea(a) === orgId).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')), [areas, orgId]);
+  const processosDaArea = useMemo(() => (processos ?? []).filter((x) => x.area_id === areaId).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')), [processos, areaId]);
+  const areaAtual = (areas ?? []).find((a) => a.id === processo.area_id);
+  const orgAtual = areaAtual ? orgDaArea(areaAtual) : null;
 
   const jaVinculados = useMemo(() => new Set((relacao === 'anterior' ? conexoes.anteriores : conexoes.posteriores).map((x) => x.id)), [conexoes, relacao]);
   const noSentidoContrario = useMemo(() => new Set((relacao === 'anterior' ? conexoes.posteriores : conexoes.anteriores).map((x) => x.id)), [conexoes, relacao]);
 
-  // Agrupados por área (organização · área), em ordem alfabética.
-  const grupos = useMemo(() => {
-    const termo = semAcento(busca.trim());
-    const m = new Map<string, ProcessoResumo[]>();
-    for (const x of processos ?? []) {
-      const grupo = onde(x.area) || 'Sem área';
-      if (termo && !semAcento(`${x.nome} ${grupo}`).includes(termo)) continue;
-      m.set(grupo, [...(m.get(grupo) ?? []), x]);
-    }
-    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([nome, itens]) => ({ nome, itens: itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) }));
-  }, [processos, busca]);
-
+  function escolherOrg(id: string) { setOrgId(id); setAreaId(''); setErro(''); }
+  function escolherArea(id: string) { setAreaId(id); setErro(''); }
   const alternar = (id: string) => { setErro(''); setMarcados((l) => l.includes(id) ? l.filter((x) => x !== id) : [...l, id]); };
 
   async function confirmarVinculo(e: React.FormEvent) {
@@ -188,6 +220,8 @@ function VincularProcessos({ processo, relacao, conexoes, aoVincular, aoFechar }
   }
 
   const n = marcados.length;
+  const foraDaArea = marcados.filter((id) => !processosDaArea.some((x) => x.id === id)).length;
+  const nomeDaArea = areasDaOrg.find((a) => a.id === areaId)?.nome ?? '';
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="vincular-titulo" onClick={() => !enviando && aoFechar()}>
       <form className="dialog vincular-processos" onClick={(e) => e.stopPropagation()} onSubmit={confirmarVinculo}>
@@ -195,35 +229,53 @@ function VincularProcessos({ processo, relacao, conexoes, aoVincular, aoFechar }
           <h2 id="vincular-titulo">{t.janela}</h2>
           <p>Selecione os processos que acontecem {relacao === 'anterior' ? 'antes' : 'depois'} de <b>{processo.nome}</b>.</p>
         </div>
-        <label className="campo-busca">
-          <Icone nome="busca" tamanho={18} />
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou área" aria-label="Buscar processo por nome ou área" autoFocus />
-        </label>
-        <div className="vincular-lista" role="group" aria-label="Processos disponíveis">
-          {processos === null ? <p className="vincular-aviso">Carregando…</p>
-            : processos.length === 0 ? <p className="vincular-aviso">Não há outros processos para vincular.</p>
-              : grupos.length === 0 ? <p className="vincular-aviso">Nenhum processo encontrado para “{busca.trim()}”.</p>
-                : grupos.map((g) => (
-                  <div key={g.nome} className="vincular-grupo">
-                    <h3>{g.nome}</h3>
-                    {g.itens.map((x) => {
-                      const ja = jaVinculados.has(x.id);
-                      const contrario = noSentidoContrario.has(x.id);
-                      return (
-                        <label key={x.id} className={`vincular-opcao${ja || contrario ? ' indisponivel' : ''}`}>
-                          <input type="checkbox" checked={ja || marcados.includes(x.id)} disabled={ja || contrario || enviando} onChange={() => alternar(x.id)} />
-                          <QuadroDoProcesso id={x.id} icone={x.icone} tamanho={15} />
-                          <span className="vincular-nome">{x.nome}</span>
-                          {(ja || contrario) && <span className="vincular-estado">{ja ? 'Já vinculado' : t.contrario}</span>}
-                        </label>
-                      );
-                    })}
-                  </div>
-                ))}
-        </div>
+        <fieldset className="mover-campos">
+          <legend className="sr-only">Onde está o processo</legend>
+          <div className="mover-campo">
+            <label htmlFor="vp-org" className="mover-passo-cab"><span className={`mover-num${orgId ? ' feito' : ''}`}>{orgId ? '✓' : 1}</span>Organização</label>
+            <select id="vp-org" value={orgId} onChange={(e) => escolherOrg(e.target.value)} disabled={carregando || enviando} autoFocus>
+              <option value="">{carregando ? 'Carregando…' : 'Escolha a organização…'}</option>
+              {organizacoes.map((o) => <option key={o.id} value={o.id}>{o.nome}{o.id === orgAtual ? ' (atual)' : ''}</option>)}
+            </select>
+          </div>
+          <div className="mover-campo">
+            <label htmlFor="vp-area" className="mover-passo-cab"><span className={`mover-num${areaId ? ' feito' : orgId ? '' : ' espera'}`}>{areaId ? '✓' : 2}</span>Área</label>
+            <select id="vp-area" value={areaId} onChange={(e) => escolherArea(e.target.value)} disabled={!orgId || enviando}>
+              <option value="">{orgId ? 'Escolha a área…' : 'Escolha a organização primeiro'}</option>
+              {areasDaOrg.map((a) => <option key={a.id} value={a.id}>{a.nome}{a.id === processo.area_id ? ' (atual)' : ''}</option>)}
+            </select>
+          </div>
+          <div className="mover-campo">
+            <span className="mover-passo-cab" id="vp-proc"><span className={`mover-num${n ? ' feito' : areaId ? '' : ' espera'}`}>{n ? '✓' : 3}</span>Processos</span>
+            <div className="vincular-lista" role="group" aria-labelledby="vp-proc">
+              {!areaId ? <p className="vincular-aviso">{orgId ? 'Escolha a área para ver os processos.' : 'Escolha a organização e a área para ver os processos.'}</p>
+                : processosDaArea.length === 0 ? <p className="vincular-aviso">Esta área não tem outros processos.</p>
+                  : (
+                    <div className="vincular-grupo">
+                      <h3>{nomeDaArea}</h3>
+                      {processosDaArea.map((x) => {
+                        const ja = jaVinculados.has(x.id);
+                        const contrario = noSentidoContrario.has(x.id);
+                        return (
+                          <label key={x.id} className={`vincular-opcao${ja || contrario ? ' indisponivel' : ''}`}>
+                            <input type="checkbox" checked={ja || marcados.includes(x.id)} disabled={ja || contrario || enviando} onChange={() => alternar(x.id)} />
+                            <QuadroDoProcesso id={x.id} icone={x.icone} tamanho={15} />
+                            <span className="vincular-nome">{x.nome}</span>
+                            {(ja || contrario) && <span className="vincular-estado">{ja ? 'Já vinculado' : t.contrario}</span>}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+            </div>
+          </div>
+        </fieldset>
         {erro && <p className="form-erro" role="alert">{erro}</p>}
         <div className="dialog-actions vincular-rodape">
-          <span className="vincular-conta" aria-live="polite">{n === 0 ? 'Nenhum processo selecionado' : n === 1 ? '1 processo selecionado' : `${n} processos selecionados`}</span>
+          <span className="vincular-conta" aria-live="polite">
+            {n === 0 ? 'Nenhum processo selecionado' : n === 1 ? '1 processo selecionado' : `${n} processos selecionados`}
+            {foraDaArea > 0 && areaId ? <> ({foraDaArea} em outra área)</> : null}
+          </span>
           <button type="button" className="btn" onClick={aoFechar} disabled={enviando}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={!n || enviando}>{enviando ? 'Vinculando…' : 'Vincular'}</button>
         </div>
