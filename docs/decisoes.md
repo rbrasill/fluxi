@@ -1384,6 +1384,10 @@ O Rafael pediu uma forma de registrar que um processo não tem processo anterior
 - **Imagem e página pública:** a imagem baixada e o mapa público mostram "Não possui processo anterior/posterior" no lado sinalizado. Na página pública, como o resto do mapa, vale o que foi publicado: marcar ou desmarcar conta como alteração a publicar (só entra na impressão digital quando marcado).
 - **Banco:** colunas `sem_processo_anterior` e `sem_processo_posterior` em `processos` (migração 0036). Sem a migração, a opção não aparece e o resto do mapa funciona.
 
+## 162. Sem o cartão das entrevistas na visão geral do processo
+
+O Rafael pediu para tirar o cartão "Entrevistas com a Maia" (com "Convidar pessoa" e "Ver entrevistas") da visão geral do processo. As entrevistas continuam na aba "Entrevistas", com o convite e a contagem; o "Resumo" continua mostrando quantas há.
+
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

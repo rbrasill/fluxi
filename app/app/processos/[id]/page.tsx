@@ -30,11 +30,10 @@ import { textoPuro } from '@/lib/pop/texto-rico';
 import { ReferenciadoEm } from '@/components/publico/Referencias';
 import type { ResultadoBusca } from '@/lib/referencias';
 import { criarPop, restaurarPop, type StatusPop } from '@/lib/pops';
-import { ehGestor, useEu } from '@/lib/auth/eu';
 import { arquivarProcesso, atualizarProcesso, definirLinkPublicoProcesso, excluirProcesso, obterProcesso, type Processo, publicarProcesso, restaurarProcesso } from '@/lib/processos';
 
 // Página do processo (decisão 31, redesenhada na decisão 77): a visão geral traz o fluxograma (um por processo) e a
-// descrição, com o resumo, a página pública e as entrevistas ao lado; os POPs e as entrevistas com a
+// descrição, com o resumo e a página pública ao lado (o cartão das entrevistas saiu: decisão 162); os POPs e as entrevistas com a
 // Maia têm cada um a sua aba. Gravações ficam dentro de cada POP.
 
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
@@ -104,7 +103,6 @@ function ProcessoPage() {
   const [arquivos, setArquivos] = useState<PopComArquivos[] | null>(null); // a central de arquivos (decisão 141)
   const [filtroPop, setFiltroPop] = useState<FiltroPop>('todos');
   const [buscaPop, setBuscaPop] = useState('');
-  const gestor = ehGestor(useEu());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const carregar = () => obterProcesso(id).then((d) => { setP(d); setNome(d.nome); setDescricao(d.descricao ?? ''); }).catch(() => setP(null));
@@ -262,7 +260,6 @@ function ProcessoPage() {
   const popsArquivados = p.pops.filter((o) => o.arquivado_em);
   const fluxo = p.fluxograma;
 
-  const semEntrevistas = entrevistas === 0;
   const contagemPops: Record<FiltroPop, number> = {
     todos: pops.length, rascunhos: pops.filter((o) => o.status === 'rascunho').length,
     publicados: pops.filter((o) => o.status === 'publicado').length, arquivados: popsArquivados.length,
@@ -339,7 +336,7 @@ function ProcessoPage() {
         ))}
       </div>
 
-      {/* Visão geral: à esquerda o processo em si (descrição e fluxograma, decisão 123); à direita, o resumo, a página pública e as entrevistas. */}
+      {/* Visão geral: à esquerda o processo em si (descrição e fluxograma, decisão 123); à direita, o resumo e a página pública. */}
       <div className="proc-grade" role="tabpanel" id="painel-visao" aria-labelledby="aba-visao" hidden={aba !== 'visao'}>
         <div className="proc-coluna">
           <section className="cartao descricao-processo" inert={arquivado} aria-labelledby="titulo-descricao">
@@ -408,7 +405,7 @@ function ProcessoPage() {
           )}
         </div>
 
-        <aside className="proc-coluna" aria-label="Resumo, página pública e entrevistas">
+        <aside className="proc-coluna" aria-label="Resumo e página pública">
           <section className="cartao cartao-lateral" aria-labelledby="titulo-resumo">
             <h3 id="titulo-resumo">Resumo</h3>
             <dl className="resumo-processo">
@@ -425,20 +422,6 @@ function ProcessoPage() {
             publicadoEm={p.publicado_em} alteracoesNaoPublicadas={naoPublicadas}
             alterando={alterandoLink} copiado={copiado} aoAlternar={alternarLink} aoCopiar={copiarLink} />
 
-          <section className="cartao cartao-lateral" aria-labelledby="titulo-cartao-entrevistas">
-            <div className="lateral-topo">
-              <span className="lateral-icone icone-maia"><Icone nome="microfone" tamanho={20} /></span>
-              <div className="lateral-titulo">
-                <h3 id="titulo-cartao-entrevistas">Entrevistas com a Maia</h3>
-                <span>{entrevistas === null ? 'Carregando…' : semEntrevistas ? 'Nenhuma entrevista ainda' : `${entrevistas} ${entrevistas === 1 ? 'entrevista' : 'entrevistas'}`}</span>
-              </div>
-            </div>
-            <p className="lateral-texto">{semEntrevistas || entrevistas === null
-              ? 'Convide quem executa o processo para conversar com a Maia por voz, no seu tempo.'
-              : 'Cada pessoa conversa com a Maia por voz, no seu tempo, e o que ela contar fica registrado no processo.'}</p>
-            {gestor && !arquivado && <button type="button" className="btn btn-maia btn-largo" onClick={() => { setFinalidadeDoConvite('processo'); setPedidoDeConvite((n) => n + 1); }}><Icone nome="mais" />Convidar pessoa</button>}
-            {(!semEntrevistas || !gestor || arquivado) && entrevistas !== null && <button type="button" className="btn btn-largo" onClick={() => irPara('entrevistas')}>Ver entrevistas</button>}
-          </section>
         </aside>
         {/* Conexão entre processos (decisão 160): o mapa do que acontece antes e depois, na largura toda da visão geral. */}
         {p.conexoes && (
