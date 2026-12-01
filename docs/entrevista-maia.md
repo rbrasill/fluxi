@@ -18,7 +18,7 @@ A Maia é a entrevistadora por voz do INCFlow: conversa ao vivo com quem executa
 
 ## O que sai no fim
 
-O Claude Sonnet 5.5 lê a conversa inteira e escreve:
+O Claude Opus 4.8 (esforço médio; decisão 164) lê a conversa inteira e escreve:
 - **Descrição** do processo (dois a cinco parágrafos, tom de documento).
 - **Ficha:** objetivo, gatilho, resultado e as etapas na ordem, cada uma com responsável, descrição, ferramentas, entradas, saídas, regras e exceções; dificuldades relatadas.
 - **Pendências:** o que ficou sem resposta, escrito como perguntas para a próxima conversa.
@@ -39,7 +39,7 @@ Regras da análise: corrige nomes pela transcrição sem inventar; falas ditas p
 | Entrevista imediata | O administrador abre a própria entrevista na página do processo ("Iniciar entrevista agora"), sem convite nem e-mail, e cai direto na tela de ligar (decisão 74). A regra de quem pode fica em `podeIniciarSemConvite` |
 | Arquivar | A entrevista passa por três estados: ativa, arquivada e excluída (decisão 72). Arquivar é dentro da entrevista (gestores e administradores); a arquivada sai do processo, do fluxograma e das perguntas para outras pessoas, fica na aba Arquivadas e pode ser restaurada; excluir definitivamente, só a arquivada e só o administrador |
 | Gravação | Os dois lados num arquivo por sessão, no Storage (`tenants/<t>/entrevistas/<id>/conversa-<n>.webm`) |
-| Resultado | `POST …/encerrar`: Claude Sonnet 5.5 com saída estruturada |
+| Resultado | `POST …/encerrar`: Claude Opus 4.8 com saída estruturada (decisão 164) |
 | Tela | Tela inteira, sem o menu (decisão 86): esfera animada (`components/entrevista/Orbe.tsx`) que vibra só com a voz da Maia, o que a Maia está fazendo, o tempo e os botões de microfone, Pausar e Encerrar. Os indicadores ficam no Painel da Maia |
 | Servidor | Vercel em São Paulo (`gru1`), junto do Supabase (`sa-east-1`) |
 
@@ -50,7 +50,7 @@ Arquivos principais: `lib/server/entrevistas.ts` (instruções, sessão, consult
 | Item | Preço | Num teste de 5 min |
 |---|---|---|
 | Voz (GPT-Live) | US$ 0,05 por minuto de sessão aberta, cobrado por segundo | US$ 0,25 (cerca de 90% do total) |
-| Análise no fim (Claude Sonnet 5.5) | US$ 2 / 10 por milhão de tokens | US$ 0,02 a 0,03 |
+| Análise no fim (Claude Opus 4.8, decisão 164) | US$ 5 / 25 por milhão de tokens | cerca de 2,5 vezes o do Sonnet: US$ 0,05 a 0,18 |
 | Pesquisas (Claude Sonnet 5.5, decisão 59) | US$ 2 / 10 por milhão de tokens | cerca de US$ 0,01 cada |
 
 Os testes custaram de US$ 0,13 a 0,42; uma entrevista de 20 minutos sai por volta de US$ 1,05.

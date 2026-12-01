@@ -64,8 +64,10 @@ export async function chamarEstruturado<T extends z.ZodTypeAny>(schema: T, siste
   if (!process.env.ANTHROPIC_API_KEY) throw new ErroApi(503, 'A geração por IA ainda não está configurada (falta ANTHROPIC_API_KEY). Crie manualmente por enquanto.');
   try {
     const modelo = opcoes.modelo ?? MODELO;
-    // O Haiku 5.5 não tem fallback no servidor; os outros modelos trocam sozinhos se recusarem.
-    const fallback = modelo.startsWith('claude-haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const };
+    // Troca de modelo no servidor quando o modelo recusa: só nos que têm esse recurso (Fable, Mythos, Opus 5 e 5.5,
+    // Sonnet 5.5). O Haiku e o Opus 4.8 (que é, ele mesmo, o modelo de reserva dos outros) vão sem.
+    const comFallback = ['claude-fable', 'claude-mythos', 'claude-opus-5', 'claude-sonnet-5-5'].some((m) => modelo.startsWith(m));
+    const fallback = comFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {};
     const resposta = await claude().beta.messages.parse({
       model: modelo,
       ...fallback,

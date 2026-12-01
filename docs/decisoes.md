@@ -1398,6 +1398,15 @@ O Rafael gerou o fluxograma do Onboarding a partir da conversa do Gabriel Motta 
 - **Esforço alto:** a geração do fluxograma passa de esforço médio para alto (limite de 32 mil tokens, por causa do raciocínio). Custa um pouco mais por geração.
 - **Como foi testado:** a chave da IA não fica no ambiente de desenvolvimento. As instruções foram simuladas com a conversa real do Gabriel, com e sem Mapa de conexões, e os desenhos passaram pelo gerador do draw.io sem erro. Vale conferir com uma geração de verdade.
 
+## 164. Análise das conversas com a Maia no Claude Opus 4.8
+
+O Rafael perguntou como funciona a análise depois da conversa com a Maia. A Maia (voz, `gpt-live-1`) só conduz a conversa; quem escreve a descrição, a ficha, as pendências e o perfil é uma chamada separada ao Claude, quando a conversa termina. Na análise do Gabriel (Onboarding), o resumo trocou o responsável de uma etapa, apesar da regra "o que foi dito depois vale". Proposta minha: subir o esforço do Sonnet 5.5 para alto. O Rafael preferiu trocar de modelo.
+
+- **Como ficou:** a análise passa a usar o Claude Opus 4.8, com o mesmo esforço médio, raciocínio adaptativo e o mesmo limite. Vale para as conversas de mapeamento do processo e de regras de negócio, e para a reanálise quando a pessoa volta para completar. As consultas no meio da conversa ("vou verificar") continuam no Sonnet 5.5, porque precisam ser rápidas.
+- **Troca automática quando o modelo recusa:** o Opus 4.8 não tem esse recurso no servidor (ele é o modelo de reserva dos outros); a chamada vai sem ele.
+- **Custo:** US$ 5 / 25 por milhão de tokens (o Sonnet 5.5 é US$ 2 / 10): cada análise sai cerca de 2,5 vezes mais cara, na faixa de US$ 0,05 a 0,18. O custo entra nas métricas de cada entrevista e no Painel da Maia, com o modelo que respondeu.
+- **Variável:** `INCFLOW_MODELO_ANALISE` na Vercel continua trocando o modelo; se ela estiver preenchida, vale o que estiver nela.
+
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
