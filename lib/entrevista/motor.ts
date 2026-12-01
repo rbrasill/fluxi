@@ -5,9 +5,9 @@
 // cada um); daqui sai a conversa, as métricas (reação, falas sobrepostas, duração) e a gravação.
 // Quando a IA quer verificar algo ("deixa eu ver aqui"), o GPT-Live avisa e o app pergunta ao Claude,
 // devolvendo a resposta para ela falar (decisão 44).
-import { abrirSessaoDeVoz, consultarDuranteEntrevista, pulsoDaLigacao, salvarConversa } from '@/lib/entrevistas';
+import { abrirSessaoDeVoz, consultarDuranteEntrevista, pulsoDaLigacao, salvarConversa, supervisionarEntrevista } from '@/lib/entrevistas';
 import { Conversa, metricasDaConversa } from './conversa';
-import { LIMITES_ENTREVISTA, type Consulta, type Metricas, type Turno } from './topicos';
+import { FRASE_CONFERENCIA, LIMITES_ENTREVISTA, type Consulta, type Metricas, type Turno } from './topicos';
 
 export type Fase = 'parado' | 'conectando' | 'falando' | 'ouvindo' | 'juntos' | 'encerrando';
 export type Evento =
@@ -70,6 +70,14 @@ export class MotorEntrevista {
   // Os testes de tela encurtam a espera da pausa por inatividade (window.__entrevistaInatividadeMs).
   private inatividadeMs = (globalThis as { __entrevistaInatividadeMs?: number }).__entrevistaInatividadeMs ?? INATIVIDADE_MS;
   private fimPedido = false;
+  // A conferência das anotações antes do resumo final (decisão 168): uma vez por sessão.
+  private temSupervisao = false; // esta conversa tem a conferência (mapeamento, fora da volta para completar)
+  private supervisao: 'nao' | 'andando' | 'feita' = 'nao';
+  private supervisaoDelegacao: string | null = null; // se a Maia abriu uma consulta junto, a resposta vai nela
+  private supervisaoEm = 0;
+  private despedidaIgnorada = ''; // o que ela já tinha dito quando a despedida foi segurada
+  private despedidaIgnoradaEm: number | undefined; // o início da fala em que a despedida foi segurada
+  private travaUsada = false; // a despedida sem conferência só é segurada uma vez
   private alguemFalando = false;
   private timers: ReturnType<typeof setInterval>[] = [];
   private fechada: (() => void) | null = null;
@@ -154,8 +162,9 @@ export class MotorEntrevista {
       setTimeout(r, 800);
     });
     this.conexaoEtapas.oferta_ms = etapa();
-    const { sdp, openai_ms, complemento } = await abrirSessaoDeVoz(this.id, pc.localDescription!.sdp);
+    const { sdp, openai_ms, complemento, supervisao } = await abrirSessaoDeVoz(this.id, pc.localDescription!.sdp);
     this.conexaoEtapas.servidor_ms = etapa();
+    this.temSupervisao = !!supervisao;
     if (typeof openai_ms === 'number') this.conexaoEtapas.openai_ms = openai_ms;
     if (!this.ativo) return;
     await pc.setRemoteDescription({ type: 'answer', sdp });
@@ -244,6 +253,7 @@ export class MotorEntrevista {
           this.iaFalou = true;
           this.ultimaFala = performance.now();
           this.conversa.adicionar({ quem: 'ia', texto: m.delta, inicio_ms: inicio, fim_ms: fim });
+          this.verificarConferencia();
           this.verificarFim();
         }
         break;
@@ -252,7 +262,7 @@ export class MotorEntrevista {
         break;
       case 'session.delegation.created':
         // A IA quer verificar algo: o evento não diz o quê, então vai o fim da conversa para o Claude.
-        void this.consultar((m.delegation as { id?: string } | undefined)?.id ?? null);
+        void this.aoDelegar((m.delegation as { id?: string } | undefined)?.id ?? null);
         break;
       case 'session.closed':
         this.fechada?.();
@@ -263,6 +273,60 @@ export class MotorEntrevista {
         console.warn('GPT-Live:', texto);
         break;
       }
+    }
+  }
+
+  /** A última fala da IA, normalizada (sem a parte que já tinha sido dita quando a despedida foi segurada). */
+  private ultimaFalaDaIa() {
+    const ultimaIa = [...this.conversa.turnos()].reverse().find((t) => t.quem === 'ia');
+    if (!ultimaIa) return null;
+    const dito = normalizar(ultimaIa.texto);
+    // Só desconta o que já tinha sido dito se ainda é a mesma fala (a mesma vez dela).
+    return this.despedidaIgnorada && ultimaIa.inicio_ms === this.despedidaIgnoradaEm && dito.startsWith(this.despedidaIgnorada) ? dito.slice(this.despedidaIgnorada.length) : dito;
+  }
+
+  /** A Maia disse que vai conferir as anotações: o app chama a conferência (decisão 168). */
+  private verificarConferencia() {
+    if (!this.temSupervisao || this.supervisao !== 'nao') return;
+    if (this.ultimaFalaDaIa()?.includes(normalizar(FRASE_CONFERENCIA))) void this.supervisionar();
+  }
+
+  /**
+   * A IA abriu uma consulta. Se foi junto com a conferência das anotações (ela acabou de dizer a frase), a resposta
+   * da conferência vai por essa consulta; senão, é uma consulta comum. A frase pode chegar na transcrição um
+   * instante depois do evento: espera um pouco antes de decidir.
+   */
+  private async aoDelegar(delegation_id: string | null) {
+    if (this.temSupervisao && this.supervisao !== 'feita') {
+      if (this.supervisao === 'nao') await new Promise((r) => setTimeout(r, 700));
+      if (this.supervisao === 'andando' && performance.now() - this.supervisaoEm < 10_000) { this.supervisaoDelegacao = delegation_id; return; }
+    }
+    return this.consultar(delegation_id);
+  }
+
+  /** Manda a conversa inteira ao Claude e entrega à Maia o que ainda falta perguntar antes do resumo final. */
+  private async supervisionar() {
+    this.supervisao = 'andando';
+    this.supervisaoEm = performance.now();
+    const inicio = performance.now();
+    const responder = (content: string) => this.enviar({ type: 'session.commentary.append', delegation_id: this.supervisaoDelegacao, content });
+    this.consultando++;
+    try {
+      const r = await supervisionarEntrevista(this.id, this.conversa.turnos());
+      this.consultas.push({ supervisao: true, lacunas: r.lacunas.length, pergunta: 'Conferência das anotações antes do resumo final', resposta: (r.lacunas.map((l, i) => `${i + 1}. ${l.pergunta}`).join(' ') || 'Nada faltando.').slice(0, 1500), demora_ms: Math.round(performance.now() - inicio), custo_usd: r.custo_usd });
+      if (!this.ativo) return;
+      responder(r.lacunas.length
+        ? `Resultado da conferência das anotações: ainda falta perguntar ${r.lacunas.length === 1 ? 'um ponto' : `${r.lacunas.length} pontos`}. Agradeça a espera em poucas palavras e faça as perguntas abaixo, uma por vez, esperando a resposta de cada uma. Adapte às palavras da pessoa e pule a que ela já tiver respondido; se ela não souber, pergunte quem saberia e siga. Só depois da última faça o resumo final.\n${r.lacunas.map((l, i) => `${i + 1}. ${l.pergunta}`).join('\n')}`
+        : 'Resultado da conferência das anotações: não faltou nada. Diga isso em poucas palavras e faça o resumo final.');
+    } catch (e) {
+      const texto = e instanceof Error ? e.message : String(e);
+      this.consultas.push({ supervisao: true, pergunta: 'Conferência das anotações antes do resumo final', resposta: texto.slice(0, 300), demora_ms: Math.round(performance.now() - inicio), custo_usd: 0, falhou: true });
+      this.registrarErro(`Conferência: ${texto}`);
+      if (this.ativo) responder('A conferência das anotações não ficou pronta. Siga a entrevista: faça o resumo final.');
+    } finally {
+      this.supervisao = 'feita';
+      this.consultando--;
+      this.ultimaFala = performance.now();
     }
   }
 
@@ -293,11 +357,21 @@ export class MotorEntrevista {
    */
   private verificarFim() {
     if (this.fimPedido) return;
-    const ultimaIa = [...this.conversa.turnos()].reverse().find((t) => t.quem === 'ia');
-    if (!ultimaIa) return;
-    const dito = normalizar(ultimaIa.texto);
+    const dito = this.ultimaFalaDaIa();
+    if (dito === null) return;
     const tipo = dito.includes(normalizar(this.fraseFinal)) ? 'fim' : dito.includes(normalizar(this.frasePausa)) ? 'pausa' : null;
     if (!tipo) return;
+    // A conferência ainda está chegando: a despedida espera por ela.
+    const tudoDito = () => { const u = [...this.conversa.turnos()].reverse().find((t) => t.quem === 'ia')!; this.despedidaIgnoradaEm = u.inicio_ms; return normalizar(u.texto); };
+    if (tipo === 'fim' && this.supervisao === 'andando') { this.despedidaIgnorada = tudoDito(); return; }
+    // Trava (decisão 168): ela se despediu sem conferir as anotações. A despedida é segurada uma vez e ela é
+    // avisada para conferir antes; a frase da conferência, quando ela disser, chama o supervisor.
+    if (tipo === 'fim' && this.temSupervisao && this.supervisao === 'nao' && !this.travaUsada) {
+      this.travaUsada = true;
+      this.despedidaIgnorada = tudoDito();
+      this.enviar({ type: 'session.commentary.append', delegation_id: null, content: `Você se despediu sem conferir as anotações, e a conversa ainda não pode terminar. Diga exatamente: "Ah, antes de a gente encerrar, só um instante: deixa eu ${FRASE_CONFERENCIA}." e espere o resultado da conferência.` });
+      return;
+    }
     this.fimPedido = true;
     let silencio = 0;
     const t = setInterval(() => {

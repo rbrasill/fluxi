@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { FINALIDADES, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, etapasAConfirmar, limparMarcasDeSom, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
+import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, etapasAConfirmar, limparMarcasDeSom, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { contextoDoProcesso } from './contexto-do-processo';
 import { carteiroConfigurado, enviarEmail } from './carteiro';
@@ -22,6 +22,7 @@ const BUCKET = 'gravacoes';
 const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1'; // US$ 0,05 por minuto de sessão
 const VOZ = process.env.INCFLOW_VOZ_ENTREVISTA || 'bossa'; // vozes em português do Brasil: bossa e tempo
 const MODELO_ANALISE = process.env.INCFLOW_MODELO_ANALISE || 'claude-opus-4-8'; // a análise no fim da conversa (decisão 164)
+const MODELO_SUPERVISOR = process.env.INCFLOW_MODELO_SUPERVISOR || 'claude-opus-4-8'; // a conferência antes do resumo final (decisão 168)
 const MODELO_CONSULTA = process.env.INCFLOW_MODELO_CONSULTA || 'claude-sonnet-5-5'; // o mesmo da análise: mais assertivo (decisão 59)
 const URL_SESSOES = process.env.INCFLOW_LIVE_URL || 'https://api.openai.com/v1/live/sessions';
 /** A expressão da despedida: quando a IA a diz (e termina de falar), o app encerra a entrevista sozinho. */
@@ -567,7 +568,7 @@ export async function painel() {
   return {
     configuracao: {
       nome: NOME_IA, apresentacao: `Eu sou a ${NOME_IA}, trabalho ${COM_QUEM}`, modelo_voz: MODELO_VOZ, voz: VOZ, preco_voz_usd_min: PRECO_VOZ_USD_MIN,
-      modelo_consulta: MODELO_CONSULTA, modelo_analise: MODELO_ANALISE, frase_final: FRASE_FINAL, frase_pausa: FRASE_PAUSA, ...LIMITES_ENTREVISTA,
+      modelo_consulta: MODELO_CONSULTA, modelo_supervisor: MODELO_SUPERVISOR, modelo_analise: MODELO_ANALISE, frase_final: FRASE_FINAL, frase_pausa: FRASE_PAUSA, ...LIMITES_ENTREVISTA,
       // As duas finalidades da entrevista (decisão 89): cada uma com os assuntos que a Maia cobre.
       finalidades: FINALIDADES.map((f) => ({ ...f, topicos: (f.id === 'regras' ? TOPICOS_REGRAS : TOPICOS).map((t) => t.nome), ligada: f.id === 'processo' || regrasLigadas })),
     },
@@ -847,7 +848,8 @@ ${TOPICOS_TEXTO}
 - Lista de conferência, obrigatória antes de se despedir: você só pode dizer a despedida depois de ter perguntado, de forma direta, (1) quem faz cada etapa, com cargo e quantas pessoas; (2) prazos e tempos de cada etapa; (3) o que acontece quando algo dá errado ou não é resolvido (por exemplo, um item reprovado que não volta corrigido, uma aprovação negada); (4) o que costuma dar problema, demorar ou gerar retrabalho. Faça cada pergunta com as palavras e as situações deste processo, não com as destas instruções. O que a pessoa já respondeu com clareza ao longo da conversa conta como perguntado, e o ponto que de fato não couber neste processo pode ser pulado. Entender o caminho feliz não basta: mesmo que a pessoa pareça ter concluído e o resumo esteja confirmado, passe pela lista antes de encerrar.
 - Se a pessoa perguntar "alguma dúvida?", "mais alguma coisa?" ou "é isso?", é um convite para perguntar: faça as perguntas da lista que ainda faltam, uma por vez, em vez de responder que ficou claro.
 - "Acho que é isso" ou "tá bom" depois de um resumo não é pedido para encerrar: se ainda houver lacuna, pergunte.
-- Com os tópicos e a lista de conferência cobertos${temObs ? ' e as observações de quem convidou perguntadas e confirmadas' : ''}, faça um resumo curto do processo, só com o que a pessoa disse (sem completar com o que parece lógico), e termine o resumo com a pergunta "é isso mesmo?". O resumo vem depois da conferência, não antes: é o último passo antes da despedida. Depois da confirmação ou das correções, despeça-se em uma ou duas frases, como numa conversa de verdade, dizendo "${FRASE_FINAL.toLowerCase()}". Por exemplo: "Olha, acho que deu para entender bem o processo. Então ${FRASE_FINAL.toLowerCase()}. Muito obrigada pela conversa!"
+${complemento ? '' : `- Conferência das anotações, obrigatória e uma vez só por conversa: quando achar que já perguntou tudo, antes do resumo final, diga exatamente "Só um instante, deixa eu ${FRASE_CONFERENCIA}." e espere, sem falar mais nada. Em alguns segundos chega o resultado da conferência, com o que ainda falta perguntar. Faça cada pergunta que vier, uma por vez, adaptando às palavras da pessoa e pulando o que ela já tiver respondido; se ela não souber, pergunte quem saberia e siga. Só depois faça o resumo final. Se o resultado disser que não faltou nada, ou se ele não chegar, siga para o resumo.
+`}- Com os tópicos e a lista de conferência cobertos${complemento ? '' : ', a conferência das anotações feita'}${temObs ? ' e as observações de quem convidou perguntadas e confirmadas' : ''}, faça um resumo curto do processo, só com o que a pessoa disse (sem completar com o que parece lógico), e termine o resumo com a pergunta "é isso mesmo?". O resumo vem depois da conferência, não antes: é o último passo antes da despedida. Depois da confirmação ou das correções, despeça-se em uma ou duas frases, como numa conversa de verdade, dizendo "${FRASE_FINAL.toLowerCase()}". Por exemplo: "Olha, acho que deu para entender bem o processo. Então ${FRASE_FINAL.toLowerCase()}. Muito obrigada pela conversa!"
 - Se a pessoa precisar sair ou pedir para continuar outra hora antes de os tópicos estarem cobertos (ou perguntar se ficou alguma dúvida), insista um pouco: diga em uma frase o que ainda falta e pergunte se ela consegue responder quatro perguntas rápidas antes de sair. Se ela topar, faça as quatro mais importantes, uma por vez e bem curtas, e cumpra o combinado: depois da quarta resposta, despeça-se. Se ainda ficar algo em aberto, despeça-se com "${FRASE_PAUSA.toLowerCase()}" (por exemplo: "Obrigada! Ficou faltando entender o que acontece quando o pedido é recusado. ${FRASE_PAUSA}, tá?"); se tudo ficou coberto, com "${FRASE_FINAL.toLowerCase()}". Se ela disser que não dá agora ou repetir que precisa sair, não insista: despeça-se na hora com "${FRASE_PAUSA.toLowerCase()}". A conversa fica guardada e, quando a pessoa voltar, vocês seguem de onde pararam.
 - Se a pessoa disser que não vai ter outra conversa, que já falou tudo o que sabe ou que quer encerrar de vez, não insista: agradeça e despeça-se dizendo "${FRASE_FINAL.toLowerCase()}" (o que faltou vira pendência).
 - "${FRASE_FINAL}" encerra a entrevista de vez; "${FRASE_PAUSA}" pausa a entrevista para continuar outra hora. Diga só uma das duas, uma única vez, e só na despedida. Não use frases de sistema como "entrevista concluída".`;
@@ -917,7 +919,8 @@ export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | nul
     iniciada_em: linha.iniciada_em ?? agora(),
     em_ligacao_ate: prazoDaLigacao(), // a ligação começou (decisão 69)
   });
-  return { sdp: j.transport.sdp, continuando, openai_ms, complemento: !!complemento };
+  // `supervisao`: a conversa tem a conferência das anotações antes do resumo final (decisão 168).
+  return { sdp: j.transport.sdp, continuando, openai_ms, complemento: !!complemento, supervisao: temSupervisao(linha, !!complemento) };
 }
 
 // --- Consulta durante a conversa: a IA pede ("deixa eu ver aqui"), o Claude responde, ela fala (decisão 44) ---
@@ -953,6 +956,67 @@ export async function consultar(id: string, turnos: Turno[], pessoa?: Pessoa | n
   return { pergunta: r.pergunta.trim().slice(0, 300), resposta: r.resposta.trim().slice(0, 1200), modelo: uso?.modelo ?? MODELO_CONSULTA, demora_ms: Date.now() - inicio, custo_usd: uso ? custoAnalise(uso) : 0 };
 }
 
+// --- A conferência das anotações antes do resumo final (decisão 168) ---
+// Antes do resumo, a Maia diz que vai conferir as anotações; o app manda a conversa inteira ao Claude, que devolve
+// as lacunas que ainda dá tempo de perguntar. O que viraria pendência depois da conversa vira pergunta durante ela.
+// As instruções falam de tipos de lacuna, nunca de um ramo de negócio (decisão 167).
+
+/** Só o mapeamento do processo tem a conferência; a volta para completar (decisão 56) já tem a lista de pontos. */
+const temSupervisao = (l: Pick<Linha, 'finalidade'>, complemento: boolean) => finalidadeDe(l) !== 'regras' && !complemento;
+const MAX_LACUNAS = 5;
+
+const SupervisaoSchema = z.object({
+  lacunas: z.array(z.object({
+    assunto: z.string().describe('A que parte do processo a lacuna se refere, em poucas palavras'),
+    pergunta: z.string().describe('Uma frase curta para a consultora dizer em voz alta'),
+    motivo: z.string().describe('O que foi dito e o que faltou, em uma frase'),
+  })).describe('No máximo cinco, da mais importante para a menos importante; vazia se a conversa já cobre o processo'),
+});
+
+export const SISTEMA_SUPERVISOR = `Você supervisiona, nos bastidores, uma consultora que está entrevistando uma pessoa por voz para mapear um processo de trabalho. A conversa está perto do fim: antes do resumo final, ela parou para conferir as anotações e espera de você os pontos que ainda falta perguntar. Depois da conversa, o que foi dito vira a descrição do processo, a lista de etapas (com quem faz cada uma) e o fluxograma. Leia a conversa inteira e devolva as lacunas que mais prejudicariam esse resultado se ficassem sem resposta.
+
+Você não conhece a empresa nem o ramo dela, e o processo pode ser de qualquer tipo de negócio. Baseie-se só no que está na conversa: não presuma como "costuma ser" e não cobre o que este processo não dá sinal de ter.
+
+O que é lacuna:
+- Etapa sem dono: uma parte do trabalho citada sem dizer quem faz (área ou cargo), principalmente quando a conversa dá a entender que é outra área, outra empresa ou um sistema.
+- Passagem não explicada: o trabalho muda de mão (de uma pessoa, área ou sistema para outro) e não foi dito como isso acontece nem quem avisa.
+- Decisão ou aprovação sem dizer quem decide ou com que critério.
+- Prazo ou acompanhamento: uma espera, um limite ou um controle citado sem o tempo, ou sem dizer quem acompanha.
+- Caminho que ficou sem fim: o que acontece quando algo dá errado, é recusado ou não tem resposta foi citado, mas sem o desfecho (quem age, quando, o que faz).
+- Caso contado pela metade: a pessoa citou vários casos ou tipos e descreveu uma parte do processo só para um deles.
+- Algo de que o processo depende, citado de passagem e não explicado.
+- Falas que se contradizem, sem que a mais recente tenha esclarecido.
+- Começo ou fim do processo que não ficou claro: o que dispara e como termina.
+- Ponto das observações de quem convidou que não foi perguntado de forma direta.
+
+O que não é lacuna: o que a pessoa já respondeu, mesmo com outras palavras ou em outro momento; o que ela disse não saber (fica para outra pessoa); siglas e nomes de sistemas; detalhes que não mudam as etapas, quem faz, as decisões ou os prazos; opiniões e ideias de melhoria.
+
+Como responder:
+- "lacunas": no máximo cinco, da mais importante para a menos importante. Menos é melhor: só entra o que faria falta. Se a conversa já cobre o processo, devolva a lista vazia.
+- "assunto": em poucas palavras, a que parte do processo a lacuna se refere.
+- "pergunta": uma frase curta, em português do Brasil, para a consultora dizer em voz alta. Uma coisa só por pergunta, com as palavras que a pessoa usou, sem sugerir a resposta e sem termos de análise.
+- "motivo": em uma frase, o que foi dito e o que faltou (para registro; a consultora não lê em voz alta).
+- A conversa veio de reconhecimento de voz: entenda nomes e termos pelo contexto e não trate erro de transcrição como lacuna.`;
+
+export function montarPedidoSupervisao(l: Pick<Linha, 'tema' | 'contexto'>, turnos: Turno[]) {
+  let conversa = transcricaoDaConversa(turnos);
+  if (conversa.length > 120_000) conversa = conversa.slice(-120_000);
+  return `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>\n\n<conversa>\n${conversa}\n</conversa>`;
+}
+
+/** A conferência das anotações: a conversa inteira vai ao Claude e voltam as perguntas que ainda falta fazer. */
+export async function supervisionar(id: string, turnos: Turno[], pessoa?: Pessoa | null) {
+  const linha = await carregar(id);
+  if (linha.status !== 'em_andamento') throw new ErroApi(409, 'Esta entrevista já foi encerrada.');
+  exigirEntrevistado(linha, pessoa);
+  if (!temSupervisao(linha, !!complementoAberto(linha))) throw new ErroApi(409, 'Esta conversa não tem a conferência das anotações.', 'sem_supervisao');
+  const inicio = Date.now();
+  let uso: UsoIa | undefined;
+  const r = await chamarEstruturado(SupervisaoSchema, SISTEMA_SUPERVISOR, montarPedidoSupervisao(linha, turnos), { modelo: MODELO_SUPERVISOR, maxTokens: 2000, pensar: false, esforco: 'low', limiteMs: 25_000, aoUsar: (u) => { uso = u; } });
+  const lacunas = r.lacunas.map((x) => ({ assunto: x.assunto.trim().slice(0, 120), pergunta: x.pergunta.trim().slice(0, 300), motivo: x.motivo.trim().slice(0, 400) })).filter((x) => x.pergunta).slice(0, MAX_LACUNAS);
+  return { lacunas, modelo: uso?.modelo ?? MODELO_SUPERVISOR, demora_ms: Date.now() - inicio, custo_usd: uso ? custoAnalise(uso) : 0 };
+}
+
 // --- A conversa e as métricas (o navegador manda durante a sessão e no fim) ---
 
 const TurnoSchema = z.object({
@@ -964,6 +1028,7 @@ const TurnoSchema = z.object({
   apoio: z.boolean().optional(),
 });
 export const ConsultaPedidoSchema = z.object({ turnos: z.array(TurnoSchema).max(60) });
+export const SupervisaoPedidoSchema = z.object({ turnos: z.array(TurnoSchema).max(2000) });
 
 export const ConversaSchema = z.object({
   /** true: a ligação continua (renova o sinal); false: a ligação terminou (pausa ou fim). Sem o campo, não mexe. */
@@ -996,6 +1061,8 @@ export const ConversaSchema = z.object({
       demora_ms: z.number().min(0),
       custo_usd: z.number().min(0).max(1),
       falhou: z.boolean().optional(),
+      supervisao: z.boolean().optional(),
+      lacunas: z.number().int().min(0).max(10).optional(),
     })).max(30).optional(),
     sessoes: z.number().optional(),
     bases_ms: z.array(z.number().min(0)).max(50).optional(),

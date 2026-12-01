@@ -1429,11 +1429,21 @@ Pedido do Rafael: o fluxograma só pode ser gerado a partir de uma conversa com 
 - **Voltar para completar:** na ficha refeita, continua confirmada a etapa que saiu igual à que já estava confirmada e a etapa corrigida que foi mantida; etapa nova ou alterada pela análise volta a pedir confirmação.
 - **Sem migração:** a confirmação fica no resultado da entrevista.
 
-## 167. A Maia não fica presa a um segmento; supervisor da entrevista (avaliado, a implementar)
+## 167. A Maia não fica presa a um segmento; supervisor da entrevista (avaliado)
 
 - **Princípio:** o INCFlow vai ser usado por empresas de vários segmentos. Nada do que orienta a Maia (a conversa, as consultas, a análise, o fluxograma) pode trazer regra fixa de um negócio: as instruções falam de tipos de lacuna e de pergunta, e o conteúdo vem da conversa. Por isso a análise não corrige siglas e nomes de sistemas ("SACOC" estava certo): quem corrige é a pessoa, na ficha.
 - **Supervisor (ideia do Rafael):** antes do resumo final, a conversa inteira vai ao Claude, que devolve até cinco lacunas, com a pergunta pronta, e a Maia pergunta antes de encerrar. Usa o mesmo canal das consultas ("vou verificar").
 - **Teste:** as instruções do supervisor foram rodadas sobre as conversas da Sara e do Gabriel, cortadas antes do resumo final, numa simulação (fora da API de produção, sem medir tempo nem custo). Na da Sara apontou o cancelamento sem responsável e sem prazo, a baixa da parcela nos boletos, o caminho dos boletos (termo e negociação), quem gera o boleto e onde se consulta o CRI. Na do Gabriel apontou a contradição sobre quem apresenta a pessoa ao time, os acessos sem responsável, os setores não administrativos e a passagem do RH para o líder.
+
+## 168. Supervisor da Maia: conferência das anotações antes do resumo final
+
+O Rafael aprovou o supervisor avaliado na decisão 167.
+
+- **Como funciona:** na conversa de mapeamento do processo, antes do resumo final, a Maia diz "Só um instante, deixa eu conferir as minhas anotações". O app reconhece a frase, manda a conversa inteira ao Claude e entrega à Maia até cinco perguntas que ainda faltam, em ordem de importância. Ela pergunta uma por vez e só depois faz o resumo e se despede. Sem lacuna, ou se a conferência falhar, ela segue para o resumo.
+- **Trava:** se a Maia se despedir sem ter conferido, o app segura o encerramento uma vez e manda ela conferir antes. Se ela se despedir de novo, a conversa encerra (a pessoa não fica presa).
+- **Uma vez por sessão**, para não alongar a conversa. Não vale para a conversa de regras de negócio nem para a volta para completar, que já tem a lista de pontos.
+- **Modelo:** Claude Opus 4.8, esforço baixo, sem raciocínio estendido, limite de 25 s (`INCFLOW_MODELO_SUPERVISOR` troca o modelo). O tempo e o custo ainda não foram medidos em produção: cada entrevista passa a mostrar, nas métricas, quantas perguntas a conferência devolveu, quanto a pessoa esperou e o custo.
+- **Sem segmento:** as instruções do supervisor falam de tipos de lacuna (etapa sem dono, passagem não explicada, decisão sem critério, prazo, caminho sem fim, caso contado pela metade, contradição, pedido de quem convidou) e mandam usar só o que está na conversa (decisão 167).
 
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
