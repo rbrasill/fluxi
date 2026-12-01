@@ -47,6 +47,7 @@ function EntrevistaPage() {
   const motor = useRef<MotorEntrevista | null>(null);
   const encerrando = useRef(false);
   const [mudo, setMudo] = useState(false);
+  const [revisando, setRevisando] = useState(false); // a Maia conferindo as anotações antes do resumo (decisão 169)
   const niveis = useRef<Niveis>({ ia: 0, pessoa: 0 }); // volume das duas vozes, para a esfera (fora do estado do React)
 
   const carregar = () => obterEntrevista(id).then((d) => {
@@ -82,6 +83,7 @@ function EntrevistaPage() {
     if (ev.tipo === 'fase') setFase(ev.fase);
     else if (ev.tipo === 'nivel') niveis.current = { ia: ev.ia, pessoa: ev.pessoa };
     else if (ev.tipo === 'aviso') setAviso(ev.texto);
+    else if (ev.tipo === 'revisando') setRevisando(ev.ativo);
     else if (ev.tipo === 'erro') setErro({ texto: ev.texto, repetir: ev.repetir });
     else if (ev.tipo === 'fim') void encerrar(false);
     else if (ev.tipo === 'pausa') void pausar();
@@ -357,6 +359,13 @@ function EntrevistaPage() {
             <div className="ligacao-esfera">
               <Orbe modo={processando ? 'processando' : fase === 'conectando' ? 'conectando' : 'conversa'} niveis={niveis} />
             </div>
+            {!processando && fase !== 'conectando' && (
+              <div className={`ligacao-revisao${revisando ? ' ativa' : ''}`}>
+                {/* O texto fica sempre no lugar (para a pílula sumir suave); o leitor de tela ouve pelo aviso escondido. */}
+                <span className="sr-only" role="status">{revisando ? 'Um momento, a Maia está revisando as anotações.' : ''}</span>
+                <div aria-hidden="true"><span className="ligacao-revisao-pilula"><span className="ligacao-revisao-pontos" aria-hidden="true"><i /><i /><i /></span><span><span className="ligacao-revisao-inicio">Um momento, a</span><span className="ligacao-revisao-inicio-curto">A</span> Maia está revisando as anotações…</span></span></div>
+              </div>
+            )}
             {estado && <p className="ligacao-estado" aria-live="polite">{estado}</p>}
             {!processando && <p className="ligacao-dica">{fase === 'conectando' ? 'Permita o uso do microfone se o navegador perguntar.' : mudo ? 'Seu microfone está desligado: a Maia não está ouvindo você.' : LEGENDA_CONVERSA}</p>}
             {aviso && <p className="notice">{aviso}</p>}

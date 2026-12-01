@@ -1445,6 +1445,14 @@ O Rafael aprovou o supervisor avaliado na decisão 167.
 - **Modelo:** Claude Opus 4.8, esforço baixo, sem raciocínio estendido, limite de 25 s (`INCFLOW_MODELO_SUPERVISOR` troca o modelo). O tempo e o custo ainda não foram medidos em produção: cada entrevista passa a mostrar, nas métricas, quantas perguntas a conferência devolveu, quanto a pessoa esperou e o custo.
 - **Sem segmento:** as instruções do supervisor falam de tipos de lacuna (etapa sem dono, passagem não explicada, decisão sem critério, prazo, caminho sem fim, caso contado pela metade, contradição, pedido de quem convidou) e mandam usar só o que está na conversa (decisão 167).
 
+## 169. Aviso na tela enquanto a Maia confere as anotações
+
+Pedido do Rafael: durante a conferência das anotações (decisão 168), a tela da ligação mostra, entre a esfera e a legenda, uma pílula discreta, nas cores da Maia, com três pontos animados e o texto "Um momento, a Maia está revisando as anotações…" (no celular, "A Maia está revisando as anotações…", para caber em uma linha).
+
+- **Quando aparece:** assim que o app pede a conferência ao Claude.
+- **Quando some:** quando a Maia volta a falar depois do resultado. Se ela não falar em 15 s, ou se a ligação acabar, some sozinho.
+- **Como:** abre e fecha com uma transição curta, sem empurrar a tela de repente. Com "reduzir movimento" ligado no sistema, sem animação. O leitor de tela ouve o aviso.
+
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

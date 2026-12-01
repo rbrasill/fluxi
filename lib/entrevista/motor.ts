@@ -15,6 +15,7 @@ export type Evento =
   | { tipo: 'metricas'; metricas: Metricas; duracao_s: number }
   | { tipo: 'nivel'; ia: number; pessoa: number } // volume de cada lado (0 a 1), várias vezes por segundo, para a esfera
   | { tipo: 'aviso'; texto: string }
+  | { tipo: 'revisando'; ativo: boolean } // a Maia está conferindo as anotações (decisão 169): do pedido até ela voltar a falar
   | { tipo: 'erro'; texto: string; repetir?: () => void }
   | { tipo: 'fim' } // a IA se despediu: hora de encerrar e processar
   | { tipo: 'pausa' }; // pausar e continuar depois: desliga a sessão (sem custo) e a entrevista fica aberta
@@ -77,7 +78,9 @@ export class MotorEntrevista {
   private supervisaoEm = 0;
   private despedidaIgnorada = ''; // o que ela já tinha dito quando a despedida foi segurada
   private despedidaIgnoradaEm: number | undefined; // o início da fala em que a despedida foi segurada
-  private travaUsada = false; // a despedida sem conferência só é segurada uma vez
+  private travaUsada = false;
+  private revisando: 'nao' | 'consultando' | 'voltando' = 'nao'; // o aviso na tela (decisão 169)
+  private revisandoTimer: ReturnType<typeof setTimeout> | null = null; // a despedida sem conferência só é segurada uma vez
   private alguemFalando = false;
   private timers: ReturnType<typeof setInterval>[] = [];
   private fechada: (() => void) | null = null;
@@ -214,6 +217,7 @@ export class MotorEntrevista {
   async encerrar(): Promise<Blob | null> {
     if (!this.ativo && this.fase === 'parado') { if (this.erros.length) await this.salvar(true).catch(() => {}); return null; }
     this.ativo = false;
+    this.avisarRevisao(false);
     this.mudar('encerrando');
     this.timers.forEach(clearInterval);
     window.removeEventListener('beforeunload', this.aoSair);
@@ -253,6 +257,7 @@ export class MotorEntrevista {
           this.iaFalou = true;
           this.ultimaFala = performance.now();
           this.conversa.adicionar({ quem: 'ia', texto: m.delta, inicio_ms: inicio, fim_ms: fim });
+          if (this.revisando === 'voltando') this.avisarRevisao(false); // ela voltou a falar depois do resultado
           this.verificarConferencia();
           this.verificarFim();
         }
@@ -274,6 +279,14 @@ export class MotorEntrevista {
         break;
       }
     }
+  }
+
+  /** Liga ou desliga o aviso "a Maia está revisando as anotações" na tela (decisão 169). */
+  private avisarRevisao(ativo: boolean) {
+    if (this.revisandoTimer) { clearTimeout(this.revisandoTimer); this.revisandoTimer = null; }
+    if (!ativo && this.revisando === 'nao') return;
+    this.revisando = ativo ? 'consultando' : 'nao';
+    this.aoEvento({ tipo: 'revisando', ativo });
   }
 
   /** A última fala da IA, normalizada (sem a parte que já tinha sido dita quando a despedida foi segurada). */
@@ -307,6 +320,7 @@ export class MotorEntrevista {
   /** Manda a conversa inteira ao Claude e entrega à Maia o que ainda falta perguntar antes do resumo final. */
   private async supervisionar() {
     this.supervisao = 'andando';
+    this.avisarRevisao(true);
     this.supervisaoEm = performance.now();
     const inicio = performance.now();
     const responder = (content: string) => this.enviar({ type: 'session.commentary.append', delegation_id: this.supervisaoDelegacao, content });
@@ -326,6 +340,9 @@ export class MotorEntrevista {
     } finally {
       this.supervisao = 'feita';
       this.consultando--;
+      // O aviso some quando ela voltar a falar; se ela não falar em 15 s (ou a sessão acabou), some sozinho.
+      if (!this.ativo) this.avisarRevisao(false);
+      else { this.revisando = 'voltando'; this.revisandoTimer = setTimeout(() => this.avisarRevisao(false), 15_000); }
       this.ultimaFala = performance.now();
     }
   }
