@@ -1407,6 +1407,17 @@ O Rafael perguntou como funciona a análise depois da conversa com a Maia. A Mai
 - **Custo:** US$ 5 / 25 por milhão de tokens (o Sonnet 5.5 é US$ 2 / 10): cada análise sai cerca de 2,5 vezes mais cara, na faixa de US$ 0,05 a 0,18. O custo entra nas métricas de cada entrevista e no Painel da Maia, com o modelo que respondeu.
 - **Variável:** `INCFLOW_MODELO_ANALISE` na Vercel continua trocando o modelo; se ela estiver preenchida, vale o que estiver nela.
 
+## 165. Correção das etapas da ficha da entrevista
+
+Nas conversas do Rafael e da Sara com a Maia, as etapas que a análise escreve saíram boas, mas com um detalhe errado aqui e ali. Na da Sara, por exemplo, quem baixa a parcela é o Contas a Receber, e a ficha pôs a Equipe de Cobrança. O Rafael pediu para corrigir só o ponto errado, como já se faz nas regras de negócio.
+
+- **Como ficou:** cada etapa da ficha ganha o botão "Editar". A janela traz o nome da etapa, quem faz, a descrição e as listas (precisa de, resulta em, usa, regras de negócio, exceções), um item por linha. Ao salvar, a etapa ganha o selo "Corrigida por (nome) em (data)".
+- **Quem pode:** a pessoa entrevistada e os gestores e administradores. Não aparece em entrevista arquivada nem nas conversas de regras de negócio.
+- **O que a correção muda:** a ficha da conversa e o fluxograma gerado a partir dela. A IA do fluxograma recebe a etapa marcada como corrigida por uma pessoa, e a correção vale sobre a transcrição, sem alerta de divergência. A descrição do processo não muda.
+- **Voltar para completar:** a reanálise recebe as etapas corrigidas e as mantém. Na ficha nova, o selo volta nas etapas de mesmo nome.
+- **Conflito:** se a etapa mudou de nome ou de posição desde que a página abriu (por exemplo, a conversa foi reanalisada), o salvamento é recusado e pede para atualizar a página.
+- **Sem migração:** a correção fica no resultado da entrevista, que já é JSON.
+
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

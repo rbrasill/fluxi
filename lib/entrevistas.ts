@@ -1,5 +1,5 @@
 // Cliente da API da entrevista por voz com a Maia (decisões 39, 41 e 53).
-import type { Complemento, Finalidade, Metricas, PendenciaOutraPessoa, ResultadoEntrevista, StatusEntrevista, Turno } from './entrevista/topicos';
+import type { Complemento, Etapa, Finalidade, Metricas, PendenciaOutraPessoa, ResultadoEntrevista, StatusEntrevista, Turno } from './entrevista/topicos';
 import { ErroCliente } from './fluxogramas';
 
 export type Entrevista = {
@@ -84,6 +84,9 @@ export const retomarEntrevista = (id: string, pendencias: string[]) => api<{ ok:
 /** Desiste do complemento antes de a conversa continuar. */
 export const desistirComplemento = (id: string) => api<{ ok: true }>(`/api/entrevistas/${id}/retomar`, { method: 'DELETE' });
 /** Encerra e gera o resultado (demora: a conversa inteira é analisada). */
+/** Corrige uma etapa da ficha (decisão 165); devolve o resultado como ficou. */
+export const corrigirEtapaDaFicha = (id: string, indice: number, nome_atual: string, etapa: Omit<Etapa, 'corrigida'>) =>
+  api<{ resultado: ResultadoEntrevista }>(`/api/entrevistas/${id}/etapas`, { method: 'PATCH', body: JSON.stringify({ indice, nome_atual, etapa }) });
 export const encerrarEntrevista = (id: string) => api<{ status: StatusEntrevista }>(`/api/entrevistas/${id}/encerrar`, { method: 'POST' });
 
 /** Envia o áudio gravado da conversa ao Storage e registra na entrevista. */

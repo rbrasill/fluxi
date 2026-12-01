@@ -128,6 +128,8 @@ export type Etapa = {
   saidas: string[];
   regras: string[];
   excecoes: string[];
+  /** Corrigida por uma pessoa depois da análise (decisão 165): quem e quando. A correção vale sobre a conversa. */
+  corrigida?: { por: string | null; por_id: string | null; em: string };
 };
 
 /** O que a pessoa entrevistada não soube responder e outra pessoa sabe (decisão 58): a pergunta e quem saberia (área ou cargo). */

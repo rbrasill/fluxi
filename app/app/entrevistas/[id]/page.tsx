@@ -9,14 +9,14 @@ import { avisar, confirmar } from '@/components/Dialogos';
 import { mmss } from '@/components/entrevista/Metricas';
 import { Orbe, type Niveis } from '@/components/entrevista/Orbe';
 import { ehAdmin, ehGestor, souEu, useEu } from '@/lib/auth/eu';
-import { ROTULO_STATUS, limparMarcasDeSom, type Etapa } from '@/lib/entrevista/topicos';
+import { ROTULO_STATUS, limparMarcasDeSom, type Etapa, type ResultadoEntrevista } from '@/lib/entrevista/topicos';
 import { MotorEntrevista, RESTRICOES_MICROFONE, type Evento, type Fase } from '@/lib/entrevista/motor';
 import { SeloSituacao } from '@/components/entrevista/SeloSituacao';
 import { FaixaArquivado } from '@/components/FaixaArquivado';
 import { ConversaEmLigacao } from '@/components/entrevista/ConversaEmLigacao';
 import { useAcompanharEntrevista } from '@/lib/entrevista/acompanhar';
 import { RegrasDaConversa } from '@/components/regra/RegrasDaConversa';
-import { aquecerSessaoDeVoz, arquivarEntrevista, confirmacaoDeArquivamento, confirmacaoDeExclusao, deixarAvisoDeEntrevistas, desistirComplemento, encerrarEntrevista, enviarAudioDaEntrevista, excluirEntrevista, obterEntrevista, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, retomarEntrevista, type Entrevista } from '@/lib/entrevistas';
+import { aquecerSessaoDeVoz, arquivarEntrevista, corrigirEtapaDaFicha, confirmacaoDeArquivamento, confirmacaoDeExclusao, deixarAvisoDeEntrevistas, desistirComplemento, encerrarEntrevista, enviarAudioDaEntrevista, excluirEntrevista, obterEntrevista, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, retomarEntrevista, type Entrevista } from '@/lib/entrevistas';
 
 // Entrevista por voz com a Maia, só com o GPT-Live (decisão 41), fora do processo. Para quem é entrevistado
 // é uma ligação (decisão 52): a abertura (o que vai acontecer e o microfone), a conversa (a esfera vibrando com
@@ -382,12 +382,13 @@ function EntrevistaPage() {
     );
   }
 
-  return <Resultado e={e} aviso={aviso} erro={erro} cabecalho={cabecalho} admin={ehAdmin(eu)} minha={souEu(eu, e.entrevistado_id)} gestor={ehGestor(eu)} arquivada={arquivada} aoReprocessar={reprocessar} aoRetomar={retomar} />;
+  return <Resultado e={e} aviso={aviso} erro={erro} cabecalho={cabecalho} admin={ehAdmin(eu)} minha={souEu(eu, e.entrevistado_id)} gestor={ehGestor(eu)} arquivada={arquivada} aoReprocessar={reprocessar} aoRetomar={retomar}
+    aoCorrigir={(resultado) => setE((x) => x && { ...x, resultado })} />;
 }
 
-function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada, aoReprocessar, aoRetomar }: {
+function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada, aoReprocessar, aoRetomar, aoCorrigir }: {
   e: Entrevista; aviso: string; erro: { texto: string; repetir?: () => void } | null; cabecalho: React.ReactNode; admin: boolean; minha: boolean; gestor: boolean; arquivada: boolean;
-  aoReprocessar: () => Promise<void>; aoRetomar: (pendencias: string[]) => Promise<void>;
+  aoReprocessar: () => Promise<void>; aoRetomar: (pendencias: string[]) => Promise<void>; aoCorrigir: (r: ResultadoEntrevista) => void;
 }) {
   const r = e.resultado;
   const regras = e.finalidade === 'regras'; // entrevista de regras de negócio (decisão 89)
@@ -397,6 +398,9 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
   const [marcando, setMarcando] = useState(false);
   const [erroRetomar, setErroRetomar] = useState('');
   const podeEscolher = e.status === 'concluida' && (minha || gestor) && !arquivada; // arquivada, não ganha complemento (decisão 72)
+  // Corrigir uma etapa da ficha (decisão 165): a pessoa entrevistada, gestores e administradores.
+  const podeCorrigir = podeEscolher && !regras;
+  const [corrigindo, setCorrigindo] = useState<number | null>(null);
   const primeiroNome = e.entrevistado?.trim().split(/\s+/)[0] ?? 'a pessoa';
   async function retomar() {
     setMarcando(true);
@@ -450,7 +454,7 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
                 <div className="sec-titulo">
                   <div className="sec-cabeca">
                     <h3 id="titulo-ficha">Ficha do processo</h3>
-                    <p>Montada pela Maia a partir da conversa.</p>
+                    <p>Montada pela Maia a partir da conversa.{podeCorrigir && r.ficha.etapas.length > 0 ? ' Se algum detalhe de uma etapa estiver errado, use Editar na própria etapa.' : ''}</p>
                   </div>
                   <span className="selo-maia"><Icone nome="ia" tamanho={14} />Gerada pela Maia</span>
                 </div>
@@ -463,7 +467,13 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
                   <>
                     <h4 className="ficha-subtitulo">Etapas</h4>
                     <ol className="ficha-etapas">
-                      {r.ficha.etapas.map((et, i) => <li key={i}><span className="ficha-numero" aria-hidden="true">{i + 1}</span><FichaEtapa etapa={et} /></li>)}
+                      {r.ficha.etapas.map((et, i) => (
+                        <li key={i}>
+                          <span className="ficha-numero" aria-hidden="true">{i + 1}</span>
+                          <FichaEtapa etapa={et} />
+                          {podeCorrigir && <button type="button" className="btn ficha-editar" onClick={() => setCorrigindo(i)} aria-label={`Editar a etapa ${i + 1}: ${et.nome}`}><Icone nome="editar" tamanho={15} />Editar</button>}
+                        </li>
+                      ))}
                     </ol>
                   </>
                 )}
@@ -546,6 +556,15 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
           </aside>
         )}
       </div>
+
+      {corrigindo !== null && r && r.ficha.etapas[corrigindo] && (
+        <DialogoEtapa numero={corrigindo + 1} etapa={r.ficha.etapas[corrigindo]} aoFechar={() => setCorrigindo(null)}
+          aoSalvar={async (etapa) => {
+            const x = await corrigirEtapaDaFicha(e.id, corrigindo, r.ficha.etapas[corrigindo].nome, etapa);
+            aoCorrigir(x.resultado);
+            setCorrigindo(null);
+          }} />
+      )}
 
       <div className="fluxo-acoes">
         <Link href={e.processo ? `/app/processos/${e.processo.id}` : '/app/entrevistas'} className="btn"><Icone nome="voltar" tamanho={16} />{e.processo ? 'Voltar ao processo' : 'Voltar às entrevistas'}</Link>
@@ -658,7 +677,10 @@ function FichaEtapa({ etapa }: { etapa: Etapa }) {
   const detalhes = ([['Precisa de', etapa.entradas], ['Resulta em', etapa.saidas], ['Usa', etapa.ferramentas]] as [string, string[]][]).filter(([, v]) => v.length > 0);
   return (
     <div className="ficha-etapa">
-      <h4>{etapa.nome}{etapa.responsavel && <span className="ficha-resp">{etapa.responsavel}</span>}</h4>
+      <h4>
+        {etapa.nome}{etapa.responsavel && <span className="ficha-resp">{etapa.responsavel}</span>}
+        {etapa.corrigida && <span className="chip-regra chip-corrigida" title="Corrigida depois da conversa: vale sobre o que a Maia escreveu"><Icone nome="check" tamanho={13} />Corrigida{etapa.corrigida.por ? ` por ${etapa.corrigida.por}` : ''} em {new Date(etapa.corrigida.em).toLocaleDateString('pt-BR')}</span>}
+      </h4>
       {etapa.descricao && <p>{etapa.descricao}</p>}
       {detalhes.length > 0 && (
         <dl className="ficha-detalhes">
@@ -667,6 +689,72 @@ function FichaEtapa({ etapa }: { etapa: Etapa }) {
       )}
       {etapa.regras.length > 0 && <div className="ficha-caixa fc-regra"><span className="ficha-rotulo"><Icone nome="balanca" tamanho={14} />{etapa.regras.length === 1 ? 'Regra de negócio' : 'Regras de negócio'}</span>{lista(etapa.regras)}</div>}
       {etapa.excecoes.length > 0 && <div className="ficha-caixa fc-excecao"><span className="ficha-rotulo">{etapa.excecoes.length === 1 ? 'Exceção' : 'Exceções'}</span>{lista(etapa.excecoes)}</div>}
+    </div>
+  );
+}
+
+/** Uma lista da etapa num campo de texto: um item por linha. */
+const paraLinhas = (v: string[]) => v.join('\n');
+const daLinhas = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+
+/**
+ * Corrigir uma etapa da ficha (decisão 165), como se edita uma regra: o nome, quem faz, a descrição e as listas.
+ * Só esta etapa muda; a correção fica registrada com o nome de quem corrigiu.
+ */
+function DialogoEtapa({ numero, etapa, aoSalvar, aoFechar }: { numero: number; etapa: Etapa; aoSalvar: (e: Omit<Etapa, 'corrigida'>) => Promise<void>; aoFechar: () => void }) {
+  const [nome, setNome] = useState(etapa.nome);
+  const [responsavel, setResponsavel] = useState(etapa.responsavel);
+  const [descricao, setDescricao] = useState(etapa.descricao);
+  const [listas, setListas] = useState({
+    entradas: paraLinhas(etapa.entradas), saidas: paraLinhas(etapa.saidas), ferramentas: paraLinhas(etapa.ferramentas),
+    regras: paraLinhas(etapa.regras), excecoes: paraLinhas(etapa.excecoes),
+  });
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+  const campo = (k: keyof typeof listas, rotulo: string, exemplo: string) => (
+    <label className="field">
+      <span>{rotulo}</span>
+      <textarea rows={2} value={listas[k]} onChange={(ev) => setListas((x) => ({ ...x, [k]: ev.target.value }))} placeholder={exemplo} />
+    </label>
+  );
+  async function salvar(ev: React.FormEvent) {
+    ev.preventDefault();
+    setSalvando(true);
+    setErro('');
+    try {
+      await aoSalvar({
+        nome: nome.trim(), responsavel: responsavel.trim(), descricao: descricao.trim(),
+        entradas: daLinhas(listas.entradas), saidas: daLinhas(listas.saidas), ferramentas: daLinhas(listas.ferramentas),
+        regras: daLinhas(listas.regras), excecoes: daLinhas(listas.excecoes),
+      });
+    } catch (err) { setErro(msg(err)); setSalvando(false); }
+  }
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="etapa-titulo" onClick={() => !salvando && aoFechar()}>
+      <form className="dialog dialog-lg dialogo-etapa" onClick={(ev) => ev.stopPropagation()} onSubmit={salvar}>
+        <div className="dialogo-etapa-topo">
+          <h2 id="etapa-titulo">Editar a etapa {numero}</h2>
+          <p className="notice">Corrija o que a Maia entendeu errado. Nas listas, escreva um item por linha.</p>
+        </div>
+        <div className="dialogo-etapa-linha">
+          <label className="field"><span>Nome da etapa</span><input value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={200} required minLength={2} autoFocus /></label>
+          <label className="field"><span>Quem faz</span><input value={responsavel} onChange={(ev) => setResponsavel(ev.target.value)} maxLength={120} placeholder="Área ou cargo, ex.: Cobrança" /></label>
+        </div>
+        <label className="field"><span>Descrição</span><textarea rows={3} value={descricao} onChange={(ev) => setDescricao(ev.target.value)} maxLength={1500} /></label>
+        <div className="dialogo-etapa-listas">
+          {campo('entradas', 'Precisa de', 'Ex.: Termo assinado')}
+          {campo('saidas', 'Resulta em', 'Ex.: Boleto enviado ao cliente')}
+          {campo('ferramentas', 'Usa', 'Ex.: Mega')}
+          {campo('regras', 'Regras de negócio', 'Ex.: Só cliente em dia pode antecipar')}
+        </div>
+        {campo('excecoes', 'Exceções', 'Ex.: Se o cliente não paga, a antecipação é cancelada no Mega')}
+        <p className="dialogo-etapa-aviso"><Icone nome="info" tamanho={15} />A correção fica registrada com o seu nome e passa a valer para o fluxograma gerado a partir desta conversa. A descrição do processo não muda.</p>
+        {erro && <p className="form-erro" role="alert">{erro}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="btn" onClick={aoFechar} disabled={salvando}>Cancelar</button>
+          <button type="submit" className="btn btn-primary" disabled={salvando || nome.trim().length < 2}>{salvando ? 'Salvando…' : 'Salvar correção'}</button>
+        </div>
+      </form>
     </div>
   );
 }

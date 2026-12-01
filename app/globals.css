@@ -2574,3 +2574,20 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .mapa-sinal { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; font-size: 13px; font-weight: 500; color: var(--neutro-texto-2); cursor: pointer; }
 .mapa-sinal input { width: 16px; height: 16px; margin: 0; accent-color: var(--indigo-700); cursor: inherit; }
 .mapa-sinal:has(input:disabled) { opacity: .6; cursor: default; }
+
+/* Corrigir uma etapa da ficha da entrevista (decisão 165): "Editar" ao lado de cada etapa e a janela de correção. */
+.pagina-entrevista .ficha-etapas > li > .ficha-editar { flex: none; height: 34px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
+.chip-regra.chip-corrigida { background: var(--verde-100); color: var(--verde-700); font-weight: 600; }
+.dialogo-etapa { gap: 14px; }
+.dialogo-etapa-topo { display: flex; flex-direction: column; gap: 4px; }
+.dialogo-etapa-topo .notice { margin: 0; font-size: 13px; }
+.dialogo-etapa-linha { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; }
+.dialogo-etapa-listas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dialogo-etapa .field textarea { padding: 10px 14px; line-height: 1.5; }
+.dialogo-etapa-aviso { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--neutro-fundo); font-size: 13px; line-height: 1.5; color: var(--neutro-texto-2); }
+.dialogo-etapa-aviso svg { flex: none; margin-top: 2px; }
+@media (max-width: 640px) {
+  .dialogo-etapa-linha, .dialogo-etapa-listas { grid-template-columns: minmax(0, 1fr); }
+  .pagina-entrevista .ficha-etapas > li { flex-wrap: wrap; }
+  .pagina-entrevista .ficha-etapas > li > .ficha-editar { margin-left: 46px; }
+}

@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { FINALIDADES, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, limparMarcasDeSom, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
+import { FINALIDADES, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, limparMarcasDeSom, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { contextoDoProcesso } from './contexto-do-processo';
 import { carteiroConfigurado, enviarEmail } from './carteiro';
@@ -309,6 +309,44 @@ export function exigirEntrevistado(linha: Pick<Linha, 'entrevistado_id'>, pessoa
   if (linha.entrevistado_id && linha.entrevistado_id !== pessoa.id) throw new ErroApi(403, 'Esta entrevista é de outra pessoa: só quem foi convidado conversa com a Maia.', 'outra_pessoa');
 }
 
+// --- Corrigir uma etapa da ficha (decisão 165) ---
+
+const lista = z.array(z.string().trim().min(1).max(300)).max(15, 'Até 15 itens por lista.');
+export const CorrecaoDaEtapaSchema = z.object({
+  indice: z.number().int().min(0).max(99),
+  nome_atual: z.string().max(300), // a etapa que a tela mostrava: se a ficha mudou nesse meio-tempo, a correção é recusada
+  etapa: z.object({
+    nome: z.string().trim().min(2, 'Dê um nome à etapa.').max(200),
+    responsavel: z.string().trim().max(120),
+    descricao: z.string().trim().max(1500),
+    ferramentas: lista, entradas: lista, saidas: lista, regras: lista, excecoes: lista,
+  }),
+});
+
+/**
+ * Corrige uma etapa da ficha gerada pela Maia: a pessoa entrevistada ou um gestor ou administrador. Só a etapa muda;
+ * a descrição do processo fica como está. A etapa guarda quem corrigiu e quando, e a correção vale sobre a conversa
+ * no fluxograma e quando o resultado for refeito (a pessoa voltando para completar).
+ */
+export async function corrigirEtapa(id: string, c: z.infer<typeof CorrecaoDaEtapaSchema>, pessoa?: Pessoa | null) {
+  const linha = await carregar(id);
+  exigirAtiva(linha);
+  if (!ehGestor(pessoa) && linha.entrevistado_id && linha.entrevistado_id !== pessoa?.id) throw new ErroApi(403, 'Só a pessoa entrevistada, gestores e administradores corrigem a ficha.', 'outra_pessoa');
+  if (finalidadeDe(linha) === 'regras') throw new ErroApi(409, 'A conversa de regras de negócio não tem etapas: corrija as regras na aba do processo.');
+  if (linha.status !== 'concluida' || !linha.resultado) throw new ErroApi(409, 'A ficha só pode ser corrigida depois que o resultado estiver pronto.');
+  const etapas = linha.resultado.ficha.etapas;
+  const atual = etapas[c.indice];
+  if (!atual || atual.nome !== c.nome_atual) throw new ErroApi(409, 'A ficha mudou desde que você abriu a página. Atualize a página e corrija de novo.', 'ficha_mudou');
+  const corrigida = { ...c.etapa, corrigida: { por: pessoa?.nome ?? null, por_id: pessoa?.id ?? null, em: agora() } };
+  const resultado: ResultadoEntrevista = { ...linha.resultado, ficha: { ...linha.resultado.ficha, etapas: etapas.map((e, i) => (i === c.indice ? corrigida : e)) } };
+  await salvar(id, { resultado });
+  return { resultado };
+}
+
+/** As etapas corrigidas por pessoas (decisão 165), para a análise refeita mantê-las. */
+const etapasCorrigidas = (r: ResultadoEntrevista | null | undefined) => (r?.ficha.etapas ?? []).filter((e) => e.corrigida);
+const mesmoNome = (a: string, b: string) => a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
+
 // --- Voltar para fechar pontos em aberto (decisão 56) ---
 
 export const RetomarSchema = z.object({ pendencias: z.array(z.string().trim().min(1).max(500)).min(1, 'Escolha ao menos um ponto.').max(20) });
@@ -444,7 +482,7 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
       f.objetivo && `Objetivo: ${f.objetivo}`,
       f.gatilho && `O que dá início: ${f.gatilho}`,
       f.resultado && `Resultado: ${f.resultado}`,
-      f.etapas?.length && `Etapas:\n${f.etapas.map((e, k) => `${k + 1}. ${e.nome}${e.responsavel ? ` (quem faz: ${e.responsavel})` : ''}${e.descricao ? `: ${e.descricao}` : ''}${lista('ferramentas', e.ferramentas)}${lista('entradas', e.entradas)}${lista('saídas', e.saidas)}${lista('regras', e.regras)}${lista('exceções', e.excecoes)}`).join('\n')}`,
+      f.etapas?.length && `Etapas:\n${f.etapas.map((e, k) => `${k + 1}. ${e.corrigida ? '[corrigida por uma pessoa depois da conversa] ' : ''}${e.nome}${e.responsavel ? ` (quem faz: ${e.responsavel})` : ''}${e.descricao ? `: ${e.descricao}` : ''}${lista('ferramentas', e.ferramentas)}${lista('entradas', e.entradas)}${lista('saídas', e.saidas)}${lista('regras', e.regras)}${lista('exceções', e.excecoes)}`).join('\n')}`,
       f.dificuldades?.length && `Dificuldades relatadas: ${f.dificuldades.join('; ')}`,
       r?.pendencias?.length && `Ficou em aberto (perguntas ainda sem resposta):\n${r.pendencias.map((p) => `- ${p}`).join('\n')}`,
       r?.pendencias_outra_pessoa?.length && `Para outra pessoa responder (a pessoa disse não saber):\n${r.pendencias_outra_pessoa.map((x) => `- ${x.pergunta} (quem sabe: ${x.quem_sabe})`).join('\n')}`,
@@ -1039,12 +1077,16 @@ Ignore saudações, desvios de assunto e o que não descreve o processo. O nome 
  * as pendências do resultado anterior, quando a pessoa voltou para completar (decisão 66), com as que ela escolheu
  * responder marcadas.
  */
-export function montarPedidoAnalise(l: Pick<Linha, 'tema' | 'contexto' | 'turnos'>, perfil?: PerfilEntrevistado | null, anteriores?: { pendencias: string[]; escolhidas: string[] } | null) {
+export function montarPedidoAnalise(l: Pick<Linha, 'tema' | 'contexto' | 'turnos'>, perfil?: PerfilEntrevistado | null, anteriores?: { pendencias: string[]; escolhidas: string[]; corrigidas?: Etapa[] } | null) {
   const pessoa = perfil ? `<pessoa>\n${[perfil.area && `Área: ${perfil.area}`, perfil.funcao && `O que faz: ${perfil.funcao}`].filter(Boolean).join('\n')}\n</pessoa>\n\n` : '';
   const antes = anteriores?.pendencias.length
     ? `\n\n<pendencias_anteriores>\nA pessoa voltou à conversa para responder pontos em aberto. Estas eram as pendências; as marcadas com (escolhida) são as que ela veio responder.\n${anteriores.pendencias.map((p, i) => `${i + 1}. ${p}${anteriores.escolhidas.includes(p) ? ' (escolhida)' : ''}`).join('\n')}\n</pendencias_anteriores>`
     : '';
-  return `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>\n\n${pessoa}<entrevista>\n${transcricaoDaConversa(l.turnos)}\n</entrevista>${antes}`;
+  // Etapas que uma pessoa corrigiu na ficha anterior (decisão 165): valem sobre a conversa.
+  const corrigidas = anteriores?.corrigidas?.length
+    ? `\n\n<etapas_corrigidas>\nDepois da análise anterior, uma pessoa corrigiu estas etapas da ficha. Elas valem sobre o que está na conversa: mantenha cada uma na ficha nova com o mesmo nome e o mesmo conteúdo, na posição em que ela acontece; só acrescente o que a pessoa disse de novo na continuação, sem contradizer a correção.\n${anteriores.corrigidas.map((e) => `- ${e.nome}${e.responsavel ? ` (quem faz: ${e.responsavel})` : ''}${e.descricao ? `: ${e.descricao}` : ''}${[['ferramentas', e.ferramentas], ['entradas', e.entradas], ['saídas', e.saidas], ['regras', e.regras], ['exceções', e.excecoes]].filter(([, v]) => (v as string[]).length).map(([k, v]) => `; ${k}: ${(v as string[]).join(', ')}`).join('')}`).join('\n')}\n</etapas_corrigidas>`
+    : '';
+  return `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>\n\n${pessoa}<entrevista>\n${transcricaoDaConversa(l.turnos)}\n</entrevista>${antes}${corrigidas}`;
 }
 
 const mesmaPergunta = (a: string, b: string) => a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
@@ -1117,7 +1159,7 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
     const volta = complementoAberto(linha);
     const anterior = volta && linha.resultado ? linha.resultado : null;
     const conhecido = await perfilConhecido(linha.entrevistado_id).catch(() => null);
-    const antes = anterior ? { pendencias: anterior.pendencias, escolhidas: volta!.pendencias } : null;
+    const antes = anterior ? { pendencias: anterior.pendencias, escolhidas: volta!.pendencias, corrigidas: etapasCorrigidas(anterior) } : null;
     const opcoes = { modelo: MODELO_ANALISE, maxTokens: 12000, esforco: 'medium' as const, aoUsar: (u: UsoIa) => { uso = u; } };
     const fecharPendencias = (r: Pick<z.infer<typeof ReanaliseSchema>, 'pendencias' | 'pendencias_outra_pessoa' | 'situacao_pendencias'> & { conferencia_pendencias?: z.infer<typeof ConferenciaDePendenciasSchema> }) => (anterior
       ? pendenciasDepoisDoComplemento(anterior, r.situacao_pendencias ?? [])
@@ -1140,7 +1182,12 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
       const r = anterior ? await chamarEstruturado(ReanaliseSchema, SISTEMA_ANALISE, pedido, opcoes) : { ...(await chamarEstruturado(ResultadoSchema, SISTEMA_ANALISE, pedido, opcoes)), situacao_pendencias: [] };
       // Quem é a pessoa (decisão 67): o que ela disse nesta conversa; se não disse, o que já tinha contado antes.
       const perfil = perfilDe({ entrevistado: r.entrevistado }) ?? perfilDe(anterior) ?? conhecido;
-      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.descricao), ficha: r.ficha, ...fecharPendencias(r) };
+      // As etapas corrigidas por pessoas (decisão 165) continuam marcadas na ficha nova, pelo nome.
+      const corrigidas = etapasCorrigidas(anterior);
+      const ficha = corrigidas.length
+        ? { ...r.ficha, etapas: r.ficha.etapas.map((et) => { const c = corrigidas.find((x) => mesmoNome(x.nome, et.nome)); return c ? { ...et, corrigida: c.corrigida } : et; }) }
+        : r.ficha;
+      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.descricao), ficha, ...fecharPendencias(r) };
     }
     // O custo da análise entra nas métricas (relidas: o navegador pode ter salvado a versão final da conversa enquanto isso).
     const metricas = (await carregar(id)).metricas ?? {};
