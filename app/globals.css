@@ -2576,7 +2576,7 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .mapa-sinal:has(input:disabled) { opacity: .6; cursor: default; }
 
 /* Corrigir uma etapa da ficha da entrevista (decisão 165): "Editar" ao lado de cada etapa e a janela de correção. */
-.pagina-entrevista .ficha-etapas > li > .ficha-editar { flex: none; height: 34px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
+.pagina-entrevista .ficha-etapas > li .ficha-editar { flex: none; height: 34px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
 .chip-regra.chip-corrigida { background: var(--verde-100); color: var(--verde-700); font-weight: 600; }
 .dialogo-etapa { gap: 14px; }
 .dialogo-etapa-topo { display: flex; flex-direction: column; gap: 4px; }
@@ -2586,8 +2586,20 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .dialogo-etapa .field textarea { padding: 10px 14px; line-height: 1.5; }
 .dialogo-etapa-aviso { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--neutro-fundo); font-size: 13px; line-height: 1.5; color: var(--neutro-texto-2); }
 .dialogo-etapa-aviso svg { flex: none; margin-top: 2px; }
+/* Confirmação das etapas (decisão 166) */
+.ficha-acoes { flex: none; display: flex; gap: 8px; }
+.ficha-acoes .ficha-confirmar { color: var(--verde-700); border-color: var(--verde-700); }
+.ficha-etapas-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ficha-confirmacao { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: var(--neutro-texto-2); }
+.ficha-confirmacao > span { display: inline-flex; align-items: center; gap: 6px; }
+.ficha-confirmacao.completa > span { color: var(--verde-700); }
+.ficha-confirmacao .btn { height: 34px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
+.ficha-confirmacao-aviso { margin: 0; padding: 10px 12px; border-radius: 12px; background: #fff6ea; border: 1px solid #f2d2a6; color: #6b3406; font-size: 13px; line-height: 1.5; }
+.aviso.conversas-a-confirmar { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.5; }
+.aviso.conversas-a-confirmar ul { margin: 0; padding-left: 18px; }
+.aviso.conversas-a-confirmar a { color: inherit; font-weight: 600; text-decoration: underline; }
 @media (max-width: 640px) {
   .dialogo-etapa-linha, .dialogo-etapa-listas { grid-template-columns: minmax(0, 1fr); }
   .pagina-entrevista .ficha-etapas > li { flex-wrap: wrap; }
-  .pagina-entrevista .ficha-etapas > li > .ficha-editar { margin-left: 46px; }
+  .pagina-entrevista .ficha-etapas > li > .ficha-acoes { margin-left: 46px; }
 }

@@ -1418,6 +1418,23 @@ Nas conversas do Rafael e da Sara com a Maia, as etapas que a análise escreve s
 - **Conflito:** se a etapa mudou de nome ou de posição desde que a página abriu (por exemplo, a conversa foi reanalisada), o salvamento é recusado e pede para atualizar a página.
 - **Sem migração:** a correção fica no resultado da entrevista, que já é JSON.
 
+## 166. Fluxograma só a partir de conversa com as etapas confirmadas
+
+Pedido do Rafael: o fluxograma só pode ser gerado a partir de uma conversa com a Maia quando todas as etapas descritas por ela estiverem confirmadas por uma pessoa.
+
+- **Confirmar:** cada etapa da ficha ganha "Confirmar", ao lado do "Editar", e a ficha ganha "Confirmar todas" (ou "Confirmar as que faltam"), com o andamento ("3 de 9 confirmadas"). A etapa confirmada mostra o selo "Confirmada por (nome) em (data)". Salvar uma correção (decisão 165) já confirma a etapa.
+- **Quem pode:** as mesmas pessoas que corrigem: a pessoa entrevistada, gestores e administradores. Quem não pode vê o andamento e o aviso, sem os botões.
+- **Lista do fluxograma:** em "Gerar com IA → Conversa com a Maia" só aparecem as conversas com todas as etapas confirmadas. As outras ficam fora da lista, com um aviso que diz quantas etapas faltam em cada uma e leva à conversa. O servidor também recusa gerar a partir de conversa com etapa a confirmar.
+- **Conversas antigas:** também precisam de confirmação.
+- **Voltar para completar:** na ficha refeita, continua confirmada a etapa que saiu igual à que já estava confirmada e a etapa corrigida que foi mantida; etapa nova ou alterada pela análise volta a pedir confirmação.
+- **Sem migração:** a confirmação fica no resultado da entrevista.
+
+## 167. A Maia não fica presa a um segmento; supervisor da entrevista (avaliado, a implementar)
+
+- **Princípio:** o INCFlow vai ser usado por empresas de vários segmentos. Nada do que orienta a Maia (a conversa, as consultas, a análise, o fluxograma) pode trazer regra fixa de um negócio: as instruções falam de tipos de lacuna e de pergunta, e o conteúdo vem da conversa. Por isso a análise não corrige siglas e nomes de sistemas ("SACOC" estava certo): quem corrige é a pessoa, na ficha.
+- **Supervisor (ideia do Rafael):** antes do resumo final, a conversa inteira vai ao Claude, que devolve até cinco lacunas, com a pergunta pronta, e a Maia pergunta antes de encerrar. Usa o mesmo canal das consultas ("vou verificar").
+- **Teste:** as instruções do supervisor foram rodadas sobre as conversas da Sara e do Gabriel, cortadas antes do resumo final, numa simulação (fora da API de produção, sem medir tempo nem custo). Na da Sara apontou o cancelamento sem responsável e sem prazo, a baixa da parcela nos boletos, o caminho dos boletos (termo e negociação), quem gera o boleto e onde se consulta o CRI. Na do Gabriel apontou a contradição sobre quem apresenta a pessoa ao time, os acessos sem responsável, os setores não administrativos e a passagem do RH para o líder.
+
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

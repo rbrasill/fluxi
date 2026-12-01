@@ -9,14 +9,14 @@ import { avisar, confirmar } from '@/components/Dialogos';
 import { mmss } from '@/components/entrevista/Metricas';
 import { Orbe, type Niveis } from '@/components/entrevista/Orbe';
 import { ehAdmin, ehGestor, souEu, useEu } from '@/lib/auth/eu';
-import { ROTULO_STATUS, limparMarcasDeSom, type Etapa, type ResultadoEntrevista } from '@/lib/entrevista/topicos';
+import { ROTULO_STATUS, etapasAConfirmar, limparMarcasDeSom, type Etapa, type ResultadoEntrevista } from '@/lib/entrevista/topicos';
 import { MotorEntrevista, RESTRICOES_MICROFONE, type Evento, type Fase } from '@/lib/entrevista/motor';
 import { SeloSituacao } from '@/components/entrevista/SeloSituacao';
 import { FaixaArquivado } from '@/components/FaixaArquivado';
 import { ConversaEmLigacao } from '@/components/entrevista/ConversaEmLigacao';
 import { useAcompanharEntrevista } from '@/lib/entrevista/acompanhar';
 import { RegrasDaConversa } from '@/components/regra/RegrasDaConversa';
-import { aquecerSessaoDeVoz, arquivarEntrevista, corrigirEtapaDaFicha, confirmacaoDeArquivamento, confirmacaoDeExclusao, deixarAvisoDeEntrevistas, desistirComplemento, encerrarEntrevista, enviarAudioDaEntrevista, excluirEntrevista, obterEntrevista, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, retomarEntrevista, type Entrevista } from '@/lib/entrevistas';
+import { aquecerSessaoDeVoz, arquivarEntrevista, confirmarEtapasDaFicha, corrigirEtapaDaFicha, confirmacaoDeArquivamento, confirmacaoDeExclusao, deixarAvisoDeEntrevistas, desistirComplemento, encerrarEntrevista, enviarAudioDaEntrevista, excluirEntrevista, obterEntrevista, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, retomarEntrevista, type Entrevista } from '@/lib/entrevistas';
 
 // Entrevista por voz com a Maia, só com o GPT-Live (decisão 41), fora do processo. Para quem é entrevistado
 // é uma ligação (decisão 52): a abertura (o que vai acontecer e o microfone), a conversa (a esfera vibrando com
@@ -401,6 +401,18 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
   // Corrigir uma etapa da ficha (decisão 165): a pessoa entrevistada, gestores e administradores.
   const podeCorrigir = podeEscolher && !regras;
   const [corrigindo, setCorrigindo] = useState<number | null>(null);
+  // Confirmação das etapas (decisão 166): uma por vez ou todas; o fluxograma só sai da conversa com todas confirmadas.
+  const [confirmando, setConfirmando] = useState<number | 'todas' | null>(null);
+  const [erroConfirmar, setErroConfirmar] = useState('');
+  async function confirmar(qual: number | 'todas') {
+    if (!r || confirmando !== null) return;
+    setConfirmando(qual); setErroConfirmar('');
+    try {
+      const x = await confirmarEtapasDaFicha(e.id, qual === 'todas' ? { todas: true, total: r.ficha.etapas.length } : { indice: qual, nome_atual: r.ficha.etapas[qual].nome });
+      aoCorrigir(x.resultado);
+    } catch (err) { setErroConfirmar(err instanceof Error ? err.message : 'Não foi possível confirmar.'); }
+    finally { setConfirmando(null); }
+  }
   const primeiroNome = e.entrevistado?.trim().split(/\s+/)[0] ?? 'a pessoa';
   async function retomar() {
     setMarcando(true);
@@ -454,7 +466,7 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
                 <div className="sec-titulo">
                   <div className="sec-cabeca">
                     <h3 id="titulo-ficha">Ficha do processo</h3>
-                    <p>Montada pela Maia a partir da conversa.{podeCorrigir && r.ficha.etapas.length > 0 ? ' Se algum detalhe de uma etapa estiver errado, use Editar na própria etapa.' : ''}</p>
+                    <p>Montada pela Maia a partir da conversa.{podeCorrigir && r.ficha.etapas.length > 0 ? ' Se algum detalhe de uma etapa estiver errado, use Editar na própria etapa; se estiver certa, confirme.' : ''}</p>
                   </div>
                   <span className="selo-maia"><Icone nome="ia" tamanho={14} />Gerada pela Maia</span>
                 </div>
@@ -465,13 +477,31 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
                 </div>
                 {r.ficha.etapas.length > 0 && (
                   <>
-                    <h4 className="ficha-subtitulo">Etapas</h4>
+                    <div className="ficha-etapas-topo">
+                      <h4 className="ficha-subtitulo">Etapas</h4>
+                      {(() => {
+                        const falta = etapasAConfirmar(r.ficha.etapas), total = r.ficha.etapas.length;
+                        return (
+                          <div className={`ficha-confirmacao${falta ? '' : ' completa'}`} role="status">
+                            <span><Icone nome="check" tamanho={14} />{falta ? `${total - falta} de ${total} confirmadas` : total === 1 ? 'Etapa confirmada' : `As ${total} etapas estão confirmadas`}</span>
+                            {podeCorrigir && falta > 0 && <button type="button" className="btn btn-primary" disabled={confirmando !== null} onClick={() => void confirmar('todas')}>{confirmando === 'todas' ? 'Confirmando…' : falta === total ? 'Confirmar todas' : 'Confirmar as que faltam'}</button>}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                    {etapasAConfirmar(r.ficha.etapas) > 0 && <p className="ficha-confirmacao-aviso">{podeCorrigir ? 'Confira cada etapa e confirme. O fluxograma só pode ser gerado a partir desta conversa quando todas as etapas estiverem confirmadas.' : 'O fluxograma só pode ser gerado a partir desta conversa quando a pessoa entrevistada ou um gestor confirmar todas as etapas.'}</p>}
+                    {erroConfirmar && <p className="erro" role="alert">{erroConfirmar}</p>}
                     <ol className="ficha-etapas">
                       {r.ficha.etapas.map((et, i) => (
                         <li key={i}>
                           <span className="ficha-numero" aria-hidden="true">{i + 1}</span>
                           <FichaEtapa etapa={et} />
-                          {podeCorrigir && <button type="button" className="btn ficha-editar" onClick={() => setCorrigindo(i)} aria-label={`Editar a etapa ${i + 1}: ${et.nome}`}><Icone nome="editar" tamanho={15} />Editar</button>}
+                          {podeCorrigir && (
+                            <div className="ficha-acoes">
+                              {!et.confirmada && <button type="button" className="btn ficha-editar ficha-confirmar" disabled={confirmando !== null} onClick={() => void confirmar(i)} aria-label={`Confirmar a etapa ${i + 1}: ${et.nome}`}><Icone nome="check" tamanho={15} />{confirmando === i ? 'Confirmando…' : 'Confirmar'}</button>}
+                              <button type="button" className="btn ficha-editar" onClick={() => setCorrigindo(i)} aria-label={`Editar a etapa ${i + 1}: ${et.nome}`}><Icone nome="editar" tamanho={15} />Editar</button>
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ol>
@@ -679,6 +709,7 @@ function FichaEtapa({ etapa }: { etapa: Etapa }) {
     <div className="ficha-etapa">
       <h4>
         {etapa.nome}{etapa.responsavel && <span className="ficha-resp">{etapa.responsavel}</span>}
+        {etapa.confirmada && !etapa.corrigida && <span className="chip-regra chip-corrigida" title="Conferida por uma pessoa depois da conversa"><Icone nome="check" tamanho={13} />Confirmada{etapa.confirmada.por ? ` por ${etapa.confirmada.por}` : ''} em {new Date(etapa.confirmada.em).toLocaleDateString('pt-BR')}</span>}
         {etapa.corrigida && <span className="chip-regra chip-corrigida" title="Corrigida depois da conversa: vale sobre o que a Maia escreveu"><Icone nome="check" tamanho={13} />Corrigida{etapa.corrigida.por ? ` por ${etapa.corrigida.por}` : ''} em {new Date(etapa.corrigida.em).toLocaleDateString('pt-BR')}</span>}
       </h4>
       {etapa.descricao && <p>{etapa.descricao}</p>}
@@ -748,7 +779,7 @@ function DialogoEtapa({ numero, etapa, aoSalvar, aoFechar }: { numero: number; e
           {campo('regras', 'Regras de negócio', 'Ex.: Só cliente em dia pode antecipar')}
         </div>
         {campo('excecoes', 'Exceções', 'Ex.: Se o cliente não paga, a antecipação é cancelada no Mega')}
-        <p className="dialogo-etapa-aviso"><Icone nome="info" tamanho={15} />A correção fica registrada com o seu nome e passa a valer para o fluxograma gerado a partir desta conversa. A descrição do processo não muda.</p>
+        <p className="dialogo-etapa-aviso"><Icone nome="info" tamanho={15} />A correção fica registrada com o seu nome, confirma a etapa e passa a valer para o fluxograma gerado a partir desta conversa. A descrição do processo não muda.</p>
         {erro && <p className="form-erro" role="alert">{erro}</p>}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={aoFechar} disabled={salvando}>Cancelar</button>

@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { FINALIDADES, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, limparMarcasDeSom, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
+import { FINALIDADES, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, etapasAConfirmar, limparMarcasDeSom, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { contextoDoProcesso } from './contexto-do-processo';
 import { carteiroConfigurado, enviarEmail } from './carteiro';
@@ -337,11 +337,39 @@ export async function corrigirEtapa(id: string, c: z.infer<typeof CorrecaoDaEtap
   const etapas = linha.resultado.ficha.etapas;
   const atual = etapas[c.indice];
   if (!atual || atual.nome !== c.nome_atual) throw new ErroApi(409, 'A ficha mudou desde que você abriu a página. Atualize a página e corrija de novo.', 'ficha_mudou');
-  const corrigida = { ...c.etapa, corrigida: { por: pessoa?.nome ?? null, por_id: pessoa?.id ?? null, em: agora() } };
+  const marca = { por: pessoa?.nome ?? null, por_id: pessoa?.id ?? null, em: agora() };
+  const corrigida = { ...c.etapa, corrigida: marca, confirmada: marca }; // quem corrige já confirma (decisão 166)
   const resultado: ResultadoEntrevista = { ...linha.resultado, ficha: { ...linha.resultado.ficha, etapas: etapas.map((e, i) => (i === c.indice ? corrigida : e)) } };
   await salvar(id, { resultado });
   return { resultado };
 }
+
+export const ConfirmacaoDasEtapasSchema = z.union([
+  z.object({ todas: z.literal(true), total: z.number().int().min(1).max(100) }),
+  z.object({ indice: z.number().int().min(0).max(99), nome_atual: z.string().max(300) }),
+]);
+
+/**
+ * Confirma uma etapa da ficha, ou todas as que faltam (decisão 166): quem pode corrigir pode confirmar. O fluxograma
+ * só é gerado a partir da conversa quando todas as etapas estão confirmadas. A confirmação guarda quem e quando.
+ */
+export async function confirmarEtapas(id: string, c: z.infer<typeof ConfirmacaoDasEtapasSchema>, pessoa?: Pessoa | null) {
+  const linha = await carregar(id);
+  exigirAtiva(linha);
+  if (!ehGestor(pessoa) && linha.entrevistado_id && linha.entrevistado_id !== pessoa?.id) throw new ErroApi(403, 'Só a pessoa entrevistada, gestores e administradores confirmam as etapas.', 'outra_pessoa');
+  if (finalidadeDe(linha) === 'regras') throw new ErroApi(409, 'A conversa de regras de negócio não tem etapas: confirme as regras na aba do processo.');
+  if (linha.status !== 'concluida' || !linha.resultado) throw new ErroApi(409, 'As etapas só podem ser confirmadas depois que o resultado estiver pronto.');
+  const etapas = linha.resultado.ficha.etapas;
+  const mudou = new ErroApi(409, 'A ficha mudou desde que você abriu a página. Atualize a página e confira as etapas de novo.', 'ficha_mudou');
+  if ('todas' in c ? etapas.length !== c.total : etapas[c.indice]?.nome !== c.nome_atual) throw mudou;
+  const marca = { por: pessoa?.nome ?? null, por_id: pessoa?.id ?? null, em: agora() };
+  const resultado: ResultadoEntrevista = { ...linha.resultado, ficha: { ...linha.resultado.ficha, etapas: etapas.map((e, i) => (e.confirmada || !('todas' in c || i === c.indice) ? e : { ...e, confirmada: marca })) } };
+  await salvar(id, { resultado });
+  return { resultado };
+}
+
+/** O conteúdo da etapa, sem as marcas de correção e de confirmação: para saber se a análise refeita mudou a etapa. */
+const conteudoDaEtapa = ({ corrigida: _c, confirmada: _k, ...e }: Etapa) => JSON.stringify([e.nome, e.responsavel, e.descricao, e.ferramentas, e.entradas, e.saidas, e.regras, e.excecoes]);
 
 /** As etapas corrigidas por pessoas (decisão 165), para a análise refeita mantê-las. */
 const etapasCorrigidas = (r: ResultadoEntrevista | null | undefined) => (r?.ficha.etapas ?? []).filter((e) => e.corrigida);
@@ -474,6 +502,8 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
     if (!turnos.some((t) => t.quem !== 'ia' && !t.apoio)) throw new ErroApi(422, `A conversa de ${quem} ainda não tem falas para virar fluxograma.`);
     const r = (l.resultado as ResultadoEntrevista | null) ?? null;
     const f = r?.ficha;
+    const falta = etapasAConfirmar(f?.etapas);
+    if (falta) throw new ErroApi(409, `A conversa de ${quem} tem ${falta === 1 ? '1 etapa' : `${falta} etapas`} a confirmar. Abra a conversa e confirme as etapas para gerar o fluxograma.`, 'etapas_a_confirmar');
     const perfil = perfilDe(r);
     const descricao = r?.descricao ? textoPuro(r.descricao).replace(/\s+/g, ' ').trim() : '';
     const resumo = !f ? '' : [
@@ -519,6 +549,7 @@ export async function listarDoProcesso(processoId: string, pessoa?: Pessoa | nul
       falas: ((turnos as Turno[] | null) ?? []).length, duracao_s: ((metricas as Metricas | null) ?? {}).duracao_s ?? 0,
       entrevistado_area: perfilDe(r)?.area || null,
       tem_resultado: !!r, pendencias: r?.pendencias?.length ?? 0,
+      etapas_a_confirmar: etapasAConfirmar(r?.ficha?.etapas), // o fluxograma só sai da conversa com todas confirmadas (decisão 166)
       // perguntas para outras pessoas (decisão 58); nada durante a ligação (decisão 69) nem da entrevista arquivada (decisão 72)
       pendencias_outra_pessoa: em_ligacao || e.arquivado_em ? [] : r?.pendencias_outra_pessoa ?? [],
     };
@@ -1185,7 +1216,7 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
       // As etapas corrigidas por pessoas (decisão 165) continuam marcadas na ficha nova, pelo nome.
       const corrigidas = etapasCorrigidas(anterior);
       const ficha = corrigidas.length
-        ? { ...r.ficha, etapas: r.ficha.etapas.map((et) => { const c = corrigidas.find((x) => mesmoNome(x.nome, et.nome)); return c ? { ...et, corrigida: c.corrigida } : et; }) }
+        ? { ...r.ficha, etapas: r.ficha.etapas.map((et) => { const c = corrigidas.find((x) => mesmoNome(x.nome, et.nome)); const igual = anterior?.ficha.etapas.find((x) => x.confirmada && conteudoDaEtapa(x) === conteudoDaEtapa(et)); return { ...et, ...(c ? { corrigida: c.corrigida } : {}), ...(igual ? { confirmada: igual.confirmada } : {}) }; }) }
         : r.ficha;
       resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.descricao), ficha, ...fecharPendencias(r) };
     }

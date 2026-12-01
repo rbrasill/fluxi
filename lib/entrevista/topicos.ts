@@ -130,6 +130,8 @@ export type Etapa = {
   excecoes: string[];
   /** Corrigida por uma pessoa depois da análise (decisão 165): quem e quando. A correção vale sobre a conversa. */
   corrigida?: { por: string | null; por_id: string | null; em: string };
+  /** Confirmada por uma pessoa (decisão 166): o fluxograma só sai da conversa com todas as etapas confirmadas. Corrigir também confirma. */
+  confirmada?: { por: string | null; por_id: string | null; em: string };
 };
 
 /** O que a pessoa entrevistada não soube responder e outra pessoa sabe (decisão 58): a pergunta e quem saberia (área ou cargo). */
@@ -218,3 +220,6 @@ export function resumoMetricas(m: Metricas) {
     custo_total_usd: custo_voz_usd + custo_analise_usd + custo_consultas_usd,
   };
 }
+
+/** Quantas etapas da ficha ainda esperam a confirmação de uma pessoa (decisão 166). */
+export const etapasAConfirmar = (etapas: Etapa[] | undefined | null) => (etapas ?? []).filter((e) => !e.confirmada).length;

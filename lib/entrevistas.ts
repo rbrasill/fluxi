@@ -34,7 +34,7 @@ export type EntrevistaDoProcesso = {
   id: string; status: StatusEntrevista; entrevistado_id: string | null; entrevistado: string | null; entrevistado_area: string | null; convidado_por: string | null;
   convidado_em: string | null; convite_enviado_em: string | null; iniciada_em: string | null; criado_em: string; encerrado_em: string | null;
   complemento_pendencias: number | null; em_ligacao: boolean; arquivado_em: string | null; arquivado_por: string | null;
-  falas: number; duracao_s: number; tem_resultado: boolean; pendencias: number;
+  falas: number; duracao_s: number; tem_resultado: boolean; pendencias: number; etapas_a_confirmar: number;
   pendencias_outra_pessoa: PendenciaOutraPessoa[];
 };
 export type ResultadoConvite = { criadas: { id: string; pessoa: string; email_enviado: boolean }[]; repetidas: string[]; carteiro_configurado: boolean };
@@ -87,6 +87,9 @@ export const desistirComplemento = (id: string) => api<{ ok: true }>(`/api/entre
 /** Corrige uma etapa da ficha (decisão 165); devolve o resultado como ficou. */
 export const corrigirEtapaDaFicha = (id: string, indice: number, nome_atual: string, etapa: Omit<Etapa, 'corrigida'>) =>
   api<{ resultado: ResultadoEntrevista }>(`/api/entrevistas/${id}/etapas`, { method: 'PATCH', body: JSON.stringify({ indice, nome_atual, etapa }) });
+/** Confirma uma etapa da ficha, ou todas as que faltam (decisão 166); devolve o resultado como ficou. */
+export const confirmarEtapasDaFicha = (id: string, qual: { indice: number; nome_atual: string } | { todas: true; total: number }) =>
+  api<{ resultado: ResultadoEntrevista }>(`/api/entrevistas/${id}/etapas`, { method: 'POST', body: JSON.stringify(qual) });
 export const encerrarEntrevista = (id: string) => api<{ status: StatusEntrevista }>(`/api/entrevistas/${id}/encerrar`, { method: 'POST' });
 
 /** Envia o áudio gravado da conversa ao Storage e registra na entrevista. */
