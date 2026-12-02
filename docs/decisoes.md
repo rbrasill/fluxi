@@ -1505,6 +1505,17 @@ Na segunda conversa do Fábio (02/12), a Maia se despediu e só depois foi confe
 - **Volta depois de uma queda:** se a conversa parou no resumo, ao voltar ela pergunta se o resumo ficou certo antes de se despedir; nunca se despede logo ao voltar.
 - **Tom de voz:** não havia nenhuma instrução de tom ou personalidade; só de ritmo. A energia variava de uma conversa para outra porque o modelo de voz escolhia o tom sozinho a cada sessão. Entrou a seção "Personalidade e tom": simpática, acolhedora, com sorriso na voz e energia leve e animada, igual do começo ao fim e em toda conversa, sem euforia nem elogios em excesso. A voz continua a `bossa`; o GPT-Live não tem ajuste numérico de tom ou velocidade, então a instrução é o meio de controlar.
 
+## 175. Responsável pela criação do POP
+
+Pedido do Rafael: o gestor ou administrador escolhe uma pessoa para criar um POP, e ela vê essa pendência no Início, como já acontece com a ligação para a Maia.
+
+- **Onde:** no editor do POP, na coluna lateral, o cartão "Responsável pela criação", acima de "Página pública". Segue o desenho de "Quem confirma as regras": a pessoa com o avatar, o botão "Escolher pessoa" (ou "Trocar pessoa") e a lista de pessoas, com "Ninguém" para tirar a escolha.
+- **Quem escolhe:** gestores e administradores. Os outros veem o responsável, sem o botão; se não há responsável, não veem o cartão.
+- **Situação:** "Criação pendente até a publicação" e quem atribuiu e quando. O POP só conta como criado quando é **publicado**, com ou sem a página pública no ar; publicado, o cartão mostra "Criação concluída em (data)" e a escolha não muda mais.
+- **No Início:** a pessoa responsável vê "Você é responsável por criar o POP (nome), do processo (nome)", com o botão "Abrir POP". Com mais de um, uma lista com o link de cada POP. O aviso some quando o POP é publicado ou arquivado, ou quando outra pessoa é escolhida.
+- **Banco:** migração `0037_responsavel_pelo_pop.sql` (três colunas em `pops` e um índice), aplicada pelo Rafael. Antes dela, o cartão e o aviso não aparecem e o resto funciona como antes.
+- **Fora desta entrega (sugestões):** avisar a pessoa por e-mail quando for escolhida; mostrar o responsável nas listas de POPs.
+
 ## Em aberto
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois

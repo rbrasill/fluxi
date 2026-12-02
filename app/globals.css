@@ -2715,3 +2715,14 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
   .rep-fala { height: 196px; padding: 12px 14px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .rep-fala, .rep-liga { transition: none; animation: none; } }
+
+/* Responsável pela criação do POP (decisão 175) */
+.quem-voce { font-size: 13px; font-weight: 400; color: var(--neutro-texto-2); }
+.lateral-texto .responsavel-situacao { display: flex; align-items: center; gap: 7px; font-weight: 400; color: var(--neutro-texto); }
+.responsavel-situacao.concluida { color: var(--verde-700); }
+.responsavel-ponto { width: 8px; height: 8px; border-radius: 50%; background: #d97706; flex: none; }
+.responsavel-origem { display: block; margin-top: 2px; font-size: 13px; }
+.pops-para-criar-lista { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pops-para-criar-lista ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.pops-para-criar-lista a { color: inherit; font-weight: 600; text-decoration: underline; }
+.pops-para-criar-lista small { font-size: 13px; opacity: .8; }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
+import { ResponsavelDoPop } from '@/components/pop/ResponsavelDoPop';
 import { Icone } from '@/components/Icone';
 import { SeloDocumento } from '@/components/SeloDocumento';
 import { avisar, confirmar } from '@/components/Dialogos';
@@ -696,7 +697,8 @@ function EditorPop() {
 
       </div>
 
-      <aside className="proc-coluna pop-lateral" aria-label="Página pública e índice">
+      <aside className="proc-coluna pop-lateral" aria-label="Responsável, página pública e índice">
+        <ResponsavelDoPop popId={pop.id} publicadoEm={pop.publicado_em} arquivado={arquivado} />
         <PaginaPublica
           variante="cartao"
           estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : pop.link_publico_ativo ? 'online' : 'offline'}

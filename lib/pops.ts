@@ -116,3 +116,12 @@ export const listarTelasDasGravacoes = (popId: string) => api<TelaDaGravacao[]>(
 /** Leva para o POP as telas de uma gravação que ainda não estão nele. */
 export const adicionarTelasDaGravacao = (popId: string, gravacaoId: string) =>
   api<{ adicionadas: number }>(`/api/pops/${popId}/telas/da-gravacao`, { method: 'POST', body: JSON.stringify({ gravacao_id: gravacaoId }) });
+
+/** Responsável pela criação do POP (decisão 175). `disponivel: false`: o recurso ainda não está ligado no banco. */
+export type ResponsavelDoPop = { disponivel: boolean; responsavel: { id: string; nome: string } | null; atribuido_por: string | null; atribuido_em: string | null };
+export const obterResponsavel = (id: string) => api<ResponsavelDoPop>(`/api/pops/${id}/responsavel`);
+/** Escolhe o responsável (gestores e administradores); `null` tira a escolha. */
+export const definirResponsavel = (id: string, pessoa: string | null) => api<ResponsavelDoPop>(`/api/pops/${id}/responsavel`, { method: 'PUT', body: JSON.stringify({ pessoa }) });
+/** Os POPs que a pessoa logada tem para criar (é a responsável e eles ainda não foram publicados). */
+export type PopParaCriar = { id: string; nome: string; processo: string | null; atribuido_por: string | null; atribuido_em: string | null };
+export const listarPopsParaCriar = () => api<PopParaCriar[]>('/api/pops/para-criar');
