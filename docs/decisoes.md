@@ -1463,6 +1463,18 @@ A Maia usava o `gpt-live-1`. A OpenAI lançou o `gpt-live-1.1` (anúncio de 15/1
 - **Ressalva:** o system card, segundo o agregador, registra pioras em prompts sintéticos de conteúdo sexual, saúde mental, dependência emocional e violência gráfica, sem causa conhecida. Não afeta o uso da Maia, que conduz entrevista de trabalho.
 - **O que ainda não foi testado:** uma ligação real no 1.1. Conferir na primeira entrevista: se a sessão abre, se a voz `bossa` continua valendo, a transcrição (nomes de sistemas e siglas) e o tempo de reação da Maia nas métricas. Os limites de sessões simultâneas do 1.1 e do 1 são separados.
 
+## 171. Reprodutor da conversa com a Maia e a conversa em Markdown
+
+O Rafael pediu para ouvir a conversa num reprodutor no estilo de uma referência da OpenAI (o GPT-Live separado em faixas), com as falas acompanhando o áudio, e para baixar a conversa em Markdown.
+
+- **Faixas:** o reprodutor separa quem fala em duas faixas, a pessoa entrevistada (verde) e a Maia (azul), cada uma com a onda nos momentos em que ela fala. Na faixa da Maia, uma linha fina com "OUVINDO" marca os trechos em que a pessoa fala; os "aham" dela aparecem como pequenas barras. O play fica à esquerda, fora do cartão, e a agulha corre com o áudio, com o ponto no alto.
+- **A onda:** antes do primeiro play, a onda é desenhada pelos tempos das falas. No primeiro play, a gravação é lida no navegador e a onda passa a mostrar o volume de verdade de cada trecho.
+- **Navegação:** clicar ou arrastar nas faixas leva o áudio ao ponto. Sobre as faixas, o cursor muda e uma etiqueta mostra o tempo, quem fala e o começo da fala daquele ponto. Teclado: espaço toca e pausa; setas andam 5 s (15 s com Shift). Velocidade 1×, 1,25×, 1,5× e 2×.
+- **A fala do momento:** embaixo das faixas, o bloco da fala que está tocando aparece ligado, por uma seta, ao ponto em que ela começou, com as palavras já ditas destacadas. Fala longa mostra só o trecho em volta do ponto do áudio. A lista de falas embaixo destaca a fala do momento, e o tempo de cada uma leva o áudio até ela. As cores dos nomes na lista passam a ser as do reprodutor.
+- **Várias gravações:** cada sessão de voz é uma gravação ("Parte 1", "Parte 2"…); a fala de outra parte abre a parte certa, e uma parte que termina passa para a seguinte. Entrevistas antigas, sem o início de cada sessão guardado, ficam com o tocador simples para as gravações que não dá para alinhar.
+- **Markdown:** "Baixar .md" gera a conversa com o cabeçalho (tipo, processo, área, pessoa, data, duração e número de falas) e as falas na ordem, com o tempo de cada uma, sem os "aham" da Maia. A volta para fechar pontos em aberto vira uma seção, com os pontos escolhidos, e as pausas ficam marcadas.
+- **Celular:** o play sobe para a linha do relógio, as faixas ficam com a largura toda e o bloco da fala ocupa a largura do cartão.
+
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

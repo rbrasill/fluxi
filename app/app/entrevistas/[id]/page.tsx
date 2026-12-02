@@ -2,18 +2,18 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Fragment, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
 import { Icone } from '@/components/Icone';
 import { avisar, confirmar } from '@/components/Dialogos';
-import { mmss } from '@/components/entrevista/Metricas';
 import { Orbe, type Niveis } from '@/components/entrevista/Orbe';
 import { ehAdmin, ehGestor, souEu, useEu } from '@/lib/auth/eu';
-import { ROTULO_STATUS, etapasAConfirmar, limparMarcasDeSom, type Etapa, type ResultadoEntrevista } from '@/lib/entrevista/topicos';
+import { ROTULO_STATUS, etapasAConfirmar, type Etapa, type ResultadoEntrevista } from '@/lib/entrevista/topicos';
 import { MotorEntrevista, RESTRICOES_MICROFONE, type Evento, type Fase } from '@/lib/entrevista/motor';
 import { SeloSituacao } from '@/components/entrevista/SeloSituacao';
 import { FaixaArquivado } from '@/components/FaixaArquivado';
 import { ConversaEmLigacao } from '@/components/entrevista/ConversaEmLigacao';
+import { ConversaTranscrita } from '@/components/entrevista/ConversaTranscrita';
 import { useAcompanharEntrevista } from '@/lib/entrevista/acompanhar';
 import { RegrasDaConversa } from '@/components/regra/RegrasDaConversa';
 import { aquecerSessaoDeVoz, arquivarEntrevista, confirmarEtapasDaFicha, corrigirEtapaDaFicha, confirmacaoDeArquivamento, confirmacaoDeExclusao, deixarAvisoDeEntrevistas, desistirComplemento, encerrarEntrevista, enviarAudioDaEntrevista, excluirEntrevista, obterEntrevista, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, retomarEntrevista, type Entrevista } from '@/lib/entrevistas';
@@ -610,32 +610,6 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
         {admin && <Link href={`/app/maia/${e.id}`} className="btn btn-ghost" title="Indicadores, custos e diagnóstico desta entrevista (só administradores)"><Icone nome="ia" tamanho={16} />Custos e métricas</Link>}
       </div>
     </div>
-  );
-}
-
-/** A conversa em texto, com as gravações: quem não é a pessoa entrevistada lê o nome dela no lugar de "Você". */
-function ConversaTranscrita({ e, minha, aberta, titulo = 'Conversa transcrita' }: { e: Entrevista; minha: boolean; aberta: boolean; titulo?: string }) {
-  if (!e.turnos.length) return null;
-  const quem = minha ? 'Você' : e.entrevistado?.trim().split(/\s+/)[0] ?? 'Entrevistado';
-  return (
-    <details className="cartao conversa-detalhes" open={aberta}>
-      <summary><span>{titulo}</span><Icone nome="seta-baixo" tamanho={18} /></summary>
-      {e.audios.map((u, i) => <audio key={u} controls src={u} className="conversa-audio" preload="none" aria-label={`Gravação ${i + 1}`} />)}
-      <div className="conversa-lida">
-        {e.turnos.map((t, i) => (
-          <Fragment key={i}>
-            {e.complemento && i === e.complemento.a_partir_do_turno && i > 0 && (
-              <p className="conversa-divisor">Continuação para fechar {e.complemento.pendencias.length === 1 ? 'um ponto que ficou' : `${e.complemento.pendencias.length} pontos que ficaram`} em aberto · {new Date(e.complemento.escolhidas_em).toLocaleDateString('pt-BR')}</p>
-            )}
-            <p className={`${t.quem}${t.sobreposta ? ' sobreposta' : ''}${t.apoio ? ' apoio' : ''}`}>
-              <span className="conversa-tempo">{t.inicio_ms !== undefined ? mmss(t.inicio_ms / 1000) : ''}</span>
-              <b>{t.quem === 'ia' ? 'Maia' : quem}{t.sobreposta ? <small> (por cima da Maia)</small> : null}</b>
-              <span className="conversa-fala">{limparMarcasDeSom(t.texto)}</span>
-            </p>
-          </Fragment>
-        ))}
-      </div>
-    </details>
   );
 }
 
