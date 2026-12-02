@@ -18,7 +18,6 @@ type Onda = { env: Float32Array; hz: number; dur: number };
 
 const PASSO_PX = 4; // uma barra de 2 px a cada 4 px, como no desenho de referência
 const VELOCIDADES = [1, 1.25, 1.5, 2];
-const JANELA_PALAVRAS = 46; // fala longa: mostra só o trecho em volta do ponto do áudio
 
 /** As gravações com as falas de cada uma, no tempo da própria gravação (segundos). */
 function partesDaConversa(audios: string[], bases: number[] | undefined, turnos: Turno[]): Parte[] {
@@ -125,21 +124,39 @@ function desenhar(cv: HTMLCanvasElement, parte: Parte, dur: number, t: number, o
   }
 }
 
-/** A fala do momento, com as palavras já ditas destacadas; fala longa mostra só o trecho em volta do ponto do áudio. */
-function TextoNoTempo({ fala, t, ativa }: { fala: Fala; t: number; ativa: boolean }) {
-  const palavras = useMemo(() => fala.texto.split(/\s+/), [fala.texto]);
-  const frac = ativa ? Math.min(1, Math.max(0, (t - fala.s) / Math.max(0.1, fala.e - fala.s))) : 1;
-  const atual = Math.floor(frac * palavras.length);
-  const ini = palavras.length <= JANELA_PALAVRAS ? 0 : Math.min(Math.max(0, atual - 28), palavras.length - JANELA_PALAVRAS);
-  const fim = Math.min(palavras.length, ini + JANELA_PALAVRAS);
+/**
+ * A fala inteira, com as palavras já ditas destacadas. O texto não muda de lugar: se não couber no bloco, ele rola
+ * sozinho, de leve, para manter a linha do áudio à vista (só quando a linha muda).
+ */
+const TextoNoTempo = memo(function TextoNoTempo({ texto, atual }: { texto: string; atual: number }) {
+  const palavras = useMemo(() => texto.split(/\s+/), [texto]);
+  const caixa = useRef<HTMLDivElement>(null);
+  const linha = useRef<number | null>(null);
+  // As bordas esmaecem quando há texto escondido acima ou abaixo.
+  const marcar = useCallback(() => {
+    const c = caixa.current;
+    if (!c) return;
+    c.dataset.acima = String(c.scrollTop > 2);
+    c.dataset.abaixo = String(c.scrollTop + c.clientHeight < c.scrollHeight - 2);
+  }, []);
+  useEffect(() => {
+    const c = caixa.current;
+    if (!c) return;
+    marcar();
+    if (c.scrollHeight <= c.clientHeight + 2) return;
+    const w = c.children[Math.min(Math.max(0, atual - 1), palavras.length - 1)] as HTMLElement | undefined;
+    if (!w || w.offsetTop === linha.current) return;
+    const primeira = linha.current === null;
+    linha.current = w.offsetTop;
+    const suave = !primeira && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    c.scrollTo({ top: Math.max(0, w.offsetTop - c.clientHeight * 0.34), behavior: suave ? 'smooth' : 'auto' });
+  }, [atual, palavras.length, marcar]);
   return (
-    <p className="rep-fala-texto">
-      {ini > 0 && '… '}
-      {palavras.slice(ini, fim).map((p, k) => <span key={ini + k} className={ini + k < atual ? 'dita' : undefined}>{p} </span>)}
-      {fim < palavras.length && '…'}
-    </p>
+    <div ref={caixa} className="rep-fala-texto" onScroll={marcar}>
+      {palavras.map((p, k) => <span key={k} className={k < atual ? 'dita' : undefined}>{p} </span>)}
+    </div>
   );
-}
+});
 
 /** A conversa em texto, para quando não há gravação para tocar (quem tem gravação lê as falas no reprodutor). */
 const ListaDeFalas = memo(function ListaDeFalas({ turnos, quem, complemento }: { turnos: Turno[]; quem: string; complemento: Entrevista['complemento'] }) {
@@ -199,6 +216,7 @@ function Reprodutor({ partes, quem, aoBaixar }: { partes: Parte[]; quem: string;
   const [tocando, setTocando] = useState(false);
   const [velocidade, setVelocidade] = useState(1);
   const [largura, setLargura] = useState(0);
+  const [inicioOnda, setInicioOnda] = useState(0); // onde a área das ondas começa dentro do cartão (para a seta do bloco)
   const [ondas, setOndas] = useState<Record<number, Onda>>({});
   const [passe, setPasse] = useState<{ x: number; t: number } | null>(null);
   const [arrastando, setArrastando] = useState(false);
@@ -211,7 +229,7 @@ function Reprodutor({ partes, quem, aoBaixar }: { partes: Parte[]; quem: string;
   useEffect(() => {
     const el = trilha.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setLargura(el.clientWidth));
+    const ro = new ResizeObserver(() => { setLargura(el.clientWidth); setInicioOnda(el.offsetLeft); });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -235,18 +253,22 @@ function Reprodutor({ partes, quem, aoBaixar }: { partes: Parte[]; quem: string;
   }, [parte, dur, t, ondas, k, largura]);
 
   // A fala do momento (sem os "aham" da Maia): a que está acontecendo nesse ponto (se duas, a que começou por último);
-  // no silêncio entre duas falas, a última que terminou.
+  // no silêncio entre duas falas, a última que terminou. Uma fala curta dentro de outra que continua (um "entendi" da
+  // Maia no meio do relato da pessoa) aparece na onda, mas não toma o bloco: o texto não fica trocando de lugar.
   const falas = useMemo(() => parte.falas.filter((f) => !f.apoio), [parte]);
   const fala = useMemo(() => {
     let agora: Fala | null = null, antes: Fala | null = null;
     for (const f of falas) {
       if (f.s > t + 0.05) break;
-      if (t <= f.e + 0.3) agora = f;
+      if (t <= f.e + 0.3 && !(agora && agora.e > f.e + 0.5 && f.e - f.s < 4)) agora = f;
       if (!antes || f.e >= antes.e) antes = f;
     }
     return agora ?? antes;
   }, [falas, t]);
   const falando = !!fala && t <= fala.e + 0.3;
+  // Quantas palavras da fala já foram ditas (proporcional ao tempo dela); passada, todas.
+  const nPalavras = useMemo(() => (fala ? fala.texto.split(/\s+/).length : 0), [fala]);
+  const atual = !fala ? 0 : !falando ? nPalavras : Math.floor(Math.min(1, Math.max(0, (t - fala.s) / Math.max(0.1, fala.e - fala.s))) * nPalavras);
 
   const decodificar = useCallback((n: number) => {
     if (decodificando.current.has(n)) return;
@@ -331,10 +353,8 @@ function Reprodutor({ partes, quem, aoBaixar }: { partes: Parte[]; quem: string;
   // A fala sob o cursor, para a etiqueta do ponto.
   const falaNoPasse = passe ? (() => { let x: Fala | null = null; for (const f of falas) if (f.s <= passe.t && f.e + 0.3 >= passe.t) x = f; return x; })() : null;
   const xDe = (s: number) => (largura ? (s / dur) * largura : 0);
-  const blocoL = Math.min(440, largura || 440);
-  const xFala = fala ? xDe(fala.s) : 0;
-  const blocoX = Math.min(Math.max(0, xFala - 28), Math.max(0, largura - blocoL));
-  const ligaX = Math.min(Math.max(xFala, blocoX + 14), blocoX + blocoL - 14);
+  // A seta sai do ponto em que a fala começou (na área das ondas) e desce até o bloco, que ocupa a largura do cartão.
+  const ligaX = Math.min(Math.max(inicioOnda + (fala ? xDe(fala.s) : 0), 14), Math.max(14, inicioOnda + largura - 14));
   const quemFala = fala ? (fala.quem === 'ia' ? 'Maia' : quem) : '';
 
   return (
@@ -383,20 +403,20 @@ function Reprodutor({ partes, quem, aoBaixar }: { partes: Parte[]; quem: string;
       </div>
 
       <div className="rep-falas">
-        <div className={`rep-falas-trilho${fala ? '' : ' vazio'}`} aria-live="off">
+        <div className="rep-falas-trilho" aria-live="off">
           {fala ? (
             <>
               <span className={`rep-liga ${fala.quem}`} style={{ left: ligaX }} aria-hidden="true" />
-              <div key={fala.i} className={`rep-fala ${fala.quem}${falando ? '' : ' passada'}`} style={{ marginLeft: blocoX, width: blocoL }}>
+              <div key={fala.i} className={`rep-fala ${fala.quem}${falando ? '' : ' passada'}`}>
                 <div className="rep-fala-topo">
                   <strong>{quemFala}</strong>
                   <span>{mmss(parte.base / 1000 + fala.s)}{fala.sobreposta ? ' · por cima da Maia' : ''}</span>
                 </div>
-                <TextoNoTempo fala={fala} t={t} ativa={falando} />
+                <TextoNoTempo texto={fala.texto} atual={atual} />
               </div>
             </>
           ) : (
-            <p className="rep-falas-vazio">Aperte o play: as falas aparecem aqui, junto com o áudio.</p>
+            <div className="rep-fala vazia"><p>Aperte o play: as falas aparecem aqui, junto com o áudio.</p></div>
           )}
         </div>
       </div>
