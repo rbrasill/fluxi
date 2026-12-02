@@ -5,7 +5,7 @@
 // cada um); daqui sai a conversa, as métricas (reação, falas sobrepostas, duração) e a gravação.
 // Quando a IA quer verificar algo ("deixa eu ver aqui"), o GPT-Live avisa e o app pergunta ao Claude,
 // devolvendo a resposta para ela falar (decisão 44).
-import { abrirSessaoDeVoz, consultarDuranteEntrevista, pulsoDaLigacao, salvarConversa, supervisionarEntrevista } from '@/lib/entrevistas';
+import { abrirSessaoDeVoz, consultarDuranteEntrevista, pulsoDaLigacao, salvarConversa, supervisionarEntrevista, urlsDasPartesDoAudio } from '@/lib/entrevistas';
 import { Conversa, metricasDaConversa } from './conversa';
 import { FRASE_CONFERENCIA, LIMITES_ENTREVISTA, type Consulta, type Metricas, type Turno } from './topicos';
 
@@ -71,6 +71,14 @@ export class MotorEntrevista {
   // Os testes de tela encurtam a espera da pausa por inatividade (window.__entrevistaInatividadeMs).
   private inatividadeMs = (globalThis as { __entrevistaInatividadeMs?: number }).__entrevistaInatividadeMs ?? INATIVIDADE_MS;
   private fimPedido = false;
+  // A gravação guardada aos poucos (decisão 173): cada pedaço (10 s) vai para o Storage durante a ligação.
+  /** Identifica a gravação desta sessão (o instante em que começou): o arquivo inteiro e os pedaços levam esse nome. */
+  readonly chaveDaGravacao = String(Date.now());
+  private nPartes = 0;
+  private filaDePartes: { n: number; blob: Blob }[] = [];
+  private urlsDasPartes = new Map<number, string>();
+  private enviandoPartes = false;
+  private partesParadas = false; // a sessão terminou bem: a gravação inteira vai de uma vez
   // A conferência das anotações antes do resumo final (decisão 168): uma vez por sessão.
   private temSupervisao = false; // esta conversa tem a conferência (mapeamento, fora da volta para completar)
   private supervisao: 'nao' | 'andando' | 'feita' = 'nao';
@@ -228,6 +236,7 @@ export class MotorEntrevista {
     await fechou;
     this.audio?.pause();
     const blob = await this.pararGravacao();
+    this.partesParadas = true; // a página envia a gravação inteira; os pedaços já enviados ficam de reserva até ela chegar
     this.stream?.getTracks().forEach((t) => t.stop());
     this.pc?.close();
     await this.ctx?.close().catch(() => {});
@@ -466,8 +475,40 @@ export class MotorEntrevista {
       try { this.gravador = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream); break; } catch { /* tenta o próximo */ }
     }
     if (!this.gravador) return;
-    this.gravador.addEventListener('dataavailable', (e) => { if (e.data.size) this.partes.push(e.data); });
+    this.gravador.addEventListener('dataavailable', (e) => {
+      if (!e.data.size) return;
+      this.partes.push(e.data);
+      if (this.partesParadas || this.nPartes >= 2000) return;
+      this.filaDePartes.push({ n: ++this.nPartes, blob: e.data });
+      void this.enviarPartes();
+    });
     this.gravador.start(10_000);
+  }
+
+  /**
+   * Envia os pedaços da fila, um por vez e na ordem (o servidor junta até a primeira falha na sequência). Se um envio
+   * falha (rede), tenta de novo em 5 s; os pedaços continuam na memória, então nada se perde enquanto a página vive.
+   */
+  private async enviarPartes() {
+    if (this.enviandoPartes) return;
+    this.enviandoPartes = true;
+    try {
+      while (this.filaDePartes.length && !this.partesParadas) {
+        const { n, blob } = this.filaDePartes[0];
+        if (!this.urlsDasPartes.has(n)) {
+          // Pede as URLs de 30 pedaços (5 minutos) de uma vez, para não chamar o servidor a cada 10 s.
+          for (const u of (await urlsDasPartesDoAudio(this.id, this.chaveDaGravacao, n, 30)).urls) this.urlsDasPartes.set(u.n, u.url);
+        }
+        const r = await fetch(this.urlsDasPartes.get(n)!, { method: 'PUT', body: blob, headers: { 'content-type': 'audio/webm' } });
+        if (!r.ok) { this.urlsDasPartes.delete(n); throw new Error(`pedaço ${n}: ${r.status}`); }
+        this.urlsDasPartes.delete(n);
+        this.filaDePartes.shift();
+      }
+    } catch {
+      if (!this.partesParadas) setTimeout(() => void this.enviarPartes(), 5000);
+    } finally {
+      this.enviandoPartes = false;
+    }
   }
 
   private pararGravacao() {

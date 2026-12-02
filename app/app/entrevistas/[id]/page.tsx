@@ -123,7 +123,7 @@ function EntrevistaPage() {
     motor.current = null;
     const blob = await m?.encerrar().catch(() => null);
     const envio = blob && blob.size > 0
-      ? enviarAudioDaEntrevista(id, blob).catch(() => setAviso('O áudio da conversa não pôde ser guardado; o resultado sai mesmo assim.'))
+      ? enviarAudioDaEntrevista(id, blob, m?.chaveDaGravacao).catch(() => setAviso('O áudio da conversa não pôde ser guardado; o resultado sai mesmo assim.'))
       : Promise.resolve();
     setEtapaFim(deRegras ? 'Separando as regras de negócio da conversa… Pode levar um minuto.' : 'Gerando a descrição e a ficha do processo… Pode levar um minuto.');
     try { await encerrarEntrevista(id); } catch (err) { setErro({ texto: `Não foi possível gerar o resultado (${msg(err)}).`, repetir: () => void reprocessar() }); }
@@ -143,7 +143,7 @@ function EntrevistaPage() {
     motor.current = null;
     m?.marcarPausa();
     const blob = await m?.encerrar().catch(() => null);
-    if (blob && blob.size > 0) await enviarAudioDaEntrevista(id, blob).catch(() => setAviso('O áudio desta parte da conversa não pôde ser guardado.'));
+    if (blob && blob.size > 0) await enviarAudioDaEntrevista(id, blob, m?.chaveDaGravacao).catch(() => setAviso('O áudio desta parte da conversa não pôde ser guardado.'));
     await carregar();
     setAviso((a) => a || 'Entrevista pausada. A ligação com a Maia foi encerrada por agora; clique em Continuar quando quiser seguir.');
     setTela('inicio');

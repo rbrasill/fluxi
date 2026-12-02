@@ -597,7 +597,7 @@ export async function obter(id: string, pessoa?: Pessoa | null) {
   const em_ligacao = emLigacao(linha);
   const oculto = (em_ligacao && !!pessoa && linha.entrevistado_id !== pessoa.id) || (!!linha.arquivado_em && !ehGestor(pessoa));
   // Uma gravação por sessão de voz (quem continua a entrevista grava um arquivo novo).
-  const arquivos = oculto ? [] : await gravacoesComTamanho(id);
+  const arquivos = oculto ? [] : await gravacoesComTamanho(id, !em_ligacao); // fora da ligação, junta a gravação que ficou em pedaços
   let audios: string[] = [];
   // De que sessão é cada gravação (decisão 172): uma sessão pode ter ficado sem gravação.
   let audios_sessoes: (number | null)[] = [];
@@ -645,7 +645,7 @@ export async function excluir(id: string, quem?: Pessoa | null) {
   const desde = Date.now() - new Date(linha.atualizado_em).getTime();
   if (emLigacao(linha)) throw new ErroApi(409, MSG_EM_LIGACAO, 'em_ligacao');
   if (linha.status === 'processando' && desde < 3 * 60_000) throw new ErroApi(409, 'O resultado desta entrevista está sendo gerado. Tente de novo em alguns minutos.', 'processando');
-  const arquivos = await gravacoes(id);
+  const arquivos = [...await gravacoes(id), ...await todasAsPartes(id)];
   if (arquivos.length) await supabase().storage.from(BUCKET).remove(arquivos);
   const { error } = await supabase().from('entrevistas').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id);
   if (error) throw error;
@@ -1316,11 +1316,16 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
 const pastaDoAudio = (id: string) => `tenants/${TENANT_PADRAO}/entrevistas/${id}`;
 
 /** Os arquivos de áudio da entrevista, na ordem em que foram gravados. */
-async function gravacoesComTamanho(id: string) {
+async function gravacoesComTamanho(id: string, consolidar = false) {
   const pasta = pastaDoAudio(id);
-  const { data, error } = await supabase().storage.from(BUCKET).list(pasta, { limit: 100 });
-  if (error) return [];
-  return (data ?? []).filter((f) => /^conversa-\d+\.webm$/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name))
+  const listar = async () => (await supabase().storage.from(BUCKET).list(pasta, { limit: 200 })).data ?? [];
+  let itens = await listar();
+  // Sobrou gravação em pedaços de uma sessão que não terminou (decisão 173)? Junta antes de listar.
+  if (consolidar && itens.some((f) => RE_PASTA_DE_PARTES.test(f.name))) {
+    await consolidarGravacoes(id, itens.map((f) => f.name)).catch((e) => console.error('Não foi possível juntar a gravação em pedaços:', e));
+    itens = await listar();
+  }
+  return itens.filter((f) => /^conversa-\d+\.webm$/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name))
     .map((f) => ({ caminho: `${pasta}/${f.name}`, tamanho: Number((f.metadata as { size?: number } | null)?.size) || 0 }));
 }
 const gravacoes = async (id: string) => (await gravacoesComTamanho(id)).map((g) => g.caminho);
@@ -1353,12 +1358,105 @@ export function sessaoDeCadaGravacao(tamanhos: number[], bases: number[] | undef
 }
 const fimDaConversa = (turnos: Turno[]) => turnos.reduce((x, t) => Math.max(x, t.fim_ms ?? t.inicio_ms ?? 0), 0);
 
-export async function urlDeUploadAudio(id: string, pessoa?: Pessoa | null) {
+/**
+ * A URL para subir a gravação inteira de uma sessão. `chave` é a da gravação em pedaços da mesma sessão (decisão 173):
+ * o arquivo leva o nome dela, e assim o inteiro toma o lugar do que tiver sido juntado dos pedaços.
+ */
+export async function urlDeUploadAudio(id: string, pessoa?: Pessoa | null, chave?: string) {
   exigirEntrevistado(await carregar(id), pessoa);
-  const caminho = `${pastaDoAudio(id)}/conversa-${Date.now()}.webm`;
-  const { data, error } = await supabase().storage.from(BUCKET).createSignedUploadUrl(caminho);
+  const caminho = `${pastaDoAudio(id)}/conversa-${chave && RE_CHAVE.test(chave) ? chave : Date.now()}.webm`;
+  const { data, error } = await supabase().storage.from(BUCKET).createSignedUploadUrl(caminho, { upsert: true });
   if (error) throw error;
   return { caminho, url: data.signedUrl };
+}
+
+// --- A gravação guardada aos poucos (decisão 173) ---
+// A gravação fica na memória do navegador até a sessão terminar; se a página fecha antes, ela se perdia inteira.
+// Agora, durante a ligação, o navegador envia cada pedaço (10 s) para `partes-<chave>/00001.webm`, `00002.webm`…
+// Quando a sessão termina bem, o navegador envia a gravação inteira (`conversa-<chave>.webm`) e os pedaços são
+// apagados. Se a sessão não terminou (a página fechou), os pedaços são juntados na ordem, na primeira vez que
+// alguém abre a entrevista fora da ligação. Os pedaços são a sequência de bytes de um mesmo WebM: juntar é concatenar.
+
+const RE_CHAVE = /^\d{13}$/; // o instante em que a gravação começou (ms): identifica a sessão e ordena os arquivos
+const RE_PASTA_DE_PARTES = /^partes-(\d{13})$/;
+const RE_PARTE = /^(\d{5})\.webm$/;
+const MAX_PARTES = 2000; // 10 s cada: mais de 5 horas
+const pastaDasPartes = (id: string, chave: string) => `${pastaDoAudio(id)}/partes-${chave}`;
+
+export const PartesDoAudioSchema = z.object({ chave: z.string().regex(RE_CHAVE), de: z.number().int().min(1).max(MAX_PARTES), quantas: z.number().int().min(1).max(30) });
+
+/** URLs assinadas para o navegador enviar os próximos pedaços da gravação (várias de uma vez, para não pedir a cada 10 s). */
+export async function urlsDasPartes(id: string, p: z.infer<typeof PartesDoAudioSchema>, pessoa?: Pessoa | null) {
+  const linha = await carregar(id);
+  exigirEntrevistado(linha, pessoa);
+  if (linha.status !== 'em_andamento' && linha.status !== 'convidada') throw new ErroApi(409, 'Esta entrevista já foi encerrada.');
+  const ate = Math.min(MAX_PARTES, p.de + p.quantas - 1);
+  const urls = await Promise.all(Array.from({ length: ate - p.de + 1 }, async (_, k) => {
+    const n = p.de + k;
+    const { data, error } = await supabase().storage.from(BUCKET).createSignedUploadUrl(`${pastaDasPartes(id, p.chave)}/${String(n).padStart(5, '0')}.webm`, { upsert: true });
+    if (error) throw error;
+    return { n, url: data.signedUrl };
+  }));
+  return { urls };
+}
+
+const partesDe = async (id: string, chave: string) => {
+  const { data } = await supabase().storage.from(BUCKET).list(pastaDasPartes(id, chave), { limit: MAX_PARTES, sortBy: { column: 'name', order: 'asc' } });
+  return (data ?? []).map((f) => f.name).filter((n) => RE_PARTE.test(n)).sort();
+};
+/** Todos os pedaços guardados da entrevista (para apagar junto com ela). */
+async function todasAsPartes(id: string) {
+  const { data } = await supabase().storage.from(BUCKET).list(pastaDoAudio(id), { limit: 200 });
+  const chaves = (data ?? []).map((f) => RE_PASTA_DE_PARTES.exec(f.name)?.[1]).filter((c): c is string => !!c);
+  return (await Promise.all(chaves.map(async (c) => (await partesDe(id, c)).map((n) => `${pastaDasPartes(id, c)}/${n}`)))).flat();
+}
+const apagarEmLotes = async (caminhos: string[]) => { for (let i = 0; i < caminhos.length; i += 200) await supabase().storage.from(BUCKET).remove(caminhos.slice(i, i + 200)); };
+
+/** A gravação inteira da sessão já está guardada: os pedaços dela podem ir embora (só apaga se o arquivo inteiro existe). */
+export async function apagarPartes(id: string, chave: string, pessoa?: Pessoa | null) {
+  if (!RE_CHAVE.test(chave)) throw new ErroApi(400, 'Gravação inválida');
+  exigirEntrevistado(await carregar(id), pessoa);
+  const { data } = await supabase().storage.from(BUCKET).list(pastaDoAudio(id), { limit: 200, search: `conversa-${chave}.webm` });
+  if (!(data ?? []).some((f) => f.name === `conversa-${chave}.webm`)) return { ok: false };
+  await apagarEmLotes((await partesDe(id, chave)).map((n) => `${pastaDasPartes(id, chave)}/${n}`));
+  return { ok: true };
+}
+
+/**
+ * Junta os pedaços que sobraram de sessões que não terminaram. Para cada pasta de pedaços: se a gravação inteira já
+ * existe, só apaga os pedaços; senão, baixa os pedaços na ordem (até a primeira falha na sequência), junta num
+ * arquivo só, guarda como a gravação da sessão e, só então, apaga os pedaços.
+ */
+async function consolidarGravacoes(id: string, nomes: string[]) {
+  const st = supabase().storage.from(BUCKET);
+  for (const nome of nomes) {
+    const chave = RE_PASTA_DE_PARTES.exec(nome)?.[1];
+    if (!chave) continue;
+    const pasta = pastaDasPartes(id, chave);
+    const partes = await partesDe(id, chave);
+    if (!partes.length) continue;
+    if (!nomes.includes(`conversa-${chave}.webm`)) {
+      // Só a sequência sem buracos a partir do primeiro pedaço (o cabeçalho do WebM está nele).
+      const emOrdem: string[] = [];
+      for (const n of partes) { if (Number(RE_PARTE.exec(n)![1]) !== emOrdem.length + 1) break; emOrdem.push(n); }
+      if (!emOrdem.length) continue; // sem o primeiro pedaço, não dá para tocar: fica como está
+      const blocos: Uint8Array[] = [];
+      for (let i = 0; i < emOrdem.length; i += 12) {
+        const lote = await Promise.all(emOrdem.slice(i, i + 12).map(async (n) => {
+          const { data, error } = await st.download(`${pasta}/${n}`);
+          if (error || !data) throw error ?? new Error(`Pedaço ${n} não baixou`);
+          return new Uint8Array(await data.arrayBuffer());
+        }));
+        blocos.push(...lote);
+      }
+      const inteiro = new Uint8Array(blocos.reduce((a, b) => a + b.length, 0));
+      let pos = 0;
+      for (const b of blocos) { inteiro.set(b, pos); pos += b.length; }
+      const { error } = await st.upload(`${pastaDoAudio(id)}/conversa-${chave}.webm`, inteiro, { contentType: 'audio/webm', upsert: true });
+      if (error) throw error;
+    }
+    await apagarEmLotes(partes.map((n) => `${pasta}/${n}`));
+  }
 }
 
 export async function registrarAudio(id: string, caminho: string, pessoa?: Pessoa | null) {

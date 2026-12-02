@@ -1482,10 +1482,20 @@ Na segunda entrevista do Fábio (02/12), o reprodutor tocava o fim da conversa c
 - **Correção:** o servidor diz de que sessão é cada gravação. Com menos gravações do que sessões, cada arquivo vai para a sessão de duração mais parecida com a dele, mantendo a ordem (a gravação do navegador sai em cerca de 130 kbps, medido nas entrevistas guardadas). Vale também para "ouvir o trecho" das regras de negócio (decisão 89).
 - **Na tela:** as abas mostram o número da sessão ("Parte 2") e um aviso diz qual parte ficou sem gravação; as falas dela estão no arquivo .md.
 - **Não recuperável:** o áudio dos primeiros 24 minutos dessa conversa não existe. A transcrição está inteira.
-- **Em aberto:** a gravação ainda se perde se a página fechar no meio da sessão (ver "Em aberto").
+- **A perda em si** foi tratada na decisão 173.
+
+## 173. Gravação da conversa guardada aos poucos
+
+A gravação da ligação ficava na memória do navegador e só ia para o Storage quando a sessão terminava (pausa ou encerrar). Se a página fechava ou recarregava antes, a gravação da sessão se perdia inteira (foi o caso da decisão 172). O Rafael aprovou guardar aos poucos.
+
+- **Durante a ligação:** a cada 10 s, o navegador envia o pedaço que acabou de gravar para o Storage do Supabase (bucket `gravacoes`, pasta da entrevista, subpasta `partes-<sessão>`). Os pedaços vão em ordem, um por vez; se a rede falha, o envio é refeito em 5 s. As URLs de envio são pedidas de 30 em 30 (5 minutos).
+- **Sessão que termina bem:** o navegador envia a gravação inteira, como antes (`conversa-<sessão>.webm`), e os pedaços temporários são apagados. Só são apagados depois de a gravação inteira estar guardada.
+- **Sessão que não terminou** (a página fechou): na primeira vez que alguém abre a entrevista fora da ligação, o servidor junta os pedaços na ordem em um arquivo só, guarda como a gravação da sessão e apaga os temporários. Se faltar um pedaço no meio, junta até ele.
+- **Perda máxima:** os últimos segundos (o pedaço que estava sendo gravado ou enviado quando a página fechou).
+- **Espaço:** o mesmo de antes (cerca de 1 MB por minuto); os pedaços são temporários.
+- **Verificado:** uma gravação feita no Chromium em pedaços, juntada sem o último pedaço, toca e permite ir a qualquer ponto. O servidor foi testado com um armazenamento simulado; falta a primeira ligação real.
 
 ## Em aberto
-- Gravação da conversa com a Maia (decisão 172): guardar o áudio aos poucos durante a sessão, para não perder a gravação quando a página fecha ou recarrega
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
 - Entrevista com IA (Maia): o estado atual e os pontos em aberto estão em `docs/entrevista-maia.md` (acesso aberto e risco de custo, que o convite com login resolve, microfone na abertura, "pode encerrar" sem oferecer as quatro perguntas, cargos deduzidos na análise, próximo passo: criar o processo a partir do resultado)

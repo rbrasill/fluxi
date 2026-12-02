@@ -5,6 +5,7 @@ import { exigirGestor, pessoaLogada } from '@/lib/server/sessao';
 
 type Ctx = { params: Promise<{ id: string }> };
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60; // abrir a entrevista pode juntar a gravação que ficou em pedaços (decisão 173)
 
 /** A entrevista; durante a ligação, só a própria pessoa recebe a conversa (decisão 69). */
 export const GET = (_: Request, { params }: Ctx) => responder(async () => obter((await params).id, await pessoaLogada()));

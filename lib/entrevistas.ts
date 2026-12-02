@@ -96,12 +96,17 @@ export const confirmarEtapasDaFicha = (id: string, qual: { indice: number; nome_
 export const encerrarEntrevista = (id: string) => api<{ status: StatusEntrevista }>(`/api/entrevistas/${id}/encerrar`, { method: 'POST' });
 
 /** Envia o áudio gravado da conversa ao Storage e registra na entrevista. */
-export async function enviarAudioDaEntrevista(id: string, blob: Blob) {
-  const up = await api<{ caminho: string; url: string }>(`/api/entrevistas/${id}/audio`, { method: 'POST' });
+export async function enviarAudioDaEntrevista(id: string, blob: Blob, chave?: string) {
+  const up = await api<{ caminho: string; url: string }>(`/api/entrevistas/${id}/audio`, { method: 'POST', body: JSON.stringify({ chave }) });
   const r = await fetch(up.url, { method: 'PUT', body: blob, headers: { 'content-type': blob.type || 'audio/webm' } });
   if (!r.ok) throw new Error(`Não foi possível enviar o áudio (${r.status}).`);
   await api(`/api/entrevistas/${id}`, { method: 'PATCH', body: JSON.stringify({ audio_caminho: up.caminho }) });
+  // A gravação inteira está guardada: os pedaços enviados durante a ligação não são mais necessários (decisão 173).
+  if (chave) await api(`/api/entrevistas/${id}/audio/partes?chave=${chave}`, { method: 'DELETE' }).catch(() => {});
 }
+/** URLs para enviar os próximos pedaços da gravação durante a ligação (decisão 173). */
+export const urlsDasPartesDoAudio = (id: string, chave: string, de: number, quantas: number) =>
+  api<{ urls: { n: number; url: string }[] }>(`/api/entrevistas/${id}/audio/partes`, { method: 'POST', body: JSON.stringify({ chave, de, quantas }) });
 
 /** A confirmação antes de cancelar um convite ou excluir definitivamente uma entrevista arquivada (decisões 54 e 72). */
 export function confirmacaoDeExclusao(e: { status: StatusEntrevista; falas: number; entrevistado: string | null; convidado_em?: string | null }) {
