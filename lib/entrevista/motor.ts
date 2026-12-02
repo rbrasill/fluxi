@@ -87,6 +87,7 @@ export class MotorEntrevista {
   private despedidaIgnorada = ''; // o que ela já tinha dito quando a despedida foi segurada
   private despedidaIgnoradaEm: number | undefined; // o início da fala em que a despedida foi segurada
   private travaUsada = false;
+  private avisoDoResumo = false; // o resumo começou sem a conferência: a Maia já foi avisada uma vez (decisão 174)
   private revisando: 'nao' | 'consultando' | 'voltando' = 'nao'; // o aviso na tela (decisão 169)
   private revisandoTimer: ReturnType<typeof setTimeout> | null = null; // a despedida sem conferência só é segurada uma vez
   private alguemFalando = false;
@@ -104,6 +105,9 @@ export class MotorEntrevista {
     this.base_ms = anteriores.length ? fim + 2000 : 0;
     this.conversa = new Conversa(anteriores, this.base_ms);
     this.duracaoAnterior_s = metricasAnteriores.duracao_s ?? 0;
+    // A conferência vale para a entrevista inteira (decisão 174): se já foi feita numa sessão anterior (a ligação
+    // caiu ou foi pausada), não é pedida de novo nem segura a despedida.
+    if ((this.metricasAnteriores.consultas ?? []).some((c) => c.supervisao && !c.falhou)) this.supervisao = 'feita';
   }
 
   /** Desliga ou religa o microfone durante a ligação (decisão 86): com ele desligado, a Maia não ouve nada. */
@@ -307,10 +311,20 @@ export class MotorEntrevista {
     return this.despedidaIgnorada && ultimaIa.inicio_ms === this.despedidaIgnoradaEm && dito.startsWith(this.despedidaIgnorada) ? dito.slice(this.despedidaIgnorada.length) : dito;
   }
 
-  /** A Maia disse que vai conferir as anotações: o app chama a conferência (decisão 168). */
+  /**
+   * A Maia disse que vai conferir as anotações: o app chama a conferência (decisão 168). Se ela começou o resumo final
+   * sem ter conferido (decisão 174), o app pede, uma vez, que ela pare e confira antes: a ordem é conferir, resumir e
+   * só então se despedir. "Resumo" só conta depois de alguns minutos de conversa, para não pegar uma paráfrase do começo.
+   */
   private verificarConferencia() {
     if (!this.temSupervisao || this.supervisao !== 'nao') return;
-    if (this.ultimaFalaDaIa()?.includes(normalizar(FRASE_CONFERENCIA))) void this.supervisionar();
+    const dito = this.ultimaFalaDaIa();
+    if (!dito) return;
+    if (dito.includes(normalizar(FRASE_CONFERENCIA))) { void this.supervisionar(); return; }
+    if (!this.avisoDoResumo && /\b(resumir|resumo|resumindo|recapitular)\b/.test(dito) && this.conversa.turnos().filter((t) => t.quem === 'pessoa').length >= 12) {
+      this.avisoDoResumo = true;
+      this.enviar({ type: 'session.commentary.append', delegation_id: null, content: `Antes do resumo vem a conferência das anotações, que ainda não foi feita. Pare o resumo agora, sem se despedir, e diga exatamente: "Antes de resumir, só um instante: deixa eu ${FRASE_CONFERENCIA}." Depois espere o resultado, faça as perguntas que vierem e só então faça o resumo.` });
+    }
   }
 
   /**

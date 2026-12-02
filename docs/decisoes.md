@@ -1495,6 +1495,16 @@ A gravação da ligação ficava na memória do navegador e só ia para o Storag
 - **Espaço:** o mesmo de antes (cerca de 1 MB por minuto); os pedaços são temporários.
 - **Verificado:** uma gravação feita no Chromium em pedaços, juntada sem o último pedaço, toca e permite ir a qualquer ponto. O servidor foi testado com um armazenamento simulado; falta a primeira ligação real.
 
+## 174. Maia: conferir, resumir e só então se despedir; tom de voz constante
+
+Na segunda conversa do Fábio (02/12), a Maia se despediu e só depois foi conferir as anotações. O que aconteceu: na primeira sessão ela conferiu as anotações, fez as perguntas e o resumo, na ordem certa; a ligação caiu logo depois do "é isso mesmo?" (decisão 172). Na sessão seguinte, ela se despediu direto, e o app, que guardava a conferência só por sessão, segurou a despedida e pediu uma conferência nova. O Rafael pediu uma sequência fixa: conferir as anotações, resumir e só então se despedir.
+
+- **Ordem fixa nas instruções:** o fim da conversa virou uma lista numerada (tópicos e lista de conferência; conferência das anotações; resumo com "é isso mesmo?"; despedida), com a regra "a despedida é sempre a última coisa": antes da conferência e do resumo confirmado, ela não agradece pela conversa, não diz que deu para entender o processo nem diz a frase de encerramento. Na volta para completar (sem conferência), a ordem é resumo e despedida. Na conversa de regras, o repasse vem antes da despedida.
+- **Conferência por entrevista, não por sessão:** se a conferência já foi feita numa sessão anterior, o app não pede outra nem segura a despedida.
+- **Aviso no resumo:** se ela começar o resumo final ("resumir", "resumo", "recapitular", depois de pelo menos 12 falas da pessoa) sem ter conferido, o app pede uma vez que ela pare e confira antes. A trava da despedida (decisão 168) continua como último recurso.
+- **Volta depois de uma queda:** se a conversa parou no resumo, ao voltar ela pergunta se o resumo ficou certo antes de se despedir; nunca se despede logo ao voltar.
+- **Tom de voz:** não havia nenhuma instrução de tom ou personalidade; só de ritmo. A energia variava de uma conversa para outra porque o modelo de voz escolhia o tom sozinho a cada sessão. Entrou a seção "Personalidade e tom": simpática, acolhedora, com sorriso na voz e energia leve e animada, igual do começo ao fim e em toda conversa, sem euforia nem elogios em excesso. A voz continua a `bossa`; o GPT-Live não tem ajuste numérico de tom ou velocidade, então a instrução é o meio de controlar.
+
 ## Em aberto
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois
 - Mapa de conexões (decisão 160): processos em paralelo
