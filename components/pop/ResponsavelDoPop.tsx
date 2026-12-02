@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { avisar } from '@/components/Dialogos';
+import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { ehGestor, useEu } from '@/lib/auth/eu';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
 import { listarConvidaveis, type PessoaConvidavel } from '@/lib/pessoas';
-import { definirResponsavel, obterResponsavel, type ResponsavelDoPop as Dados } from '@/lib/pops';
+import { definirResponsavel, definirValidador, obterResponsavel, validarPop, type ResponsavelDoPop as Dados } from '@/lib/pops';
 
 // Responsável pela criação do POP (decisão 175), na coluna lateral do editor: gestores e administradores escolhem
 // a pessoa; ela vê a pendência no Início até o POP ser publicado. Mesmo desenho de "Quem confirma as regras".
@@ -13,16 +13,90 @@ import { definirResponsavel, obterResponsavel, type ResponsavelDoPop as Dados } 
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 const dataHora = (iso: string) => { const d = new Date(iso); const fuso = { timeZone: 'America/Sao_Paulo' } as const; return `${d.toLocaleDateString('pt-BR', fuso)} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', ...fuso })}`; };
 
-export function ResponsavelDoPop({ popId, publicadoEm, arquivado }: { popId: string; publicadoEm: string | null; arquivado: boolean }) {
+type Props = { popId: string; publicadoEm: string | null; arquivado: boolean };
+type DoCartao = Props & { d: Dados; setD: (d: Dados) => void };
+
+export function ResponsavelDoPop(p: Props) {
+  const [d, setD] = useState<Dados | null>(null);
+  useEffect(() => { obterResponsavel(p.popId).then(setD).catch(() => setD(null)); }, [p.popId]);
+  if (!d?.disponivel) return null;
+  return <><CartaoDaCriacao {...p} d={d} setD={setD} /><CartaoDaValidacao {...p} d={d} setD={setD} /></>;
+}
+
+// Quem valida o POP (decisão 177), opcional: a pessoa escolhida registra a validação depois que o POP é publicado.
+function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
   const eu = useEu();
   const gestor = ehGestor(eu);
-  const [d, setD] = useState<Dados | null>(null);
   const [pessoas, setPessoas] = useState<PessoaConvidavel[] | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  useEffect(() => { obterResponsavel(popId).then(setD).catch(() => setD(null)); }, [popId]);
+  const v = d.validacao;
+  if (!v) return null;
+  const validado = !!v.validado_em;
+  const podeEscolher = gestor && !arquivado && !validado;
+  if (!v.validador && !podeEscolher) return null;
+  const souEu = !!eu?.enabled && v.validador?.id === eu.personId;
 
-  if (!d?.disponivel) return null;
+  function abrirEscolha() {
+    setEscolhendo(true);
+    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
+  }
+  async function escolher(id: string) {
+    setSalvando(true);
+    try { setD(await definirValidador(popId, id || null)); setEscolhendo(false); }
+    catch (e) { void avisar('Não foi possível escolher quem valida.', e instanceof Error ? e.message : ''); }
+    finally { setSalvando(false); }
+  }
+  async function validar() {
+    if (!await confirmar({ titulo: 'Validar este POP?', mensagem: 'Você confirma que revisou o POP publicado e que ele está correto. A validação fica registrada com o seu nome, a data e a hora.', acao: 'Validar POP' })) return;
+    setSalvando(true);
+    try { setD(await validarPop(popId)); }
+    catch (e) { void avisar('Não foi possível registrar a validação.', e instanceof Error ? e.message : ''); }
+    finally { setSalvando(false); }
+  }
+
+  return (
+    <section className="cartao cartao-lateral" aria-labelledby="titulo-validador-pop">
+      <h3 id="titulo-validador-pop">{validado ? 'Validado por' : 'Responsável pela validação'}</h3>
+      {v.validador ? (
+        <>
+          <div className="quem-pessoa">
+            <span className={`avatar avatar-${corDoAvatar(v.validador.nome)}`} aria-hidden="true">{iniciais(v.validador.nome)}</span>
+            <strong>{v.validador.nome}{souEu && <small className="quem-voce"> (você)</small>}</strong>
+          </div>
+          <p className="lateral-texto">
+            {validado
+              ? <span className="responsavel-situacao concluida"><Icone nome="check" tamanho={14} />Validado em {dataHora(v.validado_em!)}{v.validado_versao ? ` (versão ${v.validado_versao})` : ''}</span>
+              : <span className="responsavel-situacao"><span className="responsavel-ponto" aria-hidden="true" />{publicadoEm ? 'Validação pendente' : 'Aguardando a publicação do POP'}</span>}
+            {v.atribuido_em && !validado && <span className="responsavel-origem">Atribuído{v.atribuido_por ? ` por ${v.atribuido_por}` : ''} em {data(v.atribuido_em)}</span>}
+          </p>
+          {souEu && !validado && !!publicadoEm && !arquivado && (
+            <button type="button" className="btn btn-primary btn-largo" disabled={salvando} onClick={() => void validar()}><Icone nome="check" tamanho={16} />Validar POP</button>
+          )}
+        </>
+      ) : <p className="lateral-texto">Opcional. Nenhuma pessoa escolhida.</p>}
+      {podeEscolher && !escolhendo && (
+        <button type="button" className="btn btn-largo" onClick={abrirEscolha}><Icone nome="pessoa" tamanho={16} />{v.validador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>
+      )}
+      {podeEscolher && escolhendo && (
+        <label className="field">
+          <span>Pessoa que valida</span>
+          <select autoFocus defaultValue={v.validador?.id ?? ''} disabled={pessoas === null || salvando} onChange={(e) => void escolher(e.target.value)}>
+            <option value="">{pessoas === null ? 'Carregando…' : 'Ninguém'}</option>
+            {(pessoas ?? []).filter((p) => p.id !== d.responsavel?.id).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          </select>
+        </label>
+      )}
+    </section>
+  );
+}
+
+function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
+  const eu = useEu();
+  const gestor = ehGestor(eu);
+  const [pessoas, setPessoas] = useState<PessoaConvidavel[] | null>(null);
+  const [escolhendo, setEscolhendo] = useState(false);
+  const [salvando, setSalvando] = useState(false);
   const concluido = !!publicadoEm;
   // Publicado: o cartão mostra quem criou e quando a criação foi concluída (decisão 176).
   if (concluido && d.criacao) {
@@ -81,7 +155,7 @@ export function ResponsavelDoPop({ popId, publicadoEm, arquivado }: { popId: str
           <span>Pessoa responsável</span>
           <select autoFocus defaultValue={d.responsavel?.id ?? ''} disabled={pessoas === null || salvando} onChange={(e) => void escolher(e.target.value)}>
             <option value="">{pessoas === null ? 'Carregando…' : 'Ninguém'}</option>
-            {(pessoas ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            {(pessoas ?? []).filter((p) => p.id !== d.validacao?.validador?.id).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
           </select>
         </label>
       )}

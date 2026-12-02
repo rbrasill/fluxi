@@ -1524,6 +1524,18 @@ No POP publicado, o cartão da lateral deixa de sumir quando não há responsáv
 - **Quando:** a **primeira** publicação (`pop_versoes`), e não `pops.publicado_em`, que muda a cada nova versão.
 - O dado vem junto do GET `/api/pops/[id]/responsavel` (campo `criacao`).
 
+## 177. Responsável pela validação do POP (02/12/2026)
+
+Além de quem cria (decisão 175), o gestor ou administrador pode escolher, de forma **opcional**, quem valida o POP. Exemplo: Rafael pede ao João a criação e escolhe a Maria para validar.
+
+- **Cartão "Responsável pela validação"** na lateral do editor, abaixo do de criação. Quem valida precisa ser outra pessoa, diferente de quem cria (a lista já tira a pessoa; o servidor recusa).
+- **Aviso no Início** para a pessoa escolhida, desde a escolha: "Você é responsável por validar o POP X. A validação começa quando João concluir a criação." Quando o POP é publicado (criação concluída), o aviso muda para "O POP X está pronto para você validar." Some quando ela valida.
+- **Validar:** com o POP publicado, só a pessoa escolhida vê o botão "Validar POP", com confirmação. Fica registrado quem, dia, hora e a versão validada; o cartão passa a "Validado por".
+- A validação não publica nada nem muda o POP (a publicação continua sendo sempre do usuário). Uma nova versão publicada depois não apaga a validação: o cartão diz qual versão foi validada.
+- Trocar a pessoa zera a validação; depois de validado, o cartão não oferece troca.
+- Migração `0038_validador_do_pop.sql` (aplicada pelo Rafael). Sem ela, o cartão e o aviso não aparecem e o resto funciona.
+- Rotas: PUT e POST `/api/pops/[id]/validador`, GET `/api/pops/para-validar`.
+
 ## Em aberto
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois
