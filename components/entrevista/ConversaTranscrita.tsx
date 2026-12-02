@@ -141,10 +141,8 @@ function TextoNoTempo({ fala, t, ativa }: { fala: Fala; t: number; ativa: boolea
   );
 }
 
-/** A lista das falas, com a do momento destacada e o tempo de cada uma para ouvir dali. */
-const ListaDeFalas = memo(function ListaDeFalas({ turnos, quem, complemento, ativa, ouvir }: {
-  turnos: Turno[]; quem: string; complemento: Entrevista['complemento']; ativa: number | null; ouvir: ((i: number) => void) | null;
-}) {
+/** A conversa em texto, para quando não há gravação para tocar (quem tem gravação lê as falas no reprodutor). */
+const ListaDeFalas = memo(function ListaDeFalas({ turnos, quem, complemento }: { turnos: Turno[]; quem: string; complemento: Entrevista['complemento'] }) {
   return (
     <div className="conversa-lida">
       {turnos.map((t, i) => (
@@ -152,10 +150,8 @@ const ListaDeFalas = memo(function ListaDeFalas({ turnos, quem, complemento, ati
           {complemento && i === complemento.a_partir_do_turno && i > 0 && (
             <p className="conversa-divisor">Continuação para fechar {complemento.pendencias.length === 1 ? 'um ponto que ficou' : `${complemento.pendencias.length} pontos que ficaram`} em aberto · {new Date(complemento.escolhidas_em).toLocaleDateString('pt-BR')}</p>
           )}
-          <p className={`${t.quem}${t.sobreposta ? ' sobreposta' : ''}${t.apoio ? ' apoio' : ''}${ativa === i ? ' ativa' : ''}`} data-fala={i}>
-            {t.inicio_ms !== undefined && ouvir
-              ? <button type="button" className="conversa-tempo" onClick={() => ouvir(i)} title="Ouvir a partir desta fala" aria-label={`Ouvir a partir de ${mmss(t.inicio_ms / 1000)}`}>{mmss(t.inicio_ms / 1000)}</button>
-              : <span className="conversa-tempo">{t.inicio_ms !== undefined ? mmss(t.inicio_ms / 1000) : ''}</span>}
+          <p className={`${t.quem}${t.sobreposta ? ' sobreposta' : ''}${t.apoio ? ' apoio' : ''}`}>
+            <span className="conversa-tempo">{t.inicio_ms !== undefined ? mmss(t.inicio_ms / 1000) : ''}</span>
             <b>{t.quem === 'ia' ? 'Maia' : quem}{t.sobreposta ? <small> (por cima da Maia)</small> : null}</b>
             <span className="conversa-fala">{limparMarcasDeSom(t.texto)}</span>
           </p>
@@ -171,10 +167,8 @@ export function ConversaTranscrita({ e, minha, aberta, titulo = 'Conversa transc
   const partes = useMemo(() => partesDaConversa(e.audios, e.metricas?.bases_ms, e.turnos), [e.audios, e.metricas?.bases_ms, e.turnos]);
   // Gravações que não dá para alinhar com as falas (entrevistas antigas, sem o início de cada sessão): tocador simples.
   const avulsas = e.audios.slice(partes.length);
-  const [ativa, setAtiva] = useState<number | null>(null);
-  const ouvirRef = useRef<((i: number) => void) | null>(null);
-  const ouvir = useCallback((i: number) => ouvirRef.current?.(i), []);
   if (!e.turnos.length) return null;
+  const tocavel = partes.some((p) => p.falas.length);
   const baixar = () => baixarConversaEmMarkdown({
     tema: e.tema, finalidade: e.finalidade, processo: e.processo, entrevistado: e.entrevistado, nomePessoa: quem === 'Você' ? (e.entrevistado?.trim().split(/\s+/)[0] ?? 'Pessoa entrevistada') : quem,
     data: e.iniciada_em ?? e.criado_em, duracao_s: e.metricas?.duracao_s, turnos: e.turnos, complemento: e.complemento, bases_ms: e.metricas?.bases_ms,
@@ -182,21 +176,20 @@ export function ConversaTranscrita({ e, minha, aberta, titulo = 'Conversa transc
   return (
     <details className="cartao conversa-detalhes" open={aberta}>
       <summary><span>{titulo}</span><Icone nome="seta-baixo" tamanho={18} /></summary>
-      {partes.length > 0 && partes.some((p) => p.falas.length) && (
-        <Reprodutor partes={partes} quem={quem} aoMudarFala={setAtiva} ouvirRef={ouvirRef} aoBaixar={baixar} />
-      )}
+      {tocavel && <Reprodutor partes={partes} quem={quem} aoBaixar={baixar} />}
       {avulsas.map((u, i) => <audio key={u} controls src={u} className="conversa-audio" preload="none" aria-label={`Gravação ${partes.length + i + 1}`} />)}
-      {!partes.some((p) => p.falas.length) && (
-        <div className="conversa-acoes"><button type="button" className="rep-chip" onClick={baixar}><Icone nome="baixar" tamanho={15} />Baixar a conversa (.md)</button></div>
+      {/* Com gravação, as falas aparecem no reprodutor, junto com o áudio; sem ela, a conversa em texto. */}
+      {!tocavel && (
+        <>
+          <div className="conversa-acoes"><button type="button" className="rep-chip" onClick={baixar}><Icone nome="baixar" tamanho={15} />Baixar a conversa (.md)</button></div>
+          <ListaDeFalas turnos={e.turnos} quem={quem} complemento={e.complemento} />
+        </>
       )}
-      <ListaDeFalas turnos={e.turnos} quem={quem} complemento={e.complemento} ativa={ativa} ouvir={partes.some((p) => p.falas.length) ? ouvir : null} />
     </details>
   );
 }
 
-function Reprodutor({ partes, quem, aoMudarFala, ouvirRef, aoBaixar }: {
-  partes: Parte[]; quem: string; aoMudarFala: (i: number | null) => void; ouvirRef: React.MutableRefObject<((i: number) => void) | null>; aoBaixar: () => void;
-}) {
+function Reprodutor({ partes, quem, aoBaixar }: { partes: Parte[]; quem: string; aoBaixar: () => void }) {
   const audio = useRef<HTMLAudioElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const trilha = useRef<HTMLDivElement>(null);
@@ -254,7 +247,6 @@ function Reprodutor({ partes, quem, aoMudarFala, ouvirRef, aoBaixar }: {
     return agora ?? antes;
   }, [falas, t]);
   const falando = !!fala && t <= fala.e + 0.3;
-  useEffect(() => { aoMudarFala(fala?.i ?? null); }, [fala, aoMudarFala]);
 
   const decodificar = useCallback((n: number) => {
     if (decodificando.current.has(n)) return;
@@ -281,18 +273,6 @@ function Reprodutor({ partes, quem, aoMudarFala, ouvirRef, aoBaixar }: {
     a.currentTime = p.t;
     if (p.tocar) { decodificar(k); void a.play().catch(() => {}); }
   };
-
-  // A lista de falas embaixo também navega: ouvir a partir de uma fala.
-  useEffect(() => {
-    ouvirRef.current = (i: number) => {
-      const n = partes.findIndex((p) => p.falas.some((f) => f.i === i));
-      if (n < 0) return;
-      const f = partes[n].falas.find((x) => x.i === i)!;
-      irPara(n, Math.max(0, f.s - 0.3), true);
-      raiz.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    };
-    return () => { ouvirRef.current = null; };
-  }, [partes, irPara, ouvirRef]);
 
   const alternar = () => {
     const a = audio.current;
@@ -372,7 +352,7 @@ function Reprodutor({ partes, quem, aoMudarFala, ouvirRef, aoBaixar }: {
         <div className="rep-barra-acoes">
           <span className="rep-relogio" aria-live="off"><b>{mmss(t)}</b> / {mmss(dur)}</span>
           <button type="button" className="rep-chip" onClick={trocarVelocidade} title="Velocidade da reprodução" aria-label={`Velocidade: ${velocidade}×. Trocar`}>{String(velocidade).replace('.', ',')}×</button>
-          <button type="button" className="rep-chip" onClick={aoBaixar} title="Baixa a conversa em Markdown, com o tempo de cada fala"><Icone nome="baixar" tamanho={14} /><span className="rep-chip-texto">Baixar </span>.md</button>
+          <button type="button" className="rep-chip" onClick={aoBaixar} title="Baixa a conversa em Markdown, com o tempo de cada fala"><Icone nome="baixar" tamanho={14} /><span><span className="rep-chip-texto">Baixar </span>.md</span></button>
         </div>
       </div>
 
