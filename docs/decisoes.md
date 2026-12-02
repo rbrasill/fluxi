@@ -1475,7 +1475,17 @@ O Rafael pediu para ouvir a conversa num reprodutor no estilo de uma referência
 - **Markdown:** "Baixar .md" gera a conversa com o cabeçalho (tipo, processo, área, pessoa, data, duração e número de falas) e as falas na ordem, com o tempo de cada uma, sem os "aham" da Maia. A volta para fechar pontos em aberto vira uma seção, com os pontos escolhidos, e as pausas ficam marcadas.
 - **Celular:** o play sobe para a linha do relógio, as faixas ficam com a largura toda e o bloco da fala ocupa a largura do cartão.
 
+## 172. Reprodutor: cada gravação na sessão certa
+
+Na segunda entrevista do Fábio (02/12), o reprodutor tocava o fim da conversa com as falas do começo. A conversa teve duas sessões de voz (24 min e 6 min), mas só a gravação da segunda foi guardada: a primeira sessão terminou sem pausa nem encerramento (a página fechou ou recarregou) e a gravação, que fica na memória do navegador até o fim da sessão, se perdeu. O reprodutor supunha que a primeira gravação era sempre da primeira sessão.
+
+- **Correção:** o servidor diz de que sessão é cada gravação. Com menos gravações do que sessões, cada arquivo vai para a sessão de duração mais parecida com a dele, mantendo a ordem (a gravação do navegador sai em cerca de 130 kbps, medido nas entrevistas guardadas). Vale também para "ouvir o trecho" das regras de negócio (decisão 89).
+- **Na tela:** as abas mostram o número da sessão ("Parte 2") e um aviso diz qual parte ficou sem gravação; as falas dela estão no arquivo .md.
+- **Não recuperável:** o áudio dos primeiros 24 minutos dessa conversa não existe. A transcrição está inteira.
+- **Em aberto:** a gravação ainda se perde se a página fechar no meio da sessão (ver "Em aberto").
+
 ## Em aberto
+- Gravação da conversa com a Maia (decisão 172): guardar o áudio aos poucos durante a sessão, para não perder a gravação quando a página fecha ou recarrega
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
 - Entrevista com IA (Maia): o estado atual e os pontos em aberto estão em `docs/entrevista-maia.md` (acesso aberto e risco de custo, que o convite com login resolve, microfone na abertura, "pode encerrar" sem oferecer as quatro perguntas, cargos deduzidos na análise, próximo passo: criar o processo a partir do resultado)

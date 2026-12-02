@@ -13,16 +13,19 @@ import type { Entrevista } from '@/lib/entrevistas';
 // é uma por sessão de voz; a linha do tempo da conversa soma as sessões e `bases_ms` diz onde cada uma começa.
 
 type Fala = { i: number; quem: 'ia' | 'pessoa'; apoio: boolean; sobreposta: boolean; s: number; e: number; texto: string };
-type Parte = { url: string; base: number; falas: Fala[]; estimada: number };
+type Parte = { url: string; base: number; falas: Fala[]; estimada: number; numero: number }; // `numero`: a sessão de voz (1, 2…)
 type Onda = { env: Float32Array; hz: number; dur: number };
 
 const PASSO_PX = 4; // uma barra de 2 px a cada 4 px, como no desenho de referência
 const VELOCIDADES = [1, 1.25, 1.5, 2];
 
 /** As gravações com as falas de cada uma, no tempo da própria gravação (segundos). */
-function partesDaConversa(audios: string[], bases: number[] | undefined, turnos: Turno[]): Parte[] {
-  const inicios = (bases?.length ? bases : [0]).slice(0, audios.length);
-  return inicios.map((base, k) => {
+function partesDaConversa(audios: string[], sessoes: (number | null)[] | undefined, bases: number[] | undefined, turnos: Turno[]) {
+  const inicios = bases?.length ? bases : [0];
+  // Sem a informação do servidor, vale a ordem: a primeira gravação é da primeira sessão.
+  const sessaoDe = audios.map((_, i) => (sessoes ? sessoes[i] ?? null : i < inicios.length ? i : null));
+  const partes: Parte[] = [], semGravacao: { numero: number; de: number; ate: number }[] = [];
+  inicios.forEach((base, k) => {
     const fim = inicios[k + 1] ?? Infinity;
     const falas: Fala[] = [];
     turnos.forEach((t, i) => {
@@ -33,8 +36,12 @@ function partesDaConversa(audios: string[], bases: number[] | undefined, turnos:
       falas.push({ i, quem: t.quem, apoio: !!t.apoio, sobreposta: !!t.sobreposta, s, e: Math.max(s + 0.4, ((t.fim_ms ?? t.inicio_ms) - base) / 1000), texto });
     });
     falas.sort((a, b) => a.s - b.s);
-    return { url: audios[k], base, falas, estimada: falas.reduce((m, f) => Math.max(m, f.e), 0) + 1.5 };
+    const estimada = falas.reduce((m, f) => Math.max(m, f.e), 0) + 1.5;
+    const arquivo = sessaoDe.indexOf(k);
+    if (arquivo >= 0) partes.push({ url: audios[arquivo], base, falas, estimada, numero: k + 1 });
+    else if (falas.length) semGravacao.push({ numero: k + 1, de: base / 1000, ate: base / 1000 + estimada });
   });
+  return { partes, semGravacao, avulsas: audios.filter((_, i) => sessaoDe[i] === null), total: inicios.length };
 }
 
 /** O volume da gravação, 20 vezes por segundo (0 a 1): a onda de verdade, montada quando o áudio toca pela primeira vez. */
@@ -181,9 +188,7 @@ const ListaDeFalas = memo(function ListaDeFalas({ turnos, quem, complemento }: {
 /** A conversa em texto e, quando há gravação, o reprodutor: quem não é a pessoa entrevistada lê o nome dela no lugar de "Você". */
 export function ConversaTranscrita({ e, minha, aberta, titulo = 'Conversa transcrita' }: { e: Entrevista; minha: boolean; aberta: boolean; titulo?: string }) {
   const quem = minha ? 'Você' : e.entrevistado?.trim().split(/\s+/)[0] ?? 'Entrevistado';
-  const partes = useMemo(() => partesDaConversa(e.audios, e.metricas?.bases_ms, e.turnos), [e.audios, e.metricas?.bases_ms, e.turnos]);
-  // Gravações que não dá para alinhar com as falas (entrevistas antigas, sem o início de cada sessão): tocador simples.
-  const avulsas = e.audios.slice(partes.length);
+  const { partes, semGravacao, avulsas, total } = useMemo(() => partesDaConversa(e.audios, e.audios_sessoes, e.metricas?.bases_ms, e.turnos), [e.audios, e.audios_sessoes, e.metricas?.bases_ms, e.turnos]);
   if (!e.turnos.length) return null;
   const tocavel = partes.some((p) => p.falas.length);
   const baixar = () => baixarConversaEmMarkdown({
@@ -193,8 +198,16 @@ export function ConversaTranscrita({ e, minha, aberta, titulo = 'Conversa transc
   return (
     <details className="cartao conversa-detalhes" open={aberta}>
       <summary><span>{titulo}</span><Icone nome="seta-baixo" tamanho={18} /></summary>
-      {tocavel && <Reprodutor partes={partes} quem={quem} aoBaixar={baixar} />}
-      {avulsas.map((u, i) => <audio key={u} controls src={u} className="conversa-audio" preload="none" aria-label={`Gravação ${partes.length + i + 1}`} />)}
+      {tocavel && <Reprodutor partes={partes} variasSessoes={total > 1} quem={quem} aoBaixar={baixar} />}
+      {/* Sessão que ficou sem gravação (a página fechou antes de o áudio ser enviado): as falas dela estão no Markdown. */}
+      {tocavel && semGravacao.length > 0 && (
+        <p className="rep-sem-gravacao"><Icone nome="info" tamanho={15} />
+          {semGravacao.length === 1
+            ? `A gravação da parte ${semGravacao[0].numero} (${mmss(semGravacao[0].de)} a ${mmss(semGravacao[0].ate)}) não foi guardada.`
+            : `As gravações das partes ${semGravacao.map((x) => x.numero).join(', ').replace(/, (\d+)$/, ' e $1')} não foram guardadas.`} As falas {semGravacao.length === 1 ? 'dela' : 'delas'} estão no arquivo .md.
+        </p>
+      )}
+      {avulsas.map((u, i) => <audio key={u} controls src={u} className="conversa-audio" preload="none" aria-label={`Gravação avulsa ${i + 1}`} />)}
       {/* Com gravação, as falas aparecem no reprodutor, junto com o áudio; sem ela, a conversa em texto. */}
       {!tocavel && (
         <>
@@ -206,7 +219,7 @@ export function ConversaTranscrita({ e, minha, aberta, titulo = 'Conversa transc
   );
 }
 
-function Reprodutor({ partes, quem, aoBaixar }: { partes: Parte[]; quem: string; aoBaixar: () => void }) {
+function Reprodutor({ partes, variasSessoes, quem, aoBaixar }: { partes: Parte[]; variasSessoes: boolean; quem: string; aoBaixar: () => void }) {
   const audio = useRef<HTMLAudioElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const trilha = useRef<HTMLDivElement>(null);
@@ -360,11 +373,11 @@ function Reprodutor({ partes, quem, aoBaixar }: { partes: Parte[]; quem: string;
   return (
     <div className="rep" ref={raiz}>
       <div className="rep-barra">
-        {partes.length > 1 ? (
+        {variasSessoes ? (
           <div className="rep-partes" role="tablist" aria-label="Gravações da conversa">
             {partes.map((p, n) => (
               <button key={p.url} type="button" role="tab" aria-selected={n === k} onClick={() => irPara(n, 0, tocando)}>
-                Parte {n + 1}<small>{mmss(Math.max(p.estimada, ondas[n]?.dur ?? 0))}</small>
+                Parte {p.numero}<small>{mmss(Math.max(p.estimada, ondas[n]?.dur ?? 0))}</small>
               </button>
             ))}
           </div>

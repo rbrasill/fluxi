@@ -2690,6 +2690,8 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .rep-fala-texto[data-acima='true'][data-abaixo='true'] { -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 22px), transparent); }
 @keyframes rep-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
+.rep-sem-gravacao { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 4px; padding: 10px 12px; border-radius: 12px; background: #fff6ea; border: 1px solid #f2d2a6; color: #6b3406; font-size: 13px; line-height: 1.5; }
+.rep-sem-gravacao svg { flex: none; margin-top: 2px; }
 .conversa-acoes { display: flex; justify-content: flex-end; margin: 4px 0 6px; }
 
 @media (max-width: 640px) {

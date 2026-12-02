@@ -6,7 +6,7 @@ export type Entrevista = {
   finalidade: Finalidade; // mapeamento de processo ou regras de negócio (decisão 89)
   id: string; processo_id: string | null; tema: string; contexto: string; motor: string; status: StatusEntrevista;
   turnos: Turno[]; sessoes: string[]; metricas: Metricas;
-  resultado: ResultadoEntrevista | null; erro: string | null; audios: string[]; frase_final: string; frase_pausa: string;
+  resultado: ResultadoEntrevista | null; erro: string | null; audios: string[]; /** De que sessão de voz é cada gravação (null: não dá para saber). */ audios_sessoes?: (number | null)[]; frase_final: string; frase_pausa: string;
   entrevistado_id: string | null; entrevistado: string | null;
   convidador: string | null; convidado_em: string | null; nota_convite: string; convite_enviado_em: string | null; iniciada_em: string | null;
   complemento: Complemento | null;

@@ -597,11 +597,14 @@ export async function obter(id: string, pessoa?: Pessoa | null) {
   const em_ligacao = emLigacao(linha);
   const oculto = (em_ligacao && !!pessoa && linha.entrevistado_id !== pessoa.id) || (!!linha.arquivado_em && !ehGestor(pessoa));
   // Uma gravação por sessão de voz (quem continua a entrevista grava um arquivo novo).
-  const arquivos = oculto ? [] : await gravacoes(id);
+  const arquivos = oculto ? [] : await gravacoesComTamanho(id);
   let audios: string[] = [];
+  // De que sessão é cada gravação (decisão 172): uma sessão pode ter ficado sem gravação.
+  let audios_sessoes: (number | null)[] = [];
   if (arquivos.length) {
-    const { data } = await supabase().storage.from(BUCKET).createSignedUrls(arquivos, 60 * 60);
-    audios = (data ?? []).map((x) => x.signedUrl).filter((u): u is string => !!u);
+    const { data } = await supabase().storage.from(BUCKET).createSignedUrls(arquivos.map((a) => a.caminho), 60 * 60);
+    const sessoes = sessaoDeCadaGravacao(arquivos.map((a) => a.tamanho), linha.metricas?.bases_ms, fimDaConversa(linha.turnos));
+    (data ?? []).forEach((x, i) => { if (x.signedUrl) { audios.push(x.signedUrl); audios_sessoes.push(sessoes[i] ?? null); } });
   }
   const nomes = await nomesDasPessoas([linha.entrevistado_id, linha.convidado_por, linha.arquivado_por]);
   const processo = linha.processo_id ? await processoDoConvite(linha.processo_id).catch(() => null) : null;
@@ -614,7 +617,7 @@ export async function obter(id: string, pessoa?: Pessoa | null) {
     entrevistado: nomes.get(linha.entrevistado_id ?? '') ?? null, convidador: nomes.get(linha.convidado_por ?? '') ?? null,
     arquivador: nomes.get(linha.arquivado_por ?? '') ?? null,
     processo: processo ? { id: processo.id, nome: processo.nome, area: processo.area } : null,
-    audios, frase_final: FRASE_FINAL, frase_pausa: FRASE_PAUSA,
+    audios, audios_sessoes, frase_final: FRASE_FINAL, frase_pausa: FRASE_PAUSA,
   };
 }
 
@@ -1313,12 +1316,42 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
 const pastaDoAudio = (id: string) => `tenants/${TENANT_PADRAO}/entrevistas/${id}`;
 
 /** Os arquivos de áudio da entrevista, na ordem em que foram gravados. */
-async function gravacoes(id: string) {
+async function gravacoesComTamanho(id: string) {
   const pasta = pastaDoAudio(id);
   const { data, error } = await supabase().storage.from(BUCKET).list(pasta, { limit: 100 });
   if (error) return [];
-  return (data ?? []).map((f) => f.name).filter((n) => /^conversa-\d+\.webm$/.test(n)).sort().map((n) => `${pasta}/${n}`);
+  return (data ?? []).filter((f) => /^conversa-\d+\.webm$/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name))
+    .map((f) => ({ caminho: `${pasta}/${f.name}`, tamanho: Number((f.metadata as { size?: number } | null)?.size) || 0 }));
 }
+const gravacoes = async (id: string) => (await gravacoesComTamanho(id)).map((g) => g.caminho);
+
+const BYTES_POR_SEGUNDO = 130_000 / 8; // a gravação do navegador (WebM/Opus) sai em cerca de 130 kbps
+
+/**
+ * De que sessão de voz é cada gravação (decisão 172). Cada sessão grava um arquivo, mas uma sessão pode ficar sem
+ * gravação (a página fechou ou recarregou antes de enviar): com menos arquivos do que sessões, a ordem não basta.
+ * Como o arquivo tem tamanho proporcional à duração, cada gravação vai para a sessão de duração mais parecida,
+ * mantendo a ordem. Com mais arquivos do que sessões (entrevistas antigas), os que sobram ficam sem sessão (null).
+ */
+export function sessaoDeCadaGravacao(tamanhos: number[], bases: number[] | undefined, fim_ms: number): (number | null)[] {
+  const inicios = bases?.length ? bases : [0];
+  const n = inicios.length, m = tamanhos.length;
+  if (m >= n) return tamanhos.map((_, i) => (i < n ? i : null));
+  const dur = inicios.map((b, k) => Math.max(0, ((inicios[k + 1] ?? fim_ms) - b) / 1000));
+  const est = tamanhos.map((t) => t / BYTES_POR_SEGUNDO);
+  // custo[i][j]: menor erro pondo as gravações i.. nas sessões j..; escolha[i][j]: a sessão da gravação i nesse caso.
+  const custo = Array.from({ length: m + 1 }, () => Array<number>(n + 1).fill(Infinity));
+  const escolha = Array.from({ length: m }, () => Array<number>(n + 1).fill(-1));
+  for (let j = 0; j <= n; j++) custo[m][j] = 0;
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) {
+    const usar = Math.abs(est[i] - dur[j]) + custo[i + 1][j + 1], pular = custo[i][j + 1];
+    if (usar <= pular) { custo[i][j] = usar; escolha[i][j] = j; } else { custo[i][j] = pular; escolha[i][j] = escolha[i][j + 1]; }
+  }
+  const r: (number | null)[] = [];
+  for (let i = 0, j = 0; i < m; i++) { const k = escolha[i][j]; r.push(k < 0 ? null : k); j = k + 1; }
+  return r;
+}
+const fimDaConversa = (turnos: Turno[]) => turnos.reduce((x, t) => Math.max(x, t.fim_ms ?? t.inicio_ms ?? 0), 0);
 
 export async function urlDeUploadAudio(id: string, pessoa?: Pessoa | null) {
   exigirEntrevistado(await carregar(id), pessoa);
@@ -1345,10 +1378,14 @@ export async function audioDaFala(id: string, ms: number, pessoa?: Pessoa | null
   const linha = await carregar(id);
   if (emLigacao(linha) && pessoa && linha.entrevistado_id !== pessoa.id) throw new ErroApi(409, MSG_EM_LIGACAO, 'em_ligacao');
   if (linha.arquivado_em && !ehGestor(pessoa)) throw new ErroApi(404, 'A conversa de onde esta regra saiu foi arquivada.');
-  const arquivos = await gravacoes(id);
+  const arquivos = await gravacoesComTamanho(id);
   if (!arquivos.length) throw new ErroApi(404, 'Esta conversa não tem gravação guardada.');
-  const { arquivo, segundos } = pontoNaGravacao(linha.metricas?.bases_ms, arquivos.length, ms);
-  const { data, error } = await supabase().storage.from(BUCKET).createSignedUrl(arquivos[arquivo], 60 * 60);
+  // A sessão em que a fala foi dita e a gravação dessa sessão (que pode não ter sido guardada; decisão 172).
+  const bases = linha.metricas?.bases_ms?.length ? linha.metricas.bases_ms : [0];
+  const { arquivo: sessao, segundos } = pontoNaGravacao(bases, bases.length, ms);
+  const arquivo = sessaoDeCadaGravacao(arquivos.map((a) => a.tamanho), bases, fimDaConversa(linha.turnos)).indexOf(sessao);
+  if (arquivo < 0) throw new ErroApi(404, 'A gravação desta parte da conversa não foi guardada.');
+  const { data, error } = await supabase().storage.from(BUCKET).createSignedUrl(arquivos[arquivo].caminho, 60 * 60);
   if (error || !data?.signedUrl) throw new ErroApi(502, 'Não foi possível abrir a gravação. Tente de novo em instantes.');
   return { url: data.signedUrl, segundos };
 }
