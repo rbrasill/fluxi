@@ -1506,7 +1506,7 @@ Na segunda conversa do Fábio (02/12), a Maia se despediu e só depois foi confe
 - **Tom de voz:** não havia nenhuma instrução de tom ou personalidade; só de ritmo. A energia variava de uma conversa para outra porque o modelo de voz escolhia o tom sozinho a cada sessão. Entrou a seção "Personalidade e tom": simpática, acolhedora, com sorriso na voz e energia leve e animada, igual do começo ao fim e em toda conversa, sem euforia nem elogios em excesso. A voz continua a `bossa`; o GPT-Live não tem ajuste numérico de tom ou velocidade, então a instrução é o meio de controlar.
 
 ## Em aberto
-- Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), à espera de aprovação; nada foi migrado
+- Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

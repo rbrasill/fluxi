@@ -205,3 +205,13 @@ Então: produção em `s3` (etapa H), mais 7 dias de observação, e a exclusão
 | Envio acima do limite | Conferência de tamanho depois do envio |
 | Supabase bloquear envios por estar acima de 1 GB | É o motivo da urgência: as etapas A a E podem ser feitas em um dia |
 | Cotas diárias gratuitas do B2 | Medir o uso nos primeiros dias depois da virada |
+
+## Situação em 02/12/2026 (pausado)
+
+Plano salvo; a migração fica para depois. Onde paramos:
+
+- **Backblaze, passo 1 (versões):** pedido a uma pessoa da equipe ("Lifecycle Settings" → "Keep only the last version of the file" no bucket privado). Ainda não confirmado. Para conferir, ficou no bucket privado o arquivo de teste `_teste-migracao/sentinela-versoes.txt`, apagado e com 2 versões antigas (criado às 19:08 UTC de 02/12). Se a regra estiver ligada, o Backblaze remove tudo em até 1 dia. Depois de conferir, apagar o que sobrar desse prefixo.
+- **Backblaze, CORS:** não feito (teste de 02/12: envio pelo navegador recusado com 403). Depende de uma chave temporária com permissão de configurar o bucket ("Application Keys" → nome `incflow-configuracao`, todos os buckets, "Read and Write") ou de a pessoa aplicar pela ferramenta `b2` no terminal. As instruções passadas à pessoa estão na conversa de 02/12.
+- **Chave de serviço do Supabase:** ainda não disponível nesta sessão; é necessária para a cópia (ou autorização do Rafael para buscá-la pela API de gestão).
+- **Pode começar sem o CORS:** camada de armazenamento no código (ainda em `supabase`), cópia completa e conferência. **Precisa do CORS:** teste no preview e virada.
+- **Urgência:** o Supabase já passou de 1 GB no plano gratuito; não se sabe se ele vai só avisar ou bloquear envios.
