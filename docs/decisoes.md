@@ -1453,6 +1453,16 @@ Pedido do Rafael: durante a conferência das anotações (decisão 168), a tela 
 - **Quando some:** quando a Maia volta a falar depois do resultado. Se ela não falar em 15 s, ou se a ligação acabar, some sozinho.
 - **Como:** abre e fecha com uma transição curta, sem empurrar a tela de repente. Com "reduzir movimento" ligado no sistema, sem animação. O leitor de tela ouve o aviso.
 
+## 170. Voz da Maia no GPT-Live 1.1
+
+A Maia usava o `gpt-live-1`. A OpenAI lançou o `gpt-live-1.1` (anúncio de 15/10/2026, segundo um agregador de lançamentos; a página de documentação da OpenAI não traz data) e o Rafael pediu a troca.
+
+- **O que mudou:** só o identificador do modelo na abertura da sessão (`gpt-live-1.1`). O endpoint é o mesmo (`POST /v1/live/sessions`), e a documentação da OpenAI lista o 1.1 como suportado nele. A variável `INCFLOW_MODELO_VOZ` na Vercel continua trocando o modelo; se estiver preenchida com `gpt-live-1`, vale o que estiver nela.
+- **Preço:** o mesmo, US$ 0,05 por minuto de sessão ativa. A página nova também cita US$ 0,02 por minuto de espera (sessão WebRTC com a inferência pausada); a Maia ainda não usa isso, e as métricas seguem com o valor ativo.
+- **O que a OpenAI diz que melhorou:** transcrição mais precisa e sotaque e voz mais consistentes entre idiomas (um agregador cita também melhor desempenho em francês, alemão, hindi, espanhol do México, coreano e japonês e 13 vozes novas, sem confirmação na página da OpenAI). Nada sobre latência nem sobre mudança de eventos ou parâmetros.
+- **Ressalva:** o system card, segundo o agregador, registra pioras em prompts sintéticos de conteúdo sexual, saúde mental, dependência emocional e violência gráfica, sem causa conhecida. Não afeta o uso da Maia, que conduz entrevista de trabalho.
+- **O que ainda não foi testado:** uma ligação real no 1.1. Conferir na primeira entrevista: se a sessão abre, se a voz `bossa` continua valendo, a transcrição (nomes de sistemas e siglas) e o tempo de reação da Maia nas métricas. Os limites de sessões simultâneas do 1.1 e do 1 são separados.
+
 ## Em aberto
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

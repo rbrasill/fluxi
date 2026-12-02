@@ -29,7 +29,7 @@ Regras da análise: corrige nomes pela transcrição sem inventar; falas ditas p
 
 | Parte | Como |
 |---|---|
-| Voz | OpenAI **GPT-Live** (`gpt-live-1`), o modelo *full duplex* (não a Realtime API, que é por turnos). O navegador fala direto com a OpenAI por WebRTC; voz `bossa` (pt-BR) |
+| Voz | OpenAI **GPT-Live** (`gpt-live-1.1`, desde a decisão 170), o modelo *full duplex* (não a Realtime API, que é por turnos). O navegador fala direto com a OpenAI por WebRTC; voz `bossa` (pt-BR) |
 | Abrir a sessão | `POST /api/entrevistas/:id/sessao`: o servidor chama `POST /v1/live/sessions` com a chave (que não vai para o navegador), as instruções da Maia e, ao continuar, o histórico |
 | Condução | Só pelas instruções da sessão (`instrucoesDaSessao` em `lib/server/entrevistas.ts`), no esqueleto do guia do GPT-Live: papel, jeito de falar, `Backchannel policy`, `Interruption policy`, `Delegation policy`, tópicos, condução e encerramento |
 | Pronúncia | O modelo fala do jeito que lê: tudo o que ela lê traz "Ínqui" escrito (instruções, tema, contexto, histórico); nada de "INC" |

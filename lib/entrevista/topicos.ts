@@ -192,7 +192,7 @@ const mediana = (xs: number[]) => {
   return o.length % 2 ? o[(o.length - 1) / 2] : (o[o.length / 2 - 1] + o[o.length / 2]) / 2;
 };
 
-export const PRECO_VOZ_USD_MIN = 0.05; // gpt-live-1: US$ 0,05 por minuto de sessão, cobrado por segundo
+export const PRECO_VOZ_USD_MIN = 0.05; // gpt-live-1.1: US$ 0,05 por minuto de sessão ativa, cobrado por segundo
 /** Limites da sessão de voz (custo): teto por sessão, silêncio que pausa sozinho e consultas por sessão. */
 export const LIMITES_ENTREVISTA = { sessao_min: 45, inatividade_min: 2, max_consultas: 20 } as const;
 

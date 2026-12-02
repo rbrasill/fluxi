@@ -19,7 +19,7 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // Quando a conversa termina, o Claude lê a conversa inteira e escreve a descrição, a ficha e as pendências.
 
 const BUCKET = 'gravacoes';
-const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1'; // US$ 0,05 por minuto de sessão
+const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1.1'; // US$ 0,05 por minuto de sessão (decisão 170)
 const VOZ = process.env.INCFLOW_VOZ_ENTREVISTA || 'bossa'; // vozes em português do Brasil: bossa e tempo
 const MODELO_ANALISE = process.env.INCFLOW_MODELO_ANALISE || 'claude-opus-4-8'; // a análise no fim da conversa (decisão 164)
 const MODELO_SUPERVISOR = process.env.INCFLOW_MODELO_SUPERVISOR || 'claude-opus-4-8'; // a conferência antes do resumo final (decisão 168)
