@@ -11,6 +11,7 @@ import { definirResponsavel, obterResponsavel, type ResponsavelDoPop as Dados } 
 // a pessoa; ela vê a pendência no Início até o POP ser publicado. Mesmo desenho de "Quem confirma as regras".
 
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
+const dataHora = (iso: string) => { const d = new Date(iso); const fuso = { timeZone: 'America/Sao_Paulo' } as const; return `${d.toLocaleDateString('pt-BR', fuso)} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', ...fuso })}`; };
 
 export function ResponsavelDoPop({ popId, publicadoEm, arquivado }: { popId: string; publicadoEm: string | null; arquivado: boolean }) {
   const eu = useEu();
@@ -23,6 +24,22 @@ export function ResponsavelDoPop({ popId, publicadoEm, arquivado }: { popId: str
 
   if (!d?.disponivel) return null;
   const concluido = !!publicadoEm;
+  // Publicado: o cartão mostra quem criou e quando a criação foi concluída (decisão 176).
+  if (concluido && d.criacao) {
+    const por = d.criacao.por;
+    return (
+      <section className="cartao cartao-lateral" aria-labelledby="titulo-responsavel-pop">
+        <h3 id="titulo-responsavel-pop">Criado por</h3>
+        {por && (
+          <div className="quem-pessoa">
+            <span className={`avatar avatar-${corDoAvatar(por)}`} aria-hidden="true">{iniciais(por)}</span>
+            <strong>{por}{!!eu?.enabled && d.responsavel?.id === eu.personId && <small className="quem-voce"> (você)</small>}</strong>
+          </div>
+        )}
+        <p className="lateral-texto"><span className="responsavel-situacao concluida"><Icone nome="check" tamanho={14} />Criação concluída em {dataHora(d.criacao.em)}</span></p>
+      </section>
+    );
+  }
   const podeEscolher = gestor && !arquivado && !concluido;
   // Sem responsável e sem poder escolher (POP publicado ou arquivado, ou quem não é gestor): o cartão não tem o que mostrar.
   if (!d.responsavel && !podeEscolher) return null;

@@ -13,7 +13,7 @@ export const ResponsavelSchema = z.object({ pessoa: z.string().uuid().nullable()
 /** Antes da migração 0037 as colunas não existem: a tela mostra o POP sem o cartão, em vez de falhar. */
 const semColuna = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42703' || e.code === 'PGRST204' || /responsavel/.test(e.message ?? ''));
 
-type LinhaPop = { id: string; responsavel_id: string | null; responsavel_por_id: string | null; responsavel_em: string | null; publicado_em: string | null };
+type LinhaPop = { id: string; responsavel_id: string | null; responsavel_por_id: string | null; responsavel_em: string | null; publicado_em: string | null; criado_por_id: string | null };
 
 async function nomes(ids: (string | null)[]) {
   const unicos = [...new Set(ids.filter((x): x is string => !!x))];
@@ -25,17 +25,30 @@ async function nomes(ids: (string | null)[]) {
 /** Quem é o responsável pela criação do POP, quem escolheu e quando. `disponivel: false`: falta a migração. */
 export async function doPop(popId: string) {
   if (!UUID.test(popId)) throw new ErroApi(404, 'POP não encontrado');
-  const { data, error } = await supabase().from('pops').select('id, responsavel_id, responsavel_por_id, responsavel_em, publicado_em').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
-  if (semColuna(error)) return { disponivel: false as const, responsavel: null, atribuido_por: null, atribuido_em: null };
+  const { data, error } = await supabase().from('pops').select('id, responsavel_id, responsavel_por_id, responsavel_em, publicado_em, criado_por_id').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
+  if (semColuna(error)) return { disponivel: false as const, responsavel: null, atribuido_por: null, atribuido_em: null, criacao: null };
   if (error) throw error;
   if (!data) throw new ErroApi(404, 'POP não encontrado');
   const l = data as LinhaPop;
-  const n = await nomes([l.responsavel_id, l.responsavel_por_id]);
+  // Publicado: quem criou e quando a criação foi concluída (a primeira publicação). Quem criou é o responsável;
+  // sem responsável, quem abriu o POP; sem isso, quem publicou a primeira versão.
+  let criacao: { por: string | null; em: string } | null = null, primeiraPor: string | null = null;
+  if (l.publicado_em) {
+    const { data: v } = await supabase().from('pop_versoes').select('publicado_em, publicado_por_id, publicado_por')
+      .eq('pop_id', popId).order('publicado_em', { ascending: true }).limit(1).maybeSingle();
+    criacao = { por: null, em: (v?.publicado_em as string | undefined) ?? l.publicado_em };
+    primeiraPor = (v?.publicado_por_id as string | null) ?? null;
+    if (!primeiraPor && v?.publicado_por) criacao.por = v.publicado_por as string;
+  }
+  const n = await nomes([l.responsavel_id, l.responsavel_por_id, l.criado_por_id, primeiraPor]);
+  const responsavel = l.responsavel_id && n.has(l.responsavel_id) ? { id: l.responsavel_id, nome: n.get(l.responsavel_id)! } : null;
+  if (criacao) criacao.por = responsavel?.nome ?? (l.criado_por_id && n.get(l.criado_por_id)) ?? (primeiraPor && n.get(primeiraPor)) ?? criacao.por;
   return {
     disponivel: true as const,
-    responsavel: l.responsavel_id && n.has(l.responsavel_id) ? { id: l.responsavel_id, nome: n.get(l.responsavel_id)! } : null,
+    responsavel,
     atribuido_por: l.responsavel_por_id ? n.get(l.responsavel_por_id) ?? null : null,
     atribuido_em: l.responsavel_em,
+    criacao,
   };
 }
 

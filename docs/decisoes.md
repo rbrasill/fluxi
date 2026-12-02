@@ -1516,6 +1516,14 @@ Pedido do Rafael: o gestor ou administrador escolhe uma pessoa para criar um POP
 - **Banco:** migração `0037_responsavel_pelo_pop.sql` (três colunas em `pops` e um índice), aplicada pelo Rafael. Antes dela, o cartão e o aviso não aparecem e o resto funciona como antes.
 - **Fora desta entrega (sugestões):** avisar a pessoa por e-mail quando for escolhida; mostrar o responsável nas listas de POPs.
 
+## 176. POP publicado mostra quem criou e quando (02/12/2026)
+
+No POP publicado, o cartão da lateral deixa de sumir quando não há responsável. Ele passa a se chamar **Criado por** e mostra a pessoa e "Criação concluída em dd/mm/aaaa às hh:mm" (horário de Brasília), sem botão de troca.
+
+- **Quem criou:** o responsável pela criação (decisão 175); sem ele, quem abriu o POP (`criado_por_id`); sem isso, quem publicou a primeira versão.
+- **Quando:** a **primeira** publicação (`pop_versoes`), e não `pops.publicado_em`, que muda a cada nova versão.
+- O dado vem junto do GET `/api/pops/[id]/responsavel` (campo `criacao`).
+
 ## Em aberto
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois

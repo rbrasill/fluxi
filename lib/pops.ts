@@ -118,7 +118,9 @@ export const adicionarTelasDaGravacao = (popId: string, gravacaoId: string) =>
   api<{ adicionadas: number }>(`/api/pops/${popId}/telas/da-gravacao`, { method: 'POST', body: JSON.stringify({ gravacao_id: gravacaoId }) });
 
 /** Responsável pela criação do POP (decisão 175). `disponivel: false`: o recurso ainda não está ligado no banco. */
-export type ResponsavelDoPop = { disponivel: boolean; responsavel: { id: string; nome: string } | null; atribuido_por: string | null; atribuido_em: string | null };
+export type ResponsavelDoPop = { disponivel: boolean; responsavel: { id: string; nome: string } | null; atribuido_por: string | null; atribuido_em: string | null;
+  /** POP publicado: quem criou e quando a criação foi concluída (a primeira publicação). */
+  criacao: { por: string | null; em: string } | null };
 export const obterResponsavel = (id: string) => api<ResponsavelDoPop>(`/api/pops/${id}/responsavel`);
 /** Escolhe o responsável (gestores e administradores); `null` tira a escolha. */
 export const definirResponsavel = (id: string, pessoa: string | null) => api<ResponsavelDoPop>(`/api/pops/${id}/responsavel`, { method: 'PUT', body: JSON.stringify({ pessoa }) });
