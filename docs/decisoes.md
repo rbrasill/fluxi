@@ -1496,6 +1496,7 @@ A gravação da ligação ficava na memória do navegador e só ia para o Storag
 - **Verificado:** uma gravação feita no Chromium em pedaços, juntada sem o último pedaço, toca e permite ir a qualquer ponto. O servidor foi testado com um armazenamento simulado; falta a primeira ligação real.
 
 ## Em aberto
+- Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
 - Entrevista com IA (Maia): o estado atual e os pontos em aberto estão em `docs/entrevista-maia.md` (acesso aberto e risco de custo, que o convite com login resolve, microfone na abertura, "pode encerrar" sem oferecer as quatro perguntas, cargos deduzidos na análise, próximo passo: criar o processo a partir do resultado)
