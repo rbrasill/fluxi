@@ -1651,13 +1651,40 @@ O teste de ponta a ponta do porteiro ganhou esses casos.
 
 Sem migração.
 
+## 184. Toda conferência de acesso fica no servidor (03/12/2026)
+
+Princípio, registrado a pedido do Rafael para orientar o que vier depois: **quem decide o que cada pessoa pode ver e fazer é o servidor. A tela só esconde o que a pessoa não pode, por conveniência.** Nada que a tela deixe de mostrar é proteção.
+
+**Como está feito**
+- **Na entrada:** antes de qualquer rota da API, `proxy.ts` confere a regra da rota na tabela única de `lib/server/guarda.ts`. Rota sem regra é recusada, até para administrador. Na tabela, o endereço fixo vence o com parâmetro (decisão 182).
+- **O que vem no pedido:** quando o pedido aponta para outro lugar (o processo de destino ao mover um POP, a área ao criar um processo, a gravação de onde vem uma tela), a própria rota confere o acesso nesse lugar com `exigirEm` (`lib/server/sessao.ts`).
+- **Listas:** organizações, áreas, processos, POPs e conversas saem do servidor já filtradas pelo que a pessoa vê (`meuAcesso().visivel` e `pode`). Sem acesso, a resposta é "não encontrado", como se o item não existisse; vendo mas sem a capacidade, "sem acesso".
+- **Papel e herança:** calculados no servidor a partir do banco (`lib/server/acesso.ts`), com cache de 5 segundos, zerado a cada mudança de acesso ou de estrutura.
+
+**Exceções que existem de propósito**
+- Páginas públicas de POP e processo (`/api/publico/*`) abrem sem login: mostram só a versão publicada, e só com o link público ligado.
+- `INCFLOW_ACESSOS=desligado` na Vercel volta ao modo antigo (Usuário e Administrador, sem papéis). Hoje não está ligada; é uma saída de emergência.
+
+**Regras para o que for construído**
+- Rota nova entra na tabela de `guarda.ts` antes de ir ao ar; `node scripts/conferir-regras-de-acesso.mjs` acusa rota sem regra, ou capturada pela regra de outra.
+- Todo id que chega no corpo ou no endereço, além do recurso principal, é conferido na rota.
+- Lista nova sai filtrada no servidor, nunca na tela.
+- Cada mudança de regra ganha um caso no teste de ponta a ponta do porteiro (servidor de verdade com banco de mentira).
+
+**Para depois** (também em "Em aberto")
+- Recusar no servidor a edição de conteúdo de POP e processo arquivados. Hoje só a tela bloqueia, para quem já tem papel de edição.
+- Decidir quem ouve o áudio das regras de negócio: hoje quem vê as regras recebe a gravação inteira da sessão. A recomendação é limitar a quem confirma as regras ou vê as conversas.
+- Modo só de leitura no editor do fluxograma e na tela da gravação: hoje quem só lê mexe na tela, mas o servidor não salva.
+
 ## Em aberto
+- Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)
+- Acesso (decisões 183 e 184): decidir quem ouve o áudio das regras de negócio; hoje quem vê as regras recebe a gravação inteira da sessão (recomendação: só quem confirma as regras ou vê as conversas)
+- Acesso (decisão 184): modo só de leitura no editor do fluxograma e na tela da gravação
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
 - Entrevista com IA (Maia): o estado atual e os pontos em aberto estão em `docs/entrevista-maia.md` (acesso aberto e risco de custo, que o convite com login resolve, microfone na abertura, "pode encerrar" sem oferecer as quatro perguntas, cargos deduzidos na análise, próximo passo: criar o processo a partir do resultado)
-- Permissões por área e nível (decisão 31: "consultar: toda a organização; editar: só a área dona"), agora sobre o login da decisão 50
 - IA dentro do POP: escrever a partir da gravação e apoio no uso (decisão 31)
 - Integração com o Notion
 - Sugestão automática de marcação pela IA (decisão 18)
