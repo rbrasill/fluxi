@@ -1728,7 +1728,16 @@ Pedido do Rafael: uma tela que reúne tudo o que a pessoa ainda precisa fazer, p
 - **Rascunhos não publicados:** POPs que a própria pessoa começou, nunca publicados e sem outra pessoa responsável.
 - **Alterações não publicadas:** POPs publicados com alterações depois da última versão. O lembrete vai para quem alterou por último, para o responsável e para quem criou, desde que a pessoa possa publicar. A conta é a mesma da tela do POP.
 
-**Organização:** grupos por tipo, cada um com ícone. Sem números: nem total, nem contagem por grupo, nem selo no menu (pedido do Rafael). A ordem põe primeiro o que outras pessoas aguardam: validar, regras, conversas, criar, rascunhos, alterações. Cada linha diz o que é (o nome), onde fica (organização › área › processo) e o detalhe (quem atribuiu, onde parou, desde quando), e leva até onde a tarefa se faz. Sem tarefas, aparece "Parabéns! 🎉 Você não possui tarefas pendentes. Está tudo em dia!". Se a lista não carregar, aparece o erro com "Tentar de novo"; ela nunca diz que está tudo em dia quando falhou.
+**Organização** (ajustada pelo Rafael no mesmo dia, depois de ver um protótipo):
+- **Duas visualizações**, que a pessoa alterna com "Lista" e "Quadro", sem outro texto. A escolha fica guardada no navegador.
+- **Lista:** uma tabela por tipo, com as colunas POP (ou Processo), Processo, Área e Atualizado em. Nas regras e nas conversas, o nome já é o processo.
+- **Quadro:** uma coluna por tipo, ocupando toda a largura da tela. Cada cartão mostra o nome, "Área › Processo" e a data. Com colunas demais para a tela, o quadro rola de lado.
+- **Uma ação só:** "Abrir", nas duas visualizações. Antes eram "Validar", "Continuar", "Revisar regras", "Ligar para a Maia" e outras.
+- **Menos informação:** saíram "Parou em", "Atribuído por" e o nome da organização. Fica só a etiqueta "Aguardando a criação", para ninguém tentar validar um POP que ainda não pode ser validado.
+- **Sem números:** sem total, sem contagem por grupo e sem selo no menu.
+- **Ordem:** os grupos põem primeiro o que outras pessoas aguardam (validar, regras, conversas, criar, rascunhos, alterações). Dentro de cada grupo, a tarefa atualizada por último vem primeiro.
+- **"Atualizado em":** do POP, a última alteração; das regras, a regra para confirmar mais recente do processo; da conversa, a última atualização dela.
+- **Estados:** sem tarefas, aparece "Parabéns! 🎉 Você não possui tarefas pendentes. Está tudo em dia!". Se a lista não carregar, aparece o erro com "Tentar de novo", e nunca a mensagem de tudo em dia.
 
 **Como está feito**
 - **Servidor:** `lib/server/tarefas.ts` monta a lista. A rota `GET /api/tarefas` é livre no porteiro porque só devolve as tarefas da própria pessoa, filtradas pelo que ela vê.

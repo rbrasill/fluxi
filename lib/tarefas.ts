@@ -3,8 +3,8 @@ import { ErroCliente } from './fluxogramas';
 
 export type TipoDeTarefa = 'validar_pop' | 'regras' | 'conversa' | 'criar_pop' | 'rascunho' | 'alteracoes';
 export type Tarefa = {
-  tipo: TipoDeTarefa; id: string; titulo: string; onde: string[]; detalhe: string | null;
-  aguardando: boolean; href: string; acao: string; desde: string | null;
+  tipo: TipoDeTarefa; id: string; titulo: string; processo: string | null; area: string | null;
+  atualizado: string | null; aguardando: boolean; href: string;
 };
 
 export async function listarTarefas(): Promise<Tarefa[]> {

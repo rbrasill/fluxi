@@ -18,22 +18,18 @@ export type Tarefa = {
   id: string;
   /** O POP, o processo ou o assunto da conversa. */
   titulo: string;
-  /** Organização, área e processo. */
-  onde: string[];
-  detalhe: string | null;
+  /** O processo do POP (nas tarefas de regras e de conversas, o título já é o processo). */
+  processo: string | null;
+  area: string | null;
+  /** A última atualização do que a tarefa abre (POP, regras do processo ou conversa). */
+  atualizado: string | null;
   /** Ainda não dá para fazer: depende de outra pessoa (validar antes de a criação terminar). */
   aguardando: boolean;
   href: string;
-  acao: string;
-  /** Desde quando a tarefa espera (para ordenar da mais antiga para a mais nova). */
-  desde: string | null;
 };
 
-type Onde = { nome: string; arquivado_em: string | null; area: { nome: string; organizacao: { nome: string } | null } | null } | null;
-const ONDE = 'processo:processos(nome, arquivado_em, area:areas(nome, organizacao:organizacoes(nome)))';
-const caminho = (p: Onde) => (p ? [p.area?.organizacao?.nome, p.area?.nome, p.nome].filter((x): x is string => !!x) : []);
-const data = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '');
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+type Onde = { nome: string; arquivado_em: string | null; area: { nome: string } | null } | null;
+const ONDE = 'processo:processos(nome, arquivado_em, area:areas(nome))';
 
 type Conversa = {
   id: string; tema: string; status: string; entrevistado_id: string | null; arquivado_em: string | null; convidado_por: string | null;
@@ -70,20 +66,27 @@ async function popsDaPessoa(pessoaId: string): Promise<LinhaDoPop[]> {
   return [...porId.values()].filter((p) => !p.processo?.arquivado_em);
 }
 
-async function nomesDe(ids: (string | null | undefined)[]) {
-  const unicos = [...new Set(ids.filter((x): x is string => !!x))];
-  if (!unicos.length) return new Map<string, string>();
-  const { data, error } = await supabase().from('pessoas').select('id, nome').eq('tenant_id', TENANT_PADRAO).in('id', unicos);
+/** A área de cada processo. */
+async function areasDosProcessos(ids: string[]) {
+  const unicos = [...new Set(ids)];
+  if (!unicos.length) return new Map<string, string | null>();
+  const { data, error } = await supabase().from('processos').select('id, area:areas(nome)').eq('tenant_id', TENANT_PADRAO).in('id', unicos);
   if (error) throw error;
-  return new Map(((data ?? []) as { id: string; nome: string }[]).map((p) => [p.id, p.nome]));
+  return new Map(((data ?? []) as unknown as { id: string; area: { nome: string } | null }[]).map((p) => [p.id, p.area?.nome ?? null]));
 }
 
-async function ondeDosProcessos(ids: string[]) {
-  const unicos = [...new Set(ids)];
-  if (!unicos.length) return new Map<string, string[]>();
-  const { data, error } = await supabase().from('processos').select('id, nome, arquivado_em, area:areas(nome, organizacao:organizacoes(nome))').eq('tenant_id', TENANT_PADRAO).in('id', unicos);
+/** A data mais recente de cada linha, agrupada pela chave (as regras para confirmar de cada processo, cada conversa). */
+async function maisRecente(tabela: 'regras' | 'entrevistas', chave: 'processo_id' | 'id', ids: string[], soSugeridas = false) {
+  const datas = new Map<string, string>();
+  if (!ids.length) return datas;
+  const q = supabase().from(tabela).select(`${chave}, atualizado_em`).eq('tenant_id', TENANT_PADRAO).in(chave, [...new Set(ids)]);
+  const { data, error } = await (soSugeridas ? q.eq('situacao', 'sugerida') : q);
   if (error) throw error;
-  return new Map(((data ?? []) as unknown as ({ id: string } & NonNullable<Onde>)[]).map((p) => [p.id, caminho(p)]));
+  for (const l of (data ?? []) as unknown as Record<string, string>[]) {
+    const atual = datas.get(l[chave]);
+    if (l.atualizado_em && (!atual || l.atualizado_em > atual)) datas.set(l[chave], l.atualizado_em);
+  }
+  return datas;
 }
 
 export async function minhasTarefas(pessoa: Pessoa | null, acesso: Acesso): Promise<Tarefa[]> {
@@ -96,76 +99,54 @@ export async function minhasTarefas(pessoa: Pessoa | null, acesso: Acesso): Prom
     listarConversas({ ...pessoa, nivel: 'comum' }),
   ]);
   const tarefas: Tarefa[] = [];
-  const nomes = await nomesDe(pops.flatMap((p) => [p.responsavel_por_id, p.validador_id === eu ? p.responsavel_id : null]));
+  const doPop = (p: LinhaDoPop, tipo: TipoDeTarefa, href: string, aguardando = false): Tarefa => ({
+    tipo, id: p.id, titulo: p.nome, processo: p.processo?.nome ?? null, area: p.processo?.area?.nome ?? null, atualizado: p.atualizado_em, aguardando, href,
+  });
 
   // POPs: validar, criar, rascunho e alterações sem publicar. Cada POP entra uma vez, na tarefa mais específica.
   const candidatosAAlteracao: LinhaDoPop[] = [];
   for (const p of pops) {
     if (!acesso.visivel('pop', p.id)) continue;
-    const onde = caminho(p.processo);
     const publicado = !!p.publicado_em;
     if (p.validador_id === eu && !p.validado_em && p.responsavel_id !== eu) {
-      const quemCria = p.responsavel_id ? nomes.get(p.responsavel_id) : null;
-      tarefas.push({
-        tipo: 'validar_pop', id: p.id, titulo: p.nome, onde,
-        detalhe: publicado ? 'Pronto para validar' : `Aguardando a criação${quemCria ? ` por ${quemCria}` : ''}`,
-        aguardando: !publicado, href: `/app/pops/${p.id}`, acao: publicado ? 'Validar' : 'Abrir POP', desde: p.validador_em ?? p.criado_em,
-      });
+      tarefas.push(doPop(p, 'validar_pop', `/app/pops/${p.id}`, !publicado));
       continue;
     }
     if (p.responsavel_id === eu && !publicado) {
-      const por = p.responsavel_por_id ? nomes.get(p.responsavel_por_id) : null;
-      tarefas.push({
-        tipo: 'criar_pop', id: p.id, titulo: p.nome, onde,
-        detalhe: [por ? `Atribuído por ${por}` : 'Atribuído a você', p.responsavel_em ? `em ${data(p.responsavel_em)}` : ''].filter(Boolean).join(' ') + (p.posicao?.rotulo ? ` · Parou em: ${p.posicao.rotulo}` : ''),
-        aguardando: false, href: `/app/pops/${p.id}?retomar=1`, acao: p.status === 'rascunho' && p.posicao ? 'Continuar' : 'Abrir POP', desde: p.responsavel_em ?? p.criado_em,
-      });
+      tarefas.push(doPop(p, 'criar_pop', `/app/pops/${p.id}?retomar=1`));
       continue;
     }
     // Rascunho que a própria pessoa começou, sem ninguém escolhido para criar.
     if (p.criado_por_id === eu && !p.responsavel_id && !publicado && acesso.pode('pop', p.id, 'editar')) {
-      tarefas.push({
-        tipo: 'rascunho', id: p.id, titulo: p.nome, onde,
-        detalhe: [`Atualizado em ${data(p.atualizado_em)}`, p.posicao?.rotulo ? `Parou em: ${p.posicao.rotulo}` : ''].filter(Boolean).join(' · '),
-        aguardando: false, href: `/app/pops/${p.id}?retomar=1`, acao: 'Continuar', desde: p.atualizado_em,
-      });
+      tarefas.push(doPop(p, 'rascunho', `/app/pops/${p.id}?retomar=1`));
       continue;
     }
     // Publicado e alterado depois: lembra quem alterou por último e quem cuida do POP (responsável ou quem criou).
     if (publicado && (p.editado_por_id === eu || p.responsavel_id === eu || p.criado_por_id === eu) && acesso.pode('pop', p.id, 'publicar')) candidatosAAlteracao.push(p);
   }
   const alterados = await Promise.all(candidatosAAlteracao.map(async (p) => ((await temAlteracoesNaoPublicadas(p.id)) ? p : null)));
-  for (const p of alterados) {
-    if (!p) continue;
-    tarefas.push({
-      tipo: 'alteracoes', id: p.id, titulo: p.nome, onde: caminho(p.processo),
-      detalhe: `Alterado em ${data(p.editado_em ?? p.atualizado_em)}`,
-      aguardando: false, href: `/app/pops/${p.id}`, acao: 'Revisar e publicar', desde: p.editado_em ?? p.atualizado_em,
-    });
-  }
+  for (const p of alterados) if (p) tarefas.push(doPop(p, 'alteracoes', `/app/pops/${p.id}`));
 
   // Conversas com a Maia que esperam a pessoa (convidadas ou em andamento).
   const minhas = (conversas as unknown as Conversa[]).filter((c) => c.entrevistado_id === eu && !c.arquivado_em && (c.status === 'convidada' || c.status === 'em_andamento'));
   // Regras de negócio para confirmar (e, para administradores, pedidos de ajuste).
   const comRegras = regras.filter((r) => acesso.veRegras(r.id));
-  const onde = await ondeDosProcessos([...minhas.map((c) => c.processo?.id).filter((x): x is string => !!x), ...comRegras.map((r) => r.id)]);
-
+  const [areas, quandoRegras, quandoConversas] = await Promise.all([
+    areasDosProcessos([...minhas.map((c) => c.processo?.id).filter((x): x is string => !!x), ...comRegras.map((r) => r.id)]),
+    maisRecente('regras', 'processo_id', comRegras.map((r) => r.id), true),
+    maisRecente('entrevistas', 'id', minhas.map((c) => c.id)),
+  ]);
   for (const c of minhas) {
-    const pendencias = c.complemento_pendencias;
-    const comecou = c.falas > 0;
     tarefas.push({
-      tipo: 'conversa', id: c.id, titulo: c.processo?.nome ?? (c.tema || 'Conversa com a Maia'), onde: (c.processo && onde.get(c.processo.id)?.slice(0, -1)) ?? [],
-      detalhe: pendencias ? `${plural(pendencias, 'ponto', 'pontos')} em aberto para fechar` : comecou ? 'Em andamento' : `Convite${c.convidado_por ? ` de ${c.convidado_por}` : ''}${c.convidado_em ? ` em ${data(c.convidado_em)}` : ''}`,
-      aguardando: false, href: `/app/entrevistas/${c.id}`, acao: comecou ? 'Continuar' : 'Ligar para a Maia', desde: c.convidado_em ?? c.criado_em,
+      tipo: 'conversa', id: c.id, titulo: c.processo?.nome ?? (c.tema || 'Conversa com a Maia'), processo: null,
+      area: c.processo ? areas.get(c.processo.id) ?? null : null, atualizado: quandoConversas.get(c.id) ?? c.convidado_em ?? c.criado_em,
+      aguardando: false, href: `/app/entrevistas/${c.id}`,
     });
   }
   for (const r of comRegras) {
-    const partes = [r.sugeridas ? plural(r.sugeridas, 'regra para confirmar', 'regras para confirmar') : '', r.ajustes ? plural(r.ajustes, 'pedido de ajuste', 'pedidos de ajuste') : ''].filter(Boolean);
-    tarefas.push({
-      tipo: 'regras', id: r.id, titulo: r.nome, onde: onde.get(r.id)?.slice(0, -1) ?? [],
-      detalhe: partes.join(' e '), aguardando: false, href: `/app/processos/${r.id}#regras`, acao: 'Revisar regras', desde: null,
-    });
+    tarefas.push({ tipo: 'regras', id: r.id, titulo: r.nome, processo: null, area: areas.get(r.id) ?? null, atualizado: quandoRegras.get(r.id) ?? null, aguardando: false, href: `/app/processos/${r.id}#regras` });
   }
 
-  return tarefas.sort((a, b) => (a.desde ?? '').localeCompare(b.desde ?? ''));
+  // O que mudou por último vem primeiro.
+  return tarefas.sort((a, b) => (b.atualizado ?? '').localeCompare(a.atualizado ?? ''));
 }

@@ -2826,18 +2826,10 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 @media (max-width: 620px) { .acessos-lista .acesso-quem { flex-basis: calc(100% - 48px); } .acessos-lista select { margin-left: 48px; } }
 .seletor-erro { color: var(--vermelho-700); }
 
-/* ===== Minhas tarefas (decisão 187) ===== */
-.pagina-tarefas .grupo-tarefas:first-of-type { margin-top: 24px; }
-.lista-tarefas { list-style: none; margin: 0; padding: 0; }
-.linha-tarefa { color: inherit; text-decoration: none; transition: border-color .15s, background .15s; }
-.linha-tarefa:hover { border-color: var(--indigo-300); }
-.linha-tarefa:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; }
-.linha-tarefa .pop-nome strong { overflow-wrap: anywhere; }
-.linha-tarefa .tarefa-onde { font-size: 13px; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
-.linha-tarefa .tarefa-detalhe { font-size: 13px; color: var(--neutro-texto); }
-.linha-tarefa.aguardando { background: var(--neutro-fundo); }
-.linha-tarefa.aguardando .tarefa-detalhe { color: var(--neutro-texto-2); }
-.linha-tarefa > .btn { flex: none; }
+/* ===== Minhas tarefas (decisão 187): lista (uma tabela por tipo) e quadro (uma coluna por tipo) ===== */
+.pagina-tarefas.modo-quadro { max-width: none; }
+.modo-tarefas button { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; }
+.modo-tarefas button[aria-pressed='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(11,31,36,.1); }
 .tarefa-icone { flex: none; width: 28px; height: 28px; border-radius: var(--canto); display: grid; place-items: center; }
 .tarefa-validar_pop { background: var(--verde-100); color: var(--verde-700); }
 .tarefa-regras { background: #E0F7F4; color: #0F4C5C; }
@@ -2845,10 +2837,50 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .tarefa-criar_pop { background: #fef4ea; color: #b45309; }
 .tarefa-rascunho { background: var(--indigo-100); color: var(--indigo-700); }
 .tarefa-alteracoes { background: #FFEDD5; color: #9A3412; }
+.tarefas-lista { display: flex; flex-direction: column; gap: 28px; }
+.grupo-tarefas h2, .coluna-tarefas h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 17px; font-weight: 700; }
+.tabela-tarefas { background: var(--surface); border: 1px solid var(--line); border-radius: var(--canto); overflow: hidden; }
+.tabela-tarefas ul, .coluna-tarefas ul { list-style: none; margin: 0; padding: 0; }
+.tarefas-cabecalho, .linha-tarefa { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) 130px 110px; align-items: center; gap: 16px; padding: 0 20px; }
+.tabela-tarefas.com-processo .tarefas-cabecalho, .tabela-tarefas.com-processo .linha-tarefa { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 130px 110px; }
+.tarefas-cabecalho { height: 38px; background: var(--neutro-fundo); border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--neutro-rotulo); }
+.linha-tarefa { min-height: 60px; padding-top: 10px; padding-bottom: 10px; color: inherit; text-decoration: none; }
+.tabela-tarefas li + li .linha-tarefa { border-top: 1px solid var(--line); }
+.linha-tarefa:hover { background: var(--indigo-50); }
+.linha-tarefa:focus-visible, .cartao-tarefa:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: -2px; }
+.tarefa-nome { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.tarefa-nome strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.linha-tarefa .col-processo, .linha-tarefa .tarefa-area, .linha-tarefa .tarefa-data { font-size: 14px; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
+.linha-tarefa > .btn { justify-self: end; }
+.linha-tarefa.aguardando { background: #fbfbfc; }
+.linha-tarefa.aguardando .tarefa-nome strong { color: var(--neutro-texto-2); }
+.tarefas-quadro { display: grid; gap: 16px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
+.coluna-tarefas { scroll-snap-align: start; min-width: 0; padding: 14px; background: #F1F3F2; border-radius: var(--canto-g); }
+.coluna-tarefas h2 { font-size: 14px; }
+.coluna-tarefas ul { display: flex; flex-direction: column; gap: 10px; }
+.cartao-tarefa { display: flex; flex-direction: column; gap: 6px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--canto); color: inherit; text-decoration: none; box-shadow: 0 1px 2px rgba(14, 21, 37, .04); }
+.cartao-tarefa:hover { border-color: var(--indigo-300); }
+.cartao-tarefa strong { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.cartao-tarefa .tarefa-area { font-size: 13px; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
+.cartao-tarefa .chip-leitura { align-self: flex-start; }
+.cartao-tarefa-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cartao-tarefa .tarefa-data { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--neutro-rotulo); }
+.cartao-tarefa-acao { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 600; color: var(--indigo-700); }
+.cartao-tarefa.aguardando { background: #fbfbfc; }
+.cartao-tarefa.aguardando strong, .cartao-tarefa.aguardando .cartao-tarefa-acao { color: var(--neutro-texto-2); }
 .tarefas-em-dia { margin-top: 24px; }
 .tarefas-em-dia-icone { width: 56px; height: 56px; border-radius: 999px; display: grid; place-items: center; background: var(--verde-100); color: var(--verde-700); }
 .tarefas-erro { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
-@media (max-width: 560px) {
-  .linha-tarefa { flex-wrap: wrap; }
-  .linha-tarefa > .btn { width: 100%; justify-content: center; }
+@media (max-width: 1100px) {
+  .tabela-tarefas .col-processo { display: none; }
+  .tabela-tarefas.com-processo .tarefas-cabecalho, .tabela-tarefas.com-processo .linha-tarefa { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 120px 100px; }
+}
+@media (max-width: 640px) {
+  .tarefas-cabecalho { display: none; }
+  .linha-tarefa, .tabela-tarefas.com-processo .linha-tarefa { grid-template-columns: 1fr auto; grid-template-areas: "nome nome" "area data" "botao botao"; gap: 6px 12px; padding: 14px 16px; }
+  .linha-tarefa .tarefa-nome { grid-area: nome; }
+  .linha-tarefa .tarefa-area { grid-area: area; font-size: 13px; }
+  .linha-tarefa .tarefa-data { grid-area: data; font-size: 13px; }
+  .linha-tarefa > .btn { grid-area: botao; justify-self: stretch; margin-top: 6px; }
+  .tarefas-quadro { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: 84%; }
 }
