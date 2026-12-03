@@ -1,4 +1,5 @@
 'use client';
+import { BotaoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
 import { useAcesso } from '@/lib/acessos';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -547,6 +548,7 @@ function EditorPop() {
               <Icone nome="check" tamanho={16} />{publicando ? 'Publicando…' : publicado ? 'Publicar alterações' : 'Publicar'}
             </button>
           )}
+          <BotaoDeAcessos recurso="pop" id={pop.id} nome={pop.nome} />
           {!arquivado && acesso.pode('organizar') && <button className="btn btn-icon" onClick={abrirMover} aria-label="Mover ou copiar" title="Mover para outro processo ou criar uma cópia"><Icone nome="mover" tamanho={16} /></button>}
           {!semEdicao && <button className="btn btn-icon" onClick={arquivar} disabled={ocupado} aria-label="Arquivar POP" title="Arquivar: tira o POP das listas; dá para restaurar depois"><Icone nome="arquivar" tamanho={16} /></button>}
           <button className="btn btn-primary" onClick={() => void baixarPdf()}><Icone nome="baixar" tamanho={16} />Baixar PDF</button>

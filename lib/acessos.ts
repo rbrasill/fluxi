@@ -1,5 +1,5 @@
 'use client';
-// Cliente do controle de acesso por papéis (decisão 178). A tela usa `useAcesso` só para mostrar ou esconder ações:
+// Cliente do controle de acesso por papéis (decisões 178 e 179). A tela usa `useAcesso` só para mostrar ou esconder ações:
 // quem decide de verdade é o servidor, em toda chamada.
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { Capacidade, MeuAcesso, Papel, TipoDeRecurso } from './acesso/papeis';
@@ -18,7 +18,7 @@ export type RecursoDaTela = TipoDeRecurso | 'pop' | 'fluxograma' | 'gravacao' | 
 const guardados = new Map<string, MeuAcesso>();
 const CHAVE = 'incflow:papeis-ativos';
 // Sem papéis (antes da migração 0039), quem entra já edita: a tela não espera a resposta para mostrar as ações.
-const ANTES_DOS_PAPEIS: Capacidade[] = ['ver', 'editar', 'publicar', 'organizar'];
+const ANTES_DOS_PAPEIS: Capacidade[] = ['ver', 'editar', 'publicar', 'conversas', 'organizar'];
 
 /** O que a pessoa logada pode fazer no recurso. Enquanto carrega, com papéis ligados, nada além de ver. */
 export function useAcesso(recurso: RecursoDaTela, id: string | null | undefined) {
@@ -47,6 +47,10 @@ export function useAcesso(recurso: RecursoDaTela, id: string | null | undefined)
     admin: a?.admin ?? false,
     papel: (a?.papel ?? null) as Papel | null,
     pode: (cap: Capacidade) => (a ? a.pode.includes(cap) : !papeisLigados && ANTES_DOS_PAPEIS.includes(cap)),
+    /** Sem papel no processo, mas com algo dentro dele: vê a descrição e o fluxograma, para ter contexto. */
+    contexto: !!a?.contexto,
+    /** Vê as regras de negócio do processo. Enquanto carrega, com papéis ligados, não. */
+    regras: a ? a.regras !== false : !papeisLigados,
   };
 }
 export type AcessoNaTela = ReturnType<typeof useAcesso>;
@@ -65,6 +69,10 @@ export type Titular = { tipo: 'pessoa' | 'grupo'; id: string; nome: string; emai
 export type AcessosDoRecurso = {
   recurso: { tipo: TipoDeRecurso; id: string; nome: string; restrito: boolean };
   acima: { tipo: TipoDeRecurso; nome: string }[];
+  /** O acesso padrão: o que toda pessoa cadastrada recebe aqui (dado neste nível, ou herdado de cima). */
+  padrao: { grupo_id: string; papel: Papel | null; herdado: { papel: Papel; origem: { tipo: TipoDeRecurso; nome: string } } | null } | null;
+  /** Quem tem acesso por atribuição (responsável pela criação, quem valida, quem confirma as regras). */
+  atribuidos: { titular: Titular; papel: Papel | null; motivo: string }[];
   diretos: { titular: Titular; papel: Papel }[];
   herdados: { titular: Titular; papel: Papel; origem: { tipo: TipoDeRecurso; nome: string } }[];
   administradores: number;
@@ -74,12 +82,19 @@ export const obterAcessos = (recurso: TipoDeRecurso, id: string) => api<AcessosD
 /** Dá, muda ou tira (com `papel: null`) o papel de uma pessoa ou de um grupo. */
 export const definirAcesso = (recurso: TipoDeRecurso, id: string, titular: { tipo: 'pessoa' | 'grupo'; id: string }, papel: Papel | null) =>
   api<AcessosDoRecurso>('/api/acessos', { method: 'PUT', body: JSON.stringify({ recurso, id, titular, papel }) });
-export const restringirAcesso = (recurso: 'area' | 'processo', id: string, restrito: boolean) =>
+export const restringirAcesso = (recurso: 'area' | 'processo' | 'pop', id: string, restrito: boolean) =>
   api<AcessosDoRecurso>('/api/acessos/restrito', { method: 'PUT', body: JSON.stringify({ recurso, id, restrito }) });
 
 // --- Visão do administrador -----------------------------------------------------------------------------------------
 
 export type ResumoDasPessoas = { ativo: boolean; pessoas: Record<string, { grupos: string[]; acessos: number }>; padrao_com_acesso?: boolean; por_grupo?: Record<string, boolean> };
 export const resumoDasPessoas = () => api<ResumoDasPessoas>('/api/acessos/resumo');
+/** Por que a pessoa tem acesso: tudo o que dá acesso a ela, com a origem. */
+export type AcessosDaPessoa = {
+  pessoa: { id: string; nome: string; email: string; admin: boolean };
+  grupos: string[];
+  fontes: { tipo: TipoDeRecurso; id: string; nome: string; caminho: string; papel: Papel | null; origem: 'individual' | 'grupo' | 'padrao' | 'atribuicao'; detalhe: string; restrito: boolean }[];
+};
+export const acessosDaPessoa = (id: string) => api<AcessosDaPessoa>(`/api/acessos/pessoa/${id}`);
 export type EventoDeAcesso = { id: string; autor_nome: string; acao: string; descricao: string; criado_em: string };
 export const listarEventosDeAcesso = () => api<EventoDeAcesso[]>('/api/acessos/eventos');

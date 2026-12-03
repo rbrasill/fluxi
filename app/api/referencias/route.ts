@@ -11,5 +11,5 @@ export const GET = (req: Request) => responder(async () => {
   const m = u.searchParams.get('excluir')?.match(/^(pop|processo):([0-9a-f-]{36})$/i);
   const excluir = m && ehTipo(m[1]) ? { tipo: m[1], id: m[2].toLowerCase() } : null;
   const a = await meuAcesso();
-  return buscar(q, excluir, (processoId) => a.pode('processo', processoId, 'ver'));
+  return buscar(q, excluir, (tipo, id) => (tipo === 'pop' ? a.visivel('pop', id) : a.pode('processo', id, 'ver')));
 });

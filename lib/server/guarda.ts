@@ -4,7 +4,7 @@ import { acessoDe, type Exigencia, type Recurso } from './acesso';
 import { ErroApi } from './http';
 import type { Pessoa } from './login';
 
-// A regra de acesso de cada rota de API (decisão 178), num lugar só. O porteiro (proxy.ts) chama `guardar` antes de
+// A regra de acesso de cada rota de API (decisões 178 e 179), num lugar só. O porteiro (proxy.ts) chama `guardar` antes de
 // qualquer rota: sem regra aqui, a rota responde 403. Rota nova precisa entrar nesta tabela.
 //
 // Cada regra diz o que a pessoa precisa para aquele método:
@@ -29,30 +29,32 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'areas': { GET: 'livre', POST: 'livre' },
   'areas/[id]': { GET: ['area', 'navegar'], PATCH: ['area', 'organizar'], DELETE: ['area', 'organizar'] },
   'processos': { GET: 'livre', POST: 'livre' },
-  'processos/[id]': { GET: ['processo', 'ver'], PATCH: ['processo', 'editar'], DELETE: ['processo', 'organizar'] },
+  // Abrir o processo: também quem só tem algo dentro dele (um POP, as regras). A rota entrega só o que a pessoa vê.
+  'processos/[id]': { GET: ['processo', 'navegar'], PATCH: ['processo', 'editar'], DELETE: ['processo', 'organizar'] },
   'processos/[id]/arquivar': { POST: ['processo', 'organizar'] },
   'processos/[id]/restaurar': { POST: ['processo', 'organizar'] },
   'processos/[id]/copiar': { POST: ['processo', 'ver'] },
   'processos/[id]/icone': { PUT: ['processo', 'editar'] },
-  'processos/[id]/arquivos': { GET: ['processo', 'ver'] },
+  'processos/[id]/arquivos': { GET: ['processo', 'navegar'] },
   'processos/[id]/conexoes': { GET: 'livre', POST: ['processo', 'editar'], PATCH: ['processo', 'editar'], DELETE: ['processo', 'editar'] },
   'processos/[id]/previa': { GET: ['processo', 'ver'] },
   'processos/[id]/publicar': { POST: ['processo', 'publicar'] },
   'processos/[id]/link-publico': { PUT: ['processo', 'publicar'] },
   'processos/[id]/versoes/[versao]': { GET: ['processo', 'ver'] },
   'processos/[id]/versoes/[versao]/svg': { GET: ['processo', 'ver'] },
-  // Regras de negócio (quem confirma é conferido na rota)
-  'processos/[id]/regras': { GET: ['processo', 'ver'], POST: ['processo', 'editar'] },
+  // Regras de negócio: quem tem leitura no processo e quem confirma as regras (o que cada um muda é conferido na rota)
+  'processos/[id]/regras': { GET: ['processo', 'regras'], POST: ['processo', 'editar'] },
   'processos/[id]/regras/confirmador': { PUT: ['processo', 'atribuir'] },
-  'processos/[id]/regras/pdf': { GET: ['processo', 'ver'] },
-  'regras/[id]': { PATCH: ['regra', 'ver'] },
-  'regras/[id]/audio': { GET: ['regra', 'ver'] },
+  'processos/[id]/regras/pdf': { GET: ['processo', 'regras'] },
+  'regras/[id]': { PATCH: ['regra', 'regras'] },
+  'regras/[id]/audio': { GET: ['regra', 'regras'] },
   'regras/pendentes': { GET: 'livre' },
   // Conversas com a Maia
   'processos/[id]/entrevistas': { GET: ['processo', 'ver'], POST: ['processo', 'entrevistas'] },
   'processos/[id]/entrevistas/iniciar': { POST: ['processo', 'ver'] },
   'entrevistas': { GET: 'livre' },
-  'entrevistas/[id]': { GET: ['entrevista', 'ver', 'proprio'], PATCH: participar, DELETE: ['entrevista', 'entrevistas'] },
+  // Abrir a conversa de outra pessoa: só quem pode ver conversas (Gestor e Editor); a própria, sempre.
+  'entrevistas/[id]': { GET: ['entrevista', 'conversas', 'proprio'], PATCH: participar, DELETE: ['entrevista', 'entrevistas'] },
   'entrevistas/[id]/arquivar': { POST: ['entrevista', 'entrevistas'] },
   'entrevistas/[id]/restaurar': { POST: ['entrevista', 'entrevistas'] },
   'entrevistas/[id]/convite': { POST: ['entrevista', 'entrevistas'] },
@@ -96,8 +98,9 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'pops/[id]/telas/[tid]/anotacao': { PUT: editarPop, DELETE: editarPop },
   // Fluxogramas e gravações
   'fluxogramas': { GET: 'livre', POST: 'livre' },
-  'fluxogramas/[id]': { GET: ['fluxograma', 'ver'], PATCH: ['fluxograma', 'editar'], DELETE: ['fluxograma', 'editar'] },
-  'fluxogramas/[id]/svg': { GET: ['fluxograma', 'ver'] },
+  // O fluxograma faz parte do contexto do processo: quem tem um POP nele também vê.
+  'fluxogramas/[id]': { GET: ['fluxograma', 'navegar'], PATCH: ['fluxograma', 'editar'], DELETE: ['fluxograma', 'editar'] },
+  'fluxogramas/[id]/svg': { GET: ['fluxograma', 'navegar'] },
   'gravacoes': { GET: 'livre', POST: 'livre' },
   'gravacoes/[id]': { GET: ['gravacao', 'ver'], PATCH: editarGravacao, DELETE: editarGravacao },
   'gravacoes/[id]/upload': { POST: editarGravacao },
@@ -124,6 +127,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'acessos/restrito': { PUT: 'livre' },
   'acessos/meu': { GET: 'livre' },
   'acessos/resumo': { GET: 'admin' },
+  'acessos/pessoa/[id]': { GET: 'admin' },
   'acessos/eventos': { GET: 'admin' },
 };
 

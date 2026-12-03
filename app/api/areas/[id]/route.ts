@@ -9,7 +9,7 @@ const Patch = z.object({ nome: z.string().trim().min(1).max(120).optional(), des
 export const dynamic = 'force-dynamic';
 export const GET = (_: Request, { params }: Ctx) => responder(async () => {
   const [a, area] = await Promise.all([meuAcesso(), obter((await params).id)]);
-  return { ...area, processos: area.processos.filter((p) => a.pode('processo', p.id as string, 'ver')) };
+  return { ...area, processos: area.processos.filter((p) => a.visivel('processo', p.id as string)) };
 });
 export const PATCH = (req: Request, { params }: Ctx) => responder(async () => atualizar((await params).id, Patch.parse(await req.json())));
 export const DELETE = (_: Request, { params }: Ctx) => responder(async () => excluir((await params).id));

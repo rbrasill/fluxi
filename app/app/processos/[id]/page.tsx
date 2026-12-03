@@ -259,6 +259,9 @@ function ProcessoPage() {
   // O que a pessoa pode aqui (decisão 178). O servidor confere de novo em cada ação.
   const semEdicao = arquivado || !acesso.pode('editar');
   const organiza = acesso.pode('organizar');
+  // Sem papel no processo, mas com algo dentro dele (decisão 179): a descrição, o fluxograma e os POPs que a pessoa vê.
+  const veTudo = acesso.carregado ? acesso.pode('ver') : !acesso.ativo;
+  const veRegras = acesso.carregado ? acesso.regras : !acesso.ativo;
   const publicado = !!p.publicado_em;
   const naoPublicadas = publicado && (p.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = p.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão
@@ -332,7 +335,7 @@ function ProcessoPage() {
       {arquivado && <FaixaArquivado tipo="processo" desde={p.arquivado_em!} aoRestaurar={organiza ? restaurar : undefined} aoExcluir={organiza ? excluir : undefined} ocupado={ocupado} />}
 
       <div className="abas" role="tablist" aria-label="Seções do processo">
-        {ABAS.filter((a) => a.id !== 'regras' || regras?.disponivel).map((a) => (
+        {ABAS.filter((a) => (a.id !== 'regras' || regras?.disponivel) && (!acesso.contexto || (a.id !== 'entrevistas' && a.id !== 'versoes'))).map((a) => (
           <button key={a.id} type="button" role="tab" id={`aba-${a.id}`} aria-controls={`painel-${a.id}`} aria-selected={aba === a.id} onClick={() => irPara(a.id)}>
             {a.rotulo}
             {a.id === 'pops' && <span className="aba-conta">{pops.length}</span>}
@@ -511,15 +514,15 @@ function ProcessoPage() {
       {/* Entrevistas com a Maia sobre este processo (decisão 53): por convite, uma por pessoa. Fica sempre montada,
           mesmo com a aba escondida: é ela que conta as entrevistas e abre o diálogo de convite. */}
       <div role="tabpanel" id="painel-entrevistas" aria-labelledby="aba-entrevistas" hidden={aba !== 'entrevistas'}>
-        <EntrevistasDoProcesso processoId={p.id} processoNome={p.nome} arquivado={arquivado} gerencia={acesso.carregado ? acesso.pode('entrevistas') : undefined} pedidoDeConvite={pedidoDeConvite} finalidadeDoPedido={finalidadeDoConvite}
-          regrasDisponiveis={!!regras?.disponivel} aoContar={setEntrevistas} aoChamarAtencao={() => irPara('entrevistas')} />
+        {veTudo && <EntrevistasDoProcesso processoId={p.id} processoNome={p.nome} arquivado={arquivado} gerencia={acesso.carregado ? acesso.pode('entrevistas') : undefined} pedidoDeConvite={pedidoDeConvite} finalidadeDoPedido={finalidadeDoConvite}
+          regrasDisponiveis={!!regras?.disponivel} aoContar={setEntrevistas} aoChamarAtencao={() => irPara('entrevistas')} />}
       </div>
 
       {/* Regras de negócio (decisão 89): as sugestões da Maia para revisar e as regras confirmadas. Também fica sempre
           montada: é ela que diz se a aba existe e quantas regras há. */}
       <div role="tabpanel" id="painel-regras" aria-labelledby="aba-regras" hidden={aba !== 'regras' || !regras?.disponivel}>
-        <RegrasDoProcesso processoId={p.id} arquivado={arquivado} gerencia={acesso.carregado ? acesso.pode('entrevistas') : undefined} atribui={acesso.carregado ? acesso.pode('atribuir') : undefined} visivel={aba === 'regras'} aoCarregar={setRegras}
-          aoConvidar={() => { setFinalidadeDoConvite('regras'); setPedidoDeConvite((n) => n + 1); }} />
+        {veRegras && <RegrasDoProcesso processoId={p.id} arquivado={arquivado} gerencia={acesso.carregado ? acesso.pode('entrevistas') : undefined} atribui={acesso.carregado ? acesso.pode('atribuir') : undefined} visivel={aba === 'regras'} aoCarregar={setRegras}
+          aoConvidar={() => { setFinalidadeDoConvite('regras'); setPedidoDeConvite((n) => n + 1); }} />}
       </div>
 
       {/* Arquivos (decisão 141): a central com os arquivos de todos os POPs do processo. */}

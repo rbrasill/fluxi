@@ -104,7 +104,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, vis
 
   async function abrirEscolha() {
     setEscolhendo(true);
-    if (!pessoas) listarConvidaveis({ processo: processoId }).then(setPessoas).catch(() => setPessoas([]));
+    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
   }
   async function escolher(id: string) {
     try { await escolherConfirmador(processoId, id || null); setEscolhendo(false); await recarregar(); } catch (e) { void avisar('Não foi possível escolher quem confirma.', msg(e)); }

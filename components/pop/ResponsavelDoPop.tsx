@@ -40,7 +40,7 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
 
   function abrirEscolha() {
     setEscolhendo(true);
-    if (!pessoas) listarConvidaveis({ pop: popId }).then(setPessoas).catch(() => setPessoas([]));
+    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
   }
   async function escolher(id: string) {
     setSalvando(true);
@@ -121,7 +121,7 @@ function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
 
   function abrirEscolha() {
     setEscolhendo(true);
-    if (!pessoas) listarConvidaveis({ pop: popId }).then(setPessoas).catch(() => setPessoas([]));
+    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
   }
   async function escolher(id: string) {
     setSalvando(true);

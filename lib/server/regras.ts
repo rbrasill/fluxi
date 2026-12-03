@@ -2,7 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { MAX_PENDENCIAS, codigoDaRegra, transcricaoNumerada, type PerfilEntrevistado, type TipoRegra, type Turno } from '@/lib/entrevista/topicos';
 import { textoPuro } from '@/lib/pop/texto-rico';
-import { exigirPessoaComAcesso } from './gestao-de-acessos';
+import { esquecerAcessos } from './acesso';
 import { ErroApi } from './http';
 import type { Pessoa } from './login';
 import { TENANT_PADRAO, supabase } from './supabase';
@@ -234,10 +234,10 @@ export async function definirConfirmador(processoId: string, d: z.infer<typeof C
     const { data, error } = await supabase().from('pessoas').select('id').eq('id', d.pessoa).maybeSingle();
     if (error) throw error;
     if (!data) throw new ErroApi(404, 'A pessoa escolhida não está mais cadastrada.');
-    await exigirPessoaComAcesso(d.pessoa, processoId);
   }
   const { error } = await supabase().from('processos').update({ confirmador_regras_id: d.pessoa }).eq('tenant_id', TENANT_PADRAO).eq('id', processoId);
   if (error) throw error;
+  esquecerAcessos(); // quem confirma passa a ver as regras do processo (decisão 179)
   return { ok: true as const };
 }
 

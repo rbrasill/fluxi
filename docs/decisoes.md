@@ -1560,6 +1560,26 @@ Decisões minhas, para o Rafael rever:
 
 Limites conhecidos e o que falta: ver "Limites conhecidos" no guia.
 
+## 179. Acesso padrão, POP como quarto nível e acesso que nasce da atribuição (03/12/2026)
+
+Continuação da decisão 178, depois de ver o controle em produção. O princípio do Rafael: o acesso nasce padrão em cima, e os níveis de baixo têm controle específico. Guia em `docs/controle-de-acesso.md`.
+
+Definições do Rafael:
+- **Acesso padrão da INC:** Leitor na organização.
+- **Conversas de outras pessoas com a Maia:** só Gestor e Editor abrem.
+- **Responsável por criar um POP, sem outro acesso:** vê o POP dele e a descrição e o fluxograma do processo, para ter contexto.
+
+O que foi feito, na ordem combinada:
+1. **Acesso padrão visível:** campo no topo do popup Acessos (Nenhum, Leitor ou Editor). É o papel do grupo "Todas as pessoas", mostrado à parte da lista; nos níveis de baixo aparece o herdado.
+2. **Acesso que nasce da atribuição:** escolher o responsável pela criação, quem valida ou quem confirma as regras já dá o acesso necessário, e ele sai junto com a atribuição. Deixa de valer a exigência de dar acesso antes (decisão 178).
+3. **POP como quarto nível:** o POP herda do processo, aceita exceção para mais ou para menos e pode ter acesso restrito. Popup Acessos dentro do POP.
+4. **Dentro do processo, controle por capacidade:** nova capacidade "Ver as conversas de outras pessoas com a Maia". Sem lista de acessos por aba.
+5. **Por que esta pessoa tem acesso:** em Controle de acesso, cada pessoa tem a lista do que dá acesso a ela, com a origem.
+
+Consequência a decidir: **Colaborador e Leitor ficaram iguais**, porque agora qualquer pessoa edita o POP de que é responsável. Proposta: o Colaborador passar a criar POPs e editar só os que criou ou recebeu; ou tirar o papel.
+
+Migração `0040_acesso_no_pop_e_padrao.sql` (aplicada pelo Rafael): o POP como recurso de acesso, o acesso restrito do POP e o padrão Leitor nas organizações. Sem ela, os itens 2, 4 e 5 já valem.
+
 ## Em aberto
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois

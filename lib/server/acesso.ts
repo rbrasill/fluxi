@@ -4,21 +4,29 @@ import { ErroApi } from './http';
 import type { Pessoa } from './login';
 import { TENANT_PADRAO, supabase } from './supabase';
 
-// Controle de acesso por papéis (decisão 178), a parte do servidor. Ninguém vê nada até receber acesso: a pessoa (ou
-// um grupo dela) recebe um papel na Organização, na Área ou no Processo.
+// Controle de acesso por papéis (decisões 178 e 179), a parte do servidor. Uma pessoa (ou um grupo dela) recebe um
+// papel na Organização, na Área, no Processo ou no POP. O acesso nasce em cima e desce sozinho; embaixo só se
+// registra a exceção.
 //
-// Como o papel de uma pessoa num processo é decidido:
+// Como o papel de uma pessoa é decidido:
 // 1. Administrador: tudo.
-// 2. Vale o nível mais específico em que a pessoa tem papel: o processo, depois a área, depois a organização.
-// 3. No mesmo nível, o papel individual vence o do grupo; entre grupos, vale o maior.
-// 4. Área ou processo com acesso restrito não herda de cima: só vale quem está na lista dele.
+// 2. Vale o nível mais específico em que a pessoa tem papel: o POP, o processo, a área e, por fim, a organização.
+// 3. No mesmo nível, o papel individual vence o do grupo; entre grupos, vale o maior. O grupo padrão ("Todas as
+//    pessoas") inclui todo mundo: o papel dele num lugar é o acesso padrão dali.
+// 4. Área, processo ou POP com acesso restrito não herda de cima: só vale quem está na lista dele.
+// 5. O acesso também nasce da atribuição: quem é responsável pela criação de um POP edita e publica esse POP; quem
+//    valida vê esse POP; quem confirma as regras vê as regras do processo. Com algo dentro do processo, a pessoa vê a
+//    descrição e o fluxograma dele, para ter contexto.
 //
 // Toda conferência é feita aqui, no servidor. O porteiro (proxy.ts) chama `guardar` antes de qualquer rota de API.
 
-/** O que uma rota protege. Tudo o que não é organização nem área pertence a um processo. */
-export type Recurso = TipoDeRecurso | 'pop' | 'fluxograma' | 'gravacao' | 'entrevista' | 'regra';
-/** `navegar`: abrir a organização ou a área para chegar a algo que a pessoa vê lá dentro. */
-export type Exigencia = Capacidade | 'navegar';
+/** O que uma rota protege. Fluxograma, conversa e regra pertencem a um processo; a gravação, a um POP. */
+export type Recurso = TipoDeRecurso | 'fluxograma' | 'gravacao' | 'entrevista' | 'regra';
+/**
+ * `navegar`: abrir a organização, a área ou o processo para chegar a algo que a pessoa vê lá dentro.
+ * `regras`: ver as regras de negócio do processo (tem leitura nele ou é quem confirma as regras).
+ */
+export type Exigencia = Capacidade | 'navegar' | 'regras';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALIDADE_MS = 5_000; // quanto uma mudança de acesso pode demorar para valer em outra instância do servidor
@@ -27,6 +35,7 @@ const VALIDADE_MS = 5_000; // quanto uma mudança de acesso pode demorar para va
 
 type ErroDoBanco = { code?: string; message?: string } | null;
 const semTabela = (e: ErroDoBanco) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || /could not find the table|does not exist/i.test(e.message ?? ''));
+const semColuna = (e: ErroDoBanco) => !!e && (e.code === '42703' || e.code === 'PGRST204');
 let ligado = false, conferidoEm = 0;
 
 /**
@@ -48,22 +57,60 @@ export async function acessosAtivos(): Promise<boolean> {
 
 type Estrutura = {
   areas: Map<string, { organizacao_id: string | null; restrito: boolean }>;
-  processos: Map<string, { area_id: string | null; restrito: boolean }>;
+  processos: Map<string, { area_id: string | null; restrito: boolean; confirmador: string | null }>;
+  pops: Map<string, { processo_id: string | null; restrito: boolean; responsavel: string | null; validador: string | null }>;
+  areasDaOrganizacao: Map<string, string[]>;
+  processosDaArea: Map<string, string[]>;
+  popsDoProcesso: Map<string, string[]>;
+  /** A migração 0040 foi aplicada: o POP recebe papéis e pode ter acesso restrito. */
+  popComoNivel: boolean;
 };
 let estruturaAtual: { em: number; e: Estrutura } | null = null;
 
+type Linha = Record<string, string | boolean | null>;
+/** Todas as linhas de uma tabela do cliente, em páginas (o banco devolve no máximo 1.000 por vez). */
+async function todas(tabela: string, campos: string): Promise<{ linhas: Linha[]; erro: ErroDoBanco }> {
+  const PAGINA = 1000, linhas: Linha[] = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await supabase().from(tabela).select(campos).eq('tenant_id', TENANT_PADRAO).order('id').range(de, de + PAGINA - 1);
+    if (error) return { linhas: [], erro: error };
+    linhas.push(...((data ?? []) as unknown as Linha[]));
+    if ((data ?? []).length < PAGINA) return { linhas, erro: null };
+  }
+}
+/** O mesmo, tentando sem as colunas de migrações que ainda podem faltar. `completa`: veio com todas. */
+async function todasCom(tabela: string, campos: string, opcionais: string): Promise<{ linhas: Linha[]; completa: boolean }> {
+  const r = await todas(tabela, `${campos}, ${opcionais}`);
+  if (!r.erro) return { linhas: r.linhas, completa: true };
+  if (!semColuna(r.erro)) throw r.erro;
+  const s = await todas(tabela, campos);
+  if (s.erro) throw s.erro;
+  return { linhas: s.linhas, completa: false };
+}
+const agrupar = (pares: [string | null, string][]) => {
+  const m = new Map<string, string[]>();
+  for (const [pai, filho] of pares) if (pai) m.set(pai, [...(m.get(pai) ?? []), filho]);
+  return m;
+};
+
 async function estrutura(forcar = false): Promise<Estrutura> {
   if (!forcar && estruturaAtual && Date.now() - estruturaAtual.em < VALIDADE_MS) return estruturaAtual.e;
-  const db = supabase();
-  const [a, p] = await Promise.all([
-    db.from('areas').select('id, organizacao_id, restrito').eq('tenant_id', TENANT_PADRAO).limit(10000),
-    db.from('processos').select('id, area_id, restrito').eq('tenant_id', TENANT_PADRAO).limit(10000),
+  const [a, p, o] = await Promise.all([
+    todas('areas', 'id, organizacao_id, restrito'),
+    todasCom('processos', 'id, area_id, restrito', 'confirmador_regras_id'),
+    todasCom('pops', 'id, processo_id, responsavel_id, validador_id', 'restrito'),
   ]);
-  if (a.error) throw a.error;
-  if (p.error) throw p.error;
+  if (a.erro) throw a.erro;
+  const s = (x: string | boolean | null) => (typeof x === 'string' ? x : null);
+  const areas = new Map(a.linhas.map((x) => [x.id as string, { organizacao_id: s(x.organizacao_id), restrito: !!x.restrito }]));
+  const processos = new Map(p.linhas.map((x) => [x.id as string, { area_id: s(x.area_id), restrito: !!x.restrito, confirmador: s(x.confirmador_regras_id ?? null) }]));
+  const pops = new Map(o.linhas.map((x) => [x.id as string, { processo_id: s(x.processo_id), restrito: !!x.restrito, responsavel: s(x.responsavel_id), validador: s(x.validador_id) }]));
   const e: Estrutura = {
-    areas: new Map((a.data ?? []).map((x) => [x.id as string, { organizacao_id: (x.organizacao_id as string | null) ?? null, restrito: !!x.restrito }])),
-    processos: new Map((p.data ?? []).map((x) => [x.id as string, { area_id: (x.area_id as string | null) ?? null, restrito: !!x.restrito }])),
+    areas, processos, pops,
+    areasDaOrganizacao: agrupar([...areas].map(([id, x]) => [x.organizacao_id, id])),
+    processosDaArea: agrupar([...processos].map(([id, x]) => [x.area_id, id])),
+    popsDoProcesso: agrupar([...pops].map(([id, x]) => [x.processo_id, id])),
+    popComoNivel: o.completa,
   };
   estruturaAtual = { em: Date.now(), e };
   return e;
@@ -103,7 +150,7 @@ async function concessoesDe(pessoaId: string): Promise<Concessoes> {
   return c;
 }
 
-/** Depois de mudar um acesso, um grupo ou a estrutura: a próxima conferência lê do banco. */
+/** Depois de mudar um acesso, um grupo, uma atribuição ou a estrutura: a próxima conferência lê do banco. */
 export function esquecerAcessos() {
   estruturaAtual = null;
   concessoesEmCache.clear();
@@ -112,7 +159,7 @@ export function esquecerAcessos() {
 // --- O acesso de uma pessoa ----------------------------------------------------------------------------------------
 
 // Antes da migração, o que cada nível antigo pode (para a tela e as conferências novas não mudarem nada).
-const LEGADO_COMUM: Capacidade[] = ['ver', 'editar', 'publicar', 'organizar'];
+const LEGADO_COMUM: Capacidade[] = ['ver', 'editar', 'publicar', 'conversas', 'organizar'];
 const LEGADO_GESTOR: Capacidade[] = [...LEGADO_COMUM, 'entrevistas', 'atribuir'];
 
 export class Acesso {
@@ -126,7 +173,7 @@ export class Acesso {
     return x ? x.individual ?? x.grupo : null;
   }
 
-  /** O papel da pessoa no recurso, já com a herança. `null`: sem acesso. */
+  /** O papel da pessoa no recurso, já com a herança e com o que nasce da atribuição. `null`: sem acesso. */
   papel(tipo: TipoDeRecurso, id: string | null | undefined): Papel | null {
     if (!id) return null;
     if (this.total) return 'gestor';
@@ -137,9 +184,17 @@ export class Acesso {
       if (!a) return null;
       return this.noNivel('area', id) ?? (a.restrito || !a.organizacao_id ? null : this.noNivel('organizacao', a.organizacao_id));
     }
-    const p = this.e.processos.get(id);
-    if (!p) return null;
-    return this.noNivel('processo', id) ?? (p.restrito ? null : this.papel('area', p.area_id));
+    if (tipo === 'processo') {
+      const p = this.e.processos.get(id);
+      if (!p) return null;
+      return this.noNivel('processo', id) ?? (p.restrito ? null : this.papel('area', p.area_id));
+    }
+    const o = this.e.pops.get(id);
+    if (!o) return null;
+    const herdado = this.noNivel('pop', id) ?? (o.restrito ? null : this.papel('processo', o.processo_id));
+    // O acesso que nasce da atribuição: quem cria o POP edita e publica; quem valida vê.
+    const eu = this.pessoa!.id;
+    return maiorPapel(herdado, o.responsavel === eu ? 'editor' : o.validador === eu ? 'leitor' : null);
   }
 
   /** As capacidades da pessoa no recurso. */
@@ -157,18 +212,25 @@ export class Acesso {
     return this.capacidades(tipo, id).includes(cap);
   }
 
+  /** É quem confirma as regras de negócio do processo. */
+  confirma(processoId: string | null | undefined): boolean {
+    return !!processoId && !!this.pessoa && this.e?.processos.get(processoId)?.confirmador === this.pessoa.id;
+  }
+
+  /** Vê as regras de negócio do processo: tem leitura nele ou é quem confirma. */
+  veRegras(processoId: string | null | undefined): boolean {
+    return this.total || !this.ativo || this.pode('processo', processoId, 'ver') || this.confirma(processoId);
+  }
+
   /** Tem o recurso à vista: tem papel nele ou em algo dentro dele (para navegar até lá). */
   visivel(tipo: TipoDeRecurso, id: string | null | undefined): boolean {
     if (!id) return false;
     if (this.total || !this.ativo) return true;
     if (this.papel(tipo, id)) return true;
-    if (!this.e || tipo === 'processo') return false;
-    if (tipo === 'area') {
-      for (const [pid, p] of this.e.processos) if (p.area_id === id && this.papel('processo', pid)) return true;
-      return false;
-    }
-    for (const [aid, a] of this.e.areas) if (a.organizacao_id === id && this.visivel('area', aid)) return true;
-    return false;
+    if (!this.e || tipo === 'pop') return false;
+    if (tipo === 'processo') return this.confirma(id) || (this.e.popsDoProcesso.get(id) ?? []).some((o) => this.papel('pop', o));
+    if (tipo === 'area') return (this.e.processosDaArea.get(id) ?? []).some((p) => this.visivel('processo', p));
+    return (this.e.areasDaOrganizacao.get(id) ?? []).some((a) => this.visivel('area', a));
   }
 
   /** Tem a capacidade em algum lugar (para o que não pertence a um recurso, como melhorar um texto com IA). */
@@ -177,16 +239,17 @@ export class Acesso {
     if (!this.ativo) return caps.some((c) => this.legado().includes(c));
     for (const x of this.c?.values() ?? []) {
       const papel = x.individual ?? x.grupo;
-      if (!papel) continue;
-      if (caps.some((c) => podeNoPapel(papel, c) || (papel === 'colaborador' && (c === 'editar' || c === 'publicar')))) return true;
+      if (papel && caps.some((c) => podeNoPapel(papel, c))) return true;
     }
+    // Quem é responsável por um POP edita e publica esse POP.
+    if (caps.some((c) => podeNoPapel('editor', c))) for (const o of this.e?.pops.values() ?? []) if (o.responsavel === this.pessoa!.id) return true;
     return false;
   }
 
   /** O recurso não está na estrutura guardada (acabou de ser criado em outra instância): lê de novo. */
   async atualizarSeFaltar(tipo: TipoDeRecurso, id: string) {
     if (!this.ativo || this.total || tipo === 'organizacao') return;
-    if (tipo === 'area' ? this.e?.areas.has(id) : this.e?.processos.has(id)) return;
+    if (tipo === 'area' ? this.e?.areas.has(id) : tipo === 'processo' ? this.e?.processos.has(id) : this.e?.pops.has(id)) return;
     this.e = await estrutura(true);
   }
 
@@ -194,10 +257,11 @@ export class Acesso {
   async exigir(recurso: Recurso, id: string | null | undefined, exigencia: Exigencia, opcoes: { proprio?: boolean } = {}): Promise<void> {
     if (this.total) return;
     if (!this.ativo) {
-      if (exigencia !== 'navegar' && !this.legado().includes(exigencia)) throw new ErroApi(403, NEGADO[exigencia]);
+      if (exigencia !== 'navegar' && exigencia !== 'regras' && !this.legado().includes(exigencia)) throw new ErroApi(403, NEGADO[exigencia]);
       return;
     }
-    const naoEncontrado = () => new ErroApi(404, `${NOME[recurso]} não ${recurso === 'processo' || recurso === 'pop' || recurso === 'fluxograma' ? 'encontrado' : 'encontrada'}`);
+    const masculino = recurso === 'processo' || recurso === 'pop' || recurso === 'fluxograma';
+    const naoEncontrado = () => new ErroApi(404, `${NOME[recurso]} não ${masculino ? 'encontrado' : 'encontrada'}`);
     if (!id || !UUID.test(id)) throw naoEncontrado();
     const alvo = await alvoDe(recurso, id);
     if (!alvo) throw naoEncontrado();
@@ -205,18 +269,14 @@ export class Acesso {
     if (opcoes.proprio && alvo.entrevistado && alvo.entrevistado === this.pessoa!.id) return;
     if (!alvo.id) throw naoEncontrado(); // fora de qualquer processo: só administradores
     await this.atualizarSeFaltar(alvo.tipo, alvo.id);
-    if (exigencia === 'navegar') {
-      if (!this.visivel(alvo.tipo, alvo.id)) throw naoEncontrado();
-      return;
+    const aVista = this.visivel(alvo.tipo, alvo.id);
+    if (!aVista) throw naoEncontrado();
+    if (exigencia === 'navegar') return;
+    if (exigencia === 'regras') {
+      if (alvo.tipo === 'processo' && this.veRegras(alvo.id)) return;
+      throw new ErroApi(403, NEGADO.regras);
     }
-    const papel = this.papel(alvo.tipo, alvo.id);
-    if (!papel) throw naoEncontrado();
-    if (podeNoPapel(papel, exigencia)) return;
-    // O Colaborador edita e publica o POP de que é responsável (e as gravações dele).
-    if (papel === 'colaborador' && (exigencia === 'editar' || exigencia === 'publicar')) {
-      const responsavel = recurso === 'pop' ? alvo.responsavel : recurso === 'gravacao' && alvo.pop ? await responsavelDoPop(alvo.pop) : null;
-      if (responsavel && responsavel === this.pessoa!.id) return;
-    }
+    if (this.pode(alvo.tipo, alvo.id, exigencia)) return;
     throw new ErroApi(403, NEGADO[exigencia]);
   }
 
@@ -229,15 +289,20 @@ export class Acesso {
   /** O acesso da pessoa a um recurso, para a tela mostrar só o que ela pode fazer. */
   async resumo(recurso: Recurso, id: string): Promise<MeuAcesso> {
     const admin = !!this.pessoa && this.pessoa.nivel === 'admin';
-    if (!this.ativo) return { ativo: false, papel: null, admin, pode: this.legado() };
-    if (this.total) return { ativo: true, papel: 'gestor', admin: true, pode: PACOTE.gestor };
+    if (!this.ativo) return { ativo: false, papel: null, admin, pode: this.legado(), regras: true };
     const alvo = UUID.test(id) ? await alvoDe(recurso, id) : null;
+    if (this.total) {
+      // Sem a migração 0040, o POP ainda não recebe papéis: o botão "Acessos" dele não aparece.
+      const semNivel = alvo?.tipo === 'pop' && !(await estrutura()).popComoNivel;
+      return { ativo: true, papel: 'gestor', admin: true, pode: semNivel ? PACOTE.gestor.filter((c) => c !== 'acessos') : PACOTE.gestor, regras: true };
+    }
     if (!alvo?.id) return { ativo: true, papel: null, admin, pode: [] };
     await this.atualizarSeFaltar(alvo.tipo, alvo.id);
     const papel = this.papel(alvo.tipo, alvo.id);
     let pode = papel ? [...PACOTE[papel]] : [];
-    if (papel === 'colaborador' && recurso === 'pop' && alvo.responsavel === this.pessoa!.id) pode = [...pode, 'editar', 'publicar'];
-    return { ativo: true, papel, admin, pode };
+    if (alvo.tipo === 'pop' && !this.e?.popComoNivel) pode = pode.filter((c) => c !== 'acessos');
+    const noProcesso = alvo.tipo === 'processo';
+    return { ativo: true, papel, admin, pode, contexto: noProcesso && !papel && this.visivel('processo', alvo.id), regras: noProcesso ? this.veRegras(alvo.id) : undefined };
   }
 }
 
@@ -247,30 +312,28 @@ const NOME: Record<Recurso, string> = {
 const NEGADO: Record<Exigencia, string> = {
   navegar: 'Você não tem acesso.',
   ver: 'Você não tem acesso.',
+  regras: 'Seu acesso não permite ver as regras de negócio.',
   editar: 'Seu acesso não permite editar.',
   publicar: 'Seu acesso não permite publicar.',
+  conversas: 'Seu acesso não permite ver as conversas de outras pessoas com a Maia.',
   organizar: 'Seu acesso não permite criar, mover, arquivar ou excluir.',
   entrevistas: 'Seu acesso não permite gerenciar as conversas com a Maia.',
   atribuir: 'Seu acesso não permite escolher responsáveis.',
   acessos: 'Seu acesso não permite gerenciar acessos.',
 };
 
-/** A que organização, área ou processo o recurso pertence (`id` nulo: a nenhum processo). `null`: não existe. */
-async function alvoDe(recurso: Recurso, id: string): Promise<{ tipo: TipoDeRecurso; id: string | null; responsavel?: string | null; entrevistado?: string | null; pop?: string | null } | null> {
-  if (recurso === 'organizacao' || recurso === 'area' || recurso === 'processo') return { tipo: recurso, id };
+/** A que organização, área, processo ou POP o recurso pertence (`id` nulo: a nenhum processo). `null`: não existe. */
+async function alvoDe(recurso: Recurso, id: string): Promise<{ tipo: TipoDeRecurso; id: string | null; entrevistado?: string | null } | null> {
+  if (recurso === 'organizacao' || recurso === 'area' || recurso === 'processo' || recurso === 'pop') return { tipo: recurso, id };
   const db = supabase();
   const um = async (tabela: string, campos: string) => {
     const { data, error } = await db.from(tabela).select(campos).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle();
     if (error) throw error;
     return data as unknown as Record<string, string | null> | null;
   };
-  if (recurso === 'pop') {
-    const l = await um('pops', 'processo_id, responsavel_id');
-    return l && { tipo: 'processo', id: l.processo_id, responsavel: l.responsavel_id };
-  }
   if (recurso === 'gravacao') {
     const l = await um('gravacoes', 'processo_id, pop_id');
-    return l && { tipo: 'processo', id: l.processo_id, pop: l.pop_id };
+    return l && (l.pop_id ? { tipo: 'pop', id: l.pop_id } : { tipo: 'processo', id: l.processo_id });
   }
   if (recurso === 'entrevista') {
     const l = await um('entrevistas', 'processo_id, entrevistado_id');
@@ -280,16 +343,15 @@ async function alvoDe(recurso: Recurso, id: string): Promise<{ tipo: TipoDeRecur
   return l && { tipo: 'processo', id: l.processo_id };
 }
 
-async function responsavelDoPop(popId: string): Promise<string | null> {
-  const { data, error } = await supabase().from('pops').select('responsavel_id').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
-  if (error) throw error;
-  return (data?.responsavel_id as string | null) ?? null;
-}
-
 /** O acesso de uma pessoa (a logada vem de `meuAcesso`, em sessao.ts). */
 export async function acessoDe(pessoa: Pessoa | null): Promise<Acesso> {
   const ativo = await acessosAtivos();
   if (!ativo || !pessoa || pessoa.nivel === 'admin') return new Acesso(pessoa, ativo, null, null);
   const [e, c] = await Promise.all([estrutura(), concessoesDe(pessoa.id)]);
   return new Acesso(pessoa, true, e, c);
+}
+
+/** A migração 0040 foi aplicada: o POP recebe papéis e pode ter acesso restrito. */
+export async function popComoNivel(): Promise<boolean> {
+  return (await acessosAtivos()) && (await estrutura()).popComoNivel;
 }

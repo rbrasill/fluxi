@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { SoAdministradores } from '@/components/SoAdministradores';
-import { CAPACIDADES, PACOTE, PAPEIS } from '@/lib/acesso/papeis';
-import { alterarGrupo, criarGrupo, excluirGrupo, listarEventosDeAcesso, listarGrupos, resumoDasPessoas, type EventoDeAcesso, type Grupo, type ResumoDasPessoas } from '@/lib/acessos';
+import { CAPACIDADES, NOME_DO_PAPEL, NOME_DO_RECURSO, PACOTE, PAPEIS } from '@/lib/acesso/papeis';
+import { acessosDaPessoa, alterarGrupo, criarGrupo, excluirGrupo, listarEventosDeAcesso, listarGrupos, resumoDasPessoas, type AcessosDaPessoa, type EventoDeAcesso, type Grupo, type ResumoDasPessoas } from '@/lib/acessos';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
 import { ROTULO_NIVEL, alterarPessoa, criarPessoa, excluirPessoa, listarPessoas, type Nivel, type PessoaResumo } from '@/lib/pessoas';
 
@@ -99,6 +99,7 @@ function Pessoas({ lista, erro, ativo, resumo, carregar }: { lista: PessoaResumo
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [editando, setEditando] = useState<PessoaResumo | null>(null);
+  const [vendoAcessos, setVendoAcessos] = useState<PessoaResumo | null>(null);
 
   useEffect(() => {
     fetch('/api/auth/eu').then((r) => (r.ok ? r.json() : null)).then((j) => setEu(j?.personId ?? null)).catch(() => {});
@@ -173,6 +174,7 @@ function Pessoas({ lista, erro, ativo, resumo, carregar }: { lista: PessoaResumo
                         {niveis.map((n) => <option key={n} value={n}>{rotulo[n]}</option>)}
                       </select>
                     </label>
+                    {ativo && <button type="button" className="btn btn-ghost btn-icon" onClick={() => setVendoAcessos(p)} aria-label={`Ver os acessos de ${p.nome}`} title="Ver os acessos"><Icone nome="escudo" tamanho={18} /></button>}
                     <button type="button" className="btn btn-ghost btn-icon btn-editar-pessoa" onClick={() => setEditando(p)} aria-label={`Editar ${p.nome}`} title="Editar nome e e-mail"><Icone nome="editar" tamanho={18} /></button>
                     <button type="button" className="btn btn-ghost btn-icon btn-lixo" onClick={() => void remover(p)} disabled={p.id === eu} aria-label={`Remover ${p.nome}`} title={p.id === eu ? 'Você não pode remover a si mesmo' : 'Remover o acesso'}><Icone nome="lixo" tamanho={18} /></button>
                   </li>
@@ -212,7 +214,54 @@ function Pessoas({ lista, erro, ativo, resumo, carregar }: { lista: PessoaResumo
         </aside>
       </div>
       {editando && <EditarPessoa pessoa={editando} souEu={editando.id === eu} aoSalvar={() => { setEditando(null); void carregar(); }} aoFechar={() => setEditando(null)} />}
+      {vendoAcessos && <AcessosDaPessoaDialogo pessoa={vendoAcessos} aoFechar={() => setVendoAcessos(null)} />}
     </>
+  );
+}
+
+// Por que a pessoa tem acesso (decisão 179): tudo o que dá acesso a ela e de onde vem.
+function AcessosDaPessoaDialogo({ pessoa, aoFechar }: { pessoa: PessoaResumo; aoFechar: () => void }) {
+  const [d, setD] = useState<AcessosDaPessoa | null>(null);
+  const [erro, setErro] = useState('');
+  useEffect(() => { acessosDaPessoa(pessoa.id).then(setD).catch((e) => setErro(msg(e))); }, [pessoa.id]);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [aoFechar]);
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="acessos-da-pessoa-titulo" onClick={aoFechar}>
+      <div className="dialog dialog-lg dialogo-acessos" onClick={(e) => e.stopPropagation()}>
+        <div className="dialogo-topo">
+          <span className={`avatar avatar-grande avatar-${corDoAvatar(pessoa.email)}`} aria-hidden="true">{iniciais(pessoa.nome)}</span>
+          <div className="dialogo-topo-texto">
+            <h2 id="acessos-da-pessoa-titulo">Acessos de {pessoa.nome}</h2>
+            {d && d.grupos.length > 0 && <p className="acessos-recurso">Grupos: {d.grupos.join(', ')}</p>}
+          </div>
+          <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={aoFechar} title="Fechar" aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>
+        </div>
+        {erro && <p className="form-erro" role="alert">{erro}</p>}
+        {!d && !erro && <p className="notice">Carregando…</p>}
+        {d?.pessoa.admin && <p className="notice">Administrador: acessa tudo.</p>}
+        {d && !d.pessoa.admin && d.fontes.length === 0 && <p className="notice">Sem acesso a nenhuma organização, área, processo ou POP.</p>}
+        {d && d.fontes.length > 0 && (
+          <>
+            <ul className="acessos-lista fontes-de-acesso">
+              {d.fontes.map((f, i) => (
+                <li key={i}>
+                  <span className="acesso-quem">
+                    <strong><span className="fonte-tipo">{NOME_DO_RECURSO[f.tipo]}</span>{f.nome}{f.restrito ? <span className="chip-voce">restrito</span> : null}</strong>
+                    {f.caminho && <small>{f.caminho}</small>}
+                  </span>
+                  <span className="acesso-herdado"><strong>{f.papel ? NOME_DO_PAPEL[f.papel] : '—'}</strong><small>{f.detalhe}</small></span>
+                </li>
+              ))}
+            </ul>
+            <p className="acessos-rodape"><Icone nome="info" tamanho={15} />O que está dentro de cada lugar herda dele. Vale o mais específico; no mesmo lugar, o papel individual vence o do grupo.</p>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -349,7 +398,7 @@ function Papeis() {
   return (
     <section className="cartao cartao-papeis" aria-labelledby="titulo-papeis">
       <h2 id="titulo-papeis">O que cada papel pode fazer</h2>
-      <p className="papeis-onde">O papel é dado na organização, na área ou no processo, pelo botão Acessos. Vale o mais específico: o do processo, depois o da área, depois o da organização.</p>
+      <p className="papeis-onde">O papel é dado na organização, na área, no processo ou no POP, pelo botão Acessos. Vale o mais específico. Quem é responsável pela criação de um POP edita e publica esse POP, qualquer que seja o papel.</p>
       <div className="papeis-rolagem">
         <table className="tabela-papeis">
           <thead>
@@ -361,7 +410,7 @@ function Papeis() {
                 <th scope="row">{c.nome}</th>
                 {PAPEIS.map((p) => {
                   const sim = PACOTE[p.id].includes(c.id);
-                  const proprio = p.id === 'colaborador' && (c.id === 'editar' || c.id === 'publicar');
+                  const proprio = (p.id === 'colaborador' || p.id === 'leitor') && (c.id === 'editar' || c.id === 'publicar');
                   return <td key={p.id}>{sim ? <span className="papel-sim"><Icone nome="check" tamanho={16} /><span className="sr-only">Sim</span></span> : proprio ? <span className="papel-parcial">Só o POP atribuído</span> : <span className="papel-nao" aria-label="Não">–</span>}</td>;
                 })}
               </tr>

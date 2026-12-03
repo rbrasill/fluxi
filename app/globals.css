@@ -2737,7 +2737,8 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .acessos-restrito-texto small { font-size: 13px; line-height: 1.45; color: var(--neutro-texto-2); }
 .acessos-adicionar { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; align-items: end; gap: 10px 12px; }
 .acessos-adicionar .field { margin: 0; min-width: 0; }
-.acessos-adicionar select, .acessos-lista select { height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 15px; background: #fff; color: var(--neutro-texto); font: inherit; font-size: 14px; }
+.acessos-padrao { flex: none; width: 190px; }
+.acessos-adicionar select, .acessos-lista select, .acessos-padrao { height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 15px; background: #fff; color: var(--neutro-texto); font: inherit; font-size: 14px; }
 .acessos-adicionar .btn { height: 44px; }
 .acessos-papel-resumo { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--neutro-texto-2); }
 .acessos-secao { margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; }
@@ -2790,3 +2791,10 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .chip-leitura { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: var(--neutro-texto-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .abas-acesso { max-width: 100%; }
 @media (max-width: 560px) { .abas-acesso { align-self: stretch; } .abas-acesso button { flex: 1; padding: 0 6px; } }
+.fontes-de-acesso { max-height: 420px; overflow-y: auto; }
+.fonte-tipo { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; background: var(--indigo-100); color: var(--indigo-700); font-size: 11px; font-weight: 600; vertical-align: 2px; }
+.fontes-de-acesso .chip-voce { margin-left: 8px; }
+.dialogo-acessos .acessos-rodape { align-items: flex-start; line-height: 1.45; }
+.dialogo-acessos .acessos-rodape svg { flex: none; margin-top: 2px; }
+.dialogo-acessos .acessos-padrao { flex: none; width: 190px; }
+@media (max-width: 620px) { .acessos-restrito:has(.acessos-padrao) { flex-wrap: wrap; } .dialogo-acessos .acessos-padrao { width: 100%; } }

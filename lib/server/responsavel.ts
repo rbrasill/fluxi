@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { exigirPessoaComAcesso } from './gestao-de-acessos';
+import { esquecerAcessos } from './acesso';
 import { ErroApi } from './http';
 import type { Pessoa } from './login';
 import { TENANT_PADRAO, supabase } from './supabase';
@@ -80,7 +80,6 @@ export async function definirValidador(popId: string, pessoaId: string | null, q
   if (pop.arquivado_em) throw new ErroApi(409, 'O POP está arquivado. Restaure para escolher quem valida.');
   if (pessoaId) {
     if (pessoaId === pop.responsavel_id) throw new ErroApi(409, 'Quem valida precisa ser outra pessoa, diferente de quem cria o POP.');
-    await exigirPessoaComAcesso(pessoaId, pop.processo_id as string | null);
     const { data: p } = await db.from('pessoas').select('id').eq('tenant_id', TENANT_PADRAO).eq('id', pessoaId).maybeSingle();
     if (!p) throw new ErroApi(404, 'Pessoa não encontrada');
   }
@@ -89,6 +88,7 @@ export async function definirValidador(popId: string, pessoaId: string | null, q
     .eq('tenant_id', TENANT_PADRAO).eq('id', popId);
   if (semColuna(error)) throw new ErroApi(503, 'A escolha de quem valida ainda não está disponível.', 'sem_migracao');
   if (error) throw error;
+  esquecerAcessos();
   return doPop(popId);
 }
 
@@ -136,7 +136,6 @@ export async function definir(popId: string, pessoaId: string | null, quem: Pess
   if (!pop) throw new ErroApi(404, 'POP não encontrado');
   if (pop.arquivado_em) throw new ErroApi(409, 'O POP está arquivado. Restaure para escolher o responsável.');
   if (pessoaId) {
-    await exigirPessoaComAcesso(pessoaId, pop.processo_id as string | null);
     const v = await validacaoDoPop(popId);
     if (v?.validador?.id === pessoaId) throw new ErroApi(409, 'Essa pessoa já foi escolhida para validar o POP. Quem cria precisa ser outra pessoa.');
     const { data: p } = await db.from('pessoas').select('id').eq('tenant_id', TENANT_PADRAO).eq('id', pessoaId).maybeSingle();
@@ -147,6 +146,7 @@ export async function definir(popId: string, pessoaId: string | null, quem: Pess
     .eq('tenant_id', TENANT_PADRAO).eq('id', popId);
   if (semColuna(error)) throw new ErroApi(503, 'A escolha do responsável ainda não está disponível.', 'sem_migracao');
   if (error) throw error;
+  esquecerAcessos(); // o acesso ao POP nasce da atribuição (decisão 179)
   return doPop(popId);
 }
 

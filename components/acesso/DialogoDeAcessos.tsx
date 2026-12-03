@@ -2,15 +2,17 @@
 import { useEffect, useState } from 'react';
 import { avisar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
-import { NOME_DO_PAPEL, NOME_DO_RECURSO, PAPEIS, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
+import { NOME_DO_PAPEL, NOME_DO_RECURSO, PAPEIS, PAPEIS_DO_PADRAO, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
 import { definirAcesso, obterAcessos, restringirAcesso, useAcesso, type AcessosDoRecurso, type Titular } from '@/lib/acessos';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
 
-// Acessos de uma organização, área ou processo (decisão 178): quem tem papel ali, o que vem herdado de cima e o
-// acesso restrito. Só aparece para quem gerencia os acessos do recurso; o servidor confere de novo em cada mudança.
+// Acessos de uma organização, área, processo ou POP (decisões 178 e 179): o acesso padrão, quem tem papel ali, o que
+// vem herdado de cima, o que nasce de uma atribuição e o acesso restrito. Só aparece para quem gerencia os acessos do recurso; o servidor confere de novo em cada mudança.
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Tente de novo em instantes.');
-const ONDE: Record<TipoDeRecurso, string> = { organizacao: 'da organização', area: 'da área', processo: 'do processo' };
+const ONDE: Record<TipoDeRecurso, string> = { organizacao: 'da organização', area: 'da área', processo: 'do processo', pop: 'do POP' };
+// De onde o recurso herda, para o texto do acesso restrito.
+const ACIMA: Record<TipoDeRecurso, string> = { organizacao: '', area: 'à organização', processo: 'à área ou à organização', pop: 'ao processo' };
 
 /** O botão "Acessos" do cabeçalho: só para quem gerencia os acessos do recurso. */
 export function BotaoDeAcessos({ recurso, id, nome }: { recurso: TipoDeRecurso; id: string; nome: string }) {
@@ -80,14 +82,27 @@ export function DialogoDeAcessos({ recurso, id, nome, aoFechar }: { recurso: Tip
         {!d && !erro && <p className="notice">Carregando…</p>}
         {d && (
           <>
+            {d.padrao && (
+              <div className="acessos-restrito">
+                <span className="acessos-restrito-texto">
+                  <strong id="rotulo-padrao">Acesso padrão</strong>
+                  <small>O que toda pessoa cadastrada recebe aqui.</small>
+                </span>
+                <select className="acessos-padrao" aria-labelledby="rotulo-padrao" value={d.padrao.papel ?? ''} disabled={ocupado}
+                  onChange={(e) => void mudar(() => definirAcesso(recurso, id, { tipo: 'grupo', id: d.padrao!.grupo_id }, (e.target.value || null) as Papel | null), 'Não foi possível mudar o acesso padrão.')}>
+                  <option value="">{d.padrao.herdado ? `Herdado: ${NOME_DO_PAPEL[d.padrao.herdado.papel]}` : 'Nenhum'}</option>
+                  {PAPEIS_DO_PADRAO.map((p) => <option key={p} value={p}>{NOME_DO_PAPEL[p]}</option>)}
+                </select>
+              </div>
+            )}
             {restringivel && (
               <div className="acessos-restrito">
                 <span className="acessos-restrito-texto">
                   <strong id="rotulo-restrito">Acesso restrito</strong>
-                  <small>{d.recurso.restrito ? 'Só quem está nesta lista acessa.' : `Quem tem acesso ${recurso === 'processo' ? 'à área ou à organização' : 'à organização'} também acessa aqui.`}</small>
+                  <small>{d.recurso.restrito ? 'Só quem está nesta lista acessa.' : `Quem tem acesso ${ACIMA[recurso]} também acessa aqui.`}</small>
                 </span>
                 <button type="button" role="switch" aria-checked={d.recurso.restrito} aria-labelledby="rotulo-restrito" className={`interruptor${d.recurso.restrito ? ' ligado' : ''}`} disabled={ocupado}
-                  onClick={() => void mudar(() => restringirAcesso(recurso as 'area' | 'processo', id, !d.recurso.restrito), 'Não foi possível mudar a restrição.')}><span /></button>
+                  onClick={() => void mudar(() => restringirAcesso(recurso as 'area' | 'processo' | 'pop', id, !d.recurso.restrito), 'Não foi possível mudar a restrição.')}><span /></button>
               </div>
             )}
 
@@ -130,6 +145,20 @@ export function DialogoDeAcessos({ recurso, id, nome, aoFechar }: { recurso: Tip
                   </ul>
                 )}
             </section>
+
+            {d.atribuidos.length > 0 && (
+              <section aria-labelledby="acessos-atribuidos">
+                <h3 id="acessos-atribuidos" className="acessos-secao">Por atribuição<small>{d.atribuidos.length}</small></h3>
+                <ul className="acessos-lista herdados">
+                  {d.atribuidos.map((x) => (
+                    <li key={`${x.titular.id}:${x.motivo}`}>
+                      <Quem t={x.titular} />
+                      <span className="acesso-herdado"><strong>{x.papel ? NOME_DO_PAPEL[x.papel] : 'Regras de negócio'}</strong><small>{x.motivo}</small></span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {d.herdados.length > 0 && (
               <section aria-labelledby="acessos-herdados">

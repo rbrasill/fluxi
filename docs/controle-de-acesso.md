@@ -1,60 +1,91 @@
 # Controle de acesso por papéis
 
-Decisão 178, de 03/12/2026. Inspirado no modelo do Zenkit (análise de 02/12/2026), adaptado ao INCFlow.
+Decisões 178 e 179, de 03/12/2026. Inspirado no modelo do Zenkit (análise de 02/12/2026), adaptado ao INCFlow.
 
 ## Resumo
 
-Ninguém vê nada até receber acesso. Uma pessoa, ou um grupo de que ela faz parte, recebe um **papel** numa Organização, numa Área ou num Processo. Administradores veem e gerenciam tudo.
+O acesso nasce em cima, como padrão, e desce sozinho; embaixo só se registra a exceção. Uma pessoa, ou um grupo de que ela faz parte, recebe um **papel** numa Organização, numa Área, num Processo ou num POP. Administradores veem e gerenciam tudo.
 
 Toda conferência é feita no servidor, antes de qualquer rota de API rodar. A tela só esconde o que a pessoa não pode fazer.
 
-**Enquanto a migração `0039_controle_de_acesso.sql` não for aplicada, o INCFlow funciona como antes** (níveis comum, gestor e administrador).
+**Enquanto a migração `0039_controle_de_acesso.sql` não for aplicada, o INCFlow funciona como antes** (níveis comum, gestor e administrador). O acesso próprio do POP depende também da `0040_acesso_no_pop_e_padrao.sql`.
 
 ## Os quatro papéis
 
 | Capacidade | Gestor | Editor | Colaborador | Leitor |
 |---|---|---|---|---|
 | Ver processos, POPs, fluxogramas e regras | sim | sim | sim | sim |
-| Criar e editar POPs, fluxogramas, regras, gravações e arquivos | sim | sim | só o POP atribuído | não |
-| Publicar e colocar páginas públicas no ar | sim | sim | só o POP atribuído | não |
+| Criar e editar POPs, fluxogramas, regras, gravações e arquivos | sim | sim | só o POP atribuído | só o POP atribuído |
+| Publicar e colocar páginas públicas no ar | sim | sim | só o POP atribuído | só o POP atribuído |
+| Ver as conversas de outras pessoas com a Maia | sim | sim | não | não |
 | Criar, mover, arquivar e excluir processos e áreas | sim | não | não | não |
 | Convidar pessoas para conversas com a Maia | sim | não | não | não |
 | Escolher responsáveis pela criação, validação e confirmação | sim | não | não | não |
 | Gerenciar acessos | sim | não | não | não |
 
 - O papel é um **pacote de capacidades** (`lib/acesso/papeis.ts`). O servidor confere a capacidade, nunca o nome do papel, e a tela mostra a mesma tabela (Controle de acesso › Papéis).
-- "POP atribuído": o POP de que o Colaborador é responsável pela criação (decisão 175), com as gravações dele.
+- "POP atribuído": o POP de que a pessoa é responsável pela criação (decisão 175), com as gravações dele. Vale para qualquer papel, e até para quem não tem papel nenhum (ver "O acesso que nasce da atribuição").
+- **Colaborador e Leitor ficaram iguais** depois da decisão 179. Em aberto: tirar o Colaborador ou dar a ele algo próprio (por exemplo, criar POPs e editar só os que criou).
 - Arquivar e restaurar um POP entra em "editar". Excluir um POP e mover para outro processo entram em "organizar".
 - Só administradores criam e excluem organizações, cadastram pessoas e gerenciam grupos.
 
 ## Como o papel de alguém é decidido
 
 1. Administrador: tudo.
-2. Vale o **nível mais específico** em que a pessoa tem papel: o processo, depois a área, depois a organização. Sem exceção no processo, ele herda da área; sem papel na área, herda da organização.
+2. Vale o **nível mais específico** em que a pessoa tem papel: o POP, depois o processo, depois a área, depois a organização. Sem exceção embaixo, herda do que está em cima.
 3. No mesmo nível, o papel **individual vence o do grupo**. Entre vários grupos, vale o maior.
-4. **Acesso restrito** (área ou processo): só vale quem está na lista dele; nada é herdado de cima.
+4. **Acesso restrito** (área, processo ou POP): só vale quem está na lista dele; nada é herdado de cima.
+5. **Atribuição** (ver abaixo): soma-se ao que a pessoa já tem.
 
 A exceção pode ser para mais ou para menos: Editor na área e Leitor num processo, ou o contrário.
 
-Quem tem acesso só a um processo enxerga a área e a organização dele para chegar lá, mas vê só aquele processo.
+Quem tem acesso só a um POP ou a um processo enxerga o caminho até lá (a organização, a área e o processo), mas vê só aquilo.
+
+## Acesso padrão
+
+Cada organização, área, processo e POP tem um **Acesso padrão**: o que toda pessoa cadastrada recebe ali. Pode ser Nenhum, Leitor ou Editor (nunca gestão). Fica no topo do popup Acessos.
+
+- É o papel do grupo "Todas as pessoas" naquele lugar, mostrado à parte da lista.
+- Nos níveis de baixo, o campo mostra o que vem de cima ("Herdado: Leitor") e aceita uma exceção.
+- Para tirar o padrão de um lugar específico, use o acesso restrito.
+- Na INC, a organização nasce com o padrão **Leitor** (decisão do Rafael, aplicada pela migração 0040).
+
+## O acesso que nasce da atribuição
+
+Escolher alguém para uma tarefa já dá o acesso necessário, sem precisar liberar antes. O acesso sai junto com a atribuição.
+
+| Atribuição | O que a pessoa passa a poder |
+|---|---|
+| Responsável pela criação de um POP | Editar e publicar esse POP (Editor nele) |
+| Quem valida um POP | Ver esse POP e registrar a validação |
+| Quem confirma as regras de um processo | Ver e confirmar as regras de negócio dele |
+| Convidada para uma conversa com a Maia | Conversar e ver a própria conversa |
+
+Quem tem um POP atribuído, ou confirma as regras, vê também a **descrição e o fluxograma do processo**, para ter contexto. Não vê os outros POPs, as conversas nem as versões.
+
+No popup Acessos, essas pessoas aparecem em "Por atribuição" e não se mudam ali.
+
+## Dentro do processo
+
+Não há lista de acessos por aba. O que é sensível é uma capacidade do papel:
+
+- **Conversas com a Maia:** só Gestor e Editor abrem a conversa de outra pessoa (transcrição, áudio e resultado). O Editor precisa delas para gerar o fluxograma. Cada pessoa sempre vê a própria.
+- **Regras de negócio:** quem tem leitura no processo vê; quem confirma é a pessoa escolhida.
+- **POP confidencial:** acesso restrito no próprio POP.
 
 ## Grupos
 
 - Reúnem pessoas para receber acesso de uma vez. Quem sai do grupo perde o acesso dado por ele.
-- O grupo padrão **Todas as pessoas** inclui todo mundo, sem lista: quem é cadastrado já faz parte. Ele não dá acesso a nada até ser incluído numa organização, área ou processo (o papel sugerido é Leitor).
+- O grupo padrão **Todas as pessoas** inclui todo mundo, sem lista: quem é cadastrado já faz parte. O papel dele em cada lugar é o Acesso padrão dali.
 - O papel do grupo é escolhido na hora de incluí-lo em cada lugar.
-
-## O que continua valendo sem papel
-
-- **Pessoa convidada para uma conversa com a Maia:** conversa normalmente, mesmo sem papel no processo. Ela só enxerga a própria conversa.
-- **Responsável pela criação, validador e quem confirma as regras:** precisa ter acesso ao processo. A lista de escolha só mostra quem tem, e o servidor recusa os outros.
 
 ## Onde se gerencia
 
 - **Controle de acesso** (antiga "Pessoas e acessos", só administradores): abas Pessoas, Grupos, Papéis e Histórico.
   - Pessoas: o nível passa a ser Usuário ou Administrador. Quem ainda não recebeu acesso aparece com a marca "Sem acesso".
+  - **Por que esta pessoa tem acesso:** o botão de escudo em cada pessoa lista tudo o que dá acesso a ela, com a origem (acesso padrão, grupo, papel individual ou atribuição).
   - Histórico: quem deu, mudou ou tirou cada acesso, e quando.
-- **Botão "Acessos"** na página da Organização, da Área e do Processo (para quem é Gestor ali): inclui pessoas e grupos com um papel, muda ou tira, liga o acesso restrito e mostra o que vem herdado.
+- **Botão "Acessos"** na página da Organização, da Área, do Processo e do POP (para quem é Gestor ali): define o acesso padrão, inclui pessoas e grupos com um papel, muda ou tira, liga o acesso restrito e mostra o que vem herdado e o que nasce de atribuição.
 - Quem restringe uma área ou processo sem estar na lista dele entra como Gestor, para não se trancar do lado de fora.
 
 ## Como está feito
@@ -66,12 +97,12 @@ Quem tem acesso só a um processo enxerga a área e a organização dele para ch
 | **Regra de cada rota de API**, num lugar só | `lib/server/guarda.ts` |
 | Chamada da regra antes de toda rota | `proxy.ts` (`conferirAcesso`) |
 | Grupos, acessos, restrição e histórico | `lib/server/gestao-de-acessos.ts` |
-| Tabelas | `supabase/migrations/0039_controle_de_acesso.sql` |
+| Tabelas | `supabase/migrations/0039_controle_de_acesso.sql` e `0040_acesso_no_pop_e_padrao.sql` |
 
 - **Negado por padrão:** rota de API sem regra em `guarda.ts` responde 403. Rota nova precisa entrar na tabela. `node scripts/conferir-regras-de-acesso.mjs` confere se toda rota tem regra para cada método.
 - Sem acesso, a resposta é 404 (como se não existisse). Com acesso, mas sem a capacidade, é 403 com o motivo.
 - O que vem no corpo do pedido (o processo de destino ao mover, a área do processo novo) é conferido na própria rota, com `exigirEm`.
-- As listas (organizações, áreas, processos, POPs, fluxogramas, gravações, conversas, busca de referências) devolvem só o que a pessoa vê.
+- As listas (organizações, áreas, processos, POPs, fluxogramas, gravações, conversas, busca de referências) devolvem só o que a pessoa vê. A página do processo traz só os POPs que ela vê.
 - Uma mudança de acesso vale em até 5 segundos (o servidor guarda os acessos por esse tempo).
 
 ## Como ligar
@@ -81,14 +112,17 @@ Quem tem acesso só a um processo enxerga a área e a organização dele para ch
 3. Na virada:
    - quem era **gestor** vira Gestor de todas as organizações (continua fazendo o que fazia);
    - quem era **comum** deixa de ver áreas e processos até receber acesso. Para ninguém perder a leitura no dia, a migração traz um bloco opcional, comentado, que dá Leitor ao grupo "Todas as pessoas" em todas as organizações.
-4. Emergência: a variável `INCFLOW_ACESSOS=desligado` na Vercel volta ao modo antigo sem mexer no banco.
+4. Aplicar a migração `0040_acesso_no_pop_e_padrao.sql`: liga o acesso próprio do POP e define o acesso padrão Leitor na organização. Sem ela, o resto da decisão 179 já vale (atribuição, conversas, contexto do processo); só o popup Acessos do POP não aparece.
+5. Emergência: a variável `INCFLOW_ACESSOS=desligado` na Vercel volta ao modo antigo sem mexer no banco.
 
 ## Limites conhecidos
 
-- **Não foi testado contra o Supabase de verdade.** O porteiro foi testado com o servidor real e um banco de mentira (92 conferências, cada papel tentando o que pode e o que não pode). A primeira conferência com dados reais é depois da migração.
+- **O teste automático usa um banco de mentira.** O porteiro é testado com o servidor real e um banco de mentira (mais de 150 conferências, cada papel e cada atribuição tentando o que pode e o que não pode). No Supabase de verdade, o que foi conferido é a estrutura das migrações e o uso em produção.
 - No editor do fluxograma e na tela da gravação, quem só lê consegue mexer na tela, mas o servidor não salva. Falta o modo só de leitura nessas duas telas.
 - No POP, quem só lê vê o conteúdo travado (o mesmo bloqueio do POP arquivado), com a marca "Somente leitura".
-- Dentro de um processo que a pessoa vê, aparecem os nomes dos processos ligados a ele (Mapa de conexões) e dos documentos que o citam, mesmo que ela não tenha acesso a eles. O link para eles responde "não encontrado".
+- Dentro de um processo em que a pessoa tem leitura, aparecem os nomes dos processos ligados a ele (Mapa de conexões) e dos documentos que o citam, mesmo que ela não tenha acesso a eles. O link para eles responde "não encontrado".
+- A contagem de POPs e de arquivos na página do processo pode incluir POPs restritos que a pessoa não vê.
+- O trecho de áudio que acompanha uma regra de negócio é ouvido por quem vê as regras, mesmo sem poder abrir a conversa inteira.
 - As contagens (áreas de uma organização, processos de uma área) incluem o que a pessoa não vê.
 - Em "Áreas", o botão "Nova área" lista todas as organizações que a pessoa vê; o servidor recusa as em que ela não pode criar.
 - Com vários clientes (ver `docs/multitenant.md`), o "administrador" de hoje vira administrador do cliente; a regra por rota em `guarda.ts` já é o ponto único para ligar o cliente da sessão.
