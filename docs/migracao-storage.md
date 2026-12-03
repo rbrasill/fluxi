@@ -206,6 +206,13 @@ Então: produção em `s3` (etapa H), mais 7 dias de observação, e a exclusão
 | Supabase bloquear envios por estar acima de 1 GB | É o motivo da urgência: as etapas A a E podem ser feitas em um dia |
 | Cotas diárias gratuitas do B2 | Medir o uso nos primeiros dias depois da virada |
 
+## Teste de 03/12/2026
+
+O Rafael informou que os passos 1 (versões) e 2 (chave de configuração) foram feitos no painel. Teste com a chave do `.env`:
+- **CORS:** ainda não configurado. O envio pelo navegador foi recusado (403), e a leitura veio sem a permissão de origem. Para configurar, falta a chave `incflow-configuracao` (keyID e applicationKey) no `.env`, como `S3_CONFIG_ACCESS_KEY` e `S3_CONFIG_SECRET_KEY`.
+- **Versões (ciclo de vida):** a chave atual não lê a configuração do bucket, então só dá para conferir pelo efeito. A sentinela continua com 2 versões antigas e 1 marca de exclusão. O resultado ainda não é conclusivo: a regra "manter só a última versão" remove o que foi escondido há mais de 1 dia, numa rotina diária do Backblaze, e a sentinela foi escondida às 19:08 UTC de 02/12. A conferência vale a partir de 04/12. Com a chave de configuração, dá para ler a regra na hora.
+- **Gravar 2 vezes e apagar:** ainda deixa 2 versões e 1 marca de exclusão no momento. É o esperado mesmo com a regra ligada, porque ela não age na hora. A plataforma vai apagar todas as versões ao excluir, como já estava previsto. O arquivo de teste foi limpo; a sentinela ficou.
+
 ## Situação em 02/12/2026 (pausado)
 
 Plano salvo; a migração fica para depois. Onde paramos:
