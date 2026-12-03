@@ -8,6 +8,7 @@ import type { Anotacoes } from '@/lib/marcacao/anotacoes';
 import { conteudoVazio, type ConteudoPop, type Historico, type Passo, type Posicao } from '@/lib/pop/schema';
 import { historicoDasVersoes } from '@/lib/pop/versao';
 import * as anexos from './anexos';
+import { armazenamento } from './armazenamento';
 import { ErroApi } from './http';
 import { semColunaDoCriador } from './criador';
 import { doProcesso as fluxogramaDoProcesso } from './fluxogramas';
@@ -299,12 +300,12 @@ export async function excluirDefinitivo(id: string) {
   const { data: doPop, error: e2 } = await supabase().from('gravacao_marcacoes').select('imagem_caminho, imagem_anotada_caminho').eq('tenant_id', TENANT_PADRAO).eq('pop_id', id);
   if (e2) throw e2;
   const caminhos = (doPop ?? []).flatMap((m) => [m.imagem_caminho, m.imagem_anotada_caminho]).filter(Boolean) as string[];
-  if (caminhos.length) await supabase().storage.from(telas.BUCKET).remove(caminhos);
+  await armazenamento.apagar(caminhos);
   await telas.removerPasta(dono(id)); // prints anexados no POP
   await anexos.removerDoStorage(id); // arquivos anexados (o cadastro sai junto com o POP)
   const pasta = pastaPublicacao(id); // cópias da versão publicada
-  const { data: copias } = await supabase().storage.from(telas.BUCKET).list(pasta, { limit: 1000 });
-  if (copias?.length) await supabase().storage.from(telas.BUCKET).remove(copias.map((a) => `${pasta}/${a.name}`));
+  const copias = (await armazenamento.listar(pasta)).filter((a) => !a.pasta);
+  await armazenamento.apagar(copias.map((a) => `${pasta}/${a.nome}`));
   const { error } = await supabase().from('pops').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id);
   if (error) throw error;
   await referencias.removerDoIndice({ tipo: 'pop', id });
@@ -379,10 +380,7 @@ async function copiarPrints(conteudo: ConteudoPop, marcs: Map<string, MarcacaoDo
   const pasta = telas.pastaDe(dono(novoId));
   const ext = (c: string) => c.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() ?? 'png';
   const copias = new Map<string, { caminho: string; marcacao_id: string }>();
-  const copiarArquivo = async (de: string, para: string) => {
-    const { error } = await db.storage.from(telas.BUCKET).copy(de, para);
-    if (error) throw error;
-  };
+  const copiarArquivo = (de: string, para: string) => armazenamento.copiar(de, para);
   const passoCopiado = async (s: Passo): Promise<Passo> => {
     if (!s.imagem_caminho) return s;
     const ja = copias.get(s.imagem_caminho);
@@ -511,8 +509,8 @@ export async function gerarDocumento(base: BaseDocumento, contexto: ContextoDoDo
   const caminhos = [...new Set(base.conteudo.procedimentos.flatMap((p) => p.passos.map((s) => s.imagem_caminho)).filter(Boolean) as string[])];
   const imagens = new Map<string, Uint8Array>();
   await Promise.all(caminhos.map(async (c) => {
-    const { data } = await supabase().storage.from(telas.BUCKET).download(c);
-    if (data) imagens.set(c, new Uint8Array(await data.arrayBuffer()));
+    const bytes = await armazenamento.baixar(c).catch(() => null);
+    if (bytes) imagens.set(c, bytes);
   }));
   const dados: DadosPop = {
     ...base.conteudo,

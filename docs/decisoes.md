@@ -1753,7 +1753,26 @@ O endereço `/app/inicio` agora leva a Minhas tarefas, para quem o tem salvo. O 
 
 Migração 0042 aplicada e conferida no banco (03/12).
 
+## 188. Arquivos no Backblaze B2: camada de armazenamento e cópia (03/12/2026)
+
+Pedido do Rafael: migrar os arquivos do Supabase Storage para o Backblaze B2, com integridade e sem mudar a lógica de acesso. O plano está em `docs/migracao-storage.md` (versão 2, aprovada em 03/12).
+
+**O que foi decidido:**
+- **Mesmo caminho nos dois serviços.** O banco guarda só o caminho do arquivo, então nenhum registro muda.
+- **Uma camada única** (`lib/server/armazenamento.ts`): todo o servidor fala com o armazenamento por ela. O navegador continua recebendo um endereço assinado e enviando com `PUT`; as permissões (porteiro e regras por rota) não mudam.
+- **Três modos,** pela variável `ARMAZENAMENTO`: `supabase` (padrão), `s3-com-reserva` (grava no B2; lê do B2 e, se faltar, do Supabase; apaga dos dois) e `s3`. A troca é por variável na Vercel, sem parar a plataforma, e voltar é trocar a variável de volta.
+- **Tudo privado.** Não há arquivo público: as páginas públicas seguem com endereços assinados pelo servidor. O bucket público do B2 fica sem uso.
+- **Apagar é apagar:** no B2 (versões ligadas), a camada apaga todas as versões do arquivo.
+- **Limite de 50 MB:** o endereço de envio do S3 não limita o tamanho, então o servidor confere o tamanho ao registrar o arquivo e apaga o que passar.
+- **Sem criptografia extra no bucket (SSE-B2),** por decisão do Rafael.
+- **O Supabase só é desativado** depois de 14 dias sem leitura na reserva, nova conferência e confirmação explícita do Rafael.
+
+**Feito em 03/12:** camada no código (modo `supabase` por padrão, nada muda em produção), cópia completa (1.696 arquivos, 1.266.541.692 bytes) e conferência total com 100% (MD5 ou SHA-256 de cada arquivo, releitura de 141 arquivos, 3.358 vínculos do banco). Registros em `docs/migracao-storage/`.
+
+**Achado:** o B2 responde 403, e não 404, ao pedido de um arquivo que não existe. A camada confirma a ausência pela listagem.
+
 ## Em aberto
+- Arquivos no Backblaze (decisão 188): testar no preview em `s3-com-reserva` e medir o tempo de carga (o B2 fica nos EUA); depois a virada em produção, a cópia complementar, a observação e a desativação do Supabase Storage (etapas D a I do plano)
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
 - Acesso (decisão 185): voltar com o Histórico de mudanças de acesso depois que os acessos forem testados e validados
 - Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)

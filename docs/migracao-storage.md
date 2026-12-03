@@ -1,10 +1,40 @@
 # Migração dos arquivos: Supabase Storage → Backblaze B2
 
-**Plano técnico, versão 2 (03/12/2026), para análise e aprovação do Rafael.** Substitui a versão de 02/12 e incorpora o que mudou desde então: o Backblaze já está configurado e testado, o código ganhou fluxos novos, e os números foram refeitos hoje.
+**Plano técnico, versão 2 (03/12/2026), aprovado pelo Rafael em 03/12.** Em execução: as etapas A, B e C estão feitas (ver "Andamento"). A produção continua lendo e gravando no Supabase até a virada (etapa E).
 
-**Nada foi migrado nem alterado.** Para escrever este plano houve só leitura no banco do Supabase e no código. Nenhum arquivo foi copiado, nenhuma configuração mudou e nenhum arquivo do Supabase foi apagado. A execução começa só depois da aprovação.
+O Supabase não foi alterado: os arquivos foram **copiados**, e nenhum foi apagado ou movido.
 
-As chaves do Backblaze ficam só no `.env` (fora do repositório) e, na execução, nas variáveis da Vercel.
+As chaves do Backblaze e a chave de serviço do Supabase ficam só no `.env` (fora do repositório) e nas variáveis da Vercel.
+
+## Andamento
+
+| Etapa | Situação |
+|---|---|
+| A. Backblaze configurado | Concluída (03/12) |
+| B. Camada de armazenamento no código | Pronta e testada (03/12). Entra no ar com a publicação deste código, ainda em modo `supabase` |
+| C. Cópia completa com conferência | **Concluída (03/12): 1.696 arquivos, 1.266.541.692 bytes, 100% conferidos** |
+| D. Testes no preview em `s3-com-reserva` | **Próxima.** Depende das variáveis na Vercel (seção 15) |
+| E a I | Aguardando |
+
+**Resultado da cópia e da conferência (03/12, 23h30 UTC):**
+- **Cópia:** 1.696 copiados, nenhuma falha. Cada arquivo foi conferido na hora: tamanho, MD5 contra o Supabase e contra o Backblaze (o próprio Backblaze recusa o envio se os bytes chegarem diferentes).
+- **Conferência total** (script separado, só de leitura):
+  - quantidade e volume iguais, no total e nas 5 pastas;
+  - 1.693 arquivos conferidos por MD5 e os 3 enviados em partes por SHA-256;
+  - tipo e `Cache-Control` iguais em todos;
+  - 1.696 versões no Backblaze (nenhuma escondida, nenhuma marca de exclusão);
+  - nenhum arquivo a mais nem a menos.
+- **Releitura independente:** 141 arquivos (410 MB) baixados do Backblaze e com o hash recalculado: todos os de mais de 10 MB, todos os áudios, os 3 enviados em partes e 5% do restante. Nenhuma divergência.
+- **Vínculos do banco:** as 3.358 referências (9 fontes) têm arquivo no Backblaze, fora a 1 ausência antiga já explicada (seção 2.1).
+- **Teste da camada:** 80 verificações contra os dois serviços e o modo de troca, todas passando (`scripts/migracao-storage/testar-camada.mjs`).
+- **Teste pela aplicação** (servidor local em `s3-com-reserva`, dados reais, só leitura): 3 POPs públicos, 67 prints servidos pelo Backblaze, idênticos aos do Supabase (caminho, tipo e MD5); os 3 PDFs saíram com os mesmos bytes. Nenhuma leitura caiu na reserva.
+- **Testes de acesso de ponta a ponta:** 207 conferências, todas passando com a camada nova.
+
+Os registros ficam em `docs/migracao-storage/`: o manifesto (`manifesto.json.gz`, com tamanho, tipo, MD5 e SHA-256 de cada arquivo), o relatório da cópia e o da conferência.
+
+**Dois achados durante a execução, já tratados:**
+- O Backblaze responde "acesso negado" (403), e não "não encontrado" (404), ao pedido de um arquivo que não existe. A camada confirma a ausência pela listagem, que responde com certeza. Uma chave errada continua dando erro, e não "arquivo não existe".
+- O Supabase entrega os downloads por uma CDN que, por alguns segundos, ainda devolve o conteúdo anterior de um arquivo substituído ou apagado. É comportamento do serviço e já era assim. No Backblaze, o arquivo apagado some na hora.
 
 ---
 
@@ -29,7 +59,7 @@ Números de 03/12/2026, tirados de `storage.objects` e `storage.buckets`.
 | Pasta | Arquivos | Tamanho | O que é | Quem grava |
 |---|---|---|---|---|
 | `gravacoes/<id>/` | 514 | 701,1 MB | Pedaços de vídeo da gravação de tela, prints das marcações e as versões anotadas | Navegador (link assinado de envio) |
-| `entrevistas/<id>/` | 48 | 203,4 MB | Áudio das conversas com a Maia (`conversa-<ms>.webm`) e, durante a ligação, as partes de 10 s (`partes/<chave>/00001.webm`) | Navegador envia as partes; o servidor junta e grava o arquivo final |
+| `entrevistas/<id>/` | 48 | 203,4 MB | Áudio das conversas com a Maia (`conversa-<ms>.webm`) e, durante a ligação, as partes de 10 s (`partes-<chave>/00001.webm`) | Navegador envia as partes; o servidor junta e grava o arquivo final |
 | `pops/<id>/` | 767 | 171,1 MB | Prints anexados ao POP, cópias de prints (POP copiado ou movido) e arquivos anexos (`pops/<id>/arquivos/`) | Navegador e servidor (cópia) |
 | `publicacoes/<id>/` | 365 | 85,6 MB | Cópia congelada dos prints de cada versão publicada | Servidor (cópia ao publicar) |
 | `audios/` | 2 | 46,8 MB | Áudio avulso enviado para transcrever | Navegador |
@@ -148,6 +178,7 @@ A proteção dos arquivos não depende do Storage: depende de quem consegue um l
 | **Tipo no envio:** o S3 guarda o `Content-Type` que o navegador mandar | Arquivo sem tipo | O navegador já manda o tipo nos três pontos de envio; a camada põe o tipo esperado na assinatura quando ele é fixo (PNG, WebM) |
 | **Cópia:** `CopyObject` precisa manter tipo e cache | Cópia perder o tipo | `MetadataDirective: COPY` (testado em 02/12) |
 | **Validade máxima do link:** 7 dias no S3 | Nenhum (a maior usada é 6 h) | Mesmas validades de hoje |
+| **Arquivo que não existe:** o B2 responde 403, e não 404 (achado na execução) | Tratar arquivo ausente como erro, ou erro de chave como ausência | A camada confirma a ausência pela listagem do arquivo |
 
 ## 6. Estratégia de cópia (integridade em primeiro lugar)
 
@@ -293,13 +324,24 @@ Então: modo `s3` por mais 7 dias e exclusão dos arquivos do Supabase, por past
 6. **Estabilidade:** 14 dias sem leitura na reserva e sem erro de armazenamento.
 7. **Reversível até o fim:** o Supabase intacto até a sua confirmação.
 
-## 15. O que preciso de você para começar
+## 15. O que preciso de você
 
-1. **Aprovar este plano** (ou pedir ajustes).
-2. **Chave de serviço do Supabase** no `.env` desta sessão, ou autorização para eu buscá-la pela API de gestão do Supabase, a que já tenho acesso.
-3. **Variáveis do S3 na Vercel** na etapa D (eu passo a lista; os valores você cola no painel).
-4. **Decidir sobre o risco R1** depois da medição da etapa D.
-5. Opcional: ligar a criptografia padrão (SSE-B2) no bucket privado do Backblaze.
+Decidido em 03/12: plano aprovado; chave de serviço do Supabase obtida pela API de gestão (com autorização); sem SSE-B2; a lentidão (R1) será medida por você no preview.
+
+**Para a etapa D (preview),** cadastre na Vercel, em Settings → Environment Variables, **só no ambiente Preview**:
+
+| Variável | Valor |
+|---|---|
+| `ARMAZENAMENTO` | `s3-com-reserva` |
+| `S3_ENDPOINT` | o endpoint S3 do Backblaze (o mesmo do `.env`) |
+| `S3_REGION` | `us-east-005` |
+| `S3_BUCKET_PRIVATE` | `apps-inc-flow-9f668673` |
+| `S3_ACCESS_KEY` | o keyID da chave da aplicação |
+| `S3_SECRET_KEY` | a applicationKey da chave da aplicação |
+
+Depois, gere de novo o preview (Redeploy) e faça os testes da seção 10 nele. A produção não muda: sem a variável `ARMAZENAMENTO`, ela segue no Supabase.
+
+**Para a etapa E (virada),** as mesmas seis variáveis no ambiente Production, e a promoção.
 
 ---
 
@@ -307,4 +349,4 @@ Então: modo `s3` por mais 7 dias e exclusão dos arquivos do Supabase, por past
 
 - **02/12/2026:** primeira versão do plano; teste do B2 com 24 verificações (seção 4); pedidos de configuração do bucket.
 - **03/12/2026, tarde:** regra de versões confirmada; CORS aplicado e testado em navegador real (10 de 10); arquivos de teste apagados (bucket vazio); chave temporária de configuração apagada pelo Rafael.
-- **03/12/2026, noite:** esta versão 2, com o levantamento refeito.
+- **03/12/2026, noite:** esta versão 2, com o levantamento refeito. Plano aprovado. Etapas B e C executadas: camada de armazenamento no código, cópia completa e conferência total (ver "Andamento").

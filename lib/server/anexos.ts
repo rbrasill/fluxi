@@ -3,7 +3,7 @@ import { MAX_AVISAR, MAX_DESCRICAO, MAX_NOME, MIN_DESCRICAO, TAMANHO_MAXIMO, ext
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { ErroApi } from './http';
 import { TENANT_PADRAO, supabase } from './supabase';
-import { BUCKET } from './telas';
+import { armazenamento } from './armazenamento';
 
 // Arquivos anexados ao POP (decisão 141): o cadastro fica em `pop_arquivos` e o arquivo, no Storage, na pasta do POP.
 // A ligação com as etapas fica no conteúdo do POP (`procedimentos[].arquivos`). Não há versões nem histórico do
@@ -61,9 +61,7 @@ export async function urlDeEnvio(popId: string, p: { nome: string; tamanho: numb
   if (p.tamanho > TAMANHO_MAXIMO) throw new ErroApi(413, `O arquivo tem ${tamanhoLegivel(p.tamanho)}. O limite é ${tamanhoLegivel(TAMANHO_MAXIMO)}.`);
   const ext = extensaoDe(p.nome).replace(/[^a-z0-9]/g, '') || 'bin';
   const caminho = `${pastaDe(popId)}${crypto.randomUUID()}.${ext}`;
-  const { data, error } = await supabase().storage.from(BUCKET).createSignedUploadUrl(caminho);
-  if (error) throw error;
-  return { caminho, url: data.signedUrl };
+  return { caminho, url: await armazenamento.urlDeEnvio(caminho) };
 }
 
 /** Registra o arquivo que o navegador acabou de enviar. O tamanho e o tipo que valem são os que o Storage recebeu. */
@@ -74,21 +72,21 @@ export async function criar(popId: string, p: DadosDoArquivo & { caminho: string
   const nome = p.nome.replace(/[\\/\u0000-\u001f]+/g, ' ').trim().slice(0, MAX_NOME);
   if (!nome) throw new ErroApi(400, 'O arquivo precisa de um nome.');
   const db = supabase();
-  const { data: info, error: e1 } = await db.storage.from(BUCKET).info(p.caminho);
-  if (e1 || !info) throw new ErroApi(400, 'O arquivo não chegou ao armazenamento. Envie de novo.');
-  const tamanho = Number(info.size ?? p.tamanho) || 0;
+  const info = await armazenamento.info(p.caminho);
+  if (!info) throw new ErroApi(400, 'O arquivo não chegou ao armazenamento. Envie de novo.');
+  const tamanho = info.tamanho || Number(p.tamanho) || 0;
   if (tamanho > TAMANHO_MAXIMO) {
-    await db.storage.from(BUCKET).remove([p.caminho]);
+    await armazenamento.apagar([p.caminho]);
     throw new ErroApi(413, `O limite é ${tamanhoLegivel(TAMANHO_MAXIMO)} por arquivo.`);
   }
   const { data, error } = await db.from(TABELA).insert({
-    tenant_id: TENANT_PADRAO, pop_id: popId, nome, ...dados, caminho: p.caminho, tipo: (info.contentType || p.tipo || '').slice(0, 120), tamanho,
+    tenant_id: TENANT_PADRAO, pop_id: popId, nome, ...dados, caminho: p.caminho, tipo: (info.tipo || p.tipo || '').slice(0, 120), tamanho,
     criado_por: pessoa?.nome ?? '', criado_por_id: pessoa?.id ?? null,
   }).select(CAMPOS).single();
   if (error) {
     // Já registrado: o arquivo no armazenamento é do cadastro que existe, e fica. Nos outros erros, não sobra órfão.
     if (error.code === '23505') throw new ErroApi(409, 'Este arquivo já foi anexado.');
-    await db.storage.from(BUCKET).remove([p.caminho]);
+    await armazenamento.apagar([p.caminho]);
     if (semTabela(error)) throw new ErroApi(503, 'Os arquivos do POP ainda não estão disponíveis: falta aplicar a migração 0033 no banco.');
     throw error;
   }
@@ -125,7 +123,7 @@ export async function excluir(popId: string, id: string) {
   const l = await linha(popId, id);
   const { error } = await db.from(TABELA).delete().eq('tenant_id', TENANT_PADRAO).eq('pop_id', popId).eq('id', id);
   if (error) throw error;
-  await db.storage.from(BUCKET).remove([l.caminho]);
+  await armazenamento.apagar([l.caminho]);
   const { data: pop } = await db.from('pops').select('conteudo').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
   const conteudo = pop?.conteudo as ConteudoPop | undefined;
   if (conteudo?.procedimentos?.some((p) => p.arquivos?.includes(id))) {
@@ -139,13 +137,12 @@ export async function excluir(popId: string, id: string) {
 async function abrirLinha(l: Linha): Promise<Abertura> {
   if (paraFora(l).situacao === 'expirado') throw new ErroApi(410, 'Este arquivo expirou e não pode mais ser aberto.', 'expirado');
   const visualizacao = visualizacaoDe(l);
-  const armazenamento = supabase().storage.from(BUCKET);
   const [ver, baixar] = await Promise.all([
-    visualizacao === 'outro' ? null : armazenamento.createSignedUrl(l.caminho, URL_VALIDADE_S),
-    armazenamento.createSignedUrl(l.caminho, URL_VALIDADE_S, { download: l.nome }),
+    visualizacao === 'outro' ? null : armazenamento.urlDeLeitura(l.caminho, URL_VALIDADE_S),
+    armazenamento.urlDeLeitura(l.caminho, URL_VALIDADE_S, { baixarComo: l.nome }),
   ]);
-  if (baixar.error || !baixar.data) throw new ErroApi(404, 'O arquivo não foi encontrado no armazenamento.');
-  return { url: ver?.data?.signedUrl ?? null, download: baixar.data.signedUrl, visualizacao };
+  if (!baixar) throw new ErroApi(404, 'O arquivo não foi encontrado no armazenamento.');
+  return { url: ver, download: baixar, visualizacao };
 }
 export const abrir = async (popId: string, id: string) => abrirLinha(await linha(popId, id));
 
@@ -188,12 +185,12 @@ export async function copiarParaPop(origemId: string, destinoId: string, pessoa:
   const novos = new Map<string, string>();
   for (const l of await linhas([origemId])) {
     const caminho = `${pastaDe(destinoId)}${crypto.randomUUID()}.${extensaoDe(l.caminho) || 'bin'}`;
-    const { error: e1 } = await db.storage.from(BUCKET).copy(l.caminho, caminho);
-    if (e1) { console.warn(`cópia do POP ${destinoId}: arquivo ${l.id} não foi copiado (${e1.message})`); continue; }
+    try { await armazenamento.copiar(l.caminho, caminho); }
+    catch (e1) { console.warn(`cópia do POP ${destinoId}: arquivo ${l.id} não foi copiado (${(e1 as Error)?.message})`); continue; }
     const { data, error } = await db.from(TABELA).insert({
       tenant_id: TENANT_PADRAO, pop_id: destinoId, nome: l.nome, descricao: l.descricao, caminho, tipo: l.tipo, tamanho: l.tamanho, validade: l.validade, avisar_dias: l.avisar_dias, criado_por: pessoa || l.criado_por,
     }).select('id').single();
-    if (error) { await db.storage.from(BUCKET).remove([caminho]); console.warn(`cópia do POP ${destinoId}: arquivo ${l.id} não foi registrado (${error.message})`); continue; }
+    if (error) { await armazenamento.apagar([caminho]); console.warn(`cópia do POP ${destinoId}: arquivo ${l.id} não foi registrado (${error.message})`); continue; }
     novos.set(l.id, data.id as string);
   }
   return novos;
@@ -202,5 +199,5 @@ export async function copiarParaPop(origemId: string, destinoId: string, pessoa:
 /** Apaga do Storage os arquivos do POP (ao excluir o POP; o cadastro sai junto com ele). */
 export async function removerDoStorage(popId: string) {
   const caminhos = (await linhas([popId])).map((l) => l.caminho);
-  if (caminhos.length) await supabase().storage.from(BUCKET).remove(caminhos);
+  await armazenamento.apagar(caminhos);
 }

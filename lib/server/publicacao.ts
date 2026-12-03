@@ -3,6 +3,7 @@ import type { ConteudoPop } from '@/lib/pop/schema';
 import { historicoDasVersoes } from '@/lib/pop/versao';
 import type { PedidoDePublicacao } from '@/lib/versao';
 import * as anexos from './anexos';
+import { armazenamento } from './armazenamento';
 import * as conexoes from './conexoes';
 import { ErroApi } from './http';
 import * as pops from './pops';
@@ -72,9 +73,8 @@ export async function publicar(id: string, pedido: PedidoDePublicacao = {}, pess
     const ja = anterior?.copias?.[c];
     if (ja) { copias.set(c, ja); return; }
     const destino = `${pasta}/${lote}-${i + 1}.${extensao(c)}`;
-    const { error } = await supabase().storage.from(telas.BUCKET).copy(c, destino);
-    if (error) console.warn(`publicação do POP ${id}: print ${c} não foi copiado (${error.message})`);
-    else { copias.set(c, destino); novas.push(destino); }
+    try { await armazenamento.copiar(c, destino); copias.set(c, destino); novas.push(destino); }
+    catch (error) { console.warn(`publicação do POP ${id}: print ${c} não foi copiado (${(error as Error)?.message})`); }
   }));
   const conteudo: ConteudoPop = {
     ...final,
@@ -97,7 +97,7 @@ export async function publicar(id: string, pedido: PedidoDePublicacao = {}, pess
     conteudo,
     ...(arquivos.length ? { arquivos } : {}),
   };
-  const descartarCopias = async () => { if (novas.length) await supabase().storage.from(telas.BUCKET).remove(novas); };
+  const descartarCopias = () => armazenamento.apagar(novas);
   // Primeiro a versão: se duas pessoas publicarem ao mesmo tempo, a segunda é recusada aqui.
   try {
     await versoes.doPop.registrar(id, { numero, tipo, o_que_mudou: oQueMudou, publicado_por: pessoa?.nome ?? '', publicado_por_id: pessoa?.id ?? null, publicado_em: agora, publicacao }, { copias: Object.fromEntries(copias) });

@@ -1,4 +1,5 @@
 import 'server-only';
+import { armazenamento, conferirTamanho } from './armazenamento';
 import { ErroApi } from './http';
 import { TENANT_PADRAO, supabase } from './supabase';
 
@@ -8,7 +9,6 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // - idioma fixo (pt), sem detecção automática;
 // - cada áudio é transcrito uma vez (o texto fica salvo no INCFlow) e o original é apagado no AssemblyAI.
 const API = 'https://api.assemblyai.com/v2';
-const BUCKET = 'gravacoes';
 export const CONFIG_TRANSCRICAO = {
   speech_models: ['universal-3-5-pro', 'universal-2'],
   language_code: 'pt',
@@ -34,9 +34,9 @@ export type Fala = { falante: string; inicio_ms: number; fim_ms: number; texto: 
 
 /** Envia um arquivo do Storage (link temporário) para transcrever. */
 export async function iniciarDoStorage(caminho: string) {
-  const { data, error } = await supabase().storage.from(BUCKET).createSignedUrl(caminho, 60 * 60 * 6);
-  if (error) throw error;
-  const j = await chamar<{ id: string }>('/transcript', { method: 'POST', body: JSON.stringify({ audio_url: data.signedUrl, ...CONFIG_TRANSCRICAO }) });
+  const url = await armazenamento.urlDeLeitura(caminho, 60 * 60 * 6);
+  if (!url) throw new ErroApi(404, 'O áudio não foi encontrado no armazenamento.');
+  const j = await chamar<{ id: string }>('/transcript', { method: 'POST', body: JSON.stringify({ audio_url: url, ...CONFIG_TRANSCRICAO }) });
   return j.id;
 }
 
@@ -76,14 +76,13 @@ export async function excluirRemota(id: string) {
 export async function urlDeUpload(nomeArquivo: string) {
   const limpo = nomeArquivo.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-80);
   const caminho = `tenants/${TENANT_PADRAO}/audios/${crypto.randomUUID()}-${limpo}`;
-  const { data, error } = await supabase().storage.from(BUCKET).createSignedUploadUrl(caminho);
-  if (error) throw error;
-  return { caminho, url: data.signedUrl };
+  return { caminho, url: await armazenamento.urlDeEnvio(caminho) };
 }
 
 export async function iniciar(caminho: string) {
   // Só o que foi enviado para transcrever: o mesmo balde guarda as conversas com a Maia, as gravações e os anexos.
   if (!caminho.startsWith(`tenants/${TENANT_PADRAO}/audios/`) || caminho.includes('..')) throw new ErroApi(403, 'Arquivo inválido');
+  await conferirTamanho(caminho);
   return { id: await iniciarDoStorage(caminho) };
 }
 
