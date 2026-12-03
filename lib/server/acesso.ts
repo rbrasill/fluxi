@@ -4,7 +4,7 @@ import { ErroApi } from './http';
 import type { Pessoa } from './login';
 import { TENANT_PADRAO, supabase } from './supabase';
 
-// Controle de acesso por papéis (decisões 178 e 179), a parte do servidor. Uma pessoa (ou um grupo dela) recebe um
+// Controle de acesso por papéis (decisões 178, 179 e 180), a parte do servidor. Uma pessoa (ou um grupo dela) recebe um
 // papel na Organização, na Área, no Processo ou no POP. O acesso nasce em cima e desce sozinho; embaixo só se
 // registra a exceção.
 //
@@ -14,8 +14,8 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // 3. No mesmo nível, o papel individual vence o do grupo; entre grupos, vale o maior. O grupo padrão ("Todas as
 //    pessoas") inclui todo mundo: o papel dele num lugar é o acesso padrão dali.
 // 4. Área, processo ou POP com acesso restrito não herda de cima: só vale quem está na lista dele.
-// 5. O acesso também nasce da atribuição: quem é responsável pela criação de um POP edita e publica esse POP; quem
-//    valida vê esse POP; quem confirma as regras vê as regras do processo. Com algo dentro do processo, a pessoa vê a
+// 5. O acesso também nasce da atribuição: quem é responsável pela criação de um POP edita e publica esse POP (e quem
+//    criou o POP, tendo a capacidade de criar, também); quem valida vê esse POP; quem confirma as regras vê as regras. Com algo dentro do processo, a pessoa vê a
 //    descrição e o fluxograma dele, para ter contexto.
 //
 // Toda conferência é feita aqui, no servidor. O porteiro (proxy.ts) chama `guardar` antes de qualquer rota de API.
@@ -58,7 +58,7 @@ export async function acessosAtivos(): Promise<boolean> {
 type Estrutura = {
   areas: Map<string, { organizacao_id: string | null; restrito: boolean }>;
   processos: Map<string, { area_id: string | null; restrito: boolean; confirmador: string | null }>;
-  pops: Map<string, { processo_id: string | null; restrito: boolean; responsavel: string | null; validador: string | null }>;
+  pops: Map<string, { processo_id: string | null; restrito: boolean; responsavel: string | null; validador: string | null; criador: string | null }>;
   areasDaOrganizacao: Map<string, string[]>;
   processosDaArea: Map<string, string[]>;
   popsDoProcesso: Map<string, string[]>;
@@ -98,13 +98,13 @@ async function estrutura(forcar = false): Promise<Estrutura> {
   const [a, p, o] = await Promise.all([
     todas('areas', 'id, organizacao_id, restrito'),
     todasCom('processos', 'id, area_id, restrito', 'confirmador_regras_id'),
-    todasCom('pops', 'id, processo_id, responsavel_id, validador_id', 'restrito'),
+    todasCom('pops', 'id, processo_id, responsavel_id, validador_id, criado_por_id', 'restrito'),
   ]);
   if (a.erro) throw a.erro;
   const s = (x: string | boolean | null) => (typeof x === 'string' ? x : null);
   const areas = new Map(a.linhas.map((x) => [x.id as string, { organizacao_id: s(x.organizacao_id), restrito: !!x.restrito }]));
   const processos = new Map(p.linhas.map((x) => [x.id as string, { area_id: s(x.area_id), restrito: !!x.restrito, confirmador: s(x.confirmador_regras_id ?? null) }]));
-  const pops = new Map(o.linhas.map((x) => [x.id as string, { processo_id: s(x.processo_id), restrito: !!x.restrito, responsavel: s(x.responsavel_id), validador: s(x.validador_id) }]));
+  const pops = new Map(o.linhas.map((x) => [x.id as string, { processo_id: s(x.processo_id), restrito: !!x.restrito, responsavel: s(x.responsavel_id), validador: s(x.validador_id), criador: s(x.criado_por_id) }]));
   const e: Estrutura = {
     areas, processos, pops,
     areasDaOrganizacao: agrupar([...areas].map(([id, x]) => [x.organizacao_id, id])),
@@ -159,7 +159,7 @@ export function esquecerAcessos() {
 // --- O acesso de uma pessoa ----------------------------------------------------------------------------------------
 
 // Antes da migração, o que cada nível antigo pode (para a tela e as conferências novas não mudarem nada).
-const LEGADO_COMUM: Capacidade[] = ['ver', 'editar', 'publicar', 'conversas', 'organizar'];
+const LEGADO_COMUM: Capacidade[] = ['ver', 'criar', 'editar', 'publicar', 'conversas', 'organizar'];
 const LEGADO_GESTOR: Capacidade[] = [...LEGADO_COMUM, 'entrevistas', 'atribuir'];
 
 export class Acesso {
@@ -192,9 +192,11 @@ export class Acesso {
     const o = this.e.pops.get(id);
     if (!o) return null;
     const herdado = this.noNivel('pop', id) ?? (o.restrito ? null : this.papel('processo', o.processo_id));
-    // O acesso que nasce da atribuição: quem cria o POP edita e publica; quem valida vê.
+    // O POP próprio: quem é responsável pela criação, ou criou o POP e ainda pode criar ali, edita e publica.
+    // Quem valida vê.
     const eu = this.pessoa!.id;
-    return maiorPapel(herdado, o.responsavel === eu ? 'editor' : o.validador === eu ? 'leitor' : null);
+    const proprio = o.responsavel === eu || (o.criador === eu && podeNoPapel(herdado, 'criar'));
+    return maiorPapel(herdado, proprio ? 'editor' : o.validador === eu ? 'leitor' : null);
   }
 
   /** As capacidades da pessoa no recurso. */
@@ -241,8 +243,8 @@ export class Acesso {
       const papel = x.individual ?? x.grupo;
       if (papel && caps.some((c) => podeNoPapel(papel, c))) return true;
     }
-    // Quem é responsável por um POP edita e publica esse POP.
-    if (caps.some((c) => podeNoPapel('editor', c))) for (const o of this.e?.pops.values() ?? []) if (o.responsavel === this.pessoa!.id) return true;
+    // Quem tem um POP próprio (é responsável por ele, ou criou) edita e publica esse POP.
+    if (caps.some((c) => c === 'editar' || c === 'publicar')) for (const [id, o] of this.e?.pops ?? []) if ((o.responsavel === this.pessoa!.id || o.criador === this.pessoa!.id) && this.pode('pop', id, 'editar')) return true;
     return false;
   }
 
@@ -313,6 +315,9 @@ const NEGADO: Record<Exigencia, string> = {
   navegar: 'Você não tem acesso.',
   ver: 'Você não tem acesso.',
   regras: 'Seu acesso não permite ver as regras de negócio.',
+  validar: 'Seu acesso não permite validar este POP.',
+  confirmar: 'Seu acesso não permite propor nem confirmar regras de negócio.',
+  criar: 'Seu acesso não permite criar POPs aqui.',
   editar: 'Seu acesso não permite editar.',
   publicar: 'Seu acesso não permite publicar.',
   conversas: 'Seu acesso não permite ver as conversas de outras pessoas com a Maia.',

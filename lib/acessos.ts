@@ -18,7 +18,7 @@ export type RecursoDaTela = TipoDeRecurso | 'pop' | 'fluxograma' | 'gravacao' | 
 const guardados = new Map<string, MeuAcesso>();
 const CHAVE = 'incflow:papeis-ativos';
 // Sem papéis (antes da migração 0039), quem entra já edita: a tela não espera a resposta para mostrar as ações.
-const ANTES_DOS_PAPEIS: Capacidade[] = ['ver', 'editar', 'publicar', 'conversas', 'organizar'];
+const ANTES_DOS_PAPEIS: Capacidade[] = ['ver', 'criar', 'editar', 'publicar', 'conversas', 'organizar'];
 
 /** O que a pessoa logada pode fazer no recurso. Enquanto carrega, com papéis ligados, nada além de ver. */
 export function useAcesso(recurso: RecursoDaTela, id: string | null | undefined) {

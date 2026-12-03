@@ -1,15 +1,15 @@
-// Papéis e capacidades do controle de acesso (decisões 178 e 179). Um papel é um pacote de capacidades: o servidor confere
+// Papéis e capacidades do controle de acesso (decisões 178, 179 e 180). Um papel é um pacote de capacidades: o servidor confere
 // a capacidade, nunca o nome do papel, e a tela usa a mesma tabela para mostrar e esconder ações.
 
 export type Papel = 'gestor' | 'editor' | 'colaborador' | 'leitor';
-export type Capacidade = 'ver' | 'editar' | 'publicar' | 'conversas' | 'organizar' | 'entrevistas' | 'atribuir' | 'acessos';
+export type Capacidade = 'ver' | 'validar' | 'confirmar' | 'criar' | 'editar' | 'publicar' | 'conversas' | 'organizar' | 'entrevistas' | 'atribuir' | 'acessos';
 /** Onde um papel é dado. */
 export type TipoDeRecurso = 'organizacao' | 'area' | 'processo' | 'pop';
 
 export const PAPEIS: { id: Papel; nome: string; resumo: string }[] = [
   { id: 'gestor', nome: 'Gestor', resumo: 'Tudo, inclusive acessos, estrutura e convites para a Maia.' },
-  { id: 'editor', nome: 'Editor', resumo: 'Cria, edita e publica POPs, fluxogramas e regras.' },
-  { id: 'colaborador', nome: 'Colaborador', resumo: 'Vê tudo e edita só o POP de que é responsável.' },
+  { id: 'editor', nome: 'Editor', resumo: 'Edita e publica todos os POPs e o fluxograma, e vê as conversas com a Maia.' },
+  { id: 'colaborador', nome: 'Colaborador', resumo: 'Valida POPs, propõe e confirma regras, e cria POPs, editando só os que criou.' },
   { id: 'leitor', nome: 'Leitor', resumo: 'Só vê. Não abre as conversas de outras pessoas com a Maia.' },
 ];
 export const NOME_DO_PAPEL = Object.fromEntries(PAPEIS.map((p) => [p.id, p.nome])) as Record<Papel, string>;
@@ -17,7 +17,10 @@ export const ehPapel = (x: unknown): x is Papel => typeof x === 'string' && x in
 
 export const CAPACIDADES: { id: Capacidade; nome: string }[] = [
   { id: 'ver', nome: 'Ver processos, POPs, fluxogramas e regras' },
-  { id: 'editar', nome: 'Criar e editar POPs, fluxogramas, regras, gravações e arquivos' },
+  { id: 'validar', nome: 'Validar POPs' },
+  { id: 'confirmar', nome: 'Propor e confirmar regras de negócio' },
+  { id: 'criar', nome: 'Criar POPs e editar os que criou' },
+  { id: 'editar', nome: 'Editar todos os POPs, o fluxograma, as gravações e os arquivos' },
   { id: 'publicar', nome: 'Publicar e colocar páginas públicas no ar' },
   { id: 'conversas', nome: 'Ver as conversas de outras pessoas com a Maia' },
   { id: 'organizar', nome: 'Criar, mover, arquivar e excluir processos e áreas' },
@@ -27,13 +30,20 @@ export const CAPACIDADES: { id: Capacidade; nome: string }[] = [
 ];
 
 /**
- * O que cada papel pode. Além do papel, quem é responsável pela criação de um POP edita e publica esse POP, e quem
- * valida vê esse POP, qualquer que seja o papel (o acesso nasce da atribuição, decisão 179).
+ * O que cada papel pode. Cada papel faz tudo o que o de baixo faz.
+ *
+ * Duas regras se somam ao papel (decisões 179 e 180):
+ * - O POP próprio: quem é responsável pela criação de um POP, ou criou o POP tendo a capacidade `criar`, edita e
+ *   publica esse POP.
+ * - O escolhido vence: se há alguém escolhido para validar o POP ou para confirmar as regras do processo, só essa
+ *   pessoa faz. Sem ninguém escolhido, vale a capacidade do papel. Quem criou o POP não valida o próprio POP.
  */
+const COLABORADOR: Capacidade[] = ['ver', 'validar', 'confirmar', 'criar'];
+const EDITOR: Capacidade[] = [...COLABORADOR, 'editar', 'publicar', 'conversas'];
 export const PACOTE: Record<Papel, Capacidade[]> = {
-  gestor: ['ver', 'editar', 'publicar', 'conversas', 'organizar', 'entrevistas', 'atribuir', 'acessos'],
-  editor: ['ver', 'editar', 'publicar', 'conversas'],
-  colaborador: ['ver'],
+  gestor: [...EDITOR, 'organizar', 'entrevistas', 'atribuir', 'acessos'],
+  editor: EDITOR,
+  colaborador: COLABORADOR,
   leitor: ['ver'],
 };
 export const pode = (papel: Papel | null | undefined, cap: Capacidade) => !!papel && PACOTE[papel].includes(cap);

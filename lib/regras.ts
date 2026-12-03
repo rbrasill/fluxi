@@ -20,6 +20,7 @@ export type RegrasDoProcesso = {
   regras: Regra[];
   confirmador: { id: string; nome: string } | null;
   pode_confirmar: boolean;
+  pode_propor?: boolean; // propõe uma regra para quem confirma revisar (decisão 180)
   pode_pedir_ajuste: boolean; // o banco já guarda o pedido de ajuste (migração 0026)
   pops: { id: string; rotulo: string }[];
   fontes: FonteDeRegras[];

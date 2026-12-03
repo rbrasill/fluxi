@@ -71,3 +71,20 @@ export async function apagarCookieDeSessao() {
 export async function tokenDoCookie() {
   return (await cookies()).get(COOKIE_SESSAO)?.value;
 }
+
+/**
+ * A pessoa logada, para as regras de negócio (decisão 180): `papel_nas_regras` diz se o papel dela no processo
+ * permite propor e confirmar regras. Se há alguém escolhido para confirmar, só essa pessoa confirma (regras.ts).
+ */
+export async function pessoaNasRegras(recurso: 'processo' | 'regra', id: string): Promise<(Pessoa & { papel_nas_regras?: boolean }) | null> {
+  const p = await pessoaLogada();
+  if (!p || p.nivel === 'admin') return p;
+  const a = await acessoDe(p);
+  return a.ativo ? { ...p, papel_nas_regras: await a.permite(recurso, id, 'confirmar') } : p;
+}
+
+/** A pessoa logada, para a validação do POP (decisão 180): se o papel dela no POP permite validar. */
+export async function euNoPop(popId: string): Promise<{ id: string; valida_pelo_papel: boolean } | null> {
+  const a = await meuAcesso();
+  return a.pessoa && { id: a.pessoa.id, valida_pelo_papel: a.ativo && a.pode('pop', popId, 'validar') };
+}

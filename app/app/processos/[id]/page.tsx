@@ -449,7 +449,7 @@ function ProcessoPage() {
             <h2>POPs do processo</h2>
             <p>Procedimentos operacionais padrão ligados a este processo.</p>
           </div>
-          {!semEdicao && <button className="btn btn-primary" onClick={() => setCriandoPop(true)}><Icone nome="mais" />Novo POP</button>}
+          {!arquivado && acesso.pode('criar') && <button className="btn btn-primary" onClick={() => setCriandoPop(true)}><Icone nome="mais" />Novo POP</button>}
         </div>
         {p.pops.length > 0 && (
           <div className="lista-pops-filtros">
@@ -521,7 +521,7 @@ function ProcessoPage() {
       {/* Regras de negócio (decisão 89): as sugestões da Maia para revisar e as regras confirmadas. Também fica sempre
           montada: é ela que diz se a aba existe e quantas regras há. */}
       <div role="tabpanel" id="painel-regras" aria-labelledby="aba-regras" hidden={aba !== 'regras' || !regras?.disponivel}>
-        {veRegras && <RegrasDoProcesso processoId={p.id} arquivado={arquivado} gerencia={acesso.carregado ? acesso.pode('entrevistas') : undefined} atribui={acesso.carregado ? acesso.pode('atribuir') : undefined} visivel={aba === 'regras'} aoCarregar={setRegras}
+        {veRegras && <RegrasDoProcesso processoId={p.id} arquivado={arquivado} papeis={acesso.ativo} gerencia={acesso.carregado ? acesso.pode('entrevistas') : undefined} atribui={acesso.carregado ? acesso.pode('atribuir') : undefined} visivel={aba === 'regras'} aoCarregar={setRegras}
           aoConvidar={() => { setFinalidadeDoConvite('regras'); setPedidoDeConvite((n) => n + 1); }} />}
       </div>
 

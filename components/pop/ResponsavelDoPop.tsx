@@ -35,7 +35,9 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
   if (!v) return null;
   const validado = !!v.validado_em;
   const podeEscolher = gestor && !arquivado && !validado;
-  if (!v.validador && !podeEscolher) return null;
+  // O escolhido vence; sem ninguém escolhido, valida quem pode pelo papel (decisão 180). O servidor diz se é o caso.
+  const podeValidar = !!v.pode_validar && !arquivado;
+  if (!v.validador && !podeEscolher && !podeValidar) return null;
   const souEu = !!eu?.enabled && v.validador?.id === eu.personId;
 
   function abrirEscolha() {
@@ -71,11 +73,11 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
               : <span className="responsavel-situacao"><span className="responsavel-ponto" aria-hidden="true" />{publicadoEm ? 'Validação pendente' : 'Aguardando a publicação do POP'}</span>}
             {v.atribuido_em && !validado && <span className="responsavel-origem">Atribuído{v.atribuido_por ? ` por ${v.atribuido_por}` : ''} em {data(v.atribuido_em)}</span>}
           </p>
-          {souEu && !validado && !!publicadoEm && !arquivado && (
-            <button type="button" className="btn btn-primary btn-largo" disabled={salvando} onClick={() => void validar()}><Icone nome="check" tamanho={16} />Validar POP</button>
-          )}
         </>
-      ) : <p className="lateral-texto">Opcional. Nenhuma pessoa escolhida.</p>}
+      ) : <p className="lateral-texto">{podeEscolher ? 'Opcional. Nenhuma pessoa escolhida.' : 'Nenhuma pessoa escolhida.'}</p>}
+      {podeValidar && (
+        <button type="button" className="btn btn-primary btn-largo" disabled={salvando} onClick={() => void validar()}><Icone nome="check" tamanho={16} />Validar POP</button>
+      )}
       {podeEscolher && !escolhendo && (
         <button type="button" className="btn btn-largo" onClick={abrirEscolha}><Icone nome="pessoa" tamanho={16} />{v.validador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>
       )}

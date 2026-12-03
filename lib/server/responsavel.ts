@@ -14,6 +14,9 @@ export const ResponsavelSchema = z.object({ pessoa: z.string().uuid().nullable()
 /** Antes da migração 0037 as colunas não existem: a tela mostra o POP sem o cartão, em vez de falhar. */
 const semColuna = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42703' || e.code === 'PGRST204' || /responsavel|validad/.test(e.message ?? ''));
 
+/** Quem está olhando o POP: `valida_pelo_papel` diz se o papel dela no POP permite validar (decisão 180). */
+export type EuNoPop = { id: string; valida_pelo_papel: boolean } | null;
+
 type LinhaPop = { id: string; responsavel_id: string | null; responsavel_por_id: string | null; responsavel_em: string | null; publicado_em: string | null; criado_por_id: string | null };
 
 async function nomes(ids: (string | null)[]) {
@@ -24,7 +27,7 @@ async function nomes(ids: (string | null)[]) {
 }
 
 /** Quem é o responsável pela criação do POP, quem escolheu e quando. `disponivel: false`: falta a migração. */
-export async function doPop(popId: string) {
+export async function doPop(popId: string, eu: EuNoPop = null) {
   if (!UUID.test(popId)) throw new ErroApi(404, 'POP não encontrado');
   const { data, error } = await supabase().from('pops').select('id, responsavel_id, responsavel_por_id, responsavel_em, publicado_em, criado_por_id').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
   if (semColuna(error)) return { disponivel: false as const, responsavel: null, atribuido_por: null, atribuido_em: null, criacao: null, validacao: null };
@@ -50,28 +53,38 @@ export async function doPop(popId: string) {
     atribuido_por: l.responsavel_por_id ? n.get(l.responsavel_por_id) ?? null : null,
     atribuido_em: l.responsavel_em,
     criacao,
-    validacao: await validacaoDoPop(popId),
+    validacao: await validacaoDoPop(popId, eu, { publicado: !!l.publicado_em, responsavel: l.responsavel_id, criador: l.criado_por_id }),
   };
 }
 
-/** A validação do POP (decisão 177): quem valida, quem escolheu e, se já validou, quando e em qual versão. `null`: falta a migração 0038. */
-async function validacaoDoPop(popId: string) {
+/** Quem criou o POP, ou é responsável pela criação, não valida o próprio POP. */
+const autorDoPop = (pop: { responsavel: string | null; criador: string | null }, pessoaId: string) => pop.responsavel === pessoaId || pop.criador === pessoaId;
+
+/**
+ * A validação do POP (decisões 177 e 180): quem valida, quem escolheu e, se já validou, quando e em qual versão.
+ * `pode_validar`: quem está olhando pode validar agora. O escolhido vence; sem ninguém escolhido, vale o papel.
+ * `null`: falta a migração 0038.
+ */
+async function validacaoDoPop(popId: string, eu: EuNoPop, pop: { publicado: boolean; responsavel: string | null; criador: string | null }) {
   const { data, error } = await supabase().from('pops').select('validador_id, validador_por_id, validador_em, validado_em, validado_versao').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
   if (semColuna(error)) return null;
   if (error) throw error;
   const v = data as { validador_id: string | null; validador_por_id: string | null; validador_em: string | null; validado_em: string | null; validado_versao: string | null } | null;
   const n = await nomes([v?.validador_id ?? null, v?.validador_por_id ?? null]);
+  const validado = v?.validador_id ? v.validado_em : null;
+  const escolhido = v?.validador_id ?? null;
   return {
     validador: v?.validador_id && n.has(v.validador_id) ? { id: v.validador_id, nome: n.get(v.validador_id)! } : null,
     atribuido_por: v?.validador_por_id ? n.get(v.validador_por_id) ?? null : null,
     atribuido_em: v?.validador_em ?? null,
-    validado_em: v?.validador_id ? v.validado_em : null,
+    validado_em: validado,
     validado_versao: v?.validador_id ? v.validado_versao : null,
+    pode_validar: !!eu && pop.publicado && !validado && (escolhido ? escolhido === eu.id : eu.valida_pelo_papel && !autorDoPop(pop, eu.id)),
   };
 }
 
 /** Escolhe (ou tira, com `null`) quem valida o POP: gestores e administradores. Trocar a pessoa zera a validação. */
-export async function definirValidador(popId: string, pessoaId: string | null, quem: Pessoa | null) {
+export async function definirValidador(popId: string, pessoaId: string | null, quem: Pessoa | null, eu: EuNoPop = null) {
   if (!UUID.test(popId)) throw new ErroApi(404, 'POP não encontrado');
   const db = supabase();
   const { data: pop, error: e0 } = await db.from('pops').select('id, arquivado_em, responsavel_id, processo_id').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
@@ -89,25 +102,40 @@ export async function definirValidador(popId: string, pessoaId: string | null, q
   if (semColuna(error)) throw new ErroApi(503, 'A escolha de quem valida ainda não está disponível.', 'sem_migracao');
   if (error) throw error;
   esquecerAcessos();
-  return doPop(popId);
+  return doPop(popId, eu);
 }
 
-/** A pessoa escolhida registra a validação do POP. Só depois da criação concluída (o POP publicado). */
-export async function validar(popId: string, quem: Pessoa | null) {
+/**
+ * Registra a validação do POP publicado (decisões 177 e 180). O escolhido vence: se há alguém escolhido para validar,
+ * só essa pessoa. Sem ninguém escolhido, quem tem a capacidade no papel (Colaborador, Editor e Gestor), menos quem
+ * criou o POP; a pessoa que valida fica registrada como quem validou.
+ */
+export async function validar(popId: string, quem: Pessoa | null, eu: EuNoPop = null) {
   if (!UUID.test(popId)) throw new ErroApi(404, 'POP não encontrado');
   const db = supabase();
-  const { data: pop, error: e0 } = await db.from('pops').select('id, arquivado_em, publicado_em, versao, validador_id, validado_em').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
+  const { data: pop, error: e0 } = await db.from('pops').select('id, arquivado_em, publicado_em, versao, validador_id, validado_em, responsavel_id, criado_por_id').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
   if (semColuna(e0)) throw new ErroApi(503, 'A validação ainda não está disponível.', 'sem_migracao');
   if (e0) throw e0;
   if (!pop) throw new ErroApi(404, 'POP não encontrado');
-  if (!quem || pop.validador_id !== quem.id) throw new ErroApi(403, 'Só a pessoa escolhida para validar pode registrar a validação.');
+  if (!quem) throw new ErroApi(403, 'Entre no INCFlow para validar.');
+  const escolhido = pop.validador_id as string | null;
+  if (escolhido) {
+    if (escolhido !== quem.id) throw new ErroApi(403, 'Só a pessoa escolhida para validar pode registrar a validação.');
+  } else {
+    if (!eu?.valida_pelo_papel) throw new ErroApi(403, 'Seu acesso não permite validar este POP.');
+    if (autorDoPop({ responsavel: pop.responsavel_id as string | null, criador: pop.criado_por_id as string | null }, quem.id)) throw new ErroApi(409, 'Quem criou o POP não valida o próprio POP. Peça a outra pessoa.');
+  }
   if (pop.arquivado_em) throw new ErroApi(409, 'O POP está arquivado.');
   if (!pop.publicado_em) throw new ErroApi(409, 'O POP ainda não foi publicado. A validação vem depois da criação concluída.');
   if (!pop.validado_em) {
-    const { error } = await db.from('pops').update({ validado_em: new Date().toISOString(), validado_versao: (pop.versao as string) || null }).eq('tenant_id', TENANT_PADRAO).eq('id', popId);
+    const agora = new Date().toISOString();
+    const { error } = await db.from('pops')
+      .update({ validado_em: agora, validado_versao: (pop.versao as string) || null, ...(escolhido ? {} : { validador_id: quem.id, validador_por_id: null, validador_em: agora }) })
+      .eq('tenant_id', TENANT_PADRAO).eq('id', popId);
     if (error) throw error;
+    esquecerAcessos();
   }
-  return doPop(popId);
+  return doPop(popId, eu);
 }
 
 /** Os POPs que a pessoa tem para validar: foi escolhida e ainda não validou. `pronto`: a criação já foi concluída. */
@@ -128,7 +156,7 @@ export async function paraValidar(pessoa: Pessoa | null) {
 }
 
 /** Escolhe (ou tira, com `null`) o responsável pela criação do POP: gestores e administradores. */
-export async function definir(popId: string, pessoaId: string | null, quem: Pessoa | null) {
+export async function definir(popId: string, pessoaId: string | null, quem: Pessoa | null, eu: EuNoPop = null) {
   if (!UUID.test(popId)) throw new ErroApi(404, 'POP não encontrado');
   const db = supabase();
   const { data: pop, error: e0 } = await db.from('pops').select('id, arquivado_em, processo_id').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
@@ -136,8 +164,8 @@ export async function definir(popId: string, pessoaId: string | null, quem: Pess
   if (!pop) throw new ErroApi(404, 'POP não encontrado');
   if (pop.arquivado_em) throw new ErroApi(409, 'O POP está arquivado. Restaure para escolher o responsável.');
   if (pessoaId) {
-    const v = await validacaoDoPop(popId);
-    if (v?.validador?.id === pessoaId) throw new ErroApi(409, 'Essa pessoa já foi escolhida para validar o POP. Quem cria precisa ser outra pessoa.');
+    const { data: v } = await db.from('pops').select('validador_id').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
+    if (v?.validador_id === pessoaId) throw new ErroApi(409, 'Essa pessoa já foi escolhida para validar o POP. Quem cria precisa ser outra pessoa.');
     const { data: p } = await db.from('pessoas').select('id').eq('tenant_id', TENANT_PADRAO).eq('id', pessoaId).maybeSingle();
     if (!p) throw new ErroApi(404, 'Pessoa não encontrada');
   }
@@ -147,7 +175,7 @@ export async function definir(popId: string, pessoaId: string | null, quem: Pess
   if (semColuna(error)) throw new ErroApi(503, 'A escolha do responsável ainda não está disponível.', 'sem_migracao');
   if (error) throw error;
   esquecerAcessos(); // o acesso ao POP nasce da atribuição (decisão 179)
-  return doPop(popId);
+  return doPop(popId, eu);
 }
 
 /** Os POPs que a pessoa tem para criar: é a responsável e o POP ainda não foi publicado (nem arquivado). */

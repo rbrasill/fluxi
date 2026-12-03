@@ -4,7 +4,7 @@ import { acessoDe, type Exigencia, type Recurso } from './acesso';
 import { ErroApi } from './http';
 import type { Pessoa } from './login';
 
-// A regra de acesso de cada rota de API (decisões 178 e 179), num lugar só. O porteiro (proxy.ts) chama `guardar` antes de
+// A regra de acesso de cada rota de API (decisões 178, 179 e 180), num lugar só. O porteiro (proxy.ts) chama `guardar` antes de
 // qualquer rota: sem regra aqui, a rota responde 403. Rota nova precisa entrar nesta tabela.
 //
 // Cada regra diz o que a pessoa precisa para aquele método:
@@ -43,7 +43,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'processos/[id]/versoes/[versao]': { GET: ['processo', 'ver'] },
   'processos/[id]/versoes/[versao]/svg': { GET: ['processo', 'ver'] },
   // Regras de negócio: quem tem leitura no processo e quem confirma as regras (o que cada um muda é conferido na rota)
-  'processos/[id]/regras': { GET: ['processo', 'regras'], POST: ['processo', 'editar'] },
+  'processos/[id]/regras': { GET: ['processo', 'regras'], POST: ['processo', 'regras'] },
   'processos/[id]/regras/confirmador': { PUT: ['processo', 'atribuir'] },
   'processos/[id]/regras/pdf': { GET: ['processo', 'regras'] },
   'regras/[id]': { PATCH: ['regra', 'regras'] },

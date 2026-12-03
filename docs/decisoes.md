@@ -1576,9 +1576,22 @@ O que foi feito, na ordem combinada:
 4. **Dentro do processo, controle por capacidade:** nova capacidade "Ver as conversas de outras pessoas com a Maia". Sem lista de acessos por aba.
 5. **Por que esta pessoa tem acesso:** em Controle de acesso, cada pessoa tem a lista do que dá acesso a ela, com a origem.
 
-Consequência a decidir: **Colaborador e Leitor ficaram iguais**, porque agora qualquer pessoa edita o POP de que é responsável. Proposta: o Colaborador passar a criar POPs e editar só os que criou ou recebeu; ou tirar o papel.
+Consequência: **Colaborador e Leitor ficaram iguais**, porque agora qualquer pessoa edita o POP de que é responsável. Resolvido na decisão 180.
 
 Migração `0040_acesso_no_pop_e_padrao.sql` (aplicada pelo Rafael): o POP como recurso de acesso, o acesso restrito do POP e o padrão Leitor nas organizações. Sem ela, os itens 2, 4 e 5 já valem.
+
+## 180. Colaborador: valida, confirma, propõe e cria; o escolhido vence (03/12/2026)
+
+Resolve a pendência da decisão 179 (Colaborador e Leitor tinham ficado iguais), com a ideia do Rafael: o Leitor só lê, e o Colaborador colabora com o processo e com o POP.
+
+- **Colaborador** passa a: validar POPs, propor e confirmar regras de negócio, e criar POPs, editando e publicando só os que criou ou recebeu. Editor e Gestor fazem tudo isso também.
+- **O escolhido vence; sem escolhido, vale o papel.** Se há alguém escolhido para validar o POP ou para confirmar as regras do processo, só essa pessoa faz (como antes). Sem ninguém escolhido, faz quem tem a capacidade no papel. Antes, sem escolhido, só administradores confirmavam regras e ninguém validava.
+- **Quem criou o POP não valida o próprio POP.**
+- **Propor regra:** havendo outra pessoa escolhida para confirmar, a regra de quem propõe entra em "Para revisar", com o nome de quem propôs.
+- Quem valida pelo papel fica registrado como o validador do POP.
+- Os avisos do Início continuam indo só para a pessoa escolhida e para os administradores.
+
+Sem migração: usa as colunas que já existem.
 
 ## Em aberto
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)

@@ -28,8 +28,9 @@ type Filtro = 'todas' | TipoRegra;
 const ICONE_DO_TIPO: Record<TipoRegra, string> = { negocio: 'maleta', comportamento: 'pessoa', definicao: 'livro' };
 const ROTULO_FILTRO: Record<TipoRegra, string> = { negocio: 'Negócio', comportamento: 'Comportamento', definicao: 'Definição' };
 
-export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, visivel, aoCarregar, aoConvidar }: {
+export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, papeis = false, visivel, aoCarregar, aoConvidar }: {
   processoId: string; arquivado: boolean;
+  papeis?: boolean; // o controle por papéis está ligado: sem ninguém escolhido, confirma quem pode pelo papel (decisão 180)
   gerencia?: boolean; atribui?: boolean; // convida para a Maia e escolhe quem confirma (decisão 178); sem isso, vale o nível
   visivel: boolean; // a aba está na frente: recarrega ao voltar para ela
   aoCarregar?: (r: { disponivel: boolean; confirmadas: number; sugeridas: number }) => void;
@@ -67,9 +68,11 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, vis
   if (!d.disponivel) return <p className="notice">As regras de negócio ainda não estão ligadas neste ambiente.</p>;
 
   const pode = d.pode_confirmar;
+  const propoe = !pode && !!d.pode_propor; // há outra pessoa escolhida para confirmar: a regra entra em "Para revisar"
   const conflitos = sugeridas.filter((r) => r.conflito).length;
   const visiveis = confirmadas.filter((r) => filtro === 'todas' || r.tipo === filtro);
-  const quemConfirma = d.confirmador?.nome ?? 'um administrador';
+  const quemConfirma = d.confirmador?.nome ?? (papeis ? 'quem confirma as regras' : 'um administrador');
+  const haPropostas = sugeridas.some((r) => r.origem === 'manual');
 
   async function agir(r: Regra, acao: AcaoDaRegra) {
     if (acao === 'descartar' && !(await confirmar({ titulo: 'Descartar esta sugestão?', mensagem: `“${r.texto}” sai da lista e a Maia não sugere de novo.`, acao: 'Descartar' }))) return;
@@ -123,7 +126,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, vis
       <audio ref={audio} preload="none" hidden />
       <div className="proc-coluna">
         <div className="regras-contadores">
-          <div className="cartao regra-contador"><span><i className="ponto ponto-maia" />Sugeridas pela Maia</span><strong>{sugeridas.length}</strong></div>
+          <div className="cartao regra-contador"><span><i className="ponto ponto-maia" />Para revisar</span><strong>{sugeridas.length}</strong></div>
           <div className="cartao regra-contador"><span><i className="ponto ponto-pessego" />Possíveis conflitos</span><strong>{conflitos}</strong></div>
           <div className="cartao regra-contador"><span><i className="ponto ponto-verde" />Confirmadas</span><strong>{confirmadas.length}</strong></div>
         </div>
@@ -133,14 +136,16 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, vis
             <div className="sec-titulo">
               <div className="sec-cabeca">
                 <h3 id="titulo-revisar">Para revisar</h3>
-                <p>A Maia encontrou estas regras nas conversas. Nada entra no processo sem {pode ? 'a sua confirmação' : `a confirmação de ${quemConfirma}`}.</p>
+                <p>{haPropostas ? 'Regras que a Maia encontrou nas conversas ou que a equipe propôs.' : 'A Maia encontrou estas regras nas conversas.'} Nada entra no processo sem {pode ? 'a sua confirmação' : `a confirmação de ${quemConfirma}`}.</p>
                 {pode && <p className="regras-sua-vez"><Icone nome="check" tamanho={15} /><span>Leia cada regra e decida: <b>confirmar</b>, <b>editar</b>{d.pode_pedir_ajuste ? <>, <b>pedir ajuste</b></> : null} ou <b>descartar</b>.</span></p>}
               </div>
               <BotaoAjudaTipos aoAbrir={() => setAjuda(true)} />
             </div>
             {sugeridas.map((r) => (
               <article key={r.id} className={`cartao regra-sugerida${r.conflito ? ' com-conflito' : ''}`} data-regra={r.id}>
-                <div className="regra-chips"><span className="chip-regra chip-maia"><Icone nome="ia" tamanho={13} />Sugerida pela Maia</span>{chipTipo(r.tipo)}{r.ajuste && <span className="chip-regra chip-ajuste"><Icone nome="alerta" tamanho={13} />Ajuste pedido</span>}</div>
+                <div className="regra-chips">{r.origem === 'manual'
+                    ? <span className="chip-regra chip-proposta"><Icone nome="pessoa" tamanho={13} />Proposta por {r.criado_por ?? 'alguém da equipe'}</span>
+                    : <span className="chip-regra chip-maia"><Icone nome="ia" tamanho={13} />Sugerida pela Maia</span>}{chipTipo(r.tipo)}{r.ajuste && <span className="chip-regra chip-ajuste"><Icone nome="alerta" tamanho={13} />Ajuste pedido</span>}</div>
                 <p className="regra-texto">{r.texto}</p>
                 {r.trecho && (
                   <div className="regra-trecho">
@@ -167,7 +172,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, vis
                     <div>
                       <strong>Ajuste pedido{r.ajuste.por ? ` por ${r.ajuste.por}` : ''}{r.ajuste.em ? ` em ${data(r.ajuste.em)}` : ''}</strong>
                       <p>{r.ajuste.texto}</p>
-                      {pode && <span className="regra-ajuste-dica">Edite a regra para resolver o pedido: ela volta para {quemConfirma === 'um administrador' ? 'revisão' : `${quemConfirma} confirmar`}.</span>}
+                      {pode && <span className="regra-ajuste-dica">Edite a regra para resolver o pedido: ela volta para {d.confirmador ? `${quemConfirma} confirmar` : 'revisão'}.</span>}
                     </div>
                   </div>
                 )}
@@ -212,7 +217,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, vis
                 </div>
               )}
               {confirmadas.length > 0 && <a className="btn" href={`/api/processos/${processoId}/regras/pdf`} title="Baixar as regras confirmadas em PDF"><Icone nome="baixar" tamanho={16} />Baixar PDF</a>}
-              {pode && <button type="button" className="btn" onClick={() => setEditando('nova')}><Icone nome="mais" tamanho={16} />Nova regra</button>}
+              {(pode || propoe) && <button type="button" className="btn" onClick={() => setEditando('nova')}><Icone nome="mais" tamanho={16} />{pode ? 'Nova regra' : 'Propor regra'}</button>}
             </div>
           </div>
           {confirmadas.length === 0 && (
@@ -264,14 +269,14 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, vis
           </div>
           {d.confirmador
             ? <div className="quem-pessoa"><span className={`avatar avatar-${corDoAvatar(d.confirmador.nome)}`} aria-hidden="true">{iniciais(d.confirmador.nome)}</span><strong>{d.confirmador.nome}</strong></div>
-            : <p className="lateral-texto">Ninguém foi escolhido ainda: por enquanto, só administradores confirmam.</p>}
+            : <p className="lateral-texto">{papeis ? 'Ninguém escolhido: confirma quem é Colaborador, Editor ou Gestor neste processo.' : 'Ninguém foi escolhido ainda: por enquanto, só administradores confirmam.'}</p>}
           {d.confirmador && <p className="lateral-texto">Revisa as sugestões da Maia e decide o que vale no processo. Administradores também confirmam.</p>}
           {escolhe && !arquivado && !escolhendo && <button type="button" className="btn btn-largo" onClick={() => void abrirEscolha()}><Icone nome="pessoa" tamanho={16} />{d.confirmador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>}
           {escolhendo && (
             <label className="field">
               <span>Pessoa que confirma</span>
               <select defaultValue={d.confirmador?.id ?? ''} disabled={pessoas === null} onChange={(e) => void escolher(e.target.value)} aria-label="Pessoa que confirma as regras">
-                <option value="">{pessoas === null ? 'Carregando…' : 'Ninguém (só administradores)'}</option>
+                <option value="">{pessoas === null ? 'Carregando…' : papeis ? 'Ninguém (vale o papel)' : 'Ninguém (só administradores)'}</option>
                 {(pessoas ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
               </select>
             </label>
@@ -333,7 +338,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, vis
       </aside>
 
       {editando && (
-        <DialogoRegra regra={editando === 'nova' ? null : editando} pops={d.pops} aoFechar={() => setEditando(null)} aoPedirAjuda={() => setAjuda(true)}
+        <DialogoRegra regra={editando === 'nova' ? null : editando} proposta={propoe ? quemConfirma : null} pops={d.pops} aoFechar={() => setEditando(null)} aoPedirAjuda={() => setAjuda(true)}
           aoSalvar={async (dados) => {
             if (editando === 'nova') await criarRegra(processoId, dados); else await editarRegra(editando.id, dados);
             setEditando(null);
@@ -433,7 +438,7 @@ function AjudaTipos({ aoFechar }: { aoFechar: () => void }) {
 }
 
 /** Escrever uma regra nova (já nasce confirmada) ou editar uma regra: o texto, o tipo e a que se aplica. */
-function DialogoRegra({ regra, pops, aoSalvar, aoFechar, aoPedirAjuda }: { regra: Regra | null; pops: { id: string; rotulo: string }[]; aoSalvar: (d: DadosDaRegra) => Promise<void>; aoFechar: () => void; aoPedirAjuda: () => void }) {
+function DialogoRegra({ regra, proposta = null, pops, aoSalvar, aoFechar, aoPedirAjuda }: { regra: Regra | null; proposta?: string | null; /* quem vai confirmar a regra proposta */ pops: { id: string; rotulo: string }[]; aoSalvar: (d: DadosDaRegra) => Promise<void>; aoFechar: () => void; aoPedirAjuda: () => void }) {
   const [texto, setTexto] = useState(regra?.texto ?? '');
   const [tipo, setTipo] = useState<TipoRegra>(regra?.tipo ?? 'negocio');
   const [pop, setPop] = useState(regra?.pop?.id ?? '');
@@ -448,8 +453,8 @@ function DialogoRegra({ regra, pops, aoSalvar, aoFechar, aoPedirAjuda }: { regra
   return createPortal(
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="regra-titulo" onClick={() => !salvando && aoFechar()}>
       <form className="dialog dialogo-regra" onClick={(e) => e.stopPropagation()} onSubmit={salvar}>
-        <h2 id="regra-titulo">{regra ? (regra.codigo ? `Editar a regra ${regra.codigo}` : 'Editar a sugestão') : 'Nova regra'}</h2>
-        {!regra && <p className="notice">A regra escrita aqui já entra confirmada no processo.</p>}
+        <h2 id="regra-titulo">{regra ? (regra.codigo ? `Editar a regra ${regra.codigo}` : 'Editar a sugestão') : proposta ? 'Propor regra' : 'Nova regra'}</h2>
+        {!regra && <p className="notice">{proposta ? `A regra entra em Para revisar, para ${proposta} confirmar.` : 'A regra escrita aqui já entra confirmada no processo.'}</p>}
         <label className="field">
           <span>Regra</span>
           <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={4} maxLength={600} required minLength={3} autoFocus placeholder={TIPOS_REGRA.find((t) => t.id === tipo)!.modelo} />

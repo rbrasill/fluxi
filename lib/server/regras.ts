@@ -82,13 +82,27 @@ async function processoDasRegras(id: string) {
   return data as ProcessoDasRegras;
 }
 
-/** Quem confirma, edita e descarta regras: a pessoa escolhida para o processo e os administradores. Sem login (desenvolvimento), liberado. */
-export const podeConfirmar = (pessoa: Pessoa | null | undefined, processo: Pick<ProcessoDasRegras, 'confirmador_regras_id'>) =>
-  !pessoa || pessoa.nivel === 'admin' || (!!processo.confirmador_regras_id && processo.confirmador_regras_id === pessoa.id);
+/** A pessoa nas regras: `papel_nas_regras` diz se o papel dela no processo permite propor e confirmar (decisão 180). */
+type QuemNasRegras = (Pessoa & { papel_nas_regras?: boolean }) | null | undefined;
 
-function exigirConfirmador(pessoa: Pessoa | null | undefined, processo: ProcessoDasRegras) {
+/**
+ * Quem confirma, edita e descarta regras (decisão 180): o escolhido vence. Se há alguém escolhido para o processo, só
+ * essa pessoa (e os administradores); sem ninguém escolhido, quem tem a capacidade no papel (Colaborador, Editor e
+ * Gestor). Sem login (desenvolvimento), liberado.
+ */
+export const podeConfirmar = (pessoa: QuemNasRegras, processo: Pick<ProcessoDasRegras, 'confirmador_regras_id'>) =>
+  !pessoa || pessoa.nivel === 'admin' || (processo.confirmador_regras_id ? processo.confirmador_regras_id === pessoa.id : !!pessoa.papel_nas_regras);
+
+/** Quem propõe uma regra: quem confirma, e quem tem a capacidade no papel mesmo havendo outra pessoa escolhida para confirmar. */
+export const podePropor = (pessoa: QuemNasRegras, processo: Pick<ProcessoDasRegras, 'confirmador_regras_id'>) =>
+  podeConfirmar(pessoa, processo) || !!pessoa?.papel_nas_regras;
+
+function exigirConfirmador(pessoa: QuemNasRegras, processo: ProcessoDasRegras) {
   if (processo.arquivado_em) throw new ErroApi(409, 'Este processo está arquivado.');
-  if (!podeConfirmar(pessoa, processo)) throw new ErroApi(403, 'Só quem foi escolhido para confirmar as regras deste processo, ou um administrador, pode fazer isso.', 'nao_confirma');
+  if (podeConfirmar(pessoa, processo)) return;
+  throw new ErroApi(403, processo.confirmador_regras_id
+    ? 'Só quem foi escolhido para confirmar as regras deste processo, ou um administrador, pode fazer isso.'
+    : 'Seu acesso não permite confirmar as regras deste processo.', 'nao_confirma');
 }
 
 async function carregar(id: string) {
@@ -118,9 +132,9 @@ async function popsDoProcesso(processoId: string, comObjetivo = false) {
 // --- A aba "Regras de negócio" do processo ---
 
 /** Tudo o que a aba mostra: as regras para revisar e as confirmadas, quem confirma, os POPs e as conversas analisadas. */
-export async function listar(processoId: string, pessoa?: Pessoa | null) {
+export async function listar(processoId: string, pessoa?: QuemNasRegras) {
   const processo = await processoDasRegras(processoId);
-  if (!(await bancoTemRegras())) return { disponivel: false as const, regras: [], confirmador: null, pode_confirmar: false, pode_pedir_ajuste: false, pops: [], fontes: [] };
+  if (!(await bancoTemRegras())) return { disponivel: false as const, regras: [], confirmador: null, pode_confirmar: false, pode_propor: false, pode_pedir_ajuste: false, pops: [], fontes: [] };
   const db = supabase();
   const [rs, es, pops] = await Promise.all([
     db.from('regras').select(await campos()).eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).in('situacao', ['sugerida', 'confirmada']).order('criado_em'),
@@ -153,6 +167,8 @@ export async function listar(processoId: string, pessoa?: Pessoa | null) {
     disponivel: true as const,
     confirmador: processo.confirmador_regras_id ? { id: processo.confirmador_regras_id, nome: quem.get(processo.confirmador_regras_id) ?? 'Pessoa não encontrada' } : null,
     pode_confirmar: podeConfirmar(pessoa, processo) && !processo.arquivado_em,
+    // Propõe uma regra para quem confirma revisar (quem confirma escreve a regra já confirmada).
+    pode_propor: podePropor(pessoa, processo) && !processo.arquivado_em,
     pode_pedir_ajuste: await bancoTemAjuste(),
     pops: pops.map((p) => ({ id: p.id, rotulo: rotuloDoPop(p) })),
     fontes: entrevistas.map((e) => ({ id: e.id, status: e.status, entrevistado: quem.get(e.entrevistado_id ?? '') ?? null, quando: e.iniciada_em ?? e.criado_em, duracao_s: e.metricas?.duracao_s ?? 0, sugestoes: porEntrevista.get(e.id) ?? 0 })),
@@ -279,10 +295,23 @@ async function comNumero<T>(processoId: string, tipo: TipoRegra, gravar: (numero
   }
 }
 
-/** Regra escrita à mão por quem confirma: já nasce confirmada, com código. */
-export async function criar(processoId: string, d: z.infer<typeof NovaRegraSchema>, pessoa?: Pessoa | null) {
+/**
+ * Regra escrita à mão. Por quem confirma: já nasce confirmada, com código. Por quem só propõe (há outra pessoa
+ * escolhida para confirmar, decisão 180): entra em "Para revisar", como as sugestões da Maia.
+ */
+export async function criar(processoId: string, d: z.infer<typeof NovaRegraSchema>, pessoa?: QuemNasRegras) {
   await exigirBanco();
   const processo = await processoDasRegras(processoId);
+  if (!podeConfirmar(pessoa, processo) && podePropor(pessoa, processo)) {
+    if (processo.arquivado_em) throw new ErroApi(409, 'Este processo está arquivado.');
+    const pop = await conferirPop(processoId, d.pop_id);
+    const { data: nova, error } = await supabase().from('regras')
+      .insert({ tenant_id: TENANT_PADRAO, processo_id: processoId, tipo: d.tipo, texto: d.texto, situacao: 'sugerida', pop_id: pop, origem: 'manual', criado_por: pessoa?.id ?? null })
+      .select('id').single();
+    if (semDefinicao(error, d.tipo)) throw new ErroApi(503, MSG_SEM_DEFINICAO, 'sem_definicao');
+    if (error) throw error;
+    return { id: (nova as { id: string }).id, codigo: '', proposta: true as const };
+  }
   exigirConfirmador(pessoa, processo);
   const pop_id = await conferirPop(processoId, d.pop_id);
   const data = await comNumero(processoId, d.tipo, (numero) => supabase().from('regras')
@@ -293,7 +322,7 @@ export async function criar(processoId: string, d: z.infer<typeof NovaRegraSchem
 }
 
 /** Edita o texto, o tipo ou a que se aplica, e muda a situação (confirmar, descartar, arquivar, perguntar na próxima entrevista). */
-export async function alterar(id: string, d: z.infer<typeof AlteracaoSchema>, pessoa?: Pessoa | null) {
+export async function alterar(id: string, d: z.infer<typeof AlteracaoSchema>, pessoa?: QuemNasRegras) {
   await exigirBanco();
   const regra = await carregar(id);
   const processo = await processoDasRegras(regra.processo_id);

@@ -398,7 +398,7 @@ function Papeis() {
   return (
     <section className="cartao cartao-papeis" aria-labelledby="titulo-papeis">
       <h2 id="titulo-papeis">O que cada papel pode fazer</h2>
-      <p className="papeis-onde">O papel é dado na organização, na área, no processo ou no POP, pelo botão Acessos. Vale o mais específico. Quem é responsável pela criação de um POP edita e publica esse POP, qualquer que seja o papel.</p>
+      <p className="papeis-onde">O papel é dado na organização, na área, no processo ou no POP, pelo botão Acessos. Vale o mais específico. Se há alguém escolhido para validar um POP ou confirmar as regras de um processo, só essa pessoa faz; sem ninguém escolhido, vale o papel.</p>
       <div className="papeis-rolagem">
         <table className="tabela-papeis">
           <thead>
@@ -410,8 +410,9 @@ function Papeis() {
                 <th scope="row">{c.nome}</th>
                 {PAPEIS.map((p) => {
                   const sim = PACOTE[p.id].includes(c.id);
-                  const proprio = (p.id === 'colaborador' || p.id === 'leitor') && (c.id === 'editar' || c.id === 'publicar');
-                  return <td key={p.id}>{sim ? <span className="papel-sim"><Icone nome="check" tamanho={16} /><span className="sr-only">Sim</span></span> : proprio ? <span className="papel-parcial">Só o POP atribuído</span> : <span className="papel-nao" aria-label="Não">–</span>}</td>;
+                  // O POP próprio: o Colaborador edita e publica os POPs que criou ou recebeu; o Leitor, só o que recebeu.
+                  const proprio = c.id === 'editar' || c.id === 'publicar' ? (p.id === 'colaborador' ? 'Só os próprios POPs' : p.id === 'leitor' ? 'Só o POP atribuído' : '') : '';
+                  return <td key={p.id}>{sim ? <span className="papel-sim"><Icone nome="check" tamanho={16} /><span className="sr-only">Sim</span></span> : proprio ? <span className="papel-parcial">{proprio}</span> : <span className="papel-nao" aria-label="Não">–</span>}</td>;
                 })}
               </tr>
             ))}

@@ -2798,3 +2798,4 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .dialogo-acessos .acessos-rodape svg { flex: none; margin-top: 2px; }
 .dialogo-acessos .acessos-padrao { flex: none; width: 190px; }
 @media (max-width: 620px) { .acessos-restrito:has(.acessos-padrao) { flex-wrap: wrap; } .dialogo-acessos .acessos-padrao { width: 100%; } }
+.chip-regra.chip-proposta { background: var(--indigo-100); color: var(--indigo-700); }

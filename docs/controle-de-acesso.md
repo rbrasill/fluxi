@@ -1,6 +1,6 @@
 # Controle de acesso por papéis
 
-Decisões 178 e 179, de 03/12/2026. Inspirado no modelo do Zenkit (análise de 02/12/2026), adaptado ao INCFlow.
+Decisões 178, 179 e 180, de 03/12/2026. Inspirado no modelo do Zenkit (análise de 02/12/2026), adaptado ao INCFlow.
 
 ## Resumo
 
@@ -15,19 +15,35 @@ Toda conferência é feita no servidor, antes de qualquer rota de API rodar. A t
 | Capacidade | Gestor | Editor | Colaborador | Leitor |
 |---|---|---|---|---|
 | Ver processos, POPs, fluxogramas e regras | sim | sim | sim | sim |
-| Criar e editar POPs, fluxogramas, regras, gravações e arquivos | sim | sim | só o POP atribuído | só o POP atribuído |
-| Publicar e colocar páginas públicas no ar | sim | sim | só o POP atribuído | só o POP atribuído |
+| Validar POPs | sim | sim | sim | não |
+| Propor e confirmar regras de negócio | sim | sim | sim | não |
+| Criar POPs e editar os que criou | sim | sim | sim | não |
+| Editar todos os POPs, o fluxograma, as gravações e os arquivos | sim | sim | só os próprios POPs | só o POP atribuído |
+| Publicar e colocar páginas públicas no ar | sim | sim | só os próprios POPs | só o POP atribuído |
 | Ver as conversas de outras pessoas com a Maia | sim | sim | não | não |
 | Criar, mover, arquivar e excluir processos e áreas | sim | não | não | não |
 | Convidar pessoas para conversas com a Maia | sim | não | não | não |
 | Escolher responsáveis pela criação, validação e confirmação | sim | não | não | não |
 | Gerenciar acessos | sim | não | não | não |
 
-- O papel é um **pacote de capacidades** (`lib/acesso/papeis.ts`). O servidor confere a capacidade, nunca o nome do papel, e a tela mostra a mesma tabela (Controle de acesso › Papéis).
-- "POP atribuído": o POP de que a pessoa é responsável pela criação (decisão 175), com as gravações dele. Vale para qualquer papel, e até para quem não tem papel nenhum (ver "O acesso que nasce da atribuição").
-- **Colaborador e Leitor ficaram iguais** depois da decisão 179. Em aberto: tirar o Colaborador ou dar a ele algo próprio (por exemplo, criar POPs e editar só os que criou).
+- O papel é um **pacote de capacidades** (`lib/acesso/papeis.ts`). O servidor confere a capacidade, nunca o nome do papel, e a tela mostra a mesma tabela (Controle de acesso › Papéis). Cada papel faz tudo o que o de baixo faz.
+- **Leitor:** só lê.
+- **Colaborador:** colabora sem ser dono do conteúdo. Valida POPs, propõe e confirma regras de negócio, e cria POPs, editando e publicando só os próprios.
+- **POP próprio:** o que a pessoa criou (sendo pelo menos Colaborador ali) ou de que é responsável pela criação (decisão 175), com as gravações dele.
+- **POP atribuído:** o POP de que a pessoa é responsável pela criação. Vale para qualquer papel, e até para quem não tem papel nenhum (ver "O acesso que nasce da atribuição").
 - Arquivar e restaurar um POP entra em "editar". Excluir um POP e mover para outro processo entram em "organizar".
 - Só administradores criam e excluem organizações, cadastram pessoas e gerenciam grupos.
+
+## O escolhido vence; sem escolhido, vale o papel
+
+Vale para **validar um POP** e para **confirmar as regras de um processo** (decisão 180):
+
+- Se há alguém escolhido (o validador do POP, quem confirma as regras do processo), só essa pessoa faz. Administradores também confirmam regras.
+- Sem ninguém escolhido, faz quem tem a capacidade no papel: Colaborador, Editor ou Gestor dali.
+- Quem criou o POP, ou é responsável pela criação, **não valida o próprio POP**.
+- Quem valida pelo papel fica registrado como quem validou, com a data, a hora e a versão.
+- **Propor regra:** quando há outra pessoa escolhida para confirmar, quem tem a capacidade propõe a regra, e ela entra em "Para revisar" com o nome de quem propôs. Quem confirma escreve a regra já confirmada.
+- O aviso do Início ("regras para revisar", "POP para validar") vai só para a pessoa escolhida e para os administradores.
 
 ## Como o papel de alguém é decidido
 
@@ -70,7 +86,7 @@ No popup Acessos, essas pessoas aparecem em "Por atribuição" e não se mudam a
 Não há lista de acessos por aba. O que é sensível é uma capacidade do papel:
 
 - **Conversas com a Maia:** só Gestor e Editor abrem a conversa de outra pessoa (transcrição, áudio e resultado). O Editor precisa delas para gerar o fluxograma. Cada pessoa sempre vê a própria.
-- **Regras de negócio:** quem tem leitura no processo vê; quem confirma é a pessoa escolhida.
+- **Regras de negócio:** quem tem leitura no processo vê. Confirma a pessoa escolhida ou, sem ninguém escolhido, quem é Colaborador, Editor ou Gestor (ver "O escolhido vence").
 - **POP confidencial:** acesso restrito no próprio POP.
 
 ## Grupos
