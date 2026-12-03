@@ -1728,17 +1728,23 @@ Pedido do Rafael: uma tela que reúne tudo o que a pessoa ainda precisa fazer, p
 - **Rascunhos não publicados:** POPs que a própria pessoa começou, nunca publicados e sem outra pessoa responsável.
 - **Alterações não publicadas:** POPs publicados com alterações depois da última versão. O lembrete vai para quem alterou por último, para o responsável e para quem criou, desde que a pessoa possa publicar. A conta é a mesma da tela do POP.
 
-**Organização:** grupos por tipo, cada um com ícone e contagem. A ordem põe primeiro o que outras pessoas aguardam: validar, regras, conversas, criar, rascunhos, alterações. Cada linha diz o que é (o nome), onde fica (organização › área › processo) e o detalhe (quem atribuiu, onde parou, desde quando), e leva até onde a tarefa se faz. Sem tarefas, aparece "Parabéns! 🎉 Você não possui tarefas pendentes. Está tudo em dia!". Se a lista não carregar, aparece o erro com "Tentar de novo"; ela nunca diz que está tudo em dia quando falhou.
+**Organização:** grupos por tipo, cada um com ícone. Sem números: nem total, nem contagem por grupo, nem selo no menu (pedido do Rafael). A ordem põe primeiro o que outras pessoas aguardam: validar, regras, conversas, criar, rascunhos, alterações. Cada linha diz o que é (o nome), onde fica (organização › área › processo) e o detalhe (quem atribuiu, onde parou, desde quando), e leva até onde a tarefa se faz. Sem tarefas, aparece "Parabéns! 🎉 Você não possui tarefas pendentes. Está tudo em dia!". Se a lista não carregar, aparece o erro com "Tentar de novo"; ela nunca diz que está tudo em dia quando falhou.
 
 **Como está feito**
 - **Servidor:** `lib/server/tarefas.ts` monta a lista. A rota `GET /api/tarefas` é livre no porteiro porque só devolve as tarefas da própria pessoa, filtradas pelo que ela vê.
 - **Tela:** `app/app/tarefas/page.tsx`.
-- **Migração `0042_quem_alterou_o_pop.sql`:** guarda quem alterou o POP por último (`editado_por_id`, `editado_em`), gravado ao salvar o nome, a identificação ou o conteúdo. Sem ela, tudo funciona, e o lembrete de alterações vai só para o responsável e para quem criou.
+- **Migração `0042_quem_alterou_o_pop.sql`:** guarda quem alterou o POP por último (`editado_por_id`, `editado_em`), gravado ao salvar o nome, a identificação ou o conteúdo. Sem ela, tudo funcionaria, e o lembrete de alterações iria só para o responsável e para quem criou.
 
-**O Início continua existindo** (`/app/inicio`, com o resumo, "Continue de onde parou" e "Processos sem POP"), mas saiu do caminho: os links que levavam a ele agora levam a Minhas tarefas. Decidir se ele volta ao menu, vira parte de Áreas ou sai fica em aberto.
+**O Início saiu.** Minhas tarefas faz o papel do "Continue de onde parou" (decisão do Rafael). Também saíram:
+- o resumo e os "Processos sem POP", que eram do Início;
+- os avisos do Início, a origem destes grupos;
+- as rotas `pops/para-criar` e `pops/para-validar`, que só alimentavam esses avisos.
+
+O endereço `/app/inicio` agora leva a Minhas tarefas, para quem o tem salvo. O aviso flutuante de regras e o selo do menu continuam.
+
+Migração 0042 aplicada e conferida no banco (03/12).
 
 ## Em aberto
-- Minhas tarefas (decisão 187): decidir o destino da tela Início (voltar ao menu, ir para Áreas ou sair); avaliar um número de tarefas ao lado do item do menu
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
 - Acesso (decisão 185): voltar com o Histórico de mudanças de acesso depois que os acessos forem testados e validados
 - Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)

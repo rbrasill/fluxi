@@ -33,7 +33,7 @@ export function AvisoDeRegras() {
   const um = lista && lista.length === 1 ? lista[0] : null;
   const noProcesso = !!um && rota.startsWith(`/app/processos/${um.id}`);
   // No Início e no processo das regras a pessoa já está vendo o aviso na página: conta como avisada.
-  const jaVendo = rota.startsWith('/app/inicio') || rota.startsWith('/app/tarefas') || noProcesso;
+  const jaVendo = rota.startsWith('/app/tarefas') || noProcesso;
 
   useEffect(() => {
     if (lista === null) return;

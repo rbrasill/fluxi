@@ -24,13 +24,11 @@ export default function MinhasTarefasPage() {
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
-  const total = tarefas?.length ?? 0;
   return (
     <div className="page pagina-tarefas">
       <div className="page-head">
         <div>
           <h1>Minhas tarefas</h1>
-          {total > 0 && <p>{total === 1 ? '1 tarefa pendente' : `${total} tarefas pendentes`}</p>}
         </div>
       </div>
 
@@ -42,7 +40,7 @@ export default function MinhasTarefasPage() {
       )}
       {!erro && tarefas === null && <p className="notice">Carregando…</p>}
 
-      {tarefas && total === 0 && (
+      {tarefas && tarefas.length === 0 && (
         <div className="empty tarefas-em-dia">
           <span className="tarefas-em-dia-icone" aria-hidden="true"><Icone nome="check" tamanho={28} /></span>
           <h2>Parabéns! <span aria-hidden="true">🎉</span></h2>
@@ -58,7 +56,7 @@ export default function MinhasTarefasPage() {
             <div className="secao-head">
               <h2 id={`grupo-${g.tipo}`}>
                 <span className={`tarefa-icone tarefa-${g.tipo}`} aria-hidden="true"><Icone nome={g.icone} tamanho={16} /></span>
-                {g.titulo}<span className="conta-aba">{lista.length}</span>
+                {g.titulo}
               </h2>
             </div>
             <ul className="lista-pops lista-tarefas">

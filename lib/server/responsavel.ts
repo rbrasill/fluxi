@@ -140,23 +140,6 @@ export async function validar(popId: string, quem: Pessoa | null, eu: EuNoPop = 
   return doPop(popId, eu);
 }
 
-/** Os POPs que a pessoa tem para validar: foi escolhida e ainda não validou. `pronto`: a criação já foi concluída. */
-export async function paraValidar(pessoa: Pessoa | null) {
-  if (!pessoa) return [];
-  const { data, error } = await supabase().from('pops')
-    .select('id, nome, publicado_em, responsavel_id, processo:processos(nome, arquivado_em)')
-    .eq('tenant_id', TENANT_PADRAO).eq('validador_id', pessoa.id).is('validado_em', null).is('arquivado_em', null)
-    .order('validador_em', { ascending: true });
-  if (semColuna(error)) return [];
-  if (error) throw error;
-  const linhas = (data ?? []) as unknown as { id: string; nome: string; publicado_em: string | null; responsavel_id: string | null; processo: { nome: string; arquivado_em: string | null } | null }[];
-  const n = await nomes(linhas.map((l) => l.responsavel_id));
-  return linhas.filter((l) => !l.processo?.arquivado_em).map((l) => ({
-    id: l.id, nome: l.nome, processo: l.processo?.nome ?? null, pronto: !!l.publicado_em,
-    criador: l.responsavel_id ? n.get(l.responsavel_id) ?? null : null,
-  }));
-}
-
 /** Escolhe (ou tira, com `null`) o responsável pela criação do POP: gestores e administradores. */
 export async function definir(popId: string, pessoaId: string | null, quem: Pessoa | null, eu: EuNoPop = null) {
   if (!UUID.test(popId)) throw new ErroApi(404, 'POP não encontrado');
@@ -178,21 +161,4 @@ export async function definir(popId: string, pessoaId: string | null, quem: Pess
   if (error) throw error;
   esquecerAcessos(); // o acesso ao POP nasce da atribuição (decisão 179)
   return doPop(popId, eu);
-}
-
-/** Os POPs que a pessoa tem para criar: é a responsável e o POP ainda não foi publicado (nem arquivado). */
-export async function paraCriar(pessoa: Pessoa | null) {
-  if (!pessoa) return [];
-  const { data, error } = await supabase().from('pops')
-    .select('id, nome, responsavel_por_id, responsavel_em, processo:processos(nome, arquivado_em)')
-    .eq('tenant_id', TENANT_PADRAO).eq('responsavel_id', pessoa.id).is('publicado_em', null).is('arquivado_em', null)
-    .order('responsavel_em', { ascending: true });
-  if (semColuna(error)) return [];
-  if (error) throw error;
-  const linhas = (data ?? []) as unknown as { id: string; nome: string; responsavel_por_id: string | null; responsavel_em: string | null; processo: { nome: string; arquivado_em: string | null } | null }[];
-  const n = await nomes(linhas.map((l) => l.responsavel_por_id));
-  return linhas.filter((l) => !l.processo?.arquivado_em).map((l) => ({
-    id: l.id, nome: l.nome, processo: l.processo?.nome ?? null,
-    atribuido_por: l.responsavel_por_id ? n.get(l.responsavel_por_id) ?? null : null, atribuido_em: l.responsavel_em,
-  }));
 }

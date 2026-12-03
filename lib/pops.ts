@@ -128,13 +128,7 @@ export type ResponsavelDoPop = { disponivel: boolean; responsavel: { id: string;
 export const obterResponsavel = (id: string) => api<ResponsavelDoPop>(`/api/pops/${id}/responsavel`);
 /** Escolhe o responsável (gestores e administradores); `null` tira a escolha. */
 export const definirResponsavel = (id: string, pessoa: string | null) => api<ResponsavelDoPop>(`/api/pops/${id}/responsavel`, { method: 'PUT', body: JSON.stringify({ pessoa }) });
-/** Os POPs que a pessoa logada tem para criar (é a responsável e eles ainda não foram publicados). */
-export type PopParaCriar = { id: string; nome: string; processo: string | null; atribuido_por: string | null; atribuido_em: string | null };
-export const listarPopsParaCriar = () => api<PopParaCriar[]>('/api/pops/para-criar');
 /** Escolhe quem valida o POP (gestores e administradores); `null` tira a escolha. */
 export const definirValidador = (id: string, pessoa: string | null) => api<ResponsavelDoPop>(`/api/pops/${id}/validador`, { method: 'PUT', body: JSON.stringify({ pessoa }) });
 /** A pessoa escolhida registra a validação do POP publicado. */
 export const validarPop = (id: string) => api<ResponsavelDoPop>(`/api/pops/${id}/validador`, { method: 'POST' });
-/** Os POPs que a pessoa logada tem para validar. `pronto`: a criação já foi concluída (o POP foi publicado). */
-export type PopParaValidar = { id: string; nome: string; processo: string | null; pronto: boolean; criador: string | null };
-export const listarPopsParaValidar = () => api<PopParaValidar[]>('/api/pops/para-validar');
