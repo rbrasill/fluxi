@@ -1,9 +1,9 @@
-import { exigirEm } from '@/lib/server/sessao';
+import { exigirEm, meuAcesso } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { ConteudoPopSchema, PosicaoSchema } from '@/lib/pop/schema';
 import { responder } from '@/lib/server/http';
 import { excluirPop } from '@/lib/server/exclusao';
-import { atualizar, obter } from '@/lib/server/pops';
+import { atualizar, conferirTelasDoConteudo, obter } from '@/lib/server/pops';
 
 type Ctx = { params: Promise<{ id: string }> };
 const Patch = z.object({
@@ -21,6 +21,7 @@ export const PATCH = (req: Request, { params }: Ctx) => responder(async () => {
   const d = Patch.parse(await req.json());
   // Trocar de processo é mover: organizar na origem e editar no destino (fora de um processo, só administradores).
   if (d.processo_id !== undefined) { await exigirEm('pop', id, 'organizar'); await exigirEm('processo', d.processo_id, 'editar'); }
+  if (d.conteudo) { const acesso = await meuAcesso(); await conferirTelasDoConteudo(id, d.conteudo, (g) => acesso.permite('gravacao', g, 'ver')); }
   return atualizar(id, d);
 });
 /** Só POP arquivado; as gravações dele vão junto. */

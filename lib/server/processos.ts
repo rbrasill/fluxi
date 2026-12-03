@@ -1,4 +1,5 @@
 import 'server-only';
+import { esquecerAcessos } from './acesso';
 import * as conexoes from './conexoes';
 import { semColunaDoCriador } from './criador';
 import { createHash } from 'node:crypto';
@@ -65,7 +66,7 @@ export async function criar(d: { nome: string; area_id: string; descricao?: stri
     const { data, error } = await supabase().from('processos')
       .insert({ tenant_id: TENANT_PADRAO, codigo: gerarCodigo(), nome: d.nome, area_id: d.area_id, descricao: d.descricao ?? '', link_publico_ativo: false, icone: d.icone ?? null, ...(comCriador ? { criado_por_id: criadorId } : {}) })
       .select(CAMPOS).single();
-    if (!error) return data;
+    if (!error) { esquecerAcessos(); return data; }
     if (comCriador && semColunaDoCriador(error)) { comCriador = false; continue; }
     if (error.code !== '23505') throw error;
   }
@@ -143,6 +144,7 @@ export async function atualizar(id: string, dados: { nome?: string; area_id?: st
   if (error) throw error;
   if (!data) throw new ErroApi(404, 'Processo não encontrado');
   // Mudou de área: o campo "Área" dos POPs do processo acompanha.
+  if (novaArea && antes.area_id !== novaArea.id) esquecerAcessos();
   if (novaArea && antes.area_id !== novaArea.id) await sincronizarAreaDosPops(id, (antes.area as { nome?: string } | null)?.nome ?? null, novaArea.nome);
   // A descrição mudou: o índice de referências acompanha (decisão 35).
   if (dados.descricao !== undefined) await referencias.indexar({ tipo: 'processo', id }, [{ campo: 'descricao', valor: dados.descricao }]);
@@ -192,6 +194,7 @@ export async function mover(tabela: 'fluxogramas' | 'gravacoes' | 'pops', itemId
   const { data, error } = await supabase().from(tabela).update({ processo_id: processoId }).eq('tenant_id', TENANT_PADRAO).eq('id', itemId).select('id').maybeSingle();
   if (error) throw error;
   if (!data) throw new ErroApi(404, 'Item não encontrado');
+  if (tabela === 'pops') esquecerAcessos();
   await tocar(processoId);
   return data;
 }

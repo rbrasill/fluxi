@@ -40,7 +40,7 @@ Vale para **validar um POP** e para **confirmar as regras de um processo** (deci
 
 - Se há alguém escolhido (o validador do POP, quem confirma as regras do processo), só essa pessoa faz. Administradores também confirmam regras.
 - Sem ninguém escolhido, faz quem tem a capacidade no papel: Colaborador, Editor ou Gestor dali.
-- Quem criou o POP, ou é responsável pela criação, **não valida o próprio POP**.
+- **Quem escreve o POP não valida o próprio POP**, nem quando é a pessoa escolhida: é a pessoa responsável pela criação; sem responsável, quem criou o POP. Quem só abriu o POP e passou a criação para outra pessoa pode validar (decisão 183).
 - Quem valida pelo papel fica registrado como quem validou, com a data, a hora e a versão.
 - **Propor regra:** quando há outra pessoa escolhida para confirmar, quem tem a capacidade propõe a regra, e ela entra em "Para revisar" com o nome de quem propôs. Quem confirma escreve a regra já confirmada.
 - O aviso do Início ("regras para revisar", "POP para validar") vai só para a pessoa escolhida e para os administradores.
@@ -64,6 +64,7 @@ Cada organização, área, processo e POP tem um **Acesso padrão**: o que toda 
 - É o papel do grupo "Todas as pessoas" naquele lugar, mostrado à parte da lista.
 - Nos níveis de baixo, o campo mostra o que vem de cima ("Herdado: Leitor") e aceita uma exceção.
 - Para tirar o padrão de um lugar específico, use o acesso restrito.
+- **O acesso padrão é um piso, nunca rebaixa** (decisão 183): se a área tem padrão Leitor e a pessoa é Gestora da organização, ela continua Gestora na área. O padrão só vale para quem não herda um papel maior de cima. Um papel dado à própria pessoa naquele lugar continua vencendo.
 - Na INC, a organização nasce com o padrão **Leitor** (decisão do Rafael, aplicada pela migração 0040).
 
 ## O acesso que nasce da atribuição
@@ -140,7 +141,10 @@ Não há lista de acessos por aba. O que é sensível é uma capacidade do papel
 - No POP, quem só lê vê o conteúdo travado (o mesmo bloqueio do POP arquivado), com a marca "Somente leitura".
 - Dentro de um processo em que a pessoa tem leitura, aparecem os nomes dos processos ligados a ele (Mapa de conexões) e dos documentos que o citam, mesmo que ela não tenha acesso a eles. O link para eles responde "não encontrado".
 - A contagem de POPs e de arquivos na página do processo pode incluir POPs restritos que a pessoa não vê.
-- O trecho de áudio que acompanha uma regra de negócio é ouvido por quem vê as regras, mesmo sem poder abrir a conversa inteira.
+- O áudio que acompanha uma regra de negócio é ouvido por quem vê as regras, mesmo sem poder abrir a conversa. A tela toca a partir do trecho, mas o arquivo entregue é a gravação inteira daquela sessão: quem vê as regras consegue ouvir o resto. Limitar a quem confirma as regras ou vê as conversas é uma decisão em aberto.
+- Um papel dado a um **grupo** num nível mais específico continua valendo sobre o papel individual herdado de cima (vale o mais específico). Só o acesso padrão virou piso.
+- Um Gestor consegue tirar ou rebaixar o próprio acesso (ou o de outro Gestor) num lugar; só o acesso restrito protege contra se trancar do lado de fora. Um administrador sempre desfaz.
+- O servidor não recusa a edição do conteúdo de um POP ou processo arquivado (a tela bloqueia); publicar, anexar e ligar processos já são recusados.
 - As contagens (áreas de uma organização, processos de uma área) incluem o que a pessoa não vê.
 - Em "Áreas", o botão "Nova área" lista todas as organizações que a pessoa vê; o servidor recusa as em que ela não pode criar.
 - Com vários clientes (ver `docs/multitenant.md`), o "administrador" de hoje vira administrador do cliente; a regra por rota em `guarda.ts` já é o ponto único para ligar o cliente da sessão.

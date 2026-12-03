@@ -11,7 +11,8 @@ import * as referencias from './referencias';
 // vão: a cópia tem links próprios.
 
 /** `pessoa` é quem copia: fica como quem criou o processo novo e os POPs dele (decisão 149). */
-export async function copiarProcesso(id: string, p: { area_id: string; nome?: string }, pessoa: { id: string } | null = null) {
+/** `vePop`: o POP que quem copia não vê (acesso restrito) não vai na cópia. */
+export async function copiarProcesso(id: string, p: { area_id: string; nome?: string }, pessoa: { id: string } | null = null, vePop: (popId: string) => boolean = () => true) {
   const origem = await processos.obter(id);
   const area = await garantirArea(p.area_id);
   const nome = p.nome?.trim() || (origem.area_id === area.id ? `${origem.nome} (cópia)` : origem.nome);
@@ -29,7 +30,7 @@ export async function copiarProcesso(id: string, p: { area_id: string; nome?: st
     fluxograma = true;
   }
 
-  const ativos = origem.pops.filter((o) => !o.arquivado_em);
+  const ativos = origem.pops.filter((o) => !o.arquivado_em && vePop(o.id as string));
   for (const o of ativos) await pops.copiar(o.id as string, { processo_id: novo.id as string, nome: o.nome as string }, '', pessoa?.id ?? null);
   return { id: novo.id as string, pops: ativos.length, fluxograma };
 }

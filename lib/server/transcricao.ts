@@ -82,7 +82,8 @@ export async function urlDeUpload(nomeArquivo: string) {
 }
 
 export async function iniciar(caminho: string) {
-  if (!caminho.startsWith(`tenants/${TENANT_PADRAO}/`)) throw new ErroApi(403, 'Arquivo inválido');
+  // Só o que foi enviado para transcrever: o mesmo balde guarda as conversas com a Maia, as gravações e os anexos.
+  if (!caminho.startsWith(`tenants/${TENANT_PADRAO}/audios/`) || caminho.includes('..')) throw new ErroApi(403, 'Arquivo inválido');
   return { id: await iniciarDoStorage(caminho) };
 }
 

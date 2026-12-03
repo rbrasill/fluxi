@@ -57,8 +57,11 @@ export async function doPop(popId: string, eu: EuNoPop = null) {
   };
 }
 
-/** Quem criou o POP, ou é responsável pela criação, não valida o próprio POP. */
-const autorDoPop = (pop: { responsavel: string | null; criador: string | null }, pessoaId: string) => pop.responsavel === pessoaId || pop.criador === pessoaId;
+/**
+ * Quem escreve o POP não valida o próprio POP (decisão 183): é a pessoa responsável pela criação; sem responsável,
+ * quem criou o POP. Quem só abriu o POP e passou a criação para outra pessoa pode validar.
+ */
+const autorDoPop = (pop: { responsavel: string | null; criador: string | null }, pessoaId: string) => (pop.responsavel ? pop.responsavel === pessoaId : pop.criador === pessoaId);
 
 /**
  * A validação do POP (decisões 177 e 180): quem valida, quem escolheu e, se já validou, quando e em qual versão.
@@ -79,7 +82,7 @@ async function validacaoDoPop(popId: string, eu: EuNoPop, pop: { publicado: bool
     atribuido_em: v?.validador_em ?? null,
     validado_em: validado,
     validado_versao: v?.validador_id ? v.validado_versao : null,
-    pode_validar: !!eu && pop.publicado && !validado && (escolhido ? escolhido === eu.id : eu.valida_pelo_papel && !autorDoPop(pop, eu.id)),
+    pode_validar: !!eu && pop.publicado && !validado && !autorDoPop(pop, eu.id) && (escolhido ? escolhido === eu.id : eu.valida_pelo_papel),
   };
 }
 
@@ -87,12 +90,12 @@ async function validacaoDoPop(popId: string, eu: EuNoPop, pop: { publicado: bool
 export async function definirValidador(popId: string, pessoaId: string | null, quem: Pessoa | null, eu: EuNoPop = null) {
   if (!UUID.test(popId)) throw new ErroApi(404, 'POP não encontrado');
   const db = supabase();
-  const { data: pop, error: e0 } = await db.from('pops').select('id, arquivado_em, responsavel_id, processo_id').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
+  const { data: pop, error: e0 } = await db.from('pops').select('id, arquivado_em, responsavel_id, criado_por_id, processo_id').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle();
   if (e0) throw e0;
   if (!pop) throw new ErroApi(404, 'POP não encontrado');
   if (pop.arquivado_em) throw new ErroApi(409, 'O POP está arquivado. Restaure para escolher quem valida.');
   if (pessoaId) {
-    if (pessoaId === pop.responsavel_id) throw new ErroApi(409, 'Quem valida precisa ser outra pessoa, diferente de quem cria o POP.');
+    if (autorDoPop({ responsavel: pop.responsavel_id as string | null, criador: pop.criado_por_id as string | null }, pessoaId)) throw new ErroApi(409, 'Quem valida precisa ser outra pessoa, diferente de quem cria o POP.');
     const { data: p } = await db.from('pessoas').select('id').eq('tenant_id', TENANT_PADRAO).eq('id', pessoaId).maybeSingle();
     if (!p) throw new ErroApi(404, 'Pessoa não encontrada');
   }
@@ -121,10 +124,9 @@ export async function validar(popId: string, quem: Pessoa | null, eu: EuNoPop = 
   const escolhido = pop.validador_id as string | null;
   if (escolhido) {
     if (escolhido !== quem.id) throw new ErroApi(403, 'Só a pessoa escolhida para validar pode registrar a validação.');
-  } else {
-    if (!eu?.valida_pelo_papel) throw new ErroApi(403, 'Seu acesso não permite validar este POP.');
-    if (autorDoPop({ responsavel: pop.responsavel_id as string | null, criador: pop.criado_por_id as string | null }, quem.id)) throw new ErroApi(409, 'Quem criou o POP não valida o próprio POP. Peça a outra pessoa.');
-  }
+  } else if (!eu?.valida_pelo_papel) throw new ErroApi(403, 'Seu acesso não permite validar este POP.');
+  // Vale para o escolhido também: a pessoa pode ter virado responsável pela criação depois de ser escolhida.
+  if (autorDoPop({ responsavel: pop.responsavel_id as string | null, criador: pop.criado_por_id as string | null }, quem.id)) throw new ErroApi(409, 'Quem criou o POP não valida o próprio POP. Peça a outra pessoa.');
   if (pop.arquivado_em) throw new ErroApi(409, 'O POP está arquivado.');
   if (!pop.publicado_em) throw new ErroApi(409, 'O POP ainda não foi publicado. A validação vem depois da criação concluída.');
   if (!pop.validado_em) {

@@ -1,4 +1,5 @@
 import 'server-only';
+import { esquecerAcessos } from './acesso';
 import { createHash } from 'node:crypto';
 import { gerarCodigo } from '@/lib/codigo';
 import type { ArquivoDoDocumento, DadosPop } from '@/lib/pop/documento';
@@ -193,7 +194,9 @@ export async function obter(id: string) {
 async function inserirPop(linha: Record<string, unknown>, criadorId: string | null) {
   const inserir = (l: Record<string, unknown>) => supabase().from('pops').insert(l).select('id').single();
   const r = await inserir(criadorId ? { ...linha, criado_por_id: criadorId } : linha);
-  return r.error && criadorId && semColunaDoCriador(r.error) ? inserir(linha) : r;
+  const final = r.error && criadorId && semColunaDoCriador(r.error) ? await inserir(linha) : r;
+  if (!final.error) esquecerAcessos(); // o POP novo entra na estrutura já na próxima conferência
+  return final;
 }
 
 /** POP novo, em branco, dentro de um processo. As gravações de tela são feitas a partir dele. */
@@ -226,6 +229,37 @@ export async function criar(p: { nome?: string; processo_id?: string }, autor = 
   return data;
 }
 
+/**
+ * As telas dos passos só podem vir do próprio POP ou de uma gravação que a pessoa vê (decisão 183). O conteúdo chega
+ * do navegador, e o servidor assina o endereço de cada imagem ao abrir o POP: sem esta conferência, quem edita um POP
+ * poderia apontar um passo para o arquivo de outro lugar e abri-lo por aqui. O que já estava salvo no POP continua valendo.
+ */
+export async function conferirTelasDoConteudo(id: string, conteudo: ConteudoPop, veGravacao: (gravacaoId: string) => Promise<boolean>) {
+  const chave = (s: Passo) => `${s.imagem_caminho ?? ''}|${s.marcacao_id ?? ''}`;
+  const passos = (c: ConteudoPop) => c.procedimentos.flatMap((p) => p.passos).filter((s) => s.imagem_caminho || s.marcacao_id);
+  const novos = passos(conteudo);
+  if (!novos.length) return;
+  const salvas = new Set(passos((await buscar(id)).conteudo).map(chave));
+  const conferir = novos.filter((s) => !salvas.has(chave(s)));
+  if (!conferir.length) return;
+  const invalida = () => new ErroApi(400, 'Uma das imagens dos passos não é deste POP. Anexe a imagem de novo.');
+  const marcs = await marcacoesDoPop({ ...conteudo, procedimentos: [{ nome: '', passos: conferir }] });
+  const pasta = telas.pastaDe(dono(id));
+  const vistas = new Map<string, boolean>();
+  for (const s of conferir) {
+    if (!s.marcacao_id) {
+      if (!s.imagem_caminho!.startsWith(pasta) || s.imagem_caminho!.includes('..')) throw invalida();
+      continue;
+    }
+    const m = marcs.get(s.marcacao_id);
+    if (!m || (s.imagem_caminho && s.imagem_caminho !== m.imagem_caminho)) throw invalida();
+    if (m.pop_id === id) continue;
+    if (!m.gravacao_id) throw invalida();
+    if (!vistas.has(m.gravacao_id)) vistas.set(m.gravacao_id, await veGravacao(m.gravacao_id));
+    if (!vistas.get(m.gravacao_id)) throw invalida();
+  }
+}
+
 export async function atualizar(id: string, dados: Partial<{ nome: string; identificacao: string; conteudo: ConteudoPop; posicao: Posicao | null; status: string; processo_id: string | null }>) {
   // Mudou de processo: o código do processo no documento acompanha.
   const codigo = dados.processo_id ? { codigo: (await garantirProcesso(dados.processo_id)).codigo } : {};
@@ -233,6 +267,7 @@ export async function atualizar(id: string, dados: Partial<{ nome: string; ident
     .eq('tenant_id', TENANT_PADRAO).eq('id', id).select('id, atualizado_em').maybeSingle();
   if (error) throw error;
   if (!data) throw new ErroApi(404, 'POP não encontrado');
+  if (dados.processo_id !== undefined) esquecerAcessos();
   // O texto mudou: o índice de referências acompanha (decisão 35).
   if (dados.conteudo) await referencias.indexar({ tipo: 'pop', id }, referencias.textosDoPop(dados.conteudo));
   return data;

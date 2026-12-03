@@ -1,4 +1,5 @@
 import 'server-only';
+import { esquecerAcessos } from './acesso';
 import { ErroApi } from './http';
 import { garantir as garantirOrganizacao } from './organizacoes';
 import { ativos } from './processos';
@@ -29,6 +30,7 @@ export async function criar(d: { nome: string; organizacao_id: string; descricao
   const { data, error } = await supabase().from('areas')
     .insert({ tenant_id: TENANT_PADRAO, organizacao_id: d.organizacao_id, nome: d.nome, descricao: d.descricao ?? '' }).select(CAMPOS).single();
   if (error) duplicada(error);
+  esquecerAcessos();
   return data!;
 }
 

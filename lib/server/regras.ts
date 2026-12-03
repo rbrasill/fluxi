@@ -83,7 +83,9 @@ async function processoDasRegras(id: string) {
 }
 
 /** A pessoa nas regras: `papel_nas_regras` diz se o papel dela no processo permite propor e confirmar (decisão 180). */
-type QuemNasRegras = (Pessoa & { papel_nas_regras?: boolean }) | null | undefined;
+/** `ve_pop`: se a pessoa vê o POP (o acesso restrito de um POP também vale na aba de regras). Sem ele, vê todos. */
+type QuemNasRegras = (Pessoa & { papel_nas_regras?: boolean; ve_pop?: (popId: string) => boolean }) | null | undefined;
+const vePop = (pessoa: QuemNasRegras, popId: string) => !pessoa?.ve_pop || pessoa.ve_pop(popId);
 
 /**
  * Quem confirma, edita e descarta regras (decisão 180): o escolhido vence. Se há alguém escolhido para o processo, só
@@ -170,14 +172,15 @@ export async function listar(processoId: string, pessoa?: QuemNasRegras) {
     // Propõe uma regra para quem confirma revisar (quem confirma escreve a regra já confirmada).
     pode_propor: podePropor(pessoa, processo) && !processo.arquivado_em,
     pode_pedir_ajuste: await bancoTemAjuste(),
-    pops: pops.map((p) => ({ id: p.id, rotulo: rotuloDoPop(p) })),
+    pops: pops.filter((p) => vePop(pessoa, p.id)).map((p) => ({ id: p.id, rotulo: rotuloDoPop(p) })),
     fontes: entrevistas.map((e) => ({ id: e.id, status: e.status, entrevistado: quem.get(e.entrevistado_id ?? '') ?? null, quando: e.iniciada_em ?? e.criado_em, duracao_s: e.metricas?.duracao_s ?? 0, sugestoes: porEntrevista.get(e.id) ?? 0 })),
     regras: linhas.map((l) => {
       const conflitante = l.conflito_regra_id ? porId.get(l.conflito_regra_id) : null;
       const pop = l.pop_id ? popPorId.get(l.pop_id) : null;
       return {
         id: l.id, tipo: l.tipo, texto: l.texto, situacao: l.situacao, codigo: codigoDaRegra(l.tipo, l.numero), origem: l.origem,
-        pop: pop ? { id: pop.id, rotulo: rotuloDoPop(pop) } : null,
+        // O POP que a pessoa não vê aparece sem o nome.
+        pop: pop ? { id: pop.id, rotulo: vePop(pessoa, pop.id) ? rotuloDoPop(pop) : 'POP com acesso restrito' } : null,
         entrevista: l.entrevista_id ? { id: l.entrevista_id, entrevistado: entrevistado(l.entrevista_id) } : null,
         trecho: l.trecho, trecho_ms: l.trecho_ms,
         // O conflito só vale enquanto a outra regra está confirmada.
@@ -272,8 +275,10 @@ export const AlteracaoSchema = z.object({
   ajuste: z.string().trim().min(3, 'Diga o que precisa ajustar.').max(500).optional(),
 });
 
-async function conferirPop(processoId: string, popId: string | null | undefined) {
+async function conferirPop(processoId: string, popId: string | null | undefined, pessoa?: QuemNasRegras, atual?: string | null) {
   if (!popId) return null;
+  // Ligar a regra a um POP que a pessoa não vê: recusa como se o POP não fosse do processo (manter o que já estava, pode).
+  if (popId !== atual && !vePop(pessoa, popId)) throw new ErroApi(400, 'Esse POP não é deste processo.');
   const { data, error } = await supabase().from('pops').select('id').eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).eq('id', popId).maybeSingle();
   if (error) throw error;
   if (!data) throw new ErroApi(400, 'Esse POP não é deste processo.');
@@ -304,7 +309,7 @@ export async function criar(processoId: string, d: z.infer<typeof NovaRegraSchem
   const processo = await processoDasRegras(processoId);
   if (!podeConfirmar(pessoa, processo) && podePropor(pessoa, processo)) {
     if (processo.arquivado_em) throw new ErroApi(409, 'Este processo está arquivado.');
-    const pop = await conferirPop(processoId, d.pop_id);
+    const pop = await conferirPop(processoId, d.pop_id, pessoa);
     const { data: nova, error } = await supabase().from('regras')
       .insert({ tenant_id: TENANT_PADRAO, processo_id: processoId, tipo: d.tipo, texto: d.texto, situacao: 'sugerida', pop_id: pop, origem: 'manual', criado_por: pessoa?.id ?? null })
       .select('id').single();
@@ -313,7 +318,7 @@ export async function criar(processoId: string, d: z.infer<typeof NovaRegraSchem
     return { id: (nova as { id: string }).id, codigo: '', proposta: true as const };
   }
   exigirConfirmador(pessoa, processo);
-  const pop_id = await conferirPop(processoId, d.pop_id);
+  const pop_id = await conferirPop(processoId, d.pop_id, pessoa);
   const data = await comNumero(processoId, d.tipo, (numero) => supabase().from('regras')
     .insert({ tenant_id: TENANT_PADRAO, processo_id: processoId, tipo: d.tipo, texto: d.texto, situacao: 'confirmada', numero, pop_id, origem: 'manual', criado_por: pessoa?.id ?? null, confirmada_por: pessoa?.id ?? null, confirmada_em: agora() })
     .select('id, numero').single());
@@ -330,7 +335,7 @@ export async function alterar(id: string, d: z.infer<typeof AlteracaoSchema>, pe
   if (regra.situacao === 'descartada' || regra.situacao === 'arquivada') throw new ErroApi(409, 'Esta regra não está mais na lista.');
   const dados: Partial<Linha> = { atualizado_em: agora() };
   if (d.texto !== undefined) dados.texto = d.texto;
-  if (d.pop_id !== undefined) dados.pop_id = await conferirPop(regra.processo_id, d.pop_id);
+  if (d.pop_id !== undefined) dados.pop_id = await conferirPop(regra.processo_id, d.pop_id, pessoa, regra.pop_id);
   const tipo = d.tipo ?? regra.tipo;
   if (d.tipo !== undefined) dados.tipo = d.tipo;
   // Editar, confirmar ou descartar uma regra com ajuste pedido resolve o pedido (decisão 108).

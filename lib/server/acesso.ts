@@ -116,8 +116,8 @@ async function estrutura(forcar = false): Promise<Estrutura> {
   return e;
 }
 
-/** `organizacao:<id>` → o papel individual da pessoa e o maior papel entre os grupos dela. */
-type Concessoes = Map<string, { individual: Papel | null; grupo: Papel | null }>;
+/** `organizacao:<id>` → o papel individual da pessoa, o maior entre os grupos dela e o do acesso padrão. */
+type Concessoes = Map<string, { individual: Papel | null; grupo: Papel | null; padrao: Papel | null }>;
 const concessoesEmCache = new Map<string, { em: number; c: Concessoes }>();
 
 async function concessoesDe(pessoaId: string): Promise<Concessoes> {
@@ -132,19 +132,28 @@ async function concessoesDe(pessoaId: string): Promise<Concessoes> {
   for (const r of [gp, padrao, ind]) if (r.error) throw r.error;
   // O grupo padrão reúne todas as pessoas, sem lista.
   const grupos = [...new Set([...(gp.data ?? []).map((x) => x.grupo_id as string), ...(padrao.data ?? []).map((x) => x.id as string)])];
-  const dosGrupos = grupos.length
-    ? await db.from('acessos').select('recurso_tipo, recurso_id, papel').eq('tenant_id', TENANT_PADRAO).in('grupo_id', grupos)
-    : { data: [], error: null };
-  if (dosGrupos.error) throw dosGrupos.error;
+  const doPadrao = new Set((padrao.data ?? []).map((x) => x.id as string));
+  // De mil em mil: o banco corta respostas maiores, e uma concessão que faltasse mudaria o papel da pessoa.
+  const dosGrupos: { recurso_tipo: unknown; recurso_id: unknown; papel: unknown; grupo_id: unknown }[] = [];
+  for (let de = 0; grupos.length; de += 1000) {
+    const r = await db.from('acessos').select('recurso_tipo, recurso_id, papel, grupo_id').eq('tenant_id', TENANT_PADRAO).in('grupo_id', grupos).order('id').range(de, de + 999);
+    if (r.error) throw r.error;
+    dosGrupos.push(...(r.data ?? []));
+    if ((r.data ?? []).length < 1000) break;
+  }
   const c: Concessoes = new Map();
   const em = (l: { recurso_tipo: unknown; recurso_id: unknown }) => {
     const chave = `${l.recurso_tipo}:${l.recurso_id}`;
     let x = c.get(chave);
-    if (!x) c.set(chave, (x = { individual: null, grupo: null }));
+    if (!x) c.set(chave, (x = { individual: null, grupo: null, padrao: null }));
     return x;
   };
   for (const l of ind.data ?? []) em(l).individual = l.papel as Papel;
-  for (const l of dosGrupos.data ?? []) { const x = em(l); x.grupo = maiorPapel(x.grupo, l.papel as Papel); }
+  for (const l of dosGrupos) {
+    const x = em(l);
+    if (doPadrao.has(l.grupo_id as string)) x.padrao = maiorPapel(x.padrao, l.papel as Papel);
+    else x.grupo = maiorPapel(x.grupo, l.papel as Papel);
+  }
   if (concessoesEmCache.size > 500) concessoesEmCache.clear();
   concessoesEmCache.set(pessoaId, { em: Date.now(), c });
   return c;
@@ -162,15 +171,56 @@ export function esquecerAcessos() {
 const LEGADO_COMUM: Capacidade[] = ['ver', 'criar', 'editar', 'publicar', 'conversas', 'organizar'];
 const LEGADO_GESTOR: Capacidade[] = [...LEGADO_COMUM, 'entrevistas', 'atribuir'];
 
+let ultimaReleitura = 0;
+
 export class Acesso {
   constructor(readonly pessoa: Pessoa | null, readonly ativo: boolean, private e: Estrutura | null, private c: Concessoes | null) {}
 
   /** Administrador, ou sem login no desenvolvimento: tudo. */
   get total() { return !this.pessoa || this.pessoa.nivel === 'admin'; }
 
-  private noNivel(tipo: TipoDeRecurso, id: string): Papel | null {
+  /** O que a pessoa recebeu neste nível: o papel individual vence o do grupo. `padrao`: só o acesso padrão. */
+  private noNivel(tipo: TipoDeRecurso, id: string, padrao: boolean): { papel: Papel; individual: boolean } | null {
     const x = this.c?.get(`${tipo}:${id}`);
-    return x ? x.individual ?? x.grupo : null;
+    if (!x) return null;
+    if (padrao) return x.padrao ? { papel: x.padrao, individual: false } : null;
+    return x.individual ? { papel: x.individual, individual: true } : x.grupo ? { papel: x.grupo, individual: false } : null;
+  }
+
+  /**
+   * Sobe do recurso até achar o primeiro nível com papel (o mais específico vence); o acesso restrito corta a subida.
+   * `nivel`: 0 na organização, 3 no POP.
+   */
+  private subir(tipo: TipoDeRecurso, id: string | null, padrao: boolean): { papel: Papel; individual: boolean; nivel: number } | null {
+    if (!id || !this.e) return null;
+    const aqui = (nivel: number) => { const x = this.noNivel(tipo, id, padrao); return x ? { ...x, nivel } : null; };
+    if (tipo === 'organizacao') return aqui(0);
+    if (tipo === 'area') {
+      const a = this.e.areas.get(id);
+      if (!a) return null;
+      return aqui(1) ?? (a.restrito ? null : this.subir('organizacao', a.organizacao_id, padrao));
+    }
+    if (tipo === 'processo') {
+      const p = this.e.processos.get(id);
+      if (!p) return null;
+      return aqui(2) ?? (p.restrito ? null : this.subir('area', p.area_id, padrao));
+    }
+    const o = this.e.pops.get(id);
+    if (!o) return null;
+    return aqui(3) ?? (o.restrito ? null : this.subir('processo', o.processo_id, padrao));
+  }
+
+  /**
+   * O papel que vem das concessões, com a herança. Vale o mais específico, e no mesmo nível o individual vence o
+   * grupo. O acesso padrão é um piso (decisão 183): definido num nível mais específico, ele não rebaixa quem herda
+   * um papel maior de cima; senão, mudar o padrão de uma área tiraria o Gestor de quem cuida dela.
+   */
+  private concedido(tipo: TipoDeRecurso, id: string): Papel | null {
+    const proprio = this.subir(tipo, id, false);
+    const padrao = this.subir(tipo, id, true);
+    if (!proprio || !padrao) return proprio?.papel ?? padrao?.papel ?? null;
+    if (proprio.nivel > padrao.nivel || (proprio.nivel === padrao.nivel && proprio.individual)) return proprio.papel;
+    return maiorPapel(proprio.papel, padrao.papel);
   }
 
   /** O papel da pessoa no recurso, já com a herança e com o que nasce da atribuição. `null`: sem acesso. */
@@ -178,20 +228,10 @@ export class Acesso {
     if (!id) return null;
     if (this.total) return 'gestor';
     if (!this.ativo || !this.e) return null;
-    if (tipo === 'organizacao') return this.noNivel('organizacao', id);
-    if (tipo === 'area') {
-      const a = this.e.areas.get(id);
-      if (!a) return null;
-      return this.noNivel('area', id) ?? (a.restrito || !a.organizacao_id ? null : this.noNivel('organizacao', a.organizacao_id));
-    }
-    if (tipo === 'processo') {
-      const p = this.e.processos.get(id);
-      if (!p) return null;
-      return this.noNivel('processo', id) ?? (p.restrito ? null : this.papel('area', p.area_id));
-    }
+    const herdado = this.concedido(tipo, id);
+    if (tipo !== 'pop') return herdado;
     const o = this.e.pops.get(id);
     if (!o) return null;
-    const herdado = this.noNivel('pop', id) ?? (o.restrito ? null : this.papel('processo', o.processo_id));
     // O POP próprio: quem é responsável pela criação, ou criou o POP e ainda pode criar ali, edita e publica.
     // Quem valida vê.
     const eu = this.pessoa!.id;
@@ -240,7 +280,7 @@ export class Acesso {
     if (this.total) return true;
     if (!this.ativo) return caps.some((c) => this.legado().includes(c));
     for (const x of this.c?.values() ?? []) {
-      const papel = x.individual ?? x.grupo;
+      const papel = x.individual ?? maiorPapel(x.grupo, x.padrao);
       if (papel && caps.some((c) => podeNoPapel(papel, c))) return true;
     }
     // Quem tem um POP próprio (é responsável por ele, ou criou) edita e publica esse POP.
@@ -252,6 +292,9 @@ export class Acesso {
   async atualizarSeFaltar(tipo: TipoDeRecurso, id: string) {
     if (!this.ativo || this.total || tipo === 'organizacao') return;
     if (tipo === 'area' ? this.e?.areas.has(id) : tipo === 'processo' ? this.e?.processos.has(id) : this.e?.pops.has(id)) return;
+    // No máximo uma releitura por segundo: pedir ids que não existem não pode virar três leituras completas por pedido.
+    if (Date.now() - ultimaReleitura < 1000) return;
+    ultimaReleitura = Date.now();
     this.e = await estrutura(true);
   }
 

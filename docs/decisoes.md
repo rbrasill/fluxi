@@ -1620,6 +1620,37 @@ Sem migração.
 
 Sem migração.
 
+## 183. Varredura das regras de acesso: o que foi corrigido (03/12/2026)
+
+Depois do defeito da decisão 182, o Rafael pediu uma varredura. Foram três leituras independentes do código (rotas livres e listas; rotas com id e sub-recursos; lógica central), e cada achado foi conferido antes de corrigir.
+
+**Mudanças de regra**
+- **O acesso padrão é um piso.** Antes, definir o acesso padrão num nível mais específico rebaixava todo mundo ali, inclusive quem herdava Gestor de cima: mudar o padrão de uma área para Editor tirava do próprio Gestor a gestão dela, e só um administrador desfazia. Agora o padrão vale só para quem não herda um papel maior; um papel dado à própria pessoa naquele lugar continua vencendo. Papel de grupo comum num nível mais específico segue valendo como antes.
+- **Quem escreve o POP não valida, também quando é escolhido.** A regra só era conferida quando ninguém estava escolhido. E "quem escreve" passou a ser a pessoa responsável pela criação ou, sem responsável, quem criou o POP: o gestor que abre o POP e passa a criação para outra pessoa pode validar.
+
+**Vazamentos fechados**
+- **Copiar um processo** levava junto os POPs restritos que quem copia não vê. A cópia agora leva só os POPs à vista.
+- **Telas dos passos do POP:** o conteúdo aceitava qualquer endereço de arquivo, e o servidor assinava o endereço ao abrir o POP. Agora cada tela nova precisa ser do próprio POP ou de uma gravação que a pessoa vê.
+- **Transcrição de áudio avulso** aceitava qualquer arquivo do cliente, inclusive as conversas com a Maia. Agora só a pasta dos áudios enviados para transcrever.
+- **Aba de regras:** listava o nome de todos os POPs do processo, inclusive os restritos, e deixava ligar uma regra a um POP que a pessoa não vê.
+- **Perfil:** a lista de áreas para escolher trazia todas, inclusive as restritas. Agora só as que a pessoa vê.
+- **Fluxograma com IA sem processo:** quem não é administrador criava um desenho solto que só administradores abriam. Agora é recusado, como já era ao criar um fluxograma em branco.
+
+**Bloqueio indevido**
+- **Melhorar com IA no perfil** era recusado para Leitor e para quem não tinha papel. O texto do próprio perfil é de qualquer pessoa.
+
+**Robustez**
+- Criar ou mover área, processo e POP faz a conferência seguinte ler do banco, em vez de esperar os 5 segundos (o item novo podia sumir da lista de quem criou).
+- Pedir ids que não existem não força mais uma releitura completa da estrutura a cada pedido (no máximo uma por segundo).
+- As concessões dos grupos são lidas de mil em mil (o banco corta respostas maiores).
+- Um "%" solto no endereço responde "não encontrado", não erro interno.
+
+**Não mudou, e por quê** (está em "Limites conhecidos" do guia): o áudio da regra entrega a gravação inteira da sessão; um Gestor consegue rebaixar o próprio acesso; a edição de conteúdo arquivado é bloqueada só na tela.
+
+O teste de ponta a ponta do porteiro ganhou esses casos.
+
+Sem migração.
+
 ## Em aberto
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois

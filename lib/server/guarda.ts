@@ -113,7 +113,8 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'icones': { GET: 'livre' },
   'perfil': { GET: 'livre', PATCH: 'livre' },
   'ia/fluxograma': { POST: { algum: ['editar'] } },
-  'ia/melhorar-texto': { POST: { algum: ['editar'] } },
+  // A rota confere: o texto do próprio perfil é livre; os de POP e de processo pedem "editar" em algum lugar.
+  'ia/melhorar-texto': { POST: 'livre' },
   'transcricoes': { POST: { algum: ['editar'] } },
   'transcricoes/upload': { POST: { algum: ['editar'] } },
   'transcricoes/[id]': { GET: { algum: ['editar'] } },
@@ -150,7 +151,11 @@ export function regraDe(caminho: string, metodo: string): { regra: Regra | undef
   const m = metodo === 'HEAD' ? 'GET' : metodo;
   for (const r of compiladas) {
     const achou = r.re.exec(rota);
-    if (achou) return { regra: r.metodos[m as Metodo], id: achou[1] ? decodeURIComponent(achou[1]) : null };
+    if (achou) {
+      let id: string | null = achou[1] ?? null;
+      try { if (id) id = decodeURIComponent(id); } catch { /* "%" solto: segue como veio, e a conferência do id responde "não encontrado" */ }
+      return { regra: r.metodos[m as Metodo], id };
+    }
   }
   return { regra: undefined, id: null };
 }

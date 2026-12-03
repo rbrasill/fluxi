@@ -46,7 +46,8 @@ async function participacoes(pessoaId: string): Promise<ParticipacaoNoProcesso[]
   return lista;
 }
 
-export async function obter(pessoa: Pessoa | null) {
+/** `veArea`: a lista de áreas para escolher traz só as que a pessoa vê (e a que ela já escolheu). */
+export async function obter(pessoa: Pessoa | null, veArea: (areaId: string) => boolean = () => true) {
   if (!pessoa) throw new ErroApi(404, 'O perfil existe para quem entra com login.');
   const [linha, areas, processos] = await Promise.all([
     supabase().from('pessoas').select('cargo, area_id, gestor, atividades').eq('tenant_id', TENANT_PADRAO).eq('id', pessoa.id).maybeSingle(),
@@ -62,15 +63,16 @@ export async function obter(pessoa: Pessoa | null) {
     cargo: d.cargo ?? '', area_id: area?.id ?? null, gestor: d.gestor ?? '', atividades: d.atividades ?? '',
     // A organização da área escolhida; sem área, a única organização cadastrada (quando só há uma).
     organizacao: area?.organizacao?.nome ?? (organizacoes.length === 1 ? organizacoes[0] : null),
-    areas: areas.map((a) => ({ id: a.id, nome: a.nome, organizacao: a.organizacao?.nome ?? null })),
+    areas: areas.filter((a) => a.id === area?.id || veArea(a.id)).map((a) => ({ id: a.id, nome: a.nome, organizacao: a.organizacao?.nome ?? null })),
     processos,
     disponivel: !linha.error, // false: falta a migração 0023 (dá para ver, não para salvar)
   };
 }
 
-export async function alterar(pessoa: Pessoa | null, d: z.infer<typeof PerfilAlteracaoSchema>) {
+export async function alterar(pessoa: Pessoa | null, d: z.infer<typeof PerfilAlteracaoSchema>, veArea: (areaId: string) => boolean = () => true) {
   if (!pessoa) throw new ErroApi(404, 'O perfil existe para quem entra com login.');
   if (d.area_id) {
+    if (!veArea(d.area_id)) throw new ErroApi(400, 'Área não encontrada.');
     const { data, error } = await supabase().from('areas').select('id').eq('tenant_id', TENANT_PADRAO).eq('id', d.area_id).maybeSingle();
     if (error) throw error;
     if (!data) throw new ErroApi(400, 'Área não encontrada.');
