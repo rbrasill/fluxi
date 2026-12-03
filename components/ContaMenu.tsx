@@ -44,7 +44,7 @@ export function ContaMenu() {
   const admin = ehAdmin(eu); // sem login (desenvolvimento), tudo aberto
   return (
     <>
-      {admin && <NavLink href="/app/pessoas" titulo="Pessoas e acessos"><Icone nome="pessoas" /><span className="nav-texto">Pessoas e acessos</span></NavLink>}
+      {admin && <NavLink href="/app/pessoas" titulo="Controle de acesso: pessoas, grupos e permissões"><Icone nome="pessoas" /><span className="nav-texto">Controle de acesso</span></NavLink>}
       {admin && <NavLink href="/app/maia" titulo="Painel da Maia: custos, tempos e métricas das entrevistas"><Icone nome="ia" /><span className="nav-texto">Painel da Maia</span></NavLink>}
       {eu?.enabled && (
         <div className={`conta${noPerfil ? ' ativa' : ''}`}>

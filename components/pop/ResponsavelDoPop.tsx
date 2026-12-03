@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
-import { ehGestor, useEu } from '@/lib/auth/eu';
+import { useAcesso } from '@/lib/acessos';
+import { useEu } from '@/lib/auth/eu';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
 import { listarConvidaveis, type PessoaConvidavel } from '@/lib/pessoas';
 import { definirResponsavel, definirValidador, obterResponsavel, validarPop, type ResponsavelDoPop as Dados } from '@/lib/pops';
@@ -26,7 +27,7 @@ export function ResponsavelDoPop(p: Props) {
 // Quem valida o POP (decisão 177), opcional: a pessoa escolhida registra a validação depois que o POP é publicado.
 function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
   const eu = useEu();
-  const gestor = ehGestor(eu);
+  const gestor = useAcesso('pop', popId).pode('atribuir'); // quem escolhe responsáveis neste processo (decisão 178)
   const [pessoas, setPessoas] = useState<PessoaConvidavel[] | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -39,7 +40,7 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
 
   function abrirEscolha() {
     setEscolhendo(true);
-    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
+    if (!pessoas) listarConvidaveis({ pop: popId }).then(setPessoas).catch(() => setPessoas([]));
   }
   async function escolher(id: string) {
     setSalvando(true);
@@ -93,7 +94,7 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
 
 function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
   const eu = useEu();
-  const gestor = ehGestor(eu);
+  const gestor = useAcesso('pop', popId).pode('atribuir'); // quem escolhe responsáveis neste processo (decisão 178)
   const [pessoas, setPessoas] = useState<PessoaConvidavel[] | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -120,7 +121,7 @@ function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
 
   function abrirEscolha() {
     setEscolhendo(true);
-    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
+    if (!pessoas) listarConvidaveis({ pop: popId }).then(setPessoas).catch(() => setPessoas([]));
   }
   async function escolher(id: string) {
     setSalvando(true);

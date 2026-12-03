@@ -1,6 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { COOKIE_SESSAO, DURACAO_SESSAO_S } from '@/lib/auth/sessao';
+import { acessoDe, acessosAtivos, type Acesso, type Exigencia, type Recurso } from './acesso';
 import { ErroApi } from './http';
 import { emProducao, pessoaDaSessao, segredo, type Pessoa } from './login';
 
@@ -30,8 +31,31 @@ export async function exigirAdmin(): Promise<Pessoa | null> {
 /** Gestor ou administrador (convidar para entrevistas, por exemplo). */
 export async function exigirGestor(): Promise<Pessoa | null> {
   const p = await pessoaLogada();
-  if (p && p.nivel === 'comum') throw new ErroApi(403, 'Só gestores e administradores podem fazer isso.');
+  // Com o controle por papéis ligado (decisão 178), o porteiro já conferiu a capacidade no recurso da rota.
+  if (p && p.nivel === 'comum' && !(await acessosAtivos())) throw new ErroApi(403, 'Só gestores e administradores podem fazer isso.');
   return p;
+}
+
+/** O acesso da pessoa logada (decisão 178): o que ela vê e pode fazer em cada organização, área e processo. */
+export async function meuAcesso(): Promise<Acesso> {
+  return acessoDe(await pessoaLogada());
+}
+
+/** Exige a capacidade num recurso que veio no corpo do pedido (o porteiro só confere o recurso do endereço). */
+export async function exigirEm(recurso: Recurso, id: string | null | undefined, exigencia: Exigencia) {
+  await (await meuAcesso()).exigir(recurso, id, exigencia);
+}
+
+/**
+ * A pessoa logada, com o nível que ela tem para as conversas com a Maia daquele recurso: quem pode gerenciar as
+ * conversas do processo entra como gestor. As regras antigas das entrevistas (quem vê as arquivadas, quem corrige
+ * etapas) seguem valendo sobre esse nível.
+ */
+export async function pessoaEm(recurso: Recurso, id: string): Promise<Pessoa | null> {
+  const p = await pessoaLogada();
+  if (!p || p.nivel === 'admin' || !(await acessosAtivos())) return p;
+  const gerencia = await (await acessoDe(p)).permite(recurso, id, 'entrevistas');
+  return { ...p, nivel: gerencia ? 'gestor' : 'comum' };
 }
 
 const atributos = () => ({ httpOnly: true, secure: emProducao(), sameSite: 'lax' as const, path: '/' });

@@ -1,0 +1,163 @@
+import 'server-only';
+import type { Capacidade } from '@/lib/acesso/papeis';
+import { acessoDe, type Exigencia, type Recurso } from './acesso';
+import { ErroApi } from './http';
+import type { Pessoa } from './login';
+
+// A regra de acesso de cada rota de API (decisão 178), num lugar só. O porteiro (proxy.ts) chama `guardar` antes de
+// qualquer rota: sem regra aqui, a rota responde 403. Rota nova precisa entrar nesta tabela.
+//
+// Cada regra diz o que a pessoa precisa para aquele método:
+// - [recurso, capacidade]: a capacidade no processo (ou área, ou organização) a que o recurso do `[id]` pertence;
+// - [recurso, capacidade, 'proprio']: o mesmo, ou ser a pessoa convidada daquela entrevista;
+// - { algum: [...] }: ter uma das capacidades em algum lugar (o que não pertence a um recurso);
+// - 'admin': só administradores;
+// - 'livre': qualquer pessoa logada. A própria rota confere o que vem no corpo e mostra só o que a pessoa pode ver.
+
+type Regra = 'livre' | 'admin' | { algum: Capacidade[] } | [Recurso, Exigencia] | [Recurso, Exigencia, 'proprio'];
+type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+const editarPop: Regra = ['pop', 'editar'];
+const editarGravacao: Regra = ['gravacao', 'editar'];
+/** Só a pessoa convidada conversa com a Maia; quem gerencia as conversas do processo também passa (a rota confere o resto). */
+const participar: Regra = ['entrevista', 'entrevistas', 'proprio'];
+
+export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
+  // Estrutura
+  'organizacoes': { GET: 'livre', POST: 'admin' },
+  'organizacoes/[id]': { GET: ['organizacao', 'navegar'], PATCH: ['organizacao', 'organizar'], DELETE: 'admin' },
+  'areas': { GET: 'livre', POST: 'livre' },
+  'areas/[id]': { GET: ['area', 'navegar'], PATCH: ['area', 'organizar'], DELETE: ['area', 'organizar'] },
+  'processos': { GET: 'livre', POST: 'livre' },
+  'processos/[id]': { GET: ['processo', 'ver'], PATCH: ['processo', 'editar'], DELETE: ['processo', 'organizar'] },
+  'processos/[id]/arquivar': { POST: ['processo', 'organizar'] },
+  'processos/[id]/restaurar': { POST: ['processo', 'organizar'] },
+  'processos/[id]/copiar': { POST: ['processo', 'ver'] },
+  'processos/[id]/icone': { PUT: ['processo', 'editar'] },
+  'processos/[id]/arquivos': { GET: ['processo', 'ver'] },
+  'processos/[id]/conexoes': { GET: 'livre', POST: ['processo', 'editar'], PATCH: ['processo', 'editar'], DELETE: ['processo', 'editar'] },
+  'processos/[id]/previa': { GET: ['processo', 'ver'] },
+  'processos/[id]/publicar': { POST: ['processo', 'publicar'] },
+  'processos/[id]/link-publico': { PUT: ['processo', 'publicar'] },
+  'processos/[id]/versoes/[versao]': { GET: ['processo', 'ver'] },
+  'processos/[id]/versoes/[versao]/svg': { GET: ['processo', 'ver'] },
+  // Regras de negócio (quem confirma é conferido na rota)
+  'processos/[id]/regras': { GET: ['processo', 'ver'], POST: ['processo', 'editar'] },
+  'processos/[id]/regras/confirmador': { PUT: ['processo', 'atribuir'] },
+  'processos/[id]/regras/pdf': { GET: ['processo', 'ver'] },
+  'regras/[id]': { PATCH: ['regra', 'ver'] },
+  'regras/[id]/audio': { GET: ['regra', 'ver'] },
+  'regras/pendentes': { GET: 'livre' },
+  // Conversas com a Maia
+  'processos/[id]/entrevistas': { GET: ['processo', 'ver'], POST: ['processo', 'entrevistas'] },
+  'processos/[id]/entrevistas/iniciar': { POST: ['processo', 'ver'] },
+  'entrevistas': { GET: 'livre' },
+  'entrevistas/[id]': { GET: ['entrevista', 'ver', 'proprio'], PATCH: participar, DELETE: ['entrevista', 'entrevistas'] },
+  'entrevistas/[id]/arquivar': { POST: ['entrevista', 'entrevistas'] },
+  'entrevistas/[id]/restaurar': { POST: ['entrevista', 'entrevistas'] },
+  'entrevistas/[id]/convite': { POST: ['entrevista', 'entrevistas'] },
+  'entrevistas/[id]/situacao': { GET: ['entrevista', 'ver', 'proprio'] },
+  'entrevistas/[id]/audio': { POST: participar },
+  'entrevistas/[id]/audio/partes': { POST: participar, DELETE: participar },
+  'entrevistas/[id]/consulta': { POST: participar },
+  'entrevistas/[id]/conversa': { PUT: participar },
+  'entrevistas/[id]/encerrar': { POST: participar },
+  'entrevistas/[id]/etapas': { PATCH: participar, POST: participar },
+  'entrevistas/[id]/pulso': { POST: participar, DELETE: participar },
+  'entrevistas/[id]/retomar': { POST: participar, DELETE: participar },
+  'entrevistas/[id]/sessao': { GET: participar, POST: participar },
+  'entrevistas/[id]/supervisao': { POST: participar },
+  'maia': { GET: 'admin' },
+  // POPs
+  'pops': { GET: 'livre', POST: 'livre' },
+  'pops/para-criar': { GET: 'livre' },
+  'pops/para-validar': { GET: 'livre' },
+  'pops/[id]': { GET: ['pop', 'ver'], PATCH: editarPop, DELETE: ['pop', 'organizar'] },
+  'pops/[id]/arquivar': { POST: editarPop },
+  'pops/[id]/restaurar': { POST: editarPop },
+  'pops/[id]/copiar': { POST: ['pop', 'ver'] },
+  'pops/[id]/mover': { POST: ['pop', 'organizar'] },
+  'pops/[id]/pdf': { GET: ['pop', 'ver'] },
+  'pops/[id]/previa': { GET: ['pop', 'ver'] },
+  'pops/[id]/publicar': { POST: ['pop', 'publicar'] },
+  'pops/[id]/link-publico': { PUT: ['pop', 'publicar'] },
+  'pops/[id]/responsavel': { GET: ['pop', 'ver'], PUT: ['pop', 'atribuir'] },
+  'pops/[id]/validador': { PUT: ['pop', 'atribuir'], POST: ['pop', 'ver'] },
+  'pops/[id]/versoes/[versao]': { GET: ['pop', 'ver'] },
+  'pops/[id]/versoes/[versao]/pdf': { GET: ['pop', 'ver'] },
+  'pops/[id]/arquivos': { POST: editarPop },
+  'pops/[id]/arquivos/envio': { POST: editarPop },
+  'pops/[id]/arquivos/[arquivoId]': { GET: ['pop', 'ver'], PATCH: editarPop, DELETE: editarPop },
+  'pops/[id]/telas': { POST: editarPop },
+  'pops/[id]/telas/upload': { POST: editarPop },
+  'pops/[id]/telas/da-gravacao': { POST: editarPop },
+  'pops/[id]/telas/das-gravacoes': { GET: ['pop', 'ver'] },
+  'pops/[id]/telas/[tid]': { DELETE: editarPop },
+  'pops/[id]/telas/[tid]/anotacao': { PUT: editarPop, DELETE: editarPop },
+  // Fluxogramas e gravações
+  'fluxogramas': { GET: 'livre', POST: 'livre' },
+  'fluxogramas/[id]': { GET: ['fluxograma', 'ver'], PATCH: ['fluxograma', 'editar'], DELETE: ['fluxograma', 'editar'] },
+  'fluxogramas/[id]/svg': { GET: ['fluxograma', 'ver'] },
+  'gravacoes': { GET: 'livre', POST: 'livre' },
+  'gravacoes/[id]': { GET: ['gravacao', 'ver'], PATCH: editarGravacao, DELETE: editarGravacao },
+  'gravacoes/[id]/upload': { POST: editarGravacao },
+  'gravacoes/[id]/segmentos': { POST: editarGravacao },
+  'gravacoes/[id]/marcacoes': { POST: editarGravacao },
+  'gravacoes/[id]/marcacoes/[mid]': { PATCH: editarGravacao, DELETE: editarGravacao },
+  'gravacoes/[id]/marcacoes/[mid]/anotacao': { PUT: editarGravacao, DELETE: editarGravacao },
+  // O que não pertence a um recurso
+  'referencias': { GET: 'livre' },
+  'icones': { GET: 'livre' },
+  'perfil': { GET: 'livre', PATCH: 'livre' },
+  'ia/fluxograma': { POST: { algum: ['editar'] } },
+  'ia/melhorar-texto': { POST: { algum: ['editar'] } },
+  'transcricoes': { POST: { algum: ['editar'] } },
+  'transcricoes/upload': { POST: { algum: ['editar'] } },
+  'transcricoes/[id]': { GET: { algum: ['editar'] } },
+  // Pessoas, grupos e acessos
+  'pessoas': { GET: 'admin', POST: 'admin' },
+  'pessoas/[id]': { PATCH: 'admin', DELETE: 'admin' },
+  'pessoas/convidaveis': { GET: { algum: ['entrevistas', 'atribuir', 'acessos'] } },
+  'grupos': { GET: 'admin', POST: 'admin' },
+  'grupos/[id]': { PATCH: 'admin', DELETE: 'admin' },
+  'acessos': { GET: 'livre', PUT: 'livre' },
+  'acessos/restrito': { PUT: 'livre' },
+  'acessos/meu': { GET: 'livre' },
+  'acessos/resumo': { GET: 'admin' },
+  'acessos/eventos': { GET: 'admin' },
+};
+
+const compiladas = Object.entries(REGRAS).map(([padrao, metodos]) => ({
+  padrao,
+  metodos,
+  re: new RegExp('^' + padrao.replace(/[.*+?^${}()|\\]/g, '\\$&').replace(/\[[^\]]+\]/g, '([^/]+)') + '/?$'),
+}));
+
+/** A regra da rota: `undefined` se a rota (ou o método) não está na tabela. */
+export function regraDe(caminho: string, metodo: string): { regra: Regra | undefined; id: string | null } {
+  const rota = caminho.replace(/^\/api\//, '');
+  const m = metodo === 'HEAD' ? 'GET' : metodo;
+  for (const r of compiladas) {
+    const achou = r.re.exec(rota);
+    if (achou) return { regra: r.metodos[m as Metodo], id: achou[1] ? decodeURIComponent(achou[1]) : null };
+  }
+  return { regra: undefined, id: null };
+}
+
+/** Confere se a pessoa pode chamar a rota. Lança `ErroApi` (403 ou 404) quando não pode. */
+export async function guardar(caminho: string, metodo: string, pessoa: Pessoa): Promise<void> {
+  if (metodo === 'OPTIONS') return;
+  const { regra, id } = regraDe(caminho, metodo);
+  if (!regra) throw new ErroApi(403, 'Esta ação não está liberada.');
+  if (regra === 'livre') return;
+  if (regra === 'admin') {
+    if (pessoa.nivel !== 'admin') throw new ErroApi(403, 'Só administradores podem fazer isso.');
+    return;
+  }
+  const acesso = await acessoDe(pessoa);
+  if ('algum' in regra) {
+    if (!acesso.temAlgum(...regra.algum)) throw new ErroApi(403, 'Você não tem acesso.');
+    return;
+  }
+  await acesso.exigir(regra[0], id, regra[1], { proprio: regra[2] === 'proprio' });
+}

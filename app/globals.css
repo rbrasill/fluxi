@@ -2726,3 +2726,67 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .pops-para-criar-lista ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
 .pops-para-criar-lista a { color: inherit; font-weight: 600; text-decoration: underline; }
 .pops-para-criar-lista small { font-size: 13px; opacity: .8; }
+
+/* ===== Controle de acesso por papéis (decisão 178) ===== */
+.dialogo-acessos { gap: 20px; max-width: 640px; }
+.dialogo-acessos .dialog-fechar { margin: -6px -8px 0 0; }
+.acessos-recurso { margin: 0; font-size: 14px; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
+.acessos-restrito { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1px solid var(--neutro-borda); border-radius: 15px; }
+.acessos-restrito-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.acessos-restrito-texto strong { font-size: 15px; font-weight: 600; }
+.acessos-restrito-texto small { font-size: 13px; line-height: 1.45; color: var(--neutro-texto-2); }
+.acessos-adicionar { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; align-items: end; gap: 10px 12px; }
+.acessos-adicionar .field { margin: 0; min-width: 0; }
+.acessos-adicionar select, .acessos-lista select { height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 15px; background: #fff; color: var(--neutro-texto); font: inherit; font-size: 14px; }
+.acessos-adicionar .btn { height: 44px; }
+.acessos-papel-resumo { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--neutro-texto-2); }
+.acessos-secao { margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; }
+.acessos-secao small { font-size: 13px; font-weight: 500; color: var(--neutro-texto-2); }
+.acessos-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--neutro-borda); border-radius: 15px; }
+.acessos-lista li { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; }
+.acessos-lista li + li { border-top: 1px solid var(--neutro-borda); }
+.acessos-lista select { width: 150px; flex: none; font-weight: 600; }
+.acessos-lista.herdados { background: var(--neutro-fundo); }
+.acesso-quem { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.acesso-quem strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.acesso-quem small, .acesso-herdado small { font-size: 13px; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
+.acesso-herdado { flex: none; max-width: 45%; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; }
+.acesso-herdado strong { font-size: 14px; font-weight: 600; }
+.avatar-grupo { background: var(--indigo-100); color: var(--indigo-700); }
+.acessos-rodape { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--neutro-texto-2); }
+@media (max-width: 620px) {
+  .acessos-adicionar { grid-template-columns: minmax(0, 1fr); }
+  .acessos-lista li { flex-wrap: wrap; }
+  .acessos-lista select { width: auto; flex: 1; }
+  .acesso-herdado { max-width: none; align-items: flex-start; text-align: left; margin-left: 52px; }
+}
+.abas-acesso { align-self: flex-start; }
+.abas-acesso button { flex: none; padding: 0 16px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.chip-sem-acesso { padding: 2px 8px; border-radius: 999px; background: #FEF3E2; color: #92400E; font-size: 11px; font-weight: 600; }
+.dialogo-grupo { max-width: 560px; }
+.grupo-pessoas { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.grupo-pessoas legend { padding: 0; margin-bottom: 8px; display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; }
+.grupo-pessoas legend small { font-weight: 500; color: var(--neutro-texto-2); }
+.grupo-pessoas-lista { max-height: 280px; overflow-y: auto; padding: 6px; border: 1px solid var(--neutro-borda); border-radius: 15px; display: flex; flex-direction: column; gap: 2px; }
+.grupo-pessoas-lista > .notice { margin: 0; padding: 14px 10px; font-size: 14px; }
+.grupo-pessoa { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; cursor: pointer; }
+.grupo-pessoa:hover { background: var(--neutro-fundo); }
+.grupo-pessoa.marcada { background: var(--indigo-50); }
+.grupo-pessoa input { flex: none; width: 18px; height: 18px; accent-color: var(--indigo-700); }
+.cartao-papeis { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.cartao-papeis h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.papeis-onde { margin: 0; max-width: 760px; font-size: 14px; line-height: 1.55; color: var(--neutro-texto-2); }
+.papeis-rolagem { overflow-x: auto; }
+.tabela-papeis { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 14px; }
+.tabela-papeis th, .tabela-papeis td { padding: 12px 10px; border-bottom: 1px solid var(--neutro-borda); text-align: center; }
+.tabela-papeis thead th { font-size: 13px; font-weight: 600; color: var(--neutro-texto-2); }
+.tabela-papeis th[scope='row'], .tabela-papeis thead th:first-child { text-align: left; font-weight: 500; }
+.tabela-papeis tbody tr:last-child th, .tabela-papeis tbody tr:last-child td { border-bottom: 0; }
+.papel-sim { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--verde-100); color: var(--verde-700); }
+.papel-nao { color: var(--neutro-rotulo); }
+.papel-parcial { font-size: 12px; font-weight: 600; color: var(--indigo-700); white-space: nowrap; }
+.eventos-de-acesso .pop-linha:last-child { border-bottom: 0; }
+.evento-texto { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.chip-leitura { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: var(--neutro-texto-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.abas-acesso { max-width: 100%; }
+@media (max-width: 560px) { .abas-acesso { align-self: stretch; } .abas-acesso button { flex: 1; padding: 0 6px; } }

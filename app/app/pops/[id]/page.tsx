@@ -1,4 +1,5 @@
 'use client';
+import { useAcesso } from '@/lib/acessos';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -81,7 +82,9 @@ function EditorPop() {
   const [mudouDesdePublicar, setMudouDesdePublicar] = useState(false); // editado nesta sessão depois de publicar
   const [copiado, setCopiado] = useState(false);
   const [alterandoLink, setAlterandoLink] = useState(false);
-  const bloqueado = useRef(false); // arquivado: nada é salvo
+  const bloqueado = useRef(false); // arquivado ou sem poder editar: nada é salvo
+  const acesso = useAcesso('pop', id);
+  const podeEditar = acesso.pode('editar');
   const pendente = useRef<Partial<Pop>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Onde a pessoa está editando; vai para o banco para retomar depois, sem passar pelo autosave do conteúdo.
@@ -207,7 +210,7 @@ function EditorPop() {
     }
   }, [id]);
 
-  useEffect(() => { bloqueado.current = !!pop && popArquivado(pop); }, [pop]);
+  useEffect(() => { bloqueado.current = !!pop && (popArquivado(pop) || !podeEditar); }, [pop, podeEditar]);
 
   // Salva automaticamente 1 s depois da última alteração.
   const alterar = useCallback((dados: Partial<Pop>) => {
@@ -472,6 +475,7 @@ function EditorPop() {
 
   const chipRetomar = pop.posicao && !chipOculto && !retomar && pop.status === 'rascunho';
   const arquivado = popArquivado(pop);
+  const semEdicao = arquivado || !podeEditar; // decisão 178: quem só vê não edita (o servidor também recusa)
   const publicado = pop.status === 'publicado';
   const naoPublicadas = publicado && (pop.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = pop.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão
@@ -513,7 +517,7 @@ function EditorPop() {
 
       <div className="page-head proc-cabecalho">
         <div className="proc-titulo">
-          <input className="titulo-editavel" value={pop.nome} onChange={(e) => alterar({ nome: e.target.value })} aria-label="Nome do procedimento" readOnly={arquivado} />
+          <input className="titulo-editavel" value={pop.nome} onChange={(e) => alterar({ nome: e.target.value })} aria-label="Nome do procedimento" readOnly={semEdicao} />
           {/* Os selos e os botões ficam na mesma linha, embaixo do título, que ocupa a largura toda (decisão 149). */}
           <div className="cab-linha">
           <p className="status-linha">
@@ -521,7 +525,8 @@ function EditorPop() {
             <SeloStatus status={pop.status} offline={!pop.link_publico_ativo} />
             {versaoAtual && <button type="button" className="chip-versao" onClick={() => irParaAba('versoes')} title="Versão publicada. Clique para ver todas as versões">v{versaoAtual}</button>}
             {naoPublicadas && !arquivado && <span className="chip-nao-publicado" title="A página pública mostra a versão publicada; publique de novo para atualizá-la">Alterações não publicadas</span>}
-            {!arquivado && (
+            {semEdicao && !arquivado && acesso.carregado && <span className="chip-leitura"><Icone nome="cadeado" tamanho={14} />Somente leitura</span>}
+            {!semEdicao && (
               <span className={`salvo-auto ${status === 'salvo' ? 'ok' : status === 'erro' ? 'erro' : ''}`} role="status">
                 {status === 'salvo' && <Icone nome="check" tamanho={15} />}{textoStatus}
               </span>
@@ -533,24 +538,24 @@ function EditorPop() {
             )}
           </p>
         <div className="actions">
-          {!arquivado && !publicado && <button className="btn" onClick={pausarESair} title="Salva tudo e guarda onde você parou, para continuar depois"><Icone nome="pausa" tamanho={16} />Pausar e sair</button>}
+          {!semEdicao && !publicado && <button className="btn" onClick={pausarESair} title="Salva tudo e guarda onde você parou, para continuar depois"><Icone nome="pausa" tamanho={16} />Pausar e sair</button>}
           {/* A prévia antes de publicar (decisões 149 e 150): para todos os perfis. */}
           {!arquivado && <button className="btn" onClick={() => void verPrevia()} title="Veja como o POP vai ficar ao ser publicado"><Icone nome="olho" tamanho={16} />Ver prévia</button>}
-          {!arquivado && (!publicado || naoPublicadas) && (
+          {!arquivado && acesso.pode('publicar') && (!publicado || naoPublicadas) && (
             <button className={`btn ${naoPublicadas ? 'btn-destaque' : ''}`} onClick={abrirPublicar} disabled={publicando}
               title={versaoAtual ? 'Publica uma versão nova: você diz o tamanho da alteração e o que mudou' : 'Publica o POP como versão 1.0.0: a página pública passa a mostrar esta versão'}>
               <Icone nome="check" tamanho={16} />{publicando ? 'Publicando…' : publicado ? 'Publicar alterações' : 'Publicar'}
             </button>
           )}
-          {!arquivado && <button className="btn btn-icon" onClick={abrirMover} aria-label="Mover ou copiar" title="Mover para outro processo ou criar uma cópia"><Icone nome="mover" tamanho={16} /></button>}
-          {!arquivado && <button className="btn btn-icon" onClick={arquivar} disabled={ocupado} aria-label="Arquivar POP" title="Arquivar: tira o POP das listas; dá para restaurar depois"><Icone nome="arquivar" tamanho={16} /></button>}
+          {!arquivado && acesso.pode('organizar') && <button className="btn btn-icon" onClick={abrirMover} aria-label="Mover ou copiar" title="Mover para outro processo ou criar uma cópia"><Icone nome="mover" tamanho={16} /></button>}
+          {!semEdicao && <button className="btn btn-icon" onClick={arquivar} disabled={ocupado} aria-label="Arquivar POP" title="Arquivar: tira o POP das listas; dá para restaurar depois"><Icone nome="arquivar" tamanho={16} /></button>}
           <button className="btn btn-primary" onClick={() => void baixarPdf()}><Icone nome="baixar" tamanho={16} />Baixar PDF</button>
         </div>
           </div>
         </div>
       </div>
 
-      {pop.arquivado_em && <FaixaArquivado tipo="POP" desde={pop.arquivado_em} aoRestaurar={restaurar} aoExcluir={excluirDefinitivo} ocupado={ocupado} />}
+      {pop.arquivado_em && <FaixaArquivado tipo="POP" desde={pop.arquivado_em} aoRestaurar={podeEditar ? restaurar : undefined} aoExcluir={acesso.pode('organizar') ? excluirDefinitivo : undefined} ocupado={ocupado} />}
       {!pop.arquivado_em && pop.processo?.arquivado_em && (
         <div className="aviso arquivado" role="status">
           <Icone nome="arquivar" tamanho={18} />
@@ -569,7 +574,7 @@ function EditorPop() {
 
       <div className="proc-grade pop-grade" role="tabpanel" id="painel-conteudo" aria-labelledby="aba-conteudo" hidden={aba !== 'conteudo'}>
       {/* Arquivado: tudo fica visível, mas nada responde (inert) nem é salvo. */}
-      <div inert={arquivado} className={`pop-conteudo${arquivado ? ' bloqueado' : ''}`}>
+      <div inert={semEdicao} className={`pop-conteudo${arquivado ? ' bloqueado' : ''}`}>
       <section className="cartao pop-sec" id="pos-cabecalho" data-pos="cabecalho" data-rotulo="Identificação">
         <div className="sec-cabeca">
           <h2>Identificação</h2>
@@ -705,7 +710,7 @@ function EditorPop() {
           publicadoEm={pop.publicado_em}
           alteracoesNaoPublicadas={naoPublicadas}
           url={`/p/${pop.link_publico}`}
-          alterando={alterandoLink}
+          alterando={alterandoLink || !acesso.pode('publicar')}
           copiado={copiado}
           aoAlternar={alternarLink}
           aoCopiar={copiarLink}
@@ -744,7 +749,7 @@ function EditorPop() {
       {/* Gravações (decisões 87 e 137): as gravações de tela deste POP, que dão os prints dos passos. O fluxograma é do
           processo e fica só na página do processo. */}
       <div className="pop-conteudo pop-recursos" role="tabpanel" id="painel-gravacoes" aria-labelledby="aba-gravacoes" hidden={aba !== 'gravacoes'}>
-        <section className={`cartao pop-sec ${destaque === 'gravacoes' ? 'retomado' : ''}`} id="pos-gravacoes" data-pos="gravacoes" data-rotulo="Gravações de tela" inert={arquivado}>
+        <section className={`cartao pop-sec ${destaque === 'gravacoes' ? 'retomado' : ''}`} id="pos-gravacoes" data-pos="gravacoes" data-rotulo="Gravações de tela" inert={semEdicao}>
           <div className="sec-titulo">
             <div className="sec-cabeca">
               <h2 className="titulo-com-conta">Gravações de tela{pop.gravacoes.length > 0 && <small>{pop.gravacoes.length}</small>}</h2>
@@ -781,7 +786,7 @@ function EditorPop() {
 
       {/* Arquivos (decisão 141): documentos, imagens e vídeos do POP, com validade. */}
       <div className="pop-conteudo pop-recursos" role="tabpanel" id="painel-arquivos" aria-labelledby="aba-arquivos" hidden={aba !== 'arquivos'}>
-        <ArquivosDoPop arquivos={pop.arquivos} procedimentos={c.procedimentos} bloqueado={arquivado} aoAnexar={() => setJanelaArquivo({ etapas: [] })} aoVer={(a) => setVendo(a.id)}
+        <ArquivosDoPop arquivos={pop.arquivos} procedimentos={c.procedimentos} bloqueado={semEdicao} aoAnexar={() => setJanelaArquivo({ etapas: [] })} aoVer={(a) => setVendo(a.id)}
           aoEditar={(a) => setJanelaArquivo({ arquivo: a, etapas: etapasDoArquivo(c.procedimentos, a.id) })} aoExcluir={(a) => void excluirArquivoDoPop(a)} />
       </div>
 

@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { papeisNoProcesso } from './gestao-de-acessos';
 import { ErroApi } from './http';
 import { normalizarEmail, revogarSessoes, type Nivel, type Pessoa } from './login';
 import { TENANT_PADRAO, supabase } from './supabase';
@@ -87,8 +88,17 @@ export async function excluir(id: string, quem: Pessoa | null) {
 }
 
 /** Quem pode ser convidado para uma entrevista (gestores e administradores veem): só id, nome e e-mail. */
-export async function convidaveis() {
+export async function convidaveis(comAcessoA: { processo?: string | null; pop?: string | null } = {}) {
   const { data, error } = await supabase().from('pessoas').select('id, nome, email').eq('tenant_id', TENANT_PADRAO).order('nome');
   if (error) throw error;
-  return (data ?? []) as { id: string; nome: string; email: string }[];
+  const todas = (data ?? []) as { id: string; nome: string; email: string }[];
+  // Para escolher um responsável (decisão 178): só quem tem acesso ao processo.
+  let processo = comAcessoA.processo ?? null;
+  if (!processo && comAcessoA.pop) {
+    const { data: pop } = await supabase().from('pops').select('processo_id').eq('tenant_id', TENANT_PADRAO).eq('id', comAcessoA.pop).maybeSingle();
+    processo = (pop?.processo_id as string | null) ?? null;
+  }
+  if (!processo) return todas;
+  const papeis = await papeisNoProcesso(processo);
+  return papeis ? todas.filter((p) => papeis.has(p.id)) : todas;
 }

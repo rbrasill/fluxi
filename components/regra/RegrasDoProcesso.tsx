@@ -28,15 +28,17 @@ type Filtro = 'todas' | TipoRegra;
 const ICONE_DO_TIPO: Record<TipoRegra, string> = { negocio: 'maleta', comportamento: 'pessoa', definicao: 'livro' };
 const ROTULO_FILTRO: Record<TipoRegra, string> = { negocio: 'Negócio', comportamento: 'Comportamento', definicao: 'Definição' };
 
-export function RegrasDoProcesso({ processoId, arquivado, visivel, aoCarregar, aoConvidar }: {
+export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, visivel, aoCarregar, aoConvidar }: {
   processoId: string; arquivado: boolean;
+  gerencia?: boolean; atribui?: boolean; // convida para a Maia e escolhe quem confirma (decisão 178); sem isso, vale o nível
   visivel: boolean; // a aba está na frente: recarrega ao voltar para ela
   aoCarregar?: (r: { disponivel: boolean; confirmadas: number; sugeridas: number }) => void;
   aoConvidar: () => void; // abre o convite para a entrevista de regras
 }) {
   const eu = useEu();
   const router = useRouter();
-  const gestor = ehGestor(eu);
+  const gestor = gerencia ?? ehGestor(eu);
+  const escolhe = atribui ?? ehGestor(eu);
   const [d, setD] = useState<Dados | null>(null);
   const [erro, setErro] = useState('');
   const [ocupada, setOcupada] = useState('');
@@ -102,7 +104,7 @@ export function RegrasDoProcesso({ processoId, arquivado, visivel, aoCarregar, a
 
   async function abrirEscolha() {
     setEscolhendo(true);
-    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
+    if (!pessoas) listarConvidaveis({ processo: processoId }).then(setPessoas).catch(() => setPessoas([]));
   }
   async function escolher(id: string) {
     try { await escolherConfirmador(processoId, id || null); setEscolhendo(false); await recarregar(); } catch (e) { void avisar('Não foi possível escolher quem confirma.', msg(e)); }
@@ -264,7 +266,7 @@ export function RegrasDoProcesso({ processoId, arquivado, visivel, aoCarregar, a
             ? <div className="quem-pessoa"><span className={`avatar avatar-${corDoAvatar(d.confirmador.nome)}`} aria-hidden="true">{iniciais(d.confirmador.nome)}</span><strong>{d.confirmador.nome}</strong></div>
             : <p className="lateral-texto">Ninguém foi escolhido ainda: por enquanto, só administradores confirmam.</p>}
           {d.confirmador && <p className="lateral-texto">Revisa as sugestões da Maia e decide o que vale no processo. Administradores também confirmam.</p>}
-          {gestor && !arquivado && !escolhendo && <button type="button" className="btn btn-largo" onClick={() => void abrirEscolha()}><Icone nome="pessoa" tamanho={16} />{d.confirmador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>}
+          {escolhe && !arquivado && !escolhendo && <button type="button" className="btn btn-largo" onClick={() => void abrirEscolha()}><Icone nome="pessoa" tamanho={16} />{d.confirmador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>}
           {escolhendo && (
             <label className="field">
               <span>Pessoa que confirma</span>

@@ -184,7 +184,7 @@ export default function PerfilPage() {
               <div><dt>E-mail de entrada</dt><dd>{p.email}</dd></div>
               {organizacao && <div><dt>Organização</dt><dd>{organizacao}</dd></div>}
             </dl>
-            <p className="nota-acesso"><Icone nome="escudo" tamanho={17} /><span>Entrada sem senha: a cada acesso, um código chega neste e-mail. Para trocar o e-mail ou o tipo de acesso, {p.nivel === 'admin' ? <>use <Link href="/app/pessoas">Pessoas e acessos</Link>.</> : 'fale com um administrador.'}</span></p>
+            <p className="nota-acesso"><Icone nome="escudo" tamanho={17} /><span>Entrada sem senha: a cada acesso, um código chega neste e-mail. Para trocar o e-mail ou o tipo de acesso, {p.nivel === 'admin' ? <>use <Link href="/app/pessoas">Controle de acesso</Link>.</> : 'fale com um administrador.'}</span></p>
           </section>
         </aside>
       </div>

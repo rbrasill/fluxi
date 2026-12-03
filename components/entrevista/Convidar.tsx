@@ -102,7 +102,7 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
         </label>
         <div className="lista-pessoas" role="group" aria-label="Pessoas cadastradas">
           {pessoas === null && <p className="notice">Carregando…</p>}
-          {pessoas && filtradas.length === 0 && <p className="notice">{pessoas.length ? 'Ninguém com esse nome.' : (admin ? 'Nenhuma pessoa cadastrada ainda. Cadastre em Pessoas e acessos.' : 'Nenhuma pessoa cadastrada ainda. Peça a um administrador para cadastrar em Pessoas e acessos.')}</p>}
+          {pessoas && filtradas.length === 0 && <p className="notice">{pessoas.length ? 'Ninguém com esse nome.' : (admin ? 'Nenhuma pessoa cadastrada ainda. Cadastre em Controle de acesso.' : 'Nenhuma pessoa cadastrada ainda. Peça a um administrador para cadastrar em Controle de acesso.')}</p>}
           {filtradas.map((p) => {
             const marcada = marcadas.includes(p.id);
             const aberta = abertas.includes(p.id);

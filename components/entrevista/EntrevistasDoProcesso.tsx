@@ -23,8 +23,9 @@ const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '
 const duracao = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`);
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Tente de novo em instantes.');
 
-export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, pedidoDeConvite = 0, finalidadeDoPedido = 'processo', regrasDisponiveis = false, aoContar, aoChamarAtencao }: {
+export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, gerencia, pedidoDeConvite = 0, finalidadeDoPedido = 'processo', regrasDisponiveis = false, aoContar, aoChamarAtencao }: {
   processoId: string; processoNome: string; arquivado: boolean;
+  gerencia?: boolean; // gerencia as conversas deste processo (decisão 178); sem isso, vale o nível da pessoa
   pedidoDeConvite?: number; // muda a cada clique em "Convidar pessoa" fora daqui (o cartão da visão geral, a aba de regras): abre o diálogo
   finalidadeDoPedido?: Finalidade; // a finalidade com que o diálogo abre nesse pedido (decisão 89)
   regrasDisponiveis?: boolean; // o ambiente já tem a entrevista de regras de negócio
@@ -33,7 +34,7 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ped
 }) {
   const eu = useEu();
   const router = useRouter();
-  const gestor = ehGestor(eu);
+  const gestor = gerencia ?? ehGestor(eu);
   const [iniciando, setIniciando] = useState(false);
   const [lista, setLista] = useState<EntrevistaDoProcesso[] | null>(null);
   const [convidando, setConvidando] = useState<false | { nota?: string; dica?: string; finalidade?: Finalidade }>(false);

@@ -1,4 +1,6 @@
 'use client';
+import { BotaoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
+import { useAcesso } from '@/lib/acessos';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -18,6 +20,8 @@ export default function AreaPage() {
   const [novo, setNovo] = useState(false);
   const [erro, setErro] = useState('');
   const [aba, setAba] = useState<'ativos' | 'arquivados'>('ativos');
+  const acesso = useAcesso('area', id);
+  const organiza = acesso.pode('organizar'); // criar, renomear, excluir e restaurar (decisão 178)
 
   const carregar = () => obterArea(id).then((d) => { setA(d); setNome(d.nome); }).catch(() => setA(null));
   useEffect(() => { void carregar(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,12 +61,13 @@ export default function AreaPage() {
               {a.organizacao && <Link href={`/app/organizacoes/${a.organizacao.id}`}>{a.organizacao.nome}</Link>}
             </nav>
           </div>
-          <input className="titulo-editavel" value={nome} onChange={(e) => setNome(e.target.value)} onBlur={renomear} aria-label="Nome da área" />
+          <input className="titulo-editavel" value={nome} onChange={(e) => setNome(e.target.value)} onBlur={renomear} aria-label="Nome da área" readOnly={!organiza} />
           <p className="page-meta">{ativos.length} {ativos.length === 1 ? 'processo' : 'processos'}{arquivados.length ? ` · ${arquivados.length} ${arquivados.length === 1 ? 'arquivado' : 'arquivados'}` : ''}</p>
         </div>
         <div className="actions">
-          <button className="btn btn-ghost btn-icon" aria-label="Excluir área" title="Excluir área" onClick={excluir}><Icone nome="lixo" tamanho={16} /></button>
-          <button className="btn btn-primary" onClick={() => setNovo(true)}><Icone nome="mais" />Novo processo</button>
+          <BotaoDeAcessos recurso="area" id={a.id} nome={a.nome} />
+          {organiza && <button className="btn btn-ghost btn-icon" aria-label="Excluir área" title="Excluir área" onClick={excluir}><Icone nome="lixo" tamanho={16} /></button>}
+          {organiza && <button className="btn btn-primary" onClick={() => setNovo(true)}><Icone nome="mais" />Novo processo</button>}
         </div>
       </div>
       {erro && <div className="aviso erro">{erro}</div>}
@@ -70,13 +75,13 @@ export default function AreaPage() {
       {a.processos.length === 0 && (
         <div className="empty">
           <h2>Nenhum processo nesta área</h2>
-          <p>Crie o processo e, dentro dele, desenhe o fluxograma e escreva os POPs.</p>
-          <button className="btn btn-primary" onClick={() => setNovo(true)}><Icone nome="mais" />Criar o primeiro</button>
+          {organiza && <p>Crie o processo e, dentro dele, desenhe o fluxograma e escreva os POPs.</p>}
+          {organiza && <button className="btn btn-primary" onClick={() => setNovo(true)}><Icone nome="mais" />Criar o primeiro</button>}
         </div>
       )}
       {/* Busca, ordem e pastas ou lista, como nas áreas (decisão 127); as abas de arquivo ficam entre a barra e a lista. */}
       {a.processos.length > 0 && (
-        <ListaDeProcessos titulo="Processos" processos={lista} aoRestaurar={restaurar}
+        <ListaDeProcessos titulo="Processos" processos={lista} aoRestaurar={organiza ? restaurar : undefined}
           entre={arquivados.length > 0 && (
             <div className="segmented abas-arquivo" role="tablist" aria-label="Processos">
               <button type="button" role="tab" aria-selected={abaAtual === 'ativos'} onClick={() => setAba('ativos')}>Ativos <span className="conta-aba">{ativos.length}</span></button>

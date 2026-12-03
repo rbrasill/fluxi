@@ -1,0 +1,85 @@
+'use client';
+// Cliente do controle de acesso por papéis (decisão 178). A tela usa `useAcesso` só para mostrar ou esconder ações:
+// quem decide de verdade é o servidor, em toda chamada.
+import { useEffect, useLayoutEffect, useState } from 'react';
+import type { Capacidade, MeuAcesso, Papel, TipoDeRecurso } from './acesso/papeis';
+import { ErroCliente } from './fluxogramas';
+
+async function api<T>(url: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(url, { ...init, headers: { 'content-type': 'application/json', ...init?.headers } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ErroCliente(j.erro || `Erro ${r.status}`, r.status, j.codigo);
+  return j as T;
+}
+
+// --- O acesso de quem está logado -------------------------------------------------------------------------------------
+
+export type RecursoDaTela = TipoDeRecurso | 'pop' | 'fluxograma' | 'gravacao' | 'entrevista';
+const guardados = new Map<string, MeuAcesso>();
+const CHAVE = 'incflow:papeis-ativos';
+// Sem papéis (antes da migração 0039), quem entra já edita: a tela não espera a resposta para mostrar as ações.
+const ANTES_DOS_PAPEIS: Capacidade[] = ['ver', 'editar', 'publicar', 'organizar'];
+
+/** O que a pessoa logada pode fazer no recurso. Enquanto carrega, com papéis ligados, nada além de ver. */
+export function useAcesso(recurso: RecursoDaTela, id: string | null | undefined) {
+  const chave = id ? `${recurso}:${id}` : '';
+  const [a, setA] = useState<MeuAcesso | null>(null);
+  const [papeisLigados, setPapeisLigados] = useState(false);
+  useLayoutEffect(() => {
+    try { setPapeisLigados(localStorage.getItem(CHAVE) === '1'); } catch { /* sem armazenamento: segue */ }
+    setA(chave ? guardados.get(chave) ?? null : null);
+  }, [chave]);
+  useEffect(() => {
+    if (!chave) return;
+    let vivo = true;
+    api<MeuAcesso>(`/api/acessos/meu?recurso=${recurso}&id=${id}`).then((x) => {
+      if (!x || !Array.isArray(x.pode)) return; // resposta inesperada: fica como está
+      guardados.set(chave, x);
+      try { localStorage.setItem(CHAVE, x.ativo ? '1' : '0'); } catch { /* idem */ }
+      if (vivo) { setA(x); setPapeisLigados(x.ativo); }
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [chave, recurso, id]);
+  return {
+    carregado: !!a,
+    /** O controle por papéis está ligado. */
+    ativo: a?.ativo ?? papeisLigados,
+    admin: a?.admin ?? false,
+    papel: (a?.papel ?? null) as Papel | null,
+    pode: (cap: Capacidade) => (a ? a.pode.includes(cap) : !papeisLigados && ANTES_DOS_PAPEIS.includes(cap)),
+  };
+}
+export type AcessoNaTela = ReturnType<typeof useAcesso>;
+
+// --- Grupos ---------------------------------------------------------------------------------------------------------
+
+export type Grupo = { id: string; nome: string; descricao: string; padrao: boolean; pessoas: string[]; total_pessoas: number; total_acessos: number };
+export const listarGrupos = () => api<{ ativo: boolean; grupos: Grupo[] }>('/api/grupos');
+export const criarGrupo = (d: { nome: string; descricao?: string }) => api<{ id: string }>('/api/grupos', { method: 'POST', body: JSON.stringify(d) });
+export const alterarGrupo = (id: string, d: { nome?: string; descricao?: string; pessoas?: string[] }) => api(`/api/grupos/${id}`, { method: 'PATCH', body: JSON.stringify(d) });
+export const excluirGrupo = (id: string) => api(`/api/grupos/${id}`, { method: 'DELETE' });
+
+// --- Acessos de um recurso ------------------------------------------------------------------------------------------
+
+export type Titular = { tipo: 'pessoa' | 'grupo'; id: string; nome: string; email?: string; padrao?: boolean; total_pessoas?: number };
+export type AcessosDoRecurso = {
+  recurso: { tipo: TipoDeRecurso; id: string; nome: string; restrito: boolean };
+  acima: { tipo: TipoDeRecurso; nome: string }[];
+  diretos: { titular: Titular; papel: Papel }[];
+  herdados: { titular: Titular; papel: Papel; origem: { tipo: TipoDeRecurso; nome: string } }[];
+  administradores: number;
+  disponiveis: { grupos: Titular[]; pessoas: Titular[] };
+};
+export const obterAcessos = (recurso: TipoDeRecurso, id: string) => api<AcessosDoRecurso>(`/api/acessos?recurso=${recurso}&id=${id}`);
+/** Dá, muda ou tira (com `papel: null`) o papel de uma pessoa ou de um grupo. */
+export const definirAcesso = (recurso: TipoDeRecurso, id: string, titular: { tipo: 'pessoa' | 'grupo'; id: string }, papel: Papel | null) =>
+  api<AcessosDoRecurso>('/api/acessos', { method: 'PUT', body: JSON.stringify({ recurso, id, titular, papel }) });
+export const restringirAcesso = (recurso: 'area' | 'processo', id: string, restrito: boolean) =>
+  api<AcessosDoRecurso>('/api/acessos/restrito', { method: 'PUT', body: JSON.stringify({ recurso, id, restrito }) });
+
+// --- Visão do administrador -----------------------------------------------------------------------------------------
+
+export type ResumoDasPessoas = { ativo: boolean; pessoas: Record<string, { grupos: string[]; acessos: number }>; padrao_com_acesso?: boolean; por_grupo?: Record<string, boolean> };
+export const resumoDasPessoas = () => api<ResumoDasPessoas>('/api/acessos/resumo');
+export type EventoDeAcesso = { id: string; autor_nome: string; acao: string; descricao: string; criado_em: string };
+export const listarEventosDeAcesso = () => api<EventoDeAcesso[]>('/api/acessos/eventos');

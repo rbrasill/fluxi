@@ -6,6 +6,7 @@ import { DialogoNome } from '@/components/DialogoNome';
 import { Icone } from '@/components/Icone';
 import { ListaDeAreas } from '@/components/ListaDeAreas';
 import { criarArea, listarAreas, type AreaResumo } from '@/lib/areas';
+import { useEu } from '@/lib/auth/eu';
 import { listarOrganizacoes, type OrganizacaoResumo } from '@/lib/organizacoes';
 
 // As áreas (setores) de todas as organizações, porta de entrada do menu. Mesma lista da página da organização,
@@ -17,6 +18,9 @@ export default function AreasPage() {
   const [orgNova, setOrgNova] = useState('');
   const [nova, setNova] = useState(false);
   const [erro, setErro] = useState('');
+  const eu = useEu();
+  // Com papéis (decisão 178), só quem gerencia alguma coisa cria área; o servidor confere em qual organização.
+  const podeCriar = !eu?.enabled || !eu.papeis || eu.nivel !== 'comum';
 
   useEffect(() => {
     Promise.all([listarAreas(), listarOrganizacoes()])
@@ -31,7 +35,7 @@ export default function AreasPage() {
           <h1>Áreas</h1>
           <p>Os setores da empresa. Cada área reúne os seus processos, e cada processo, o fluxograma e os POPs.</p>
         </div>
-        {orgs.length > 0 && (
+        {orgs.length > 0 && podeCriar && (
           <div className="actions">
             <button className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="mais" />Nova área</button>
           </div>
@@ -41,8 +45,10 @@ export default function AreasPage() {
       {areas === null && <p className="notice">Carregando…</p>}
       {areas?.length === 0 && !erro && (
         <div className="empty">
-          <h2>Nenhuma área ainda</h2>
-          {orgs.length > 0
+          <h2>{podeCriar ? 'Nenhuma área ainda' : 'Nenhuma área disponível'}</h2>
+          {!podeCriar
+            ? <p>Você ainda não recebeu acesso a nenhuma área. Fale com um administrador.</p>
+            : orgs.length > 0
             ? <>
                 <p>Crie as áreas da empresa (Comercial, Financeiro, Jurídico…) e, dentro delas, os processos.</p>
                 <button className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="mais" />Criar a primeira</button>
@@ -53,7 +59,7 @@ export default function AreasPage() {
               </>}
         </div>
       )}
-      {areas && areas.length > 0 && <ListaDeAreas areas={areas} titulo="Todas as áreas" agruparPorOrganizacao aoNova={orgs.length > 0 ? () => setNova(true) : undefined} />}
+      {areas && areas.length > 0 && <ListaDeAreas areas={areas} titulo="Todas as áreas" agruparPorOrganizacao aoNova={orgs.length > 0 && podeCriar ? () => setNova(true) : undefined} />}
       {nova && (
         <DialogoNome titulo="Nova área" rotulo="Nome da área" exemplo="Ex.: Comercial" aoFechar={() => setNova(false)}
           extra={orgs.length > 1 && (

@@ -14,10 +14,10 @@ const normalizar = (s: string | null | undefined) => (s ?? '').normalize('NFD').
 
 
 /** POPs e processos ativos que batem com `q` (nome, identificação ou código), sem o próprio documento. */
-export async function buscar(q: string, excluir?: Doc | null): Promise<ResultadoBusca[]> {
+export async function buscar(q: string, excluir?: Doc | null, ve: (processoId: string | null) => boolean = () => true): Promise<ResultadoBusca[]> {
   const db = supabase();
   const [o, p] = await Promise.all([
-    db.from('pops').select('id, nome, identificacao, codigo, status, link_publico_ativo, arquivado_em, processo:processos(nome, arquivado_em, area:areas(nome, organizacao:organizacoes(nome)))')
+    db.from('pops').select('id, nome, identificacao, codigo, status, link_publico_ativo, arquivado_em, processo_id, processo:processos(nome, arquivado_em, area:areas(nome, organizacao:organizacoes(nome)))')
       .eq('tenant_id', TENANT_PADRAO).is('arquivado_em', null),
     db.from('processos').select('id, nome, codigo, link_publico_ativo, publicado_em, arquivado_em, area:areas(nome, organizacao:organizacoes(nome))')
       .eq('tenant_id', TENANT_PADRAO).is('arquivado_em', null),
@@ -26,14 +26,14 @@ export async function buscar(q: string, excluir?: Doc | null): Promise<Resultado
   if (p.error) throw p.error;
   const caminho = (...partes: (string | null | undefined)[]) => partes.filter(Boolean).join(' › ');
   const itens: ResultadoBusca[] = [
-    ...(o.data ?? []).filter((x) => !(x.processo as unknown as { arquivado_em: string | null } | null)?.arquivado_em).map((x) => {
+    ...(o.data ?? []).filter((x) => !(x.processo as unknown as { arquivado_em: string | null } | null)?.arquivado_em && ve((x.processo_id as string | null) ?? null)).map((x) => {
       const pr = x.processo as unknown as { nome: string; area: Onde } | null;
       return { tipo: 'pop' as const, id: x.id as string, nome: x.nome as string, identificacao: (x.identificacao as string) || null, codigo: x.codigo as string,
         rotulo: rotuloDoc({ tipo: 'pop', nome: x.nome as string, identificacao: x.identificacao as string, codigo: x.codigo as string }),
         onde: caminho(pr?.area?.organizacao?.nome, pr?.area?.nome, pr?.nome),
         situacao: (x.status !== 'publicado' ? 'nao_publicado' : !x.link_publico_ativo ? 'offline' : 'ok') as Situacao };
     }),
-    ...(p.data ?? []).map((x) => {
+    ...(p.data ?? []).filter((x) => ve(x.id as string)).map((x) => {
       const a = x.area as unknown as Onde;
       return { tipo: 'processo' as const, id: x.id as string, nome: x.nome as string, identificacao: null, codigo: x.codigo as string,
         rotulo: rotuloDoc({ tipo: 'processo', nome: x.nome as string, codigo: x.codigo as string }), onde: caminho(a?.organizacao?.nome, a?.nome),

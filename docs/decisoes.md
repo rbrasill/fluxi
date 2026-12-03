@@ -1536,6 +1536,30 @@ Além de quem cria (decisão 175), o gestor ou administrador pode escolher, de f
 - Migração `0038_validador_do_pop.sql` (aplicada pelo Rafael). Sem ela, o cartão e o aviso não aparecem e o resto funciona.
 - Rotas: PUT e POST `/api/pops/[id]/validador`, GET `/api/pops/para-validar`.
 
+## 178. Controle de acesso por papéis, com grupos e herança (03/12/2026)
+
+Substitui os três níveis globais (comum, gestor, administrador) por papéis dados em cada lugar, no modelo do Zenkit adaptado ao INCFlow. O guia completo está em `docs/controle-de-acesso.md`.
+
+Definições do Rafael:
+- **Quatro papéis:** Gestor, Editor, Colaborador e Leitor. O Editor publica. O Colaborador edita e publica só o POP de que é responsável.
+- **Ninguém vê nada até receber acesso.** Administradores veem e gerenciam tudo.
+- **Três níveis:** Organização, Área e Processo. Vale o mais específico; o processo herda da área e a área da organização, e a exceção pode ser para mais ou para menos.
+- **O papel individual vence o do grupo** (no mesmo nível); entre grupos, vale o maior.
+- **Grupos**, com o grupo padrão "Todas as pessoas" (todo mundo, sem lista), que não dá acesso a nada até ser incluído em algum lugar.
+- **Acesso restrito** em área e processo: só quem está na lista, sem herdar de cima.
+- **Papel como pacote de capacidades:** o servidor confere a capacidade, não o nome do papel.
+- **Toda conferência no servidor:** uma tabela única com a regra de cada rota de API (`lib/server/guarda.ts`), aplicada no porteiro antes de qualquer rota. Rota sem regra é recusada.
+- **Telas:** "Pessoas e acessos" vira **Controle de acesso** (Pessoas, Grupos, Papéis e Histórico), e Organização, Área e Processo ganham o botão **Acessos**.
+
+Decisões minhas, para o Rafael rever:
+- Sem acesso, a resposta é 404; com acesso e sem a capacidade, 403 com o motivo.
+- Responsável, validador e quem confirma regras precisam ter acesso ao processo. A pessoa convidada para a Maia não precisa.
+- Só administradores criam e excluem organizações.
+- Na virada, quem é gestor vira Gestor de todas as organizações; quem é comum fica sem acesso até receber (a migração traz um bloco opcional que dá Leitor a todos).
+- Antes da migração 0039, nada muda. `INCFLOW_ACESSOS=desligado` volta ao modo antigo numa emergência.
+
+Limites conhecidos e o que falta: ver "Limites conhecidos" no guia.
+
 ## Em aberto
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois

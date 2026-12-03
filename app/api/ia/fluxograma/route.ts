@@ -1,3 +1,4 @@
+import { exigirEm } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
@@ -23,6 +24,7 @@ const Pedido = z.object({
 export const POST = (req: Request) =>
   responder(async () => {
     const p = Pedido.parse(await req.json());
+    if (p.processo_id) await exigirEm('processo', p.processo_id, 'editar');
     let texto: string;
     let contexto = ''; // o bloco <processo>; nas conversas com a Maia ele já vem dentro do texto
     if (p.origem === 'entrevista') {

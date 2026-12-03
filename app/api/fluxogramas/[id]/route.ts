@@ -1,3 +1,4 @@
+import { exigirEm } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { responder } from '@/lib/server/http';
 import { atualizar, excluir, obter } from '@/lib/server/fluxogramas';
@@ -13,5 +14,9 @@ const Patch = z.object({
 });
 
 export const GET = (_: Request, { params }: Ctx) => responder(async () => obter((await params).id));
-export const PATCH = (req: Request, { params }: Ctx) => responder(async () => atualizar((await params).id, Patch.parse(await req.json())));
+export const PATCH = (req: Request, { params }: Ctx) => responder(async () => {
+  const d = Patch.parse(await req.json());
+  if (d.processo_id !== undefined) await exigirEm('processo', d.processo_id, 'editar'); // levar para outro processo
+  return atualizar((await params).id, d);
+});
 export const DELETE = (_: Request, { params }: Ctx) => responder(async () => excluir((await params).id));

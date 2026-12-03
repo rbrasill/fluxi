@@ -1,0 +1,154 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { avisar } from '@/components/Dialogos';
+import { Icone } from '@/components/Icone';
+import { NOME_DO_PAPEL, NOME_DO_RECURSO, PAPEIS, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
+import { definirAcesso, obterAcessos, restringirAcesso, useAcesso, type AcessosDoRecurso, type Titular } from '@/lib/acessos';
+import { corDoAvatar, iniciais } from '@/lib/iniciais';
+
+// Acessos de uma organização, área ou processo (decisão 178): quem tem papel ali, o que vem herdado de cima e o
+// acesso restrito. Só aparece para quem gerencia os acessos do recurso; o servidor confere de novo em cada mudança.
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : 'Tente de novo em instantes.');
+const ONDE: Record<TipoDeRecurso, string> = { organizacao: 'da organização', area: 'da área', processo: 'do processo' };
+
+/** O botão "Acessos" do cabeçalho: só para quem gerencia os acessos do recurso. */
+export function BotaoDeAcessos({ recurso, id, nome }: { recurso: TipoDeRecurso; id: string; nome: string }) {
+  const acesso = useAcesso(recurso, id);
+  const [aberto, setAberto] = useState(false);
+  if (!acesso.ativo || !acesso.pode('acessos')) return null;
+  return (
+    <>
+      <button type="button" className="btn" onClick={() => setAberto(true)}><Icone nome="escudo" tamanho={16} />Acessos</button>
+      {aberto && <DialogoDeAcessos recurso={recurso} id={id} nome={nome} aoFechar={() => setAberto(false)} />}
+    </>
+  );
+}
+
+function Quem({ t }: { t: Titular }) {
+  return (
+    <>
+      {t.tipo === 'grupo'
+        ? <span className="avatar avatar-grupo" aria-hidden="true"><Icone nome="pessoas" tamanho={18} /></span>
+        : <span className={`avatar avatar-${corDoAvatar(t.email ?? t.nome)}`} aria-hidden="true">{iniciais(t.nome)}</span>}
+      <span className="acesso-quem">
+        <strong>{t.nome}</strong>
+        <small>{t.tipo === 'grupo' ? `Grupo · ${t.total_pessoas ?? 0} ${t.total_pessoas === 1 ? 'pessoa' : 'pessoas'}` : t.email}</small>
+      </span>
+    </>
+  );
+}
+
+export function DialogoDeAcessos({ recurso, id, nome, aoFechar }: { recurso: TipoDeRecurso; id: string; nome: string; aoFechar: () => void }) {
+  const [d, setD] = useState<AcessosDoRecurso | null>(null);
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [novo, setNovo] = useState('');
+  const [papelNovo, setPapelNovo] = useState<Papel>('leitor');
+
+  useEffect(() => { obterAcessos(recurso, id).then(setD).catch((e) => setErro(msg(e))); }, [recurso, id]);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [aoFechar]);
+
+  async function mudar(acao: () => Promise<AcessosDoRecurso>, falha: string) {
+    setOcupado(true);
+    try { setD(await acao()); } catch (e) { void avisar(falha, msg(e)); } finally { setOcupado(false); }
+  }
+  const adicionar = () => {
+    const [tipo, tid] = novo.split(':') as ['pessoa' | 'grupo', string];
+    if (!tid) return;
+    void mudar(() => definirAcesso(recurso, id, { tipo, id: tid }, papelNovo), 'Não foi possível dar o acesso.').then(() => setNovo(''));
+  };
+  const restringivel = recurso !== 'organizacao';
+
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="acessos-titulo" onClick={aoFechar}>
+      <div className="dialog dialog-lg dialogo-acessos" onClick={(e) => e.stopPropagation()}>
+        <div className="dialogo-topo">
+          <span className="lateral-icone icone-indigo"><Icone nome="escudo" tamanho={20} /></span>
+          <div className="dialogo-topo-texto">
+            <h2 id="acessos-titulo">Acessos</h2>
+            <p className="acessos-recurso">{NOME_DO_RECURSO[recurso]} {nome}</p>
+          </div>
+          <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={aoFechar} title="Fechar" aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>
+        </div>
+
+        {erro && <p className="form-erro" role="alert">{erro}</p>}
+        {!d && !erro && <p className="notice">Carregando…</p>}
+        {d && (
+          <>
+            {restringivel && (
+              <div className="acessos-restrito">
+                <span className="acessos-restrito-texto">
+                  <strong id="rotulo-restrito">Acesso restrito</strong>
+                  <small>{d.recurso.restrito ? 'Só quem está nesta lista acessa.' : `Quem tem acesso ${recurso === 'processo' ? 'à área ou à organização' : 'à organização'} também acessa aqui.`}</small>
+                </span>
+                <button type="button" role="switch" aria-checked={d.recurso.restrito} aria-labelledby="rotulo-restrito" className={`interruptor${d.recurso.restrito ? ' ligado' : ''}`} disabled={ocupado}
+                  onClick={() => void mudar(() => restringirAcesso(recurso as 'area' | 'processo', id, !d.recurso.restrito), 'Não foi possível mudar a restrição.')}><span /></button>
+              </div>
+            )}
+
+            <div className="acessos-adicionar">
+              <label className="field">
+                <span>Pessoa ou grupo</span>
+                <select value={novo} onChange={(e) => setNovo(e.target.value)} disabled={ocupado}>
+                  <option value="">Escolher…</option>
+                  {d.disponiveis.grupos.length > 0 && <optgroup label="Grupos">{d.disponiveis.grupos.map((t) => <option key={t.id} value={`grupo:${t.id}`}>{t.nome}</option>)}</optgroup>}
+                  {d.disponiveis.pessoas.length > 0 && <optgroup label="Pessoas">{d.disponiveis.pessoas.map((t) => <option key={t.id} value={`pessoa:${t.id}`}>{t.nome}</option>)}</optgroup>}
+                </select>
+              </label>
+              <label className="field">
+                <span>Papel</span>
+                <select value={papelNovo} onChange={(e) => setPapelNovo(e.target.value as Papel)} disabled={ocupado}>
+                  {PAPEIS.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+              </label>
+              <button type="button" className="btn btn-primary" disabled={!novo || ocupado} onClick={adicionar}><Icone nome="mais" tamanho={16} />Adicionar</button>
+              <p className="acessos-papel-resumo">{PAPEIS.find((p) => p.id === papelNovo)?.nome}: {PAPEIS.find((p) => p.id === papelNovo)?.resumo}</p>
+            </div>
+
+            <section aria-labelledby="acessos-diretos">
+              <h3 id="acessos-diretos" className="acessos-secao">Com acesso aqui<small>{d.diretos.length}</small></h3>
+              {d.diretos.length === 0
+                ? <p className="notice">Ninguém com acesso dado aqui.</p>
+                : (
+                  <ul className="acessos-lista">
+                    {d.diretos.map((x) => (
+                      <li key={`${x.titular.tipo}:${x.titular.id}`}>
+                        <Quem t={x.titular} />
+                        <select value={x.papel} disabled={ocupado} aria-label={`Papel de ${x.titular.nome}`}
+                          onChange={(e) => void mudar(() => definirAcesso(recurso, id, x.titular, e.target.value as Papel), 'Não foi possível mudar o papel.')}>
+                          {PAPEIS.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                        </select>
+                        <button type="button" className="btn btn-ghost btn-icon btn-lixo" disabled={ocupado} aria-label={`Tirar o acesso de ${x.titular.nome}`} title="Tirar o acesso"
+                          onClick={() => void mudar(() => definirAcesso(recurso, id, x.titular, null), 'Não foi possível tirar o acesso.')}><Icone nome="lixo" tamanho={18} /></button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </section>
+
+            {d.herdados.length > 0 && (
+              <section aria-labelledby="acessos-herdados">
+                <h3 id="acessos-herdados" className="acessos-secao">Herdado<small>{d.herdados.length}</small></h3>
+                <ul className="acessos-lista herdados">
+                  {d.herdados.map((x) => (
+                    <li key={`${x.titular.tipo}:${x.titular.id}`}>
+                      <Quem t={x.titular} />
+                      <span className="acesso-herdado"><strong>{NOME_DO_PAPEL[x.papel]}</strong><small>{ONDE[x.origem.tipo]} {x.origem.nome}</small></span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <p className="acessos-rodape"><Icone nome="info" tamanho={15} />Administradores acessam tudo e não aparecem nesta lista.</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,6 @@
 'use client';
+import { BotaoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
+import { useAcesso } from '@/lib/acessos';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -18,6 +20,7 @@ export default function OrganizacaoPage() {
   const router = useRouter();
   const [o, setO] = useState<Organizacao | null | undefined>(undefined);
   const [nome, setNome] = useState('');
+  const acesso = useAcesso('organizacao', id);
   const [nova, setNova] = useState(false);
   const [erro, setErro] = useState('');
   const [menu, setMenu] = useState(false);
@@ -37,6 +40,9 @@ export default function OrganizacaoPage() {
     try { await excluirOrganizacao(o!.id); router.push('/app/organizacoes'); } catch (e) { setErro(e instanceof Error ? e.message : 'Erro ao excluir'); }
   }
 
+  // O que a pessoa pode aqui (decisão 178): só administradores excluem a organização.
+  const organiza = acesso.pode('organizar');
+  const exclui = acesso.ativo ? acesso.admin : true;
   const totalProcessos = o.areas.reduce((n, a) => n + a.total_processos, 0);
   const processos = (n: number) => `${n} ${n === 1 ? 'processo' : 'processos'}`;
 
@@ -46,31 +52,32 @@ export default function OrganizacaoPage() {
       <div className="page-head proc-cabecalho">
         <span className="proc-avatar avatar-organizacao" aria-hidden="true">{sigla(o.nome)}</span>
         <div className="proc-titulo">
-          <input className="titulo-editavel" value={nome} onChange={(e) => setNome(e.target.value)} onBlur={renomear} aria-label="Nome da organização" />
+          <input className="titulo-editavel" value={nome} onChange={(e) => setNome(e.target.value)} onBlur={renomear} aria-label="Nome da organização" readOnly={!organiza} />
           <p className="page-meta org-meta">Organização<span>{o.areas.length} {o.areas.length === 1 ? 'área' : 'áreas'}</span><span>{processos(totalProcessos)}</span></p>
         </div>
         <div className="actions">
-          <div className="menu">
+          <BotaoDeAcessos recurso="organizacao" id={o.id} nome={o.nome} />
+          {exclui && <div className="menu">
             <button className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={menu} onClick={() => setMenu((m) => !m)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(false); }}><Icone nome="mais-acoes" /></button>
             {menu && (
               <div className="menu-list" role="menu">
                 <button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMenu(false); void excluir(); }} onBlur={() => setMenu(false)}><Icone nome="lixo" tamanho={16} />Excluir organização</button>
               </div>
             )}
-          </div>
-          <button className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="mais" />Nova área</button>
+          </div>}
+          {organiza && <button className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="mais" />Nova área</button>}
         </div>
       </div>
       {erro && <div className="aviso erro">{erro}</div>}
 
-      {o.areas.length > 0 && <ListaDeAreas areas={o.areas} titulo="Áreas" aoNova={() => setNova(true)} />}
+      {o.areas.length > 0 && <ListaDeAreas areas={o.areas} titulo="Áreas" aoNova={organiza ? () => setNova(true) : undefined} />}
       {o.areas.length === 0 && (
         <>
           <div className="areas-barra"><h2>Áreas</h2></div>
           <div className="empty">
             <h2>Nenhuma área nesta organização</h2>
-            <p>Crie as áreas da empresa (Comercial, Financeiro, Jurídico…) e, dentro delas, os processos.</p>
-            <button className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="mais" />Criar a primeira</button>
+            {organiza && <p>Crie as áreas da empresa (Comercial, Financeiro, Jurídico…) e, dentro delas, os processos.</p>}
+            {organiza && <button className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="mais" />Criar a primeira</button>}
           </div>
         </>
       )}
