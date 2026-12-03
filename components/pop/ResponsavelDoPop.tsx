@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
+import { SeletorDePessoa, type OpcaoDoSeletor } from '@/components/SeletorDePessoa';
 import { useAcesso } from '@/lib/acessos';
 import { useEu } from '@/lib/auth/eu';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
@@ -11,6 +12,8 @@ import { definirResponsavel, definirValidador, obterResponsavel, validarPop, typ
 // Responsável pela criação do POP (decisão 175), na coluna lateral do editor: gestores e administradores escolhem
 // a pessoa; ela vê a pendência no Início até o POP ser publicado. Mesmo desenho de "Quem confirma as regras".
 
+const opcoes = (pessoas: PessoaConvidavel[] | null, menos?: string | null): OpcaoDoSeletor[] | null =>
+  pessoas && pessoas.filter((p) => p.id !== menos).map((p) => ({ tipo: 'pessoa', id: p.id, nome: p.nome, detalhe: p.email }));
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 const dataHora = (iso: string) => { const d = new Date(iso); const fuso = { timeZone: 'America/Sao_Paulo' } as const; return `${d.toLocaleDateString('pt-BR', fuso)} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', ...fuso })}`; };
 
@@ -82,13 +85,9 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
         <button type="button" className="btn btn-largo" onClick={abrirEscolha}><Icone nome="pessoa" tamanho={16} />{v.validador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>
       )}
       {podeEscolher && escolhendo && (
-        <label className="field">
-          <span>Pessoa que valida</span>
-          <select autoFocus defaultValue={v.validador?.id ?? ''} disabled={pessoas === null || salvando} onChange={(e) => void escolher(e.target.value)}>
-            <option value="">{pessoas === null ? 'Carregando…' : 'Ninguém'}</option>
-            {(pessoas ?? []).filter((p) => p.id !== d.responsavel?.id).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-          </select>
-        </label>
+        <SeletorDePessoa embutido rotulo="Pessoa que valida" pessoas={opcoes(pessoas, d.responsavel?.id)} nenhum="Ninguém" desabilitado={salvando}
+          valor={v.validador ? { tipo: 'pessoa', id: v.validador.id, nome: v.validador.nome } : null}
+          aoEscolher={(o) => void escolher(o?.id ?? '')} aoCancelar={() => setEscolhendo(false)} />
       )}
     </section>
   );
@@ -154,13 +153,9 @@ function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
         <button type="button" className="btn btn-largo" onClick={abrirEscolha}><Icone nome="pessoa" tamanho={16} />{d.responsavel ? 'Trocar pessoa' : 'Escolher pessoa'}</button>
       )}
       {podeEscolher && escolhendo && (
-        <label className="field">
-          <span>Pessoa responsável</span>
-          <select autoFocus defaultValue={d.responsavel?.id ?? ''} disabled={pessoas === null || salvando} onChange={(e) => void escolher(e.target.value)}>
-            <option value="">{pessoas === null ? 'Carregando…' : 'Ninguém'}</option>
-            {(pessoas ?? []).filter((p) => p.id !== d.validacao?.validador?.id).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-          </select>
-        </label>
+        <SeletorDePessoa embutido rotulo="Pessoa responsável" pessoas={opcoes(pessoas, d.validacao?.validador?.id)} nenhum="Ninguém" desabilitado={salvando}
+          valor={d.responsavel ? { tipo: 'pessoa', id: d.responsavel.id, nome: d.responsavel.nome } : null}
+          aoEscolher={(o) => void escolher(o?.id ?? '')} aoCancelar={() => setEscolhendo(false)} />
       )}
     </section>
   );

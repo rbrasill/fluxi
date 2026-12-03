@@ -97,9 +97,10 @@ const caminhos: Record<string, string> = {
   calendario: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
 };
 
-export function Icone({ nome, tamanho = 18 }: { nome: keyof typeof caminhos | string; tamanho?: number }) {
+/** `traco`: a espessura do traço, para ícones mais leves (as abas de pessoas e grupos, decisão 181). */
+export function Icone({ nome, tamanho = 18, traco = TRACO_DOS_ICONES }: { nome: keyof typeof caminhos | string; tamanho?: number; traco?: number }) {
   return (
-    <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={TRACO_DOS_ICONES} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={traco} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={caminhos[nome]} />
     </svg>
   );

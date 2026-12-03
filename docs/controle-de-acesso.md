@@ -101,7 +101,7 @@ Não há lista de acessos por aba. O que é sensível é uma capacidade do papel
   - Pessoas: o nível passa a ser Usuário ou Administrador. Quem ainda não recebeu acesso aparece com a marca "Sem acesso".
   - **Por que esta pessoa tem acesso:** o botão de escudo em cada pessoa lista tudo o que dá acesso a ela, com a origem (acesso padrão, grupo, papel individual ou atribuição).
   - Histórico: quem deu, mudou ou tirou cada acesso, e quando.
-- **Botão "Acessos"** na página da Organização, da Área, do Processo e do POP (para quem é Gestor ali): define o acesso padrão, inclui pessoas e grupos com um papel, muda ou tira, liga o acesso restrito e mostra o que vem herdado e o que nasce de atribuição.
+- **Botão "Acessos"** na página da Organização, da Área, do Processo e do POP (para quem é Gestor ali): define o acesso padrão, inclui pessoas e grupos com um papel, muda ou tira, liga o acesso restrito e mostra o que vem herdado e o que nasce de atribuição. A escolha é por busca, em duas abas (Pessoas e Grupos), e o link "Ver o que cada papel pode" abre a tabela de papéis ali mesmo.
 - Quem restringe uma área ou processo sem estar na lista dele entra como Gestor, para não se trancar do lado de fora.
 
 ## Como está feito
@@ -109,6 +109,8 @@ Não há lista de acessos por aba. O que é sensível é uma capacidade do papel
 | Peça | Arquivo |
 |---|---|
 | Papéis e capacidades (tela e servidor) | `lib/acesso/papeis.ts` |
+| Tabela de papéis (aba Papéis e popup Acessos) | `components/acesso/TabelaDePapeis.tsx` |
+| Seletor de pessoa ou grupo, com busca | `components/SeletorDePessoa.tsx` |
 | Decisão do papel, herança e restrição | `lib/server/acesso.ts` |
 | **Regra de cada rota de API**, num lugar só | `lib/server/guarda.ts` |
 | Chamada da regra antes de toda rota | `proxy.ts` (`conferirAcesso`) |

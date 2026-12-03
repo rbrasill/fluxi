@@ -1593,6 +1593,19 @@ Resolve a pendência da decisão 179 (Colaborador e Leitor tinham ficado iguais)
 
 Sem migração: usa as colunas que já existem.
 
+## 181. Seletor com busca, abas Pessoas e Grupos, e um padrão só de cantos (03/12/2026)
+
+Três ajustes de desenho pedidos pelo Rafael, mais a tabela de papéis à mão.
+
+- **Seletor com busca** (`components/SeletorDePessoa.tsx`): todo campo que escolhe uma pessoa deixou de ser uma lista corrida. A pessoa digita o nome ou o e-mail (sem depender de acento) e escolhe na lista, com avatar, nome e e-mail. Setas percorrem, Enter escolhe, Esc fecha. Vale no popup Acessos, no responsável pela criação do POP, em quem valida o POP e em quem confirma as regras. O convite para conversas e a edição de grupo já tinham busca.
+- **Abas Pessoas e Grupos:** onde dá para escolher os dois (o popup Acessos), o seletor tem duas abas, cada uma com ícone e contagem. Onde só cabe pessoa, o seletor mostra só a busca. As abas da tela Controle de acesso ganharam os mesmos ícones. Os ícones das abas usam traço mais fino (1,4) que o dos botões (1,65).
+- **"Pessoas", não "Usuários":** a aba se chama Pessoas porque é o termo da plataforma inteira ("Cadastrar pessoa", "Pessoa ou grupo") e porque "Usuário" já é o nome de um nível (Usuário ou Administrador). Usar a mesma palavra para as duas coisas confundiria.
+- **Cantos:** eram 11 raios diferentes entre 6 e 16 px (o mais comum, 15 px). Agora são três, em variáveis no `:root` de `app/globals.css`: `--canto` (6 px: campos, botões, cartões, listas), `--canto-p` (4 px: o que fica dentro deles) e `--canto-g` (8 px: diálogos, menus e painéis flutuantes). A referência foi o cartão de contato do Teams (4 px em botões de 32 px); 6 px nos controles de 44 px do INCFlow dá a mesma proporção. Pílulas, avatares e interruptores seguem redondos, e os detalhes miúdos (barras e marcas de 1 a 4 px) ficaram como estavam. Para mudar o padrão, basta trocar as três variáveis.
+- **Fora do padrão de cantos, de propósito:** as formas do fluxograma e o PDF do POP, que são conteúdo e documento, não interface.
+- **Tabela de papéis** (`components/acesso/TabelaDePapeis.tsx`): a mesma tabela da aba Papéis abre também no popup Acessos, pelo link "Ver o que cada papel pode", ao lado de onde o papel é escolhido.
+
+Sem migração.
+
 ## Em aberto
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois

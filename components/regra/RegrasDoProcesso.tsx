@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { avisar, confirmar } from '@/components/Dialogos';
+import { SeletorDePessoa } from '@/components/SeletorDePessoa';
 import { Icone } from '@/components/Icone';
 import { ehGestor, podeIniciarSemConvite, useEu } from '@/lib/auth/eu';
 import { ROTULO_STATUS, TIPOS_REGRA, rotuloDoTipo, type StatusEntrevista, type TipoRegra } from '@/lib/entrevista/topicos';
@@ -273,13 +274,10 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
           {d.confirmador && <p className="lateral-texto">Revisa as sugestões da Maia e decide o que vale no processo. Administradores também confirmam.</p>}
           {escolhe && !arquivado && !escolhendo && <button type="button" className="btn btn-largo" onClick={() => void abrirEscolha()}><Icone nome="pessoa" tamanho={16} />{d.confirmador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>}
           {escolhendo && (
-            <label className="field">
-              <span>Pessoa que confirma</span>
-              <select defaultValue={d.confirmador?.id ?? ''} disabled={pessoas === null} onChange={(e) => void escolher(e.target.value)} aria-label="Pessoa que confirma as regras">
-                <option value="">{pessoas === null ? 'Carregando…' : papeis ? 'Ninguém (vale o papel)' : 'Ninguém (só administradores)'}</option>
-                {(pessoas ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-              </select>
-            </label>
+            <SeletorDePessoa embutido rotulo="Pessoa que confirma as regras" nenhum={papeis ? 'Ninguém (vale o papel)' : 'Ninguém (só administradores)'}
+              pessoas={pessoas && pessoas.map((p) => ({ tipo: 'pessoa' as const, id: p.id, nome: p.nome, detalhe: p.email }))}
+              valor={d.confirmador ? { tipo: 'pessoa', id: d.confirmador.id, nome: d.confirmador.nome } : null}
+              aoEscolher={(o) => void escolher(o?.id ?? '')} aoCancelar={() => setEscolhendo(false)} />
           )}
         </section>
 

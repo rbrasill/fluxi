@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { avisar } from '@/components/Dialogos';
+import { NOTA_DOS_PAPEIS, TabelaDePapeis } from '@/components/acesso/TabelaDePapeis';
 import { Icone } from '@/components/Icone';
+import { MarcaDaOpcao, SeletorDePessoa, type OpcaoDoSeletor } from '@/components/SeletorDePessoa';
 import { NOME_DO_PAPEL, NOME_DO_RECURSO, PAPEIS, PAPEIS_DO_PADRAO, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
 import { definirAcesso, obterAcessos, restringirAcesso, useAcesso, type AcessosDoRecurso, type Titular } from '@/lib/acessos';
-import { corDoAvatar, iniciais } from '@/lib/iniciais';
 
 // Acessos de uma organização, área, processo ou POP (decisões 178 e 179): o acesso padrão, quem tem papel ali, o que
 // vem herdado de cima, o que nasce de uma atribuição e o acesso restrito. Só aparece para quem gerencia os acessos do recurso; o servidor confere de novo em cada mudança.
@@ -27,15 +28,16 @@ export function BotaoDeAcessos({ recurso, id, nome }: { recurso: TipoDeRecurso; 
   );
 }
 
+const detalheDe = (t: Titular) => (t.tipo === 'grupo' ? `Grupo · ${t.total_pessoas ?? 0} ${t.total_pessoas === 1 ? 'pessoa' : 'pessoas'}` : t.email);
+const paraOpcao = (t: Titular): OpcaoDoSeletor => ({ tipo: t.tipo, id: t.id, nome: t.nome, detalhe: t.tipo === 'grupo' ? `${t.total_pessoas ?? 0} ${t.total_pessoas === 1 ? 'pessoa' : 'pessoas'}` : t.email });
+
 function Quem({ t }: { t: Titular }) {
   return (
     <>
-      {t.tipo === 'grupo'
-        ? <span className="avatar avatar-grupo" aria-hidden="true"><Icone nome="pessoas" tamanho={18} /></span>
-        : <span className={`avatar avatar-${corDoAvatar(t.email ?? t.nome)}`} aria-hidden="true">{iniciais(t.nome)}</span>}
+      <MarcaDaOpcao o={{ tipo: t.tipo, nome: t.nome, detalhe: t.email }} />
       <span className="acesso-quem">
         <strong>{t.nome}</strong>
-        <small>{t.tipo === 'grupo' ? `Grupo · ${t.total_pessoas ?? 0} ${t.total_pessoas === 1 ? 'pessoa' : 'pessoas'}` : t.email}</small>
+        <small>{detalheDe(t)}</small>
       </span>
     </>
   );
@@ -45,24 +47,24 @@ export function DialogoDeAcessos({ recurso, id, nome, aoFechar }: { recurso: Tip
   const [d, setD] = useState<AcessosDoRecurso | null>(null);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [novo, setNovo] = useState('');
+  const [novo, setNovo] = useState<OpcaoDoSeletor | null>(null);
+  const [vendoPapeis, setVendoPapeis] = useState(false);
   const [papelNovo, setPapelNovo] = useState<Papel>('leitor');
 
   useEffect(() => { obterAcessos(recurso, id).then(setD).catch((e) => setErro(msg(e))); }, [recurso, id]);
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (vendoPapeis) setVendoPapeis(false); else aoFechar(); } };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [aoFechar]);
+  }, [aoFechar, vendoPapeis]);
 
   async function mudar(acao: () => Promise<AcessosDoRecurso>, falha: string) {
     setOcupado(true);
     try { setD(await acao()); } catch (e) { void avisar(falha, msg(e)); } finally { setOcupado(false); }
   }
   const adicionar = () => {
-    const [tipo, tid] = novo.split(':') as ['pessoa' | 'grupo', string];
-    if (!tid) return;
-    void mudar(() => definirAcesso(recurso, id, { tipo, id: tid }, papelNovo), 'Não foi possível dar o acesso.').then(() => setNovo(''));
+    if (!novo) return;
+    void mudar(() => definirAcesso(recurso, id, { tipo: novo.tipo, id: novo.id }, papelNovo), 'Não foi possível dar o acesso.').then(() => setNovo(null));
   };
   const restringivel = recurso !== 'organizacao';
 
@@ -107,14 +109,10 @@ export function DialogoDeAcessos({ recurso, id, nome, aoFechar }: { recurso: Tip
             )}
 
             <div className="acessos-adicionar">
-              <label className="field">
-                <span>Pessoa ou grupo</span>
-                <select value={novo} onChange={(e) => setNovo(e.target.value)} disabled={ocupado}>
-                  <option value="">Escolher…</option>
-                  {d.disponiveis.grupos.length > 0 && <optgroup label="Grupos">{d.disponiveis.grupos.map((t) => <option key={t.id} value={`grupo:${t.id}`}>{t.nome}</option>)}</optgroup>}
-                  {d.disponiveis.pessoas.length > 0 && <optgroup label="Pessoas">{d.disponiveis.pessoas.map((t) => <option key={t.id} value={`pessoa:${t.id}`}>{t.nome}</option>)}</optgroup>}
-                </select>
-              </label>
+              <div className="campo-seletor">
+                <span className="campo-rotulo">Pessoa ou grupo</span>
+                <SeletorDePessoa rotulo="Pessoa ou grupo" pessoas={d.disponiveis.pessoas.map(paraOpcao)} grupos={d.disponiveis.grupos.map(paraOpcao)} valor={novo} aoEscolher={setNovo} desabilitado={ocupado} />
+              </div>
               <label className="field">
                 <span>Papel</span>
                 <select value={papelNovo} onChange={(e) => setPapelNovo(e.target.value as Papel)} disabled={ocupado}>
@@ -122,7 +120,7 @@ export function DialogoDeAcessos({ recurso, id, nome, aoFechar }: { recurso: Tip
                 </select>
               </label>
               <button type="button" className="btn btn-primary" disabled={!novo || ocupado} onClick={adicionar}><Icone nome="mais" tamanho={16} />Adicionar</button>
-              <p className="acessos-papel-resumo">{PAPEIS.find((p) => p.id === papelNovo)?.nome}: {PAPEIS.find((p) => p.id === papelNovo)?.resumo}</p>
+              <p className="acessos-papel-resumo">{PAPEIS.find((p) => p.id === papelNovo)?.nome}: {PAPEIS.find((p) => p.id === papelNovo)?.resumo} <button type="button" className="link-acao" onClick={() => setVendoPapeis(true)}>Ver o que cada papel pode</button></p>
             </div>
 
             <section aria-labelledby="acessos-diretos">
@@ -178,6 +176,18 @@ export function DialogoDeAcessos({ recurso, id, nome, aoFechar }: { recurso: Tip
           </>
         )}
       </div>
+      {vendoPapeis && (
+        <div className="overlay overlay-dialogo" role="dialog" aria-modal="true" aria-labelledby="papeis-titulo" onClick={(e) => { e.stopPropagation(); setVendoPapeis(false); }}>
+          <div className="dialog dialogo-papeis" onClick={(e) => e.stopPropagation()}>
+            <div className="dialogo-topo">
+              <div className="dialogo-topo-texto"><h2 id="papeis-titulo">O que cada papel pode fazer</h2></div>
+              <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={() => setVendoPapeis(false)} title="Fechar" aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>
+            </div>
+            <TabelaDePapeis />
+            <p className="acessos-rodape"><Icone nome="info" tamanho={15} />{NOTA_DOS_PAPEIS}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

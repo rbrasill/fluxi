@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { SoAdministradores } from '@/components/SoAdministradores';
-import { CAPACIDADES, NOME_DO_PAPEL, NOME_DO_RECURSO, PACOTE, PAPEIS } from '@/lib/acesso/papeis';
+import { NOTA_DOS_PAPEIS, TabelaDePapeis } from '@/components/acesso/TabelaDePapeis';
+import { NOME_DO_PAPEL, NOME_DO_RECURSO } from '@/lib/acesso/papeis';
 import { acessosDaPessoa, alterarGrupo, criarGrupo, excluirGrupo, listarEventosDeAcesso, listarGrupos, resumoDasPessoas, type AcessosDaPessoa, type EventoDeAcesso, type Grupo, type ResumoDasPessoas } from '@/lib/acessos';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
 import { ROTULO_NIVEL, alterarPessoa, criarPessoa, excluirPessoa, listarPessoas, type Nivel, type PessoaResumo } from '@/lib/pessoas';
@@ -34,7 +35,7 @@ const AJUDA: Record<Nivel, string> = {
 };
 
 type Aba = 'pessoas' | 'grupos' | 'papeis' | 'historico';
-const ABAS: { id: Aba; rotulo: string }[] = [{ id: 'pessoas', rotulo: 'Pessoas' }, { id: 'grupos', rotulo: 'Grupos' }, { id: 'papeis', rotulo: 'Papéis' }, { id: 'historico', rotulo: 'Histórico' }];
+const ABAS: { id: Aba; rotulo: string; icone: string }[] = [{ id: 'pessoas', rotulo: 'Pessoas', icone: 'pessoa' }, { id: 'grupos', rotulo: 'Grupos', icone: 'pessoas' }, { id: 'papeis', rotulo: 'Papéis', icone: 'escudo' }, { id: 'historico', rotulo: 'Histórico', icone: 'versoes' }];
 
 export default function PessoasPage() {
   return <SoAdministradores titulo={TITULO}><Controle /></SoAdministradores>;
@@ -66,7 +67,7 @@ function Controle() {
         <div className="segmented abas-acesso" role="tablist" aria-label={TITULO}>
           {ABAS.map((a) => (
             <button key={a.id} type="button" role="tab" id={`aba-${a.id}`} aria-selected={aba === a.id} aria-controls={`painel-${a.id}`} onClick={() => setAba(a.id)}>
-              {a.rotulo}{a.id === 'pessoas' && lista ? <span className="conta-aba">{lista.length}</span> : a.id === 'grupos' && grupos ? <span className="conta-aba">{grupos.length}</span> : null}
+              <Icone nome={a.icone} tamanho={17} traco={1.4} />{a.rotulo}{a.id === 'pessoas' && lista ? <span className="conta-aba">{lista.length}</span> : a.id === 'grupos' && grupos ? <span className="conta-aba">{grupos.length}</span> : null}
             </button>
           ))}
         </div>
@@ -398,27 +399,8 @@ function Papeis() {
   return (
     <section className="cartao cartao-papeis" aria-labelledby="titulo-papeis">
       <h2 id="titulo-papeis">O que cada papel pode fazer</h2>
-      <p className="papeis-onde">O papel é dado na organização, na área, no processo ou no POP, pelo botão Acessos. Vale o mais específico. Se há alguém escolhido para validar um POP ou confirmar as regras de um processo, só essa pessoa faz; sem ninguém escolhido, vale o papel.</p>
-      <div className="papeis-rolagem">
-        <table className="tabela-papeis">
-          <thead>
-            <tr><th scope="col">Capacidade</th>{PAPEIS.map((p) => <th key={p.id} scope="col">{p.nome}</th>)}</tr>
-          </thead>
-          <tbody>
-            {CAPACIDADES.map((c) => (
-              <tr key={c.id}>
-                <th scope="row">{c.nome}</th>
-                {PAPEIS.map((p) => {
-                  const sim = PACOTE[p.id].includes(c.id);
-                  // O POP próprio: o Colaborador edita e publica os POPs que criou ou recebeu; o Leitor, só o que recebeu.
-                  const proprio = c.id === 'editar' || c.id === 'publicar' ? (p.id === 'colaborador' ? 'Só os próprios POPs' : p.id === 'leitor' ? 'Só o POP atribuído' : '') : '';
-                  return <td key={p.id}>{sim ? <span className="papel-sim"><Icone nome="check" tamanho={16} /><span className="sr-only">Sim</span></span> : proprio ? <span className="papel-parcial">{proprio}</span> : <span className="papel-nao" aria-label="Não">–</span>}</td>;
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <p className="papeis-onde">O papel é dado na organização, na área, no processo ou no POP, pelo botão Acessos. {NOTA_DOS_PAPEIS}</p>
+      <TabelaDePapeis />
     </section>
   );
 }
