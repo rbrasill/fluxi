@@ -1722,7 +1722,7 @@ O Rafael decidiu migrar o banco do Supabase para um PostgreSQL próprio, no Cool
 - Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)
 - Acesso (decisões 183 e 184): decidir quem ouve o áudio das regras de negócio; hoje quem vê as regras recebe a gravação inteira da sessão (recomendação: só quem confirma as regras ou vê as conversas)
 - Acesso (decisão 184): modo só de leitura no editor do fluxograma e na tela da gravação
-- Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
+- Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. O Backblaze ficou pronto em 03/12 (versões e CORS conferidos). Falta: apagar a chave temporária `incflow-configuracao` no painel, a camada de armazenamento no código e a chave de serviço do Supabase para a cópia
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois
 - Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50

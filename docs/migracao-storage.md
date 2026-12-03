@@ -213,6 +213,27 @@ O Rafael informou que os passos 1 (versões) e 2 (chave de configuração) foram
 - **Versões (ciclo de vida):** a chave atual não lê a configuração do bucket, então só dá para conferir pelo efeito. A sentinela continua com 2 versões antigas e 1 marca de exclusão. O resultado ainda não é conclusivo: a regra "manter só a última versão" remove o que foi escondido há mais de 1 dia, numa rotina diária do Backblaze, e a sentinela foi escondida às 19:08 UTC de 02/12. A conferência vale a partir de 04/12. Com a chave de configuração, dá para ler a regra na hora.
 - **Gravar 2 vezes e apagar:** ainda deixa 2 versões e 1 marca de exclusão no momento. É o esperado mesmo com a regra ligada, porque ela não age na hora. A plataforma vai apagar todas as versões ao excluir, como já estava previsto. O arquivo de teste foi limpo; a sentinela ficou.
 
+## Configuração concluída em 03/12/2026
+
+Com a chave temporária `incflow-configuracao` (só o bucket privado), guardada só no `.env` como `S3_CONFIG_ACCESS_KEY` e `S3_CONFIG_SECRET_KEY`:
+- **Versões:** confirmado pela leitura da configuração. A regra "manter só a última versão" está ligada no bucket inteiro: a versão antiga sai 1 dia depois de escondida. O versionamento segue ligado, como é padrão no B2.
+- **CORS aplicado no bucket privado** (regra `incflow-navegador`):
+  - Origens: `https://incflow.vercel.app`, os previews do projeto (`https://incflow-*-inc-design-de-processos.vercel.app`) e `http://localhost:3000`.
+  - Métodos: `GET`, `HEAD` e `PUT`, com qualquer cabeçalho.
+  - Cabeçalhos expostos: `ETag`, `Content-Length`, `Content-Range`, `Accept-Ranges` e `Content-Type`.
+  - Cache do pré-voo: 1 h.
+  - **Domínio próprio:** se a plataforma ganhar um, ele precisa entrar nessa regra.
+- **Teste num navegador de verdade (Chromium), 10 de 10 conferências passando:**
+  - Pré-voo liberado para produção e previews, e recusado para outros sites (inclusive outros projetos da Vercel).
+  - Envio (PUT) com ETag visível.
+  - Leitura com acento.
+  - Leitura de um trecho (206), usada pelo reprodutor de áudio e vídeo.
+  - Envio bloqueado a partir de outro site.
+- **Limpeza:** o prefixo `_teste-migracao/` foi apagado, com todas as versões. O bucket está vazio.
+- **Falta:** apagar a chave `incflow-configuracao` no painel do Backblaze ("Application Keys"), porque ela só servia para a configuração. Depois disso, tirar as duas variáveis do `.env`.
+
+Com isso, as pendências do Backblaze acabaram. O que falta para a migração é do lado da aplicação: a camada de armazenamento no código e a chave de serviço do Supabase para a cópia.
+
 ## Situação em 02/12/2026 (pausado)
 
 Plano salvo; a migração fica para depois. Onde paramos:
