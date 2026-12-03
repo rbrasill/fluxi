@@ -2790,8 +2790,6 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .papel-sim { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--verde-100); color: var(--verde-700); }
 .papel-nao { color: var(--neutro-rotulo); }
 .papel-parcial { font-size: 12px; font-weight: 600; color: var(--indigo-700); white-space: nowrap; }
-.eventos-de-acesso .pop-linha:last-child { border-bottom: 0; }
-.evento-texto { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
 .chip-leitura { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: var(--neutro-texto-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .abas-acesso { max-width: 100%; }
 @media (max-width: 560px) { .abas-acesso { align-self: stretch; } .abas-acesso button { flex: 1; padding: 0 6px; } }

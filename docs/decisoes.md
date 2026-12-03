@@ -1676,7 +1676,18 @@ Princípio, registrado a pedido do Rafael para orientar o que vier depois: **que
 - Decidir quem ouve o áudio das regras de negócio: hoje quem vê as regras recebe a gravação inteira da sessão. A recomendação é limitar a quem confirma as regras ou vê as conversas.
 - Modo só de leitura no editor do fluxograma e na tela da gravação: hoje quem só lê mexe na tela, mas o servidor não salva.
 
+## 185. O Histórico de acessos sai por enquanto (03/12/2026)
+
+O Rafael pediu para tirar a aba Histórico de Controle de acesso e apagar o que ela guardou no banco. Os acessos ainda estão sendo testados, e o histórico gravado nesse período (testes, grupos montados e desfeitos) não serve de registro.
+
+- **Na plataforma:** sai a aba Histórico, a rota `/api/acessos/eventos` e a gravação de cada mudança (dar, mudar ou tirar um papel, restringir, criar, alterar e excluir grupo). O resto do controle de acesso não muda.
+- **No banco:** a migração `0041_remove_historico_de_acessos.sql` apaga a tabela `acesso_eventos` com tudo o que ela guardou. Não mexe em acessos, grupos nem pessoas. Aplicada pelo Rafael no SQL Editor do Supabase.
+- **Ordem:** o código novo não usa a tabela, então tanto faz publicar antes ou depois da migração.
+
+**Para depois** (também em "Em aberto"): **voltar com o histórico quando os acessos estiverem validados.** Ele volta com uma tabela nova e com o que a varredura da decisão 183 apontou: gravar também o Gestor que entra na lista ao restringir, registrar os nomes de quem sai de um grupo (não só a quantidade) e não perder o registro em silêncio se a gravação falhar.
+
 ## Em aberto
+- Acesso (decisão 185): voltar com o Histórico de mudanças de acesso depois que os acessos forem testados e validados
 - Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)
 - Acesso (decisões 183 e 184): decidir quem ouve o áudio das regras de negócio; hoje quem vê as regras recebe a gravação inteira da sessão (recomendação: só quem confirma as regras ou vê as conversas)
 - Acesso (decisão 184): modo só de leitura no editor do fluxograma e na tela da gravação

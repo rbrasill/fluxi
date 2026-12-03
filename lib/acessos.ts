@@ -96,5 +96,3 @@ export type AcessosDaPessoa = {
   fontes: { tipo: TipoDeRecurso; id: string; nome: string; caminho: string; papel: Papel | null; origem: 'individual' | 'grupo' | 'padrao' | 'atribuicao'; detalhe: string; restrito: boolean }[];
 };
 export const acessosDaPessoa = (id: string) => api<AcessosDaPessoa>(`/api/acessos/pessoa/${id}`);
-export type EventoDeAcesso = { id: string; autor_nome: string; acao: string; descricao: string; criado_em: string };
-export const listarEventosDeAcesso = () => api<EventoDeAcesso[]>('/api/acessos/eventos');

@@ -5,7 +5,7 @@ import { Icone } from '@/components/Icone';
 import { SoAdministradores } from '@/components/SoAdministradores';
 import { NOTA_DOS_PAPEIS, TabelaDePapeis } from '@/components/acesso/TabelaDePapeis';
 import { NOME_DO_PAPEL, NOME_DO_RECURSO } from '@/lib/acesso/papeis';
-import { acessosDaPessoa, alterarGrupo, criarGrupo, excluirGrupo, listarEventosDeAcesso, listarGrupos, resumoDasPessoas, type AcessosDaPessoa, type EventoDeAcesso, type Grupo, type ResumoDasPessoas } from '@/lib/acessos';
+import { acessosDaPessoa, alterarGrupo, criarGrupo, excluirGrupo, listarGrupos, resumoDasPessoas, type AcessosDaPessoa, type Grupo, type ResumoDasPessoas } from '@/lib/acessos';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
 import { ROTULO_NIVEL, alterarPessoa, criarPessoa, excluirPessoa, listarPessoas, type Nivel, type PessoaResumo } from '@/lib/pessoas';
 
@@ -17,7 +17,6 @@ import { ROTULO_NIVEL, alterarPessoa, criarPessoa, excluirPessoa, listarPessoas,
 const TITULO = 'Controle de acesso';
 const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Tente de novo em instantes.');
-const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 // Sem papéis: os três níveis antigos. Com papéis: administrador ou não (o resto vem dos papéis em cada lugar).
 const NIVEIS_ANTIGOS: Nivel[] = ['comum', 'gestor', 'admin'];
@@ -34,8 +33,8 @@ const AJUDA: Record<Nivel, string> = {
   admin: 'Acessa tudo e gerencia pessoas, grupos e acessos.',
 };
 
-type Aba = 'pessoas' | 'grupos' | 'papeis' | 'historico';
-const ABAS: { id: Aba; rotulo: string; icone: string }[] = [{ id: 'pessoas', rotulo: 'Pessoas', icone: 'pessoa' }, { id: 'grupos', rotulo: 'Grupos', icone: 'pessoas' }, { id: 'papeis', rotulo: 'Papéis', icone: 'escudo' }, { id: 'historico', rotulo: 'Histórico', icone: 'versoes' }];
+type Aba = 'pessoas' | 'grupos' | 'papeis';
+const ABAS: { id: Aba; rotulo: string; icone: string }[] = [{ id: 'pessoas', rotulo: 'Pessoas', icone: 'pessoa' }, { id: 'grupos', rotulo: 'Grupos', icone: 'pessoas' }, { id: 'papeis', rotulo: 'Papéis', icone: 'escudo' }];
 
 export default function PessoasPage() {
   return <SoAdministradores titulo={TITULO}><Controle /></SoAdministradores>;
@@ -77,7 +76,6 @@ function Controle() {
       </div>
       {ativo && aba === 'grupos' && <div role="tabpanel" id="painel-grupos" aria-labelledby="aba-grupos"><Grupos grupos={grupos} pessoas={lista ?? []} recarregar={carregarGrupos} /></div>}
       {ativo && aba === 'papeis' && <div role="tabpanel" id="painel-papeis" aria-labelledby="aba-papeis"><Papeis /></div>}
-      {ativo && aba === 'historico' && <div role="tabpanel" id="painel-historico" aria-labelledby="aba-historico"><Historico /></div>}
     </div>
   );
 }
@@ -401,32 +399,6 @@ function Papeis() {
       <h2 id="titulo-papeis">O que cada papel pode fazer</h2>
       <p className="papeis-onde">O papel é dado na organização, na área, no processo ou no POP, pelo botão Acessos. {NOTA_DOS_PAPEIS}</p>
       <TabelaDePapeis />
-    </section>
-  );
-}
-
-function Historico() {
-  const [lista, setLista] = useState<EventoDeAcesso[] | null>(null);
-  const [erro, setErro] = useState('');
-  useEffect(() => { listarEventosDeAcesso().then(setLista).catch((e) => { setErro(msg(e)); setLista([]); }); }, []);
-  return (
-    <section className="cartao lista-pops-cartao" aria-labelledby="titulo-historico">
-      <div className="lista-pops-topo pessoas-topo"><h2 id="titulo-historico" className="titulo-com-conta">Mudanças de acesso</h2></div>
-      {erro && <p className="lista-pops-vazia form-erro" role="alert">{erro}</p>}
-      {lista === null && <p className="lista-pops-vazia">Carregando…</p>}
-      {lista && lista.length === 0 && !erro && <p className="lista-pops-vazia">Nenhuma mudança registrada.</p>}
-      {lista && lista.length > 0 && (
-        <ul className="pops-linhas eventos-de-acesso">
-          {lista.map((e) => (
-            <li key={e.id} className="pop-linha">
-              <div className="pop-linha-info">
-                <strong className="evento-texto">{e.descricao}</strong>
-                <span className="pessoa-email">{e.autor_nome || 'Sistema'} · {dataHora(e.criado_em)}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }

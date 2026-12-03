@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { NOME_DO_PAPEL, NOME_DO_RECURSO, PAPEIS_DO_PADRAO, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
+import { NOME_DO_RECURSO, PAPEIS_DO_PADRAO, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
 import { acessosAtivos, esquecerAcessos, popComoNivel } from './acesso';
 import { ErroApi } from './http';
 import type { Pessoa } from './login';
@@ -13,7 +13,6 @@ const Id = z.string().uuid();
 const RECURSOS = ['organizacao', 'area', 'processo', 'pop'] as const;
 const PAPEIS = ['gestor', 'editor', 'colaborador', 'leitor'] as const;
 const TABELA: Record<TipoDeRecurso, string> = { organizacao: 'organizacoes', area: 'areas', processo: 'processos', pop: 'pops' };
-const ARTIGO: Record<TipoDeRecurso, string> = { organizacao: 'na organização', area: 'na área', processo: 'no processo', pop: 'no POP' };
 const ACIMA: Record<TipoDeRecurso, { tipo: TipoDeRecurso; coluna: string } | null> = {
   pop: { tipo: 'processo', coluna: 'processo_id' }, processo: { tipo: 'area', coluna: 'area_id' }, area: { tipo: 'organizacao', coluna: 'organizacao_id' }, organizacao: null,
 };
@@ -23,11 +22,6 @@ async function exigirAtivo(recurso?: TipoDeRecurso) {
   if (recurso === 'pop' && !(await popComoNivel())) throw new ErroApi(503, 'O acesso por POP ainda não está disponível.', 'sem_migracao');
 }
 const ok = <T>(r: { data: T; error: unknown }) => { if (r.error) throw r.error; return r.data; };
-
-async function registrar(quem: Pessoa | null, acao: string, descricao: string) {
-  const { error } = await supabase().from('acesso_eventos').insert({ tenant_id: TENANT_PADRAO, autor_id: quem?.id ?? null, autor_nome: quem?.nome ?? '', acao, descricao });
-  if (error) console.error('Histórico de acessos não gravado:', error);
-}
 
 // --- Grupos --------------------------------------------------------------------------------------------------------
 
@@ -71,7 +65,6 @@ export async function criarGrupo(d: z.infer<typeof GrupoNovoSchema>, quem: Pesso
   await exigirAtivo();
   const { data, error } = await supabase().from('grupos').insert({ tenant_id: TENANT_PADRAO, nome: d.nome, descricao: d.descricao ?? '', criado_por_id: quem?.id ?? null }).select('id').single();
   if (error) nomeRepetido(error);
-  await registrar(quem, 'grupo_criado', `Criou o grupo ${d.nome}.`);
   return { id: data!.id as string };
 }
 
@@ -84,7 +77,6 @@ export async function alterarGrupo(id: string, d: z.infer<typeof GrupoAlteracaoS
     const { error } = await db.from('grupos').update({ ...(d.nome !== undefined ? { nome: d.nome } : {}), ...(d.descricao !== undefined ? { descricao: d.descricao } : {}), atualizado_em: new Date().toISOString() })
       .eq('tenant_id', TENANT_PADRAO).eq('id', id);
     if (error) nomeRepetido(error);
-    if (d.nome && d.nome !== g.nome) await registrar(quem, 'grupo_renomeado', `Renomeou o grupo ${g.nome} para ${d.nome}.`);
   }
   if (d.pessoas) {
     const novas = [...new Set(d.pessoas)];
@@ -100,10 +92,6 @@ export async function alterarGrupo(id: string, d: z.infer<typeof GrupoAlteracaoS
     const saem = [...antes].filter((x) => !novas.includes(x));
     if (saem.length) ok(await db.from('grupo_pessoas').delete().eq('grupo_id', id).in('pessoa_id', saem));
     if (entram.length) ok(await db.from('grupo_pessoas').insert(entram.map((pessoa_id) => ({ grupo_id: id, pessoa_id, tenant_id: TENANT_PADRAO }))));
-    if (entram.length || saem.length) {
-      const partes = [entram.length ? `incluiu ${entram.map((x) => nomes.get(x)).join(', ')}` : '', saem.length ? `tirou ${saem.length} ${saem.length === 1 ? 'pessoa' : 'pessoas'}` : ''].filter(Boolean).join(' e ');
-      await registrar(quem, 'grupo_pessoas', `No grupo ${d.nome ?? g.nome}, ${partes}.`);
-    }
   }
   esquecerAcessos();
   return { ok: true };
@@ -114,7 +102,6 @@ export async function excluirGrupo(id: string, quem: Pessoa | null) {
   const g = await grupo(id);
   if (g.padrao) throw new ErroApi(409, 'O grupo padrão não pode ser excluído.');
   ok(await supabase().from('grupos').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id));
-  await registrar(quem, 'grupo_excluido', `Excluiu o grupo ${g.nome}. Os acessos dados por ele deixaram de valer.`);
   esquecerAcessos();
   return { ok: true };
 }
@@ -227,29 +214,19 @@ export async function doRecurso(tipo: TipoDeRecurso, id: string) {
 export async function definir(d: z.infer<typeof DefinirSchema>, quem: Pessoa | null) {
   await exigirAtivo(d.recurso);
   const db = supabase();
-  const [no] = await cadeia(d.recurso, d.id);
+  await cadeia(d.recurso, d.id); // o recurso existe e é deste cliente
   const t = ok(await db.from(d.titular.tipo === 'pessoa' ? 'pessoas' : 'grupos').select(d.titular.tipo === 'pessoa' ? 'id, nome' : 'id, nome, padrao').eq('tenant_id', TENANT_PADRAO).eq('id', d.titular.id).maybeSingle()) as unknown as { id: string; nome: string; padrao?: boolean } | null;
   if (!t) throw new ErroApi(404, d.titular.tipo === 'pessoa' ? 'Pessoa não encontrada' : 'Grupo não encontrado');
   // O acesso padrão vale para todo mundo: nunca dá gestão.
   if (t.padrao && d.papel && !PAPEIS_DO_PADRAO.includes(d.papel)) throw new ErroApi(409, 'O acesso padrão só pode ser Leitor ou Editor.');
   const coluna = d.titular.tipo === 'pessoa' ? 'pessoa_id' : 'grupo_id';
   const atual = ok(await db.from('acessos').select('id, papel').eq('tenant_id', TENANT_PADRAO).eq('recurso_tipo', d.recurso).eq('recurso_id', d.id).eq(coluna, t.id).maybeSingle()) as { id: string; papel: Papel } | null;
-  const quemE = d.titular.tipo === 'grupo' ? `ao grupo ${t.nome}` : `a ${t.nome}`;
-  const deQuem = d.titular.tipo === 'grupo' ? `do grupo ${t.nome}` : `de ${t.nome}`;
-  const onde = `${ARTIGO[d.recurso]} ${no.nome}`;
   if (!d.papel) {
-    if (atual) {
-      ok(await db.from('acessos').delete().eq('id', atual.id));
-      await registrar(quem, 'acesso_tirado', t.padrao ? `Tirou o acesso padrão ${onde} (era ${NOME_DO_PAPEL[atual.papel]}).` : `Tirou o acesso ${deQuem} ${onde} (era ${NOME_DO_PAPEL[atual.papel]}).`);
-    }
+    if (atual) ok(await db.from('acessos').delete().eq('id', atual.id));
   } else if (atual) {
-    if (atual.papel !== d.papel) {
-      ok(await db.from('acessos').update({ papel: d.papel, atualizado_em: new Date().toISOString() }).eq('id', atual.id));
-      await registrar(quem, 'acesso_mudado', t.padrao ? `Mudou o acesso padrão ${onde}: de ${NOME_DO_PAPEL[atual.papel]} para ${NOME_DO_PAPEL[d.papel]}.` : `Mudou o papel ${deQuem} ${onde}: de ${NOME_DO_PAPEL[atual.papel]} para ${NOME_DO_PAPEL[d.papel]}.`);
-    }
+    if (atual.papel !== d.papel) ok(await db.from('acessos').update({ papel: d.papel, atualizado_em: new Date().toISOString() }).eq('id', atual.id));
   } else {
     ok(await db.from('acessos').insert({ tenant_id: TENANT_PADRAO, recurso_tipo: d.recurso, recurso_id: d.id, [coluna]: t.id, papel: d.papel, criado_por_id: quem?.id ?? null }));
-    await registrar(quem, 'acesso_dado', t.padrao ? `Definiu o acesso padrão ${onde}: ${NOME_DO_PAPEL[d.papel]}.` : `Deu ${quemE} o papel ${NOME_DO_PAPEL[d.papel]} ${onde}.`);
   }
   esquecerAcessos();
   return doRecurso(d.recurso, d.id);
@@ -269,9 +246,6 @@ export async function restringir(d: z.infer<typeof RestritoSchema>, quem: Pessoa
       if (!meu) ok(await db.from('acessos').insert({ tenant_id: TENANT_PADRAO, recurso_tipo: d.recurso, recurso_id: d.id, pessoa_id: quem.id, papel: 'gestor', criado_por_id: quem.id }));
     }
     ok(await db.from(TABELA[d.recurso]).update({ restrito: d.restrito }).eq('tenant_id', TENANT_PADRAO).eq('id', d.id));
-    await registrar(quem, d.restrito ? 'restrito_ligado' : 'restrito_desligado', d.restrito
-      ? `Restringiu o acesso ${ARTIGO[d.recurso]} ${no.nome}: só quem está na lista.`
-      : `Tirou a restrição de acesso ${ARTIGO[d.recurso]} ${no.nome}: voltou a herdar de cima.`);
     esquecerAcessos();
   }
   return doRecurso(d.recurso, d.id);
@@ -300,14 +274,6 @@ export async function resumoPorPessoa() {
   const porGrupo: Record<string, boolean> = {};
   for (const l of gp.data ?? []) if (gruposComAcesso.has(l.grupo_id as string)) porGrupo[l.pessoa_id as string] = true;
   return { ativo: true as const, pessoas, padrao_com_acesso: padraoComAcesso, por_grupo: porGrupo };
-}
-
-/** As últimas mudanças de acesso. */
-export async function eventos() {
-  if (!(await acessosAtivos())) return [];
-  const { data, error } = await supabase().from('acesso_eventos').select('id, autor_nome, acao, descricao, criado_em').eq('tenant_id', TENANT_PADRAO).order('criado_em', { ascending: false }).limit(200);
-  if (error) throw error;
-  return (data ?? []) as { id: string; autor_nome: string; acao: string; descricao: string; criado_em: string }[];
 }
 
 type Origem = 'individual' | 'grupo' | 'padrao' | 'atribuicao';
