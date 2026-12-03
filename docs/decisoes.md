@@ -1687,7 +1687,7 @@ O Rafael pediu para tirar a aba Histórico de Controle de acesso e apagar o que 
 **Para depois** (também em "Em aberto"): **voltar com o histórico quando os acessos estiverem validados.** Ele volta com uma tabela nova e com o que a varredura da decisão 183 apontou: gravar também o Gestor que entra na lista ao restringir, registrar os nomes de quem sai de um grupo (não só a quantidade) e não perder o registro em silêncio se a gravação falhar.
 
 ## Em aberto
-- Migração do banco de dados: diagnóstico do banco atual e o que conferir no novo em `docs/migracao-banco.md` (03/12); aguarda qual é o serviço novo e o acesso a ele
+- Migração do banco de dados para o PostgreSQL no Coolify: análise em `docs/migracao-banco.md` (03/12). Aguarda o resultado de `scripts/conferir-banco-novo.sql` (rodado pelo Rafael, com os dois usuários), a confirmação do PostgREST no Coolify (opção A), a localização do servidor e as cópias de segurança
 - Acesso (decisão 185): voltar com o Histórico de mudanças de acesso depois que os acessos forem testados e validados
 - Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)
 - Acesso (decisões 183 e 184): decidir quem ouve o áudio das regras de negócio; hoje quem vê as regras recebe a gravação inteira da sessão (recomendação: só quem confirma as regras ou vê as conversas)
