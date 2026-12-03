@@ -1,245 +1,310 @@
 # Migração dos arquivos: Supabase Storage → Backblaze B2
 
-Plano de 02/12/2026, pedido pelo Rafael. **Nada foi migrado nem alterado.** Só houve leitura no Supabase e um teste no Backblaze, com arquivos de teste que já foram apagados. A execução começa depois que este plano for aprovado.
+**Plano técnico, versão 2 (03/12/2026), para análise e aprovação do Rafael.** Substitui a versão de 02/12 e incorpora o que mudou desde então: o Backblaze já está configurado e testado, o código ganhou fluxos novos, e os números foram refeitos hoje.
+
+**Nada foi migrado nem alterado.** Para escrever este plano houve só leitura no banco do Supabase e no código. Nenhum arquivo foi copiado, nenhuma configuração mudou e nenhum arquivo do Supabase foi apagado. A execução começa só depois da aprovação.
 
 As chaves do Backblaze ficam só no `.env` (fora do repositório) e, na execução, nas variáveis da Vercel.
 
+---
+
 ## 1. Diagnóstico do armazenamento atual (Supabase)
+
+Números de 03/12/2026, tirados de `storage.objects` e `storage.buckets`.
 
 | Item | Situação |
 |---|---|
-| Bucket | Um só: `gravacoes`, privado, limite de 50 MB por arquivo |
-| Arquivos | 1.692, somando **1.224,5 MB** (o plano gratuito inclui 1 GB: já passou) |
+| Projeto | Supabase "Fluxi", região São Paulo (`sa-east-1`) |
+| Bucket | Um só: `gravacoes`, **privado**, limite de 50 MB por arquivo, sem restrição de tipo |
+| Arquivos | **1.696**, somando **1.207,9 MB** (o plano gratuito inclui 1 GB: já passou) |
 | Maior arquivo | 23 MB |
-| Período | 27/10 a 02/12/2026 |
-| Raiz | Tudo em `tenants/00000000-0000-4000-8000-000000000001/…` |
-| Banco de dados | 25 MB (não entra nesta migração) |
+| Período | 27/10 a 03/12/2026 |
+| Raiz | 100% em `tenants/00000000-0000-4000-8000-000000000001/…` (nenhum fora) |
+| Nomes | Só caracteres ASCII, sem espaço; o maior tem 142 caracteres; nenhum arquivo vazio |
+| Cache | Todos com `Cache-Control: no-cache` |
+| ETag | É o MD5 do conteúdo em 1.693 arquivos; em 3 (envio em partes), não é |
 
 **Por pasta**
 
-| Pasta | Arquivos | Tamanho | O que é |
+| Pasta | Arquivos | Tamanho | O que é | Quem grava |
+|---|---|---|---|---|
+| `gravacoes/<id>/` | 514 | 701,1 MB | Pedaços de vídeo da gravação de tela, prints das marcações e as versões anotadas | Navegador (link assinado de envio) |
+| `entrevistas/<id>/` | 48 | 203,4 MB | Áudio das conversas com a Maia (`conversa-<ms>.webm`) e, durante a ligação, as partes de 10 s (`partes/<chave>/00001.webm`) | Navegador envia as partes; o servidor junta e grava o arquivo final |
+| `pops/<id>/` | 767 | 171,1 MB | Prints anexados ao POP, cópias de prints (POP copiado ou movido) e arquivos anexos (`pops/<id>/arquivos/`) | Navegador e servidor (cópia) |
+| `publicacoes/<id>/` | 365 | 85,6 MB | Cópia congelada dos prints de cada versão publicada | Servidor (cópia ao publicar) |
+| `audios/` | 2 | 46,8 MB | Áudio avulso enviado para transcrever | Navegador |
+
+**Por tipo:** vídeo WebM (109 arquivos, 510,5 MB), PNG (1.535, 444,6 MB), áudio WebM/Opus (48, 203,4 MB), WAV (2, 46,8 MB) e PDF (2, 2,6 MB).
+
+**Fora do Storage (não entram nesta migração):** o banco de dados (26 MB), as imagens do fluxograma (miniatura e SVG ficam em colunas do banco), os ícones dos processos e as fontes e modelos do PDF (vêm do pacote da aplicação).
+
+## 2. Mapeamento: arquivos, referências no banco e identificadores
+
+### 2.1 Como o banco aponta para os arquivos
+
+O banco guarda **só o caminho relativo** do arquivo (por exemplo `tenants/<cliente>/pops/<id>/tela-<uuid>.png`), nunca o endereço completo. Conferido hoje: **nenhuma URL do Supabase** aparece no banco (conteúdo dos POPs, publicações, conversas e fluxogramas). Por isso, **mantido o mesmo caminho no Backblaze, nenhum registro do banco precisa mudar.**
+
+| Onde | Referências | Com arquivo | Sem arquivo |
 |---|---|---|---|
-| `gravacoes/` | 520 | 707,8 MB | Gravações de tela (vídeo) e prints das marcações |
-| `entrevistas/` | 61 | 215,6 MB | Áudio das conversas com a Maia |
-| `pops/` | 767 | 171,1 MB | Prints dos POPs e arquivos anexos |
-| `publicacoes/` | 342 | 83,2 MB | Cópias dos prints de cada versão publicada |
-| `audios/` | 2 | 46,8 MB | Áudios enviados para transcrição (sem referência no banco) |
+| `gravacao_segmentos.caminho` | 109 | 109 | 0 |
+| `gravacao_marcacoes.imagem_caminho` | 791 | 791 | 0 |
+| `gravacao_marcacoes.imagem_anotada_caminho` | 379 | 379 | 0 |
+| `pop_arquivos.caminho` | 2 | 2 | 0 |
+| `entrevistas.audio_caminho` | 13 | 13 | 0 |
+| `pops.conteudo` (JSON dos passos) | 721 | 721 | 0 |
+| `pops.publicacao` (JSON) | 359 | 359 | 0 |
+| `pop_versoes.publicacao` (JSON) | 388 | 388 | 0 |
+| `pop_versoes.copias` (JSON) | 596 | 595 | 1 |
 
-**Por tipo:** vídeo WebM (110 arquivos, 514 MB), PNG (1.517, 445 MB), áudio WebM (61, 216 MB), WAV (2, 47 MB), PDF (2, 2,6 MB).
+- O único caminho sem arquivo está em `pop_versoes.copias`, que guarda de qual print original veio cada cópia publicada. O original foi apagado depois, o que é normal; a cópia publicada existe. Situação anterior à migração, sem efeito.
 
-**Como a plataforma usa o Storage**
+### 2.2 Arquivos sem referência direta no banco
 
-- Só o servidor fala com o Storage (39 chamadas em 8 arquivos de `lib/server`): `telas.ts`, `gravacoes.ts`, `pops.ts`, `publicacao.ts`, `anexos.ts`, `entrevistas.ts`, `transcricao.ts`, `reparo.ts`.
-- Operações usadas: link assinado de leitura (1 e 6 horas, 2 horas para telas e anexos), link assinado de envio, envio pelo servidor, download pelo servidor, cópia, listagem de pasta, informação do arquivo e exclusão.
-- O **navegador** envia arquivos direto ao Storage com link assinado (gravações de tela, prints, anexos, áudio da Maia e os pedaços de 10 s) e lê por link assinado (imagens, vídeo, áudio; o reprodutor da Maia também baixa o áudio para desenhar a onda).
-- A AssemblyAI baixa o áudio por link assinado para transcrever.
-- Não há arquivo público: as páginas públicas recebem links assinados gerados pelo servidor.
+| Pasta | Arquivos | Tamanho | Explicação |
+|---|---|---|---|
+| `entrevistas/` | 35 | 136,6 MB | Gravações de sessões anteriores da mesma conversa. A plataforma as encontra **listando a pasta** da entrevista, não pelo banco. São válidas. |
+| `audios/` | 2 | 46,8 MB | Áudios enviados para transcrição. Não ficam registrados no banco. |
+| `publicacoes/` | 1 | 0,1 MB | Sobra de uma publicação antiga. |
 
-**Como o banco aponta para os arquivos**
+**Todos serão migrados.** A migração não descarta nada; limpezas, se você quiser, viram uma decisão separada.
 
-Os registros guardam só o **caminho** do arquivo (por exemplo `tenants/<cliente>/pops/<id>/tela.png`), nunca o endereço completo. Não achei nenhuma URL do Supabase guardada no banco.
+### 2.3 Identificadores e metadados
 
-| Onde | Referências | Com arquivo |
+| Dado | Uso na plataforma | No Backblaze |
 |---|---|---|
-| `gravacao_segmentos.caminho` | 110 | 110 |
-| `gravacao_marcacoes.imagem_caminho` | 795 | 795 |
-| `gravacao_marcacoes.imagem_anotada_caminho` | 380 | 380 |
-| `pop_arquivos.caminho` | 2 | 2 |
-| `entrevistas.audio_caminho` | 23 | 23 |
-| `pops.conteudo` (JSON) | 721 caminhos | 721 |
-| `pops.publicacao` (JSON) | 333 | 333 |
-| `pop_versoes.publicacao` (JSON) | 341 | 341 |
-| `pop_versoes.copias` (JSON) | 502 | 501 |
+| Caminho (`name`) | É a chave de tudo: banco, listagens e links | **Idêntico** |
+| Tipo (`mimetype`) | Navegador exibe imagem, vídeo, áudio e PDF | `Content-Type` igual |
+| Tamanho | Conferência de anexos (limite) | Igual (conferido) |
+| `Cache-Control` | `no-cache` em todos | Igual |
+| ETag / MD5 | Não é usado pela plataforma | Conferido na cópia; guardado no manifesto |
+| Data de criação | Ordem das sessões da Maia vem do **nome** (`conversa-<ms>`), não da data | Guardada como metadado `x-amz-meta-criado-em` e no manifesto |
+| `storage.objects.id` e `version` | Não são usados | Só no manifesto, para histórico |
 
-- O único caminho sem arquivo está em `pop_versoes.copias`, que guarda de qual print original veio cada cópia; o original foi apagado depois, o que é esperado. Não afeta nada.
-- Arquivos sem referência direta no banco: 38 em `entrevistas/` (gravações de sessões anteriores, que a plataforma encontra listando a pasta: são válidos), 2 em `audios/` (46,8 MB) e 1 em `publicacoes/`. **Todos serão migrados**; nada é descartado na migração.
+## 3. Como a plataforma usa o Storage hoje
 
-**Metadados de cada arquivo:** tipo (`mimetype`), tamanho, `cacheControl` (1.688 com `no-cache`, 4 com `max-age=3600`), data de modificação e ETag. Em 1.689 arquivos o ETag é o MD5 do conteúdo; em 3 (envio em partes) não é.
+### 3.1 Quem fala com o Storage
 
-## 2. Análise do novo ambiente (Backblaze B2, API S3)
+Só o **servidor** fala com o Storage com a chave de serviço: as chamadas ficam em 8 arquivos de `lib/server` (`telas.ts`, `gravacoes.ts`, `pops.ts`, `publicacao.ts`, `anexos.ts`, `entrevistas.ts`, `transcricao.ts` e `reparo.ts`). O navegador nunca recebe chave: recebe **links assinados**, que valem por pouco tempo e só para um arquivo.
 
-Teste feito em 02/12 com a chave informada, só no prefixo `_teste-migracao/`, apagado no fim (inclusive as versões antigas).
+### 3.2 Operações usadas
 
-**Funciona (24 verificações)**
+| Operação no Supabase | Onde | Para quê |
+|---|---|---|
+| `createSignedUrl` / `createSignedUrls` | telas, anexos, entrevistas, transcrição, reparo | Link de leitura: 2 h (telas e anexos), 1 h (áudio da Maia), 6 h (transcrição), 10 min (reparo) |
+| `createSignedUrl(…, { download: nome })` | anexos | Link de download com o nome original do arquivo |
+| `createSignedUploadUrl` (com e sem `upsert`) | telas, anexos, entrevistas, transcrição | Link para o navegador enviar o arquivo com `PUT` |
+| `upload` (servidor) | entrevistas, reparo | Juntar as partes do áudio da Maia; reparar um pedaço de gravação |
+| `download` (servidor) | entrevistas, pops | Ler as partes do áudio; ler imagens para o PDF do POP |
+| `copy` | pops, publicacao, anexos | Copiar prints ao copiar/mover POP e ao publicar; copiar anexos |
+| `list` (com `search`, `sortBy` e `limit`) | entrevistas, pops, gravacoes, telas | Achar as sessões e as partes da Maia; apagar pastas |
+| `info` | anexos | Conferir o tamanho do anexo depois do envio |
+| `remove` (em lotes de até 200) | vários | Apagar arquivos e pastas |
 
-| Verificação | Resultado |
+### 3.3 Fluxos de envio (upload)
+
+1. O navegador pede ao servidor um link de envio. O **porteiro de acesso** (`lib/server/guarda.ts`) confere a permissão antes: por exemplo, só quem edita o POP pede link para anexar.
+2. O servidor monta o caminho (com um `uuid` no nome, nunca o nome do usuário) e devolve o link assinado.
+3. O navegador envia com `PUT` direto ao Storage (`lib/gravacoes.ts`, `lib/entrevistas.ts`, `lib/entrevista/motor.ts`).
+4. O navegador avisa o servidor, que confere o caminho (prefixo da pasta, sem `..`) e grava o registro no banco.
+
+### 3.4 Fluxos de leitura (download e visualização)
+
+1. A tela pede os dados ao servidor; o porteiro confere a permissão (a pessoa vê aquele POP, processo ou conversa).
+2. O servidor devolve links assinados de leitura.
+3. O navegador mostra a imagem ou o vídeo (com avanço por trechos, `Range`), toca o áudio e abre o PDF no leitor.
+4. Três leituras precisam de **CORS**, porque o navegador lê o conteúdo e não só exibe:
+   - o reprodutor da Maia baixa o áudio para desenhar a onda;
+   - o leitor de PDF dos anexos lê o arquivo;
+   - o editor de marcação carrega a imagem com `crossOrigin` para gerar a versão anotada.
+5. A **AssemblyAI** baixa o áudio por link assinado de 6 h para transcrever.
+6. As **páginas públicas** (POP e processo com link público ligado) recebem links assinados gerados pelo servidor. Elas leem as cópias de `publicacoes/`. **Não existe arquivo público.**
+
+### 3.5 Permissões
+
+A proteção dos arquivos não depende do Storage: depende de quem consegue um link assinado, e quem decide isso é o servidor (decisão 184). O bucket é privado; sem link assinado, nada abre. **Essa lógica não muda na migração**: o porteiro, as regras por rota e a conferência dos caminhos continuam iguais. Muda só quem assina o link (o Backblaze em vez do Supabase).
+
+## 4. O novo ambiente: Backblaze B2
+
+| Item | Situação |
 |---|---|
-| Acesso ao endpoint e aos dois buckets | Sim; os dois estão vazios |
-| Enviar arquivo com tipo, cache e metadados próprios | Sim; o ETag devolvido é o MD5 do conteúdo |
-| Baixar e comparar byte a byte | Igual, inclusive com espaço e acento no nome |
-| Leitura parcial (Range), para avançar vídeo e áudio | Sim |
-| Link assinado de leitura (2 h) e link vencido recusado | Sim |
-| Arquivo privado sem assinatura | Não abre (401) |
-| Link de download com o nome do arquivo | Sim |
-| Link assinado de envio (PUT), inclusive substituir | Sim |
-| Cópia dentro do bucket, mantendo tipo e conteúdo | Sim |
-| Listar por pasta, com subpastas e tamanhos | Sim |
-| Arquivo de 50 MB: enviar e baixar íntegro | Sim (1,4 s e 1,0 s daqui) |
-| Apagar vários de uma vez | Sim |
-| Bucket público pela URL pública | Sim |
+| Bucket privado | `apps-inc-flow-9f668673` (é o que será usado) |
+| Bucket público | Existe, vazio, **não será usado** (mantém tudo por link assinado, como hoje) |
+| Região | **`us-east-005`** (Estados Unidos). O Supabase está em São Paulo: ver o risco R1. |
+| Versões | Versionamento ligado (padrão do B2) e regra "manter só a última versão": versão antiga sai 1 dia depois. Confirmado em 03/12. |
+| CORS | Regra `incflow-navegador`: produção, previews do projeto e `localhost`; `GET`, `HEAD` e `PUT`. Testada em navegador real em 03/12 (10 de 10). |
+| Chave da aplicação | No `.env` (lê e grava só no bucket). A chave temporária de configuração foi apagada. |
+| Teste de 02/12 (24 verificações) | Envio e leitura íntegros (inclusive 50 MB), `Range`, link assinado e link vencido, arquivo privado sem assinatura recusado, download com nome, cópia, listagem e exclusão em lote |
 
-**Precisa de ajuste antes da execução (3 pontos)**
+## 5. Diferenças entre Supabase e B2, e como a plataforma trata cada uma
 
-1. **CORS não está configurado nos buckets.** O navegador não consegue enviar nem ler direto: o teste de envio pelo navegador foi recusado (403) e a leitura veio sem a permissão de origem. Sem isso, param: gravação de tela, prints, anexos, áudio da Maia e a onda do reprodutor. É preciso criar a regra de CORS no bucket privado, liberando `GET`, `HEAD` e `PUT` para os endereços da plataforma (`https://incflow.vercel.app` e os de preview). A chave informada não tem permissão para configurar o bucket, então **isso é feito no painel do Backblaze** (ou com uma chave com essa permissão).
-2. **O bucket guarda versões antigas.** Depois de apagar, sobraram no teste 6 versões antigas e 4 marcas de exclusão: o arquivo "apagado" continua ocupando espaço e existindo. Para a plataforma, apagar tem de apagar de verdade (exclusão de entrevista, por exemplo). Duas saídas, que podem ser combinadas: regra de ciclo de vida **"manter só a última versão"** no painel do Backblaze, e a plataforma apagar todas as versões ao excluir (testado: a chave consegue).
-3. **A chave não lê as configurações do bucket** (CORS, versionamento, ciclo de vida) nem lista os buckets. Não impede o uso; só significa que não consigo conferir daqui se os ajustes 1 e 2 foram feitos, a não ser testando o efeito (o que farei).
-
-**Diferenças para o Supabase que a aplicação precisa tratar**
-
-- **Limite de tamanho:** no Supabase o bucket recusa arquivo acima de 50 MB; no link assinado do S3 não há limite. A plataforma passa a conferir o tamanho depois do envio (já faz isso nos anexos).
-- **Substituir arquivo:** no Supabase, o envio sem a opção de substituir falha se o arquivo existe; no S3 sempre substitui. Onde hoje a falha é esperada, a plataforma confere antes.
-- **Listagem:** o S3 devolve subpastas e arquivos de formas diferentes das do Supabase; a camada nova uniformiza.
-- **Bucket público:** hoje nada é público. Recomendo **usar só o bucket privado** e deixar o público vazio, para o comportamento continuar igual (tudo por link assinado).
-
-**Custos e limites (confirmar no painel do Backblaze):** pelo que conheço, o B2 cobra por volume guardado (cerca de US$ 6 por TB ao mês, ou seja, centavos para 1,2 GB), tem download gratuito até três vezes o volume guardado e cotas diárias gratuitas de operações de leitura e de listagem. Os links assinados contam como leitura. Não medi o uso diário da plataforma contra essas cotas.
-
-## 3. Estratégia de transferência
-
-**Princípio:** copiar, nunca mover. O Supabase fica intocado até a desativação (seção 8).
-
-1. **Inventário (manifesto):** lista de todos os arquivos do Supabase, tirada do banco (`storage.objects`): caminho, tamanho, tipo, `cacheControl`, data e ETag. Fica guardada em arquivo, com data e hora.
-2. **Cópia em fluxo:** para cada arquivo, baixar do Supabase e enviar ao B2 com o **mesmo caminho**, calculando MD5 e SHA-256 durante a passagem. Poucos arquivos em paralelo (4), com novas tentativas em caso de falha de rede.
-3. **Conferência imediata de cada arquivo:** tamanho igual ao do manifesto; ETag do B2 igual ao MD5 calculado; MD5 igual ao ETag do Supabase (nos 1.689 arquivos em que ele é MD5). Nos 3 de envio em partes, vale o SHA-256 de uma segunda leitura do Supabase.
-4. **Retomável e sem repetição perigosa:** arquivo já copiado e conferido é pulado; nunca se sobrescreve no B2 um arquivo mais novo que o do Supabase.
-5. **Relatório:** total copiado, pulado e com falha; qualquer falha interrompe a etapa seguinte.
-
-**Onde roda:** nesta sessão, com um script. Para ler os arquivos do Supabase preciso da chave de serviço (`SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`) no `.env` daqui; hoje só tenho acesso de leitura ao banco. São 1,2 GB; pelo teste de velocidade, a cópia leva poucos minutos.
-
-**Arquivos criados durante a migração:** ver a virada, na seção 5.
-
-## 4. Caminhos, referências e metadados
-
-- **Caminhos:** idênticos no B2 (`tenants/<cliente>/…`). Como o banco guarda só o caminho, **nenhum registro precisa mudar**: 100% dos vínculos continuam valendo sem tocar no banco.
-- **Tipo do arquivo (`Content-Type`) e `Cache-Control`:** copiados do Supabase para o B2 em cada arquivo.
-- **Data original e ETag original:** guardados como metadados do arquivo no B2 (`modificado-em`, `etag-original`) e no manifesto.
-- **Hash:** o SHA-256 de cada arquivo fica no metadado (`sha256`) e no manifesto, para conferências futuras.
-- **Identificadores:** os IDs internos do Supabase (`storage.objects.id`, `version`) não são usados pela plataforma; ficam no manifesto, para histórico.
-
-## 5. Adequações na aplicação
-
-1. **Camada de armazenamento** (`lib/server/armazenamento.ts`): um único ponto com as operações que a plataforma usa (assinar leitura, assinar envio, enviar, baixar, copiar, listar, informação, apagar), com dois motores: Supabase e S3. Os 8 arquivos do servidor passam a chamar a camada; nenhuma regra de negócio muda.
-2. **Chave de troca** por variável na Vercel (`ARMAZENAMENTO`):
-   - `supabase`: como hoje;
-   - `s3-com-reserva`: lê e grava no B2 e, se um arquivo ainda não estiver lá, lê do Supabase;
-   - `s3`: só o B2.
-3. **Apagar de verdade** no B2 (todas as versões), **conferência de tamanho** depois do envio e os ajustes de listagem e de substituição (seção 2).
-4. **Variáveis na Vercel:** as do S3 (endpoint, região, bucket, chaves).
-5. **Navegador:** não muda. Ele continua recebendo um link e enviando com `PUT`; só o endereço do link passa a ser do Backblaze. Não há política de segurança de conteúdo (CSP) na plataforma restringindo endereços.
-
-**Ordem da execução**
-
-| Etapa | O que acontece | Efeito para os usuários |
+| Diferença | Risco se ignorada | Tratamento na camada nova |
 |---|---|---|
-| A | Ajustes no Backblaze (CORS e versões) e teste do efeito | Nenhum |
-| B | Camada de armazenamento no ar, ainda em `supabase` | Nenhum (mesmo comportamento) |
-| C | Primeira cópia completa e conferência | Nenhum |
-| D | Teste no preview da Vercel apontando para o B2 | Nenhum |
-| E | **Virada:** produção em `s3-com-reserva` | Nenhum esperado |
-| F | Cópia do que foi criado no Supabase entre C e E, e nova conferência total | Nenhum |
-| G | Período de observação | Nenhum |
-| H | Produção em `s3`; Supabase só como cópia de segurança | Nenhum |
-| I | Desativação do Supabase Storage (seção 8) | Nenhum |
+| **Limite de 50 MB:** o Supabase recusa no envio; o link `PUT` do S3 não tem limite | Arquivo enorme entrar | Onde o tamanho é conhecido (anexos), ele entra na assinatura do link. Nos demais, o servidor confere o tamanho (`HEAD`) ao registrar e apaga o que passar do limite |
+| **Substituir:** sem `upsert`, o Supabase recusa se o arquivo existe; o S3 sempre substitui | Sobrescrever um arquivo | Hoje todo envio sem `upsert` usa nome com `uuid` novo, então não há colisão. Fica uma conferência na camada para manter a regra |
+| **Listagem:** formatos e paginação diferentes; `search` e `sortBy` do Supabase não existem no S3 | Sessão ou parte da Maia não encontrada; áudio montado fora de ordem | A camada lista por prefixo, pagina até o fim e ordena pelo nome (os nomes já têm zeros à esquerda e o horário em milissegundos). Teste específico com 3 sessões e 30 partes |
+| **Apagar:** com versionamento, apagar só esconde por até 1 dia | Arquivo "apagado" ainda existir (conversa da Maia, por exemplo) | A camada apaga **todas as versões** do arquivo. A regra de ciclo de vida fica como segunda proteção |
+| **Download com nome** | Anexo baixar com o nome do caminho | `ResponseContentDisposition` com o nome original (UTF-8) no link assinado |
+| **Lote de links assinados:** o Supabase faz uma chamada; no S3 a assinatura é calculada no servidor | Nenhum (fica mais rápido) | Sem chamada de rede por link |
+| **Tipo no envio:** o S3 guarda o `Content-Type` que o navegador mandar | Arquivo sem tipo | O navegador já manda o tipo nos três pontos de envio; a camada põe o tipo esperado na assinatura quando ele é fixo (PNG, WebM) |
+| **Cópia:** `CopyObject` precisa manter tipo e cache | Cópia perder o tipo | `MetadataDirective: COPY` (testado em 02/12) |
+| **Validade máxima do link:** 7 dias no S3 | Nenhum (a maior usada é 6 h) | Mesmas validades de hoje |
 
-Com a reserva de leitura, não é preciso tirar a plataforma do ar nem bloquear envios. Recomendo fazer a virada (E e F) fora do horário de uso, para a diferença ser mínima.
+## 6. Estratégia de cópia (integridade em primeiro lugar)
 
-## 6. Testes de integridade e de funcionamento
+**Princípios:**
+- Copiar, nunca mover. O Supabase fica **intocado** até a desativação (seção 13), que depende da sua confirmação.
+- Mesmo caminho, mesmo tipo, mesmo `Cache-Control`.
+- Cada arquivo é conferido na hora da cópia; a virada só acontece com 100% conferido.
 
-**Automáticos (todos os arquivos, depois de C e de F)**
+**Passo a passo:**
+1. **Manifesto da origem:** lista completa tirada de `storage.objects`, com caminho, tamanho, tipo, `Cache-Control`, data, ETag, `id` e `version`. É gravada em arquivo com data e hora, junto com a soma total de arquivos e de bytes.
+2. **Cópia em fluxo** (script, 4 arquivos por vez, novas tentativas com espera em falha de rede):
+   - baixa do Supabase e envia ao B2 com o mesmo caminho;
+   - calcula MD5 e SHA-256 durante a passagem;
+   - grava no B2 os metadados `sha256`, `etag-original` e `criado-em`.
+3. **Conferência imediata de cada arquivo:**
+   - tamanho no B2 = tamanho no manifesto;
+   - ETag do B2 = MD5 calculado;
+   - MD5 calculado = ETag do Supabase (nos 1.693 em que ele é MD5);
+   - nos 3 enviados em partes: SHA-256 de uma segunda leitura do Supabase = SHA-256 da cópia.
+4. **Retomável e sem duplicar:** arquivo já copiado e conferido (mesmo tamanho e mesmo `sha256` no metadado) é pulado. Como a chave é o caminho, não existe duplicata possível. Um arquivo do B2 nunca é sobrescrito por uma versão mais velha.
+5. **Relatório da cópia:** copiados, pulados, com falha. Qualquer falha impede a etapa seguinte.
 
-- Contagem: 1.692 (mais os criados até a virada) no Supabase = no B2.
-- Arquivo por arquivo: existe no B2, tamanho igual, MD5 igual, tipo igual.
-- Releitura por amostra: baixar do B2 5% dos arquivos (e todos os acima de 10 MB) e conferir o SHA-256.
-- Vínculos: cada caminho citado no banco (as 9 fontes da seção 1) existe no B2.
-- Nada a mais: nenhum arquivo no B2 fora do manifesto, a não ser os criados depois da virada.
+**Onde roda:** nesta sessão, com um script que fica no repositório (`scripts/migracao-storage/`). A sessão fala com o Supabase e com o B2 por HTTPS, que funciona daqui. Para ler os arquivos do Supabase, preciso da **chave de serviço** (`SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`) no `.env`. Hoje tenho só leitura do banco. Pelo teste de velocidade, 1,2 GB levam poucos minutos.
 
-**De funcionamento (no preview, etapa D, e de novo em produção, etapa E)**
+## 7. Compatibilidade e transição entre os dois serviços
+
+### 7.1 Camada de armazenamento
+
+Um arquivo novo, `lib/server/armazenamento.ts`, concentra as operações da seção 3.2, com dois motores: **Supabase** e **S3 (B2)**. Os 8 arquivos do servidor passam a chamar a camada em vez do Supabase direto. **Regras de negócio, caminhos, validades dos links e permissões não mudam.** O navegador também não muda: continua recebendo um link e enviando com `PUT`; só o endereço do link passa a ser do Backblaze. Não há política de conteúdo (CSP) nem configuração de imagens (`next.config`) que restrinja endereços.
+
+### 7.2 Chave de troca (variável `ARMAZENAMENTO` na Vercel)
+
+| Modo | Gravação | Leitura | Para quê |
+|---|---|---|---|
+| `supabase` | Supabase | Supabase | Como hoje (a camada entra no ar sem mudar nada) |
+| `s3-com-reserva` | B2 | B2; se o arquivo não estiver lá, Supabase | A virada, sem parar a plataforma |
+| `s3` | B2 | B2 | Estado final |
+
+**Detalhes do modo `s3-com-reserva`:**
+- **Leitura:** antes de assinar, a camada confere se o arquivo existe no B2 (`HEAD`, com cache curto em memória). Se não existir, assina pelo Supabase e **registra o caso**, para ser copiado.
+- **Listagem** (sessões e partes da Maia): junta o que está no B2 e no Supabase, sem repetir.
+- **Cópia** (publicar, copiar POP): se a origem ainda estiver só no Supabase, a camada lê de lá e grava no B2.
+- **Exclusão:** apaga nos dois.
+- **Envio que já estava em andamento na hora da virada** (link do Supabase emitido antes): o arquivo cai no Supabase. A reserva de leitura cobre, e a cópia complementar (etapa F) traz para o B2.
+
+### 7.3 Ordem de execução
+
+| Etapa | O que acontece | Efeito para os usuários | Critério para seguir |
+|---|---|---|---|
+| A | Backblaze configurado (CORS, versões) | Nenhum | **Concluída em 03/12** |
+| B | Camada de armazenamento no ar, ainda em `supabase` | Nenhum | Testes automáticos de hoje (acesso e telas) passando, mais os testes da camada com os dois motores |
+| C | Manifesto e primeira cópia completa | Nenhum | 100% copiado e conferido (seção 9) |
+| D | Preview da Vercel em `s3-com-reserva` | Nenhum | Matriz de testes funcionais (seção 10) 100%; tempo de carga medido (risco R1) |
+| E | **Virada:** produção em `s3-com-reserva`, fora do horário de uso | Nenhum esperado | Smoke test em produção (gravar, abrir POP, ouvir conversa) |
+| F | Cópia complementar do que entrou no Supabase entre C e E; nova conferência total | Nenhum | 100% conferido; nenhuma leitura caindo na reserva |
+| G | Observação (mínimo 7 dias) | Nenhum | Zero leituras na reserva; zero erros de armazenamento nos registros |
+| H | Produção em `s3`; Supabase como cópia de segurança | Nenhum | Conferência total de novo, 100% |
+| I | Desativação do Supabase Storage (seção 13) | Nenhum | Sua confirmação explícita |
+
+Com a reserva de leitura, **não é preciso tirar a plataforma do ar nem bloquear envios**.
+
+## 8. Arquivos privados, públicos e acessos temporários
+
+- **Privados:** continuam todos privados, no bucket privado. Sem link assinado, o B2 recusa (testado: 401).
+- **Públicos:** não há arquivo público hoje e continuará não havendo. As páginas públicas seguem recebendo links assinados do servidor, só quando o link público do POP ou do processo está ligado. O bucket público do B2 fica vazio.
+- **Acessos temporários:** as mesmas validades de hoje (10 min, 1 h, 2 h e 6 h). Link vencido é recusado (testado). Links do Supabase emitidos antes da virada continuam valendo até vencer, porque o Supabase não é alterado.
+- **Terceiros:** a AssemblyAI continua lendo por link assinado de 6 h.
+
+## 9. Validação da integridade
+
+**Automática, sobre todos os arquivos (depois de C, de F e de H):**
+1. **Quantidade:** total de arquivos do manifesto = total no B2 (por pasta também). Hoje: 1.696.
+2. **Volume:** soma de bytes igual. Hoje: 1.266.541.692 bytes.
+3. **Arquivo por arquivo:** existe no B2; tamanho igual; tipo igual; `Cache-Control` igual; MD5 igual ao do Supabase (ou SHA-256, nos 3 enviados em partes).
+4. **Releitura independente:** baixar do B2 uma amostra de 5% dos arquivos, mais **todos** os acima de 10 MB e todos os áudios da Maia, e recalcular o SHA-256.
+5. **Vínculos do banco:** cada caminho citado nas 9 fontes da seção 2.1 existe no B2 (hoje: 3.358 referências, com 1 ausência anterior e já explicada).
+6. **Nada a mais nem a menos:** nenhum arquivo no B2 fora do manifesto, salvo os criados depois da virada (que entram no manifesto complementar). Arquivo apagado no Supabase durante a janela é **listado no relatório, nunca apagado automaticamente** no B2.
+7. **Sem versão escondida inesperada:** nenhuma versão antiga no B2 além das previstas.
+
+**Saída:** relatório com os números acima, guardado junto com o manifesto. A virada exige 100% em todos os itens.
+
+## 10. Testes funcionais (preview na etapa D; de novo em produção na E e na H)
 
 | Recurso | O que conferir |
 |---|---|
-| Gravação de tela | Gravar, enviar, assistir, avançar o vídeo |
-| Marcações e prints | Criar marcação, anotar a imagem, ver a imagem anotada |
-| POP | Abrir um POP antigo com prints; enviar print novo; duplicar ou mover; gerar PDF |
-| Publicação | Publicar versão nova (copia os prints); abrir a página pública e uma versão antiga |
-| Anexos do POP | Enviar, ver, baixar com o nome certo, apagar |
-| Maia | Ligação curta com envio dos pedaços; recarregar no meio e conferir a junção; ouvir no reprodutor, com a onda; "ouvir o trecho" nas regras |
+| Gravação de tela | Gravar, enviar os pedaços, assistir, avançar e voltar o vídeo |
+| Reparo de gravação | Pedaço reenviado pelo reparo é lido e regravado |
+| Marcações e prints | Criar marcação; anotar a imagem (editor com `crossOrigin`); ver a anotada |
+| POP | Abrir POP antigo com prints; anexar print novo; copiar e mover POP; gerar PDF |
+| Publicação | Publicar versão nova (copia prints); abrir a página pública; abrir uma versão antiga |
+| Anexos do POP | Enviar, ver no leitor de PDF, baixar com o nome certo, apagar; recusar acima do limite |
+| Maia | Ligação curta com envio das partes; recarregar no meio e retomar; juntar as partes; ouvir no reprodutor com a onda; "ouvir o trecho" nas regras |
+| Maia na virada | Ligação em andamento durante a troca do modo: o áudio final fica completo |
 | Transcrição | Enviar áudio e transcrever (a AssemblyAI lê pelo link) |
-| Exclusão | Apagar um item de teste e conferir que o arquivo sumiu do B2, sem versão antiga |
-| Entrevistas antigas | Abrir as do Fábio, da Sara e do Gabriel e ouvir |
+| Exclusão | Apagar gravação, conversa e anexo de teste: o arquivo some do B2, sem versão antiga |
+| Conversas antigas | Abrir as do Fábio, da Sara e do Gabriel e ouvir (sessões encontradas pela listagem) |
+| Permissões | Quem não tem acesso ao POP não recebe link (404); link vencido recusado; sem assinatura, 401 |
+| Testes automáticos | Os de acesso de ponta a ponta e os de tela, com o motor S3 |
 
-## 7. Contingência e reversão
+## 11. Plano de rollback
 
-- **O Supabase não é alterado em nenhuma etapa até a I.** Enquanto ele existir, voltar é trocar uma variável.
+- **Enquanto o Supabase existir, voltar é trocar uma variável.** Ele não é alterado em nenhuma etapa até a I.
 - **Antes da virada (A a D):** qualquer problema, basta não virar. Nada mudou para os usuários.
-- **Depois da virada (E a H):** voltar `ARMAZENAMENTO` para `supabase` na Vercel e reimplantar (cerca de 1 minuto). Os arquivos criados no B2 depois da virada são copiados de volta para o Supabase por um script de retorno (mesma conferência da ida), para não se perder nada do período.
-- **Falha na cópia ou na conferência:** a etapa para; corrige-se e repete-se só o que falhou. A virada só acontece com 100% conferido.
-- **Arquivo não encontrado no B2 depois da virada:** a reserva de leitura busca no Supabase e o caso fica registrado, para ser copiado.
-- **Cópia de segurança extra (opcional):** baixar o conjunto inteiro (1,2 GB) para um computador ou disco seu antes da etapa I.
+- **Depois da virada (E a H):** `ARMAZENAMENTO=supabase` na Vercel e nova publicação (cerca de 1 minuto). Os arquivos criados no B2 depois da virada são copiados de volta para o Supabase por um script de retorno, com a mesma conferência da ida, para não se perder nada do período.
+- **Falha na cópia ou na conferência:** a etapa para; corrige-se e repete-se só o que falhou.
+- **Arquivo não encontrado no B2 depois da virada:** a reserva busca no Supabase e registra o caso, para ser copiado.
+- **Cópia de segurança extra (recomendada antes da etapa I):** o conjunto inteiro (1,2 GB) baixado para um disco seu, com o manifesto.
 
-## 8. Desativação do armazenamento antigo
+## 12. Riscos e medidas preventivas
+
+| # | Risco | Prob. | Impacto | Medida |
+|---|---|---|---|---|
+| R1 | **Lentidão:** o B2 está nos EUA (`us-east-005`); hoje os arquivos vêm de São Paulo. Telas com muitos prints e o avanço de vídeo podem ficar mais lentos | Média | Médio | Medir na etapa D (tempo para abrir um POP com 30 prints, iniciar vídeo e áudio) e comparar com hoje. Se ficar ruim: CDN na frente do B2 (a Cloudflare não cobra a transferência do B2) ou outro serviço em região mais próxima. **A virada não acontece sem essa medição aceita por você.** |
+| R2 | Arquivo corrompido ou incompleto na cópia | Baixa | Alto | MD5 e SHA-256 por arquivo; releitura por amostra; virada só com 100% |
+| R3 | Arquivo criado ou apagado durante a migração | Média | Médio | Reserva de leitura, cópia complementar (F), relatório de diferenças sem exclusão automática |
+| R4 | Áudio da Maia montado fora de ordem (listagem diferente) | Baixa | Alto | Ordenação pelo nome na camada; teste com várias sessões e partes; teste de ligação durante a virada |
+| R5 | Arquivo "apagado" continuar existindo no B2 | Baixa | Médio | Exclusão de todas as versões e regra de ciclo de vida |
+| R6 | Envio acima de 50 MB | Baixa | Baixo | Tamanho na assinatura (anexos) e conferência ao registrar |
+| R7 | Navegador bloqueado (CORS) | Baixa | Alto | Já configurado e testado; refeito no preview; domínio novo entra na regra |
+| R8 | Chave do B2 vazar | Baixa | Alto | Só no `.env` e na Vercel; chave restrita ao bucket; nunca no navegador |
+| R9 | Cotas e custos do B2 (operações de leitura, transferência) | Baixa | Baixo | Volume pequeno (centavos por mês); acompanhar o painel nos primeiros dias |
+| R10 | Supabase bloquear envios por passar de 1 GB antes da migração | Média | Alto | Motivo da urgência: as etapas B a E cabem em poucos dias |
+| R11 | Dados pessoais (voz das conversas) em outro país | Média | Médio | Bucket privado, acesso só por link assinado curto. Recomendo ligar a criptografia padrão do bucket (SSE-B2, sem custo) no painel e registrar a mudança de localização nos termos de uso, quando eles existirem |
+
+## 13. Desativação do Supabase Storage
 
 Só depois de **todos** estes pontos:
+1. Pelo menos 14 dias em `s3-com-reserva` ou `s3` sem nenhuma leitura caindo na reserva (fica registrado).
+2. Conferência total repetida (seção 9), com 100%.
+3. Testes funcionais refeitos em produção.
+4. Cópia de segurança extra guardada (seção 11).
+5. **Sua confirmação explícita.**
 
-1. Pelo menos 14 dias em `s3-com-reserva` sem nenhuma leitura caindo na reserva do Supabase (isso fica registrado).
-2. Conferência total repetida (seção 6), com 100%.
-3. Testes de funcionamento refeitos em produção.
-4. Sua confirmação explícita.
+Então: modo `s3` por mais 7 dias e exclusão dos arquivos do Supabase, por pasta, feita por você ou por mim com a sua autorização expressa, nunca automaticamente. O banco de dados continua no Supabase (a migração dele é outro plano, `docs/migracao-banco.md`).
 
-Então: produção em `s3` (etapa H), mais 7 dias de observação, e a exclusão dos arquivos do Supabase (etapa I), por pasta, começando pelas maiores. A exclusão é feita por você ou por mim com a sua autorização expressa, nunca automaticamente. O bucket vazio pode ficar; o banco de dados continua no Supabase.
+## 14. Critérios para considerar a migração bem-sucedida
 
-## O que preciso de você para começar
+1. **Integridade:** 100% dos arquivos do manifesto no B2, com quantidade, volume, tamanho, tipo e hash iguais; releitura da amostra sem divergência.
+2. **Vínculos:** 100% dos caminhos citados no banco encontrados no B2 (fora a 1 ausência anterior já explicada).
+3. **Funcionamento:** matriz da seção 10 inteira passando em produção; testes automáticos passando.
+4. **Permissões:** nenhum arquivo acessível sem link assinado; nenhuma regra de acesso alterada.
+5. **Desempenho:** tempos medidos na etapa D aceitos por você.
+6. **Estabilidade:** 14 dias sem leitura na reserva e sem erro de armazenamento.
+7. **Reversível até o fim:** o Supabase intacto até a sua confirmação.
+
+## 15. O que preciso de você para começar
 
 1. **Aprovar este plano** (ou pedir ajustes).
-2. **No Backblaze, bucket privado:** criar a regra de CORS (`GET`, `HEAD`, `PUT`; origens da plataforma; cabeçalho `content-type`) e a regra de ciclo de vida "manter só a última versão". Se preferir, uma chave com permissão de configurar o bucket, e eu aplico.
-3. **Chave de serviço do Supabase** no `.env` desta sessão (ou autorização para eu obtê-la pela API de gestão, a que já tenho acesso), para ler os arquivos na cópia.
-4. **Variáveis do S3 na Vercel** (na etapa B; eu passo a lista).
-5. Confirmar: **usar só o bucket privado**, mantendo tudo por link assinado, como hoje.
+2. **Chave de serviço do Supabase** no `.env` desta sessão, ou autorização para eu buscá-la pela API de gestão do Supabase, a que já tenho acesso.
+3. **Variáveis do S3 na Vercel** na etapa D (eu passo a lista; os valores você cola no painel).
+4. **Decidir sobre o risco R1** depois da medição da etapa D.
+5. Opcional: ligar a criptografia padrão (SSE-B2) no bucket privado do Backblaze.
 
-## Riscos
+---
 
-| Risco | Como é tratado |
-|---|---|
-| Arquivo corrompido na cópia | MD5 e SHA-256 de cada arquivo; a virada exige 100% |
-| Arquivo criado durante a migração ficar para trás | Reserva de leitura e segunda cópia (etapa F) |
-| Navegador bloqueado pelo CORS | Testado no preview antes da virada (etapa D) |
-| Arquivo "apagado" continuar existindo | Regra de versões e exclusão de todas as versões |
-| Envio acima do limite | Conferência de tamanho depois do envio |
-| Supabase bloquear envios por estar acima de 1 GB | É o motivo da urgência: as etapas A a E podem ser feitas em um dia |
-| Cotas diárias gratuitas do B2 | Medir o uso nos primeiros dias depois da virada |
+## Histórico
 
-## Teste de 03/12/2026
-
-O Rafael informou que os passos 1 (versões) e 2 (chave de configuração) foram feitos no painel. Teste com a chave do `.env`:
-- **CORS:** ainda não configurado. O envio pelo navegador foi recusado (403), e a leitura veio sem a permissão de origem. Para configurar, falta a chave `incflow-configuracao` (keyID e applicationKey) no `.env`, como `S3_CONFIG_ACCESS_KEY` e `S3_CONFIG_SECRET_KEY`.
-- **Versões (ciclo de vida):** a chave atual não lê a configuração do bucket, então só dá para conferir pelo efeito. A sentinela continua com 2 versões antigas e 1 marca de exclusão. O resultado ainda não é conclusivo: a regra "manter só a última versão" remove o que foi escondido há mais de 1 dia, numa rotina diária do Backblaze, e a sentinela foi escondida às 19:08 UTC de 02/12. A conferência vale a partir de 04/12. Com a chave de configuração, dá para ler a regra na hora.
-- **Gravar 2 vezes e apagar:** ainda deixa 2 versões e 1 marca de exclusão no momento. É o esperado mesmo com a regra ligada, porque ela não age na hora. A plataforma vai apagar todas as versões ao excluir, como já estava previsto. O arquivo de teste foi limpo; a sentinela ficou.
-
-## Configuração concluída em 03/12/2026
-
-Com a chave temporária `incflow-configuracao` (só o bucket privado), guardada só no `.env` como `S3_CONFIG_ACCESS_KEY` e `S3_CONFIG_SECRET_KEY`:
-- **Versões:** confirmado pela leitura da configuração. A regra "manter só a última versão" está ligada no bucket inteiro: a versão antiga sai 1 dia depois de escondida. O versionamento segue ligado, como é padrão no B2.
-- **CORS aplicado no bucket privado** (regra `incflow-navegador`):
-  - Origens: `https://incflow.vercel.app`, os previews do projeto (`https://incflow-*-inc-design-de-processos.vercel.app`) e `http://localhost:3000`.
-  - Métodos: `GET`, `HEAD` e `PUT`, com qualquer cabeçalho.
-  - Cabeçalhos expostos: `ETag`, `Content-Length`, `Content-Range`, `Accept-Ranges` e `Content-Type`.
-  - Cache do pré-voo: 1 h.
-  - **Domínio próprio:** se a plataforma ganhar um, ele precisa entrar nessa regra.
-- **Teste num navegador de verdade (Chromium), 10 de 10 conferências passando:**
-  - Pré-voo liberado para produção e previews, e recusado para outros sites (inclusive outros projetos da Vercel).
-  - Envio (PUT) com ETag visível.
-  - Leitura com acento.
-  - Leitura de um trecho (206), usada pelo reprodutor de áudio e vídeo.
-  - Envio bloqueado a partir de outro site.
-- **Limpeza:** o prefixo `_teste-migracao/` foi apagado, com todas as versões. O bucket está vazio.
-- **Falta:** apagar a chave `incflow-configuracao` no painel do Backblaze ("Application Keys"), porque ela só servia para a configuração. Depois disso, tirar as duas variáveis do `.env`.
-
-Com isso, as pendências do Backblaze acabaram. O que falta para a migração é do lado da aplicação: a camada de armazenamento no código e a chave de serviço do Supabase para a cópia.
-
-## Situação em 02/12/2026 (pausado)
-
-Plano salvo; a migração fica para depois. Onde paramos:
-
-- **Backblaze, passo 1 (versões):** pedido a uma pessoa da equipe ("Lifecycle Settings" → "Keep only the last version of the file" no bucket privado). Ainda não confirmado. Para conferir, ficou no bucket privado o arquivo de teste `_teste-migracao/sentinela-versoes.txt`, apagado e com 2 versões antigas (criado às 19:08 UTC de 02/12). Se a regra estiver ligada, o Backblaze remove tudo em até 1 dia. Depois de conferir, apagar o que sobrar desse prefixo.
-- **Backblaze, CORS:** não feito (teste de 02/12: envio pelo navegador recusado com 403). Depende de uma chave temporária com permissão de configurar o bucket ("Application Keys" → nome `incflow-configuracao`, todos os buckets, "Read and Write") ou de a pessoa aplicar pela ferramenta `b2` no terminal. As instruções passadas à pessoa estão na conversa de 02/12.
-- **Chave de serviço do Supabase:** ainda não disponível nesta sessão; é necessária para a cópia (ou autorização do Rafael para buscá-la pela API de gestão).
-- **Pode começar sem o CORS:** camada de armazenamento no código (ainda em `supabase`), cópia completa e conferência. **Precisa do CORS:** teste no preview e virada.
-- **Urgência:** o Supabase já passou de 1 GB no plano gratuito; não se sabe se ele vai só avisar ou bloquear envios.
+- **02/12/2026:** primeira versão do plano; teste do B2 com 24 verificações (seção 4); pedidos de configuração do bucket.
+- **03/12/2026, tarde:** regra de versões confirmada; CORS aplicado e testado em navegador real (10 de 10); arquivos de teste apagados (bucket vazio); chave temporária de configuração apagada pelo Rafael.
+- **03/12/2026, noite:** esta versão 2, com o levantamento refeito.
