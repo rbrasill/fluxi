@@ -94,7 +94,7 @@ function Detalhe() {
   if (g === undefined) return <div className="page"><p className="notice">Carregando…</p></div>;
   if (g === null) {
     return (
-      <div className="page"><div className="empty"><h2>Gravação não encontrada</h2><Link href="/app/inicio" className="btn btn-primary">Voltar</Link></div></div>
+      <div className="page"><div className="empty"><h2>Gravação não encontrada</h2><Link href="/app/tarefas" className="btn btn-primary">Voltar</Link></div></div>
     );
   }
 
@@ -129,7 +129,7 @@ function Detalhe() {
     setExcluindo(true);
     try {
       await excluirGravacao(g!.id);
-      router.replace(g!.pop ? `/app/pops/${g!.pop.id}` : g!.processo ? `/app/processos/${g!.processo.id}` : '/app/inicio');
+      router.replace(g!.pop ? `/app/pops/${g!.pop.id}` : g!.processo ? `/app/processos/${g!.processo.id}` : '/app/tarefas');
     } catch {
       setExcluindo(false);
       void avisar('Não foi possível excluir a gravação.', 'Tente de novo em instantes.');
@@ -149,11 +149,11 @@ function Detalhe() {
     <div className="page pagina-gravacao">
       {/* Voltar um nível (para o POP, na aba Gravações) e o caminho até a gravação. */}
       <div className="topo-voltar">
-        <BotaoVoltar destino={g.pop ? `/app/pops/${g.pop.id}#gravacoes` : g.processo ? `/app/processos/${g.processo.id}` : '/app/inicio'} rotulo={g.pop ? 'o POP' : g.processo ? 'o processo' : 'o Início'} />
+        <BotaoVoltar destino={g.pop ? `/app/pops/${g.pop.id}#gravacoes` : g.processo ? `/app/processos/${g.processo.id}` : '/app/tarefas'} rotulo={g.pop ? 'o POP' : g.processo ? 'o processo' : 'Minhas tarefas'} />
         <nav className="trilha" aria-label="Caminho">
           {g.processo && <><Link href={`/app/processos/${g.processo.id}`}>{g.processo.nome}</Link><Icone nome="avancar" tamanho={14} /></>}
           {g.pop && <><Link href={`/app/pops/${g.pop.id}`}>POP {g.pop.nome}</Link><Icone nome="avancar" tamanho={14} /></>}
-          {!g.processo && !g.pop && <><Link href="/app/inicio">Início</Link><Icone nome="avancar" tamanho={14} /></>}
+          {!g.processo && !g.pop && <><Link href="/app/tarefas">Minhas tarefas</Link><Icone nome="avancar" tamanho={14} /></>}
           <span aria-current="page">Gravação</span>
         </nav>
       </div>

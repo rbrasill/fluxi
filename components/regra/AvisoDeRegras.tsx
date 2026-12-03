@@ -33,7 +33,7 @@ export function AvisoDeRegras() {
   const um = lista && lista.length === 1 ? lista[0] : null;
   const noProcesso = !!um && rota.startsWith(`/app/processos/${um.id}`);
   // No Início e no processo das regras a pessoa já está vendo o aviso na página: conta como avisada.
-  const jaVendo = rota.startsWith('/app/inicio') || noProcesso;
+  const jaVendo = rota.startsWith('/app/inicio') || rota.startsWith('/app/tarefas') || noProcesso;
 
   useEffect(() => {
     if (lista === null) return;
@@ -59,7 +59,7 @@ export function AvisoDeRegras() {
         <strong>{partes.join(' e ')}</strong>
         <span>{um ? <>Em <b>{um.nome}</b>.</> : `Em ${lista!.length} processos.`}</span>
       </div>
-      <Link className="btn btn-primary" href={um ? `/app/processos/${um.id}#regras` : '/app/inicio'} onClick={fechar}>Revisar</Link>
+      <Link className="btn btn-primary" href={um ? `/app/processos/${um.id}#regras` : '/app/tarefas'} onClick={fechar}>Revisar</Link>
       <button type="button" className="btn btn-ghost btn-icon" onClick={fechar} aria-label="Fechar o aviso" title="Fechar"><Icone nome="fechar" tamanho={16} /></button>
     </div>
   );

@@ -221,7 +221,7 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
         <div className="empty">
           <h2>Fluxograma não encontrado</h2>
           <p>Ele pode ter sido excluído, ou houve um erro de conexão.</p>
-          <Link href="/app/inicio" className="btn btn-primary">Voltar ao Início</Link>
+          <Link href="/app/tarefas" className="btn btn-primary">Ir para Minhas tarefas</Link>
         </div>
       </div>
     );
@@ -230,7 +230,7 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
   return (
     <div className="editor" ref={container}>
       <header className="editor-bar">
-        <Link href={voltar ?? (fluxo?.processo_id ? `/app/processos/${fluxo.processo_id}` : '/app/inicio')} className="btn btn-icon" aria-label="Voltar" title={voltar?.startsWith('/app/pops/') ? 'Voltar ao POP' : fluxo?.processo_id ? 'Voltar ao processo' : 'Voltar'}><Icone nome="voltar" /></Link>
+        <Link href={voltar ?? (fluxo?.processo_id ? `/app/processos/${fluxo.processo_id}` : '/app/tarefas')} className="btn btn-icon" aria-label="Voltar" title={voltar?.startsWith('/app/pops/') ? 'Voltar ao POP' : fluxo?.processo_id ? 'Voltar ao processo' : 'Voltar'}><Icone nome="voltar" /></Link>
         <input
           className="title-input"
           value={nome}

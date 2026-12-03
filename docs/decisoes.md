@@ -1716,7 +1716,29 @@ O Rafael decidiu migrar o banco do Supabase para um PostgreSQL próprio, no Cool
 - `scripts/conferir-banco-novo.sql` (só leitura, item a item) e `scripts/configurar-banco-novo.sql`, testados num Postgres local. O teste pegou e corrigiu dois problemas: funções novas abertas a quem não tem permissão, e o papel de leitura vendo zero linhas.
 - Credenciais do banco novo só no `.env` (`NOVO_DB_URL` e `NOVO_DB_URL_INTERNA`).
 
+## 187. Minhas tarefas: a tela de entrada (03/12/2026)
+
+Pedido do Rafael: uma tela que reúne tudo o que a pessoa ainda precisa fazer, para ela não ter de procurar pela plataforma. É a primeira opção do menu lateral e a tela de entrada: a raiz, o login e o logotipo levam para ela.
+
+**O que entra** (só o que é da pessoa, e só no que ela vê; uma tarefa por POP, na mais específica):
+- **Validar POPs:** a pessoa foi escolhida para validar. Antes da publicação, aparece como "aguardando a criação", com o nome de quem cria.
+- **Confirmar regras de negócio:** a mesma regra do aviso do Início. É a pessoa escolhida para confirmar; os administradores veem também os processos sem ninguém escolhido e os pedidos de ajuste.
+- **Conversas com a Maia:** convites e conversas em andamento da própria pessoa, inclusive os pontos em aberto para fechar.
+- **Criar POPs:** a pessoa é responsável pela criação, e o POP ainda não foi publicado.
+- **Rascunhos não publicados:** POPs que a própria pessoa começou, nunca publicados e sem outra pessoa responsável.
+- **Alterações não publicadas:** POPs publicados com alterações depois da última versão. O lembrete vai para quem alterou por último, para o responsável e para quem criou, desde que a pessoa possa publicar. A conta é a mesma da tela do POP.
+
+**Organização:** grupos por tipo, cada um com ícone e contagem. A ordem põe primeiro o que outras pessoas aguardam: validar, regras, conversas, criar, rascunhos, alterações. Cada linha diz o que é (o nome), onde fica (organização › área › processo) e o detalhe (quem atribuiu, onde parou, desde quando), e leva até onde a tarefa se faz. Sem tarefas, aparece "Parabéns! 🎉 Você não possui tarefas pendentes. Está tudo em dia!". Se a lista não carregar, aparece o erro com "Tentar de novo"; ela nunca diz que está tudo em dia quando falhou.
+
+**Como está feito**
+- **Servidor:** `lib/server/tarefas.ts` monta a lista. A rota `GET /api/tarefas` é livre no porteiro porque só devolve as tarefas da própria pessoa, filtradas pelo que ela vê.
+- **Tela:** `app/app/tarefas/page.tsx`.
+- **Migração `0042_quem_alterou_o_pop.sql`:** guarda quem alterou o POP por último (`editado_por_id`, `editado_em`), gravado ao salvar o nome, a identificação ou o conteúdo. Sem ela, tudo funciona, e o lembrete de alterações vai só para o responsável e para quem criou.
+
+**O Início continua existindo** (`/app/inicio`, com o resumo, "Continue de onde parou" e "Processos sem POP"), mas saiu do caminho: os links que levavam a ele agora levam a Minhas tarefas. Decidir se ele volta ao menu, vira parte de Áreas ou sai fica em aberto.
+
 ## Em aberto
+- Minhas tarefas (decisão 187): decidir o destino da tela Início (voltar ao menu, ir para Áreas ou sair); avaliar um número de tarefas ao lado do item do menu
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
 - Acesso (decisão 185): voltar com o Histórico de mudanças de acesso depois que os acessos forem testados e validados
 - Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)

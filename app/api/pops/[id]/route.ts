@@ -1,4 +1,4 @@
-import { exigirEm, meuAcesso } from '@/lib/server/sessao';
+import { exigirEm, meuAcesso, pessoaLogada } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { ConteudoPopSchema, PosicaoSchema } from '@/lib/pop/schema';
 import { responder } from '@/lib/server/http';
@@ -22,7 +22,7 @@ export const PATCH = (req: Request, { params }: Ctx) => responder(async () => {
   // Trocar de processo é mover: organizar na origem e editar no destino (fora de um processo, só administradores).
   if (d.processo_id !== undefined) { await exigirEm('pop', id, 'organizar'); await exigirEm('processo', d.processo_id, 'editar'); }
   if (d.conteudo) { const acesso = await meuAcesso(); await conferirTelasDoConteudo(id, d.conteudo, (g) => acesso.permite('gravacao', g, 'ver')); }
-  return atualizar(id, d);
+  return atualizar(id, d, (await pessoaLogada())?.id ?? null);
 });
 /** Só POP arquivado; as gravações dele vão junto. */
 export const DELETE = (_: Request, { params }: Ctx) => responder(async () => excluirPop((await params).id));

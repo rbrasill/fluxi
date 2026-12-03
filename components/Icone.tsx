@@ -80,6 +80,8 @@ const caminhos: Record<string, string> = {
   externo: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   tabela: 'M4 5h16v14H4zM4 10h16M4 15h16M10 10v9M15 10v9',
   lista: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  // Prancheta com o visto: Minhas tarefas (decisão 187).
+  tarefas: 'M9 4.5H7.5A1.5 1.5 0 0 0 6 6v13.5A1.5 1.5 0 0 0 7.5 21h9a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H15M9.5 3h5a.5.5 0 0 1 .5.5v1.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V3.5a.5.5 0 0 1 .5-.5zM9 13l2 2 4-4',
   'lista-numerada': 'M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M4 9h3M4 14.6c.6-.9 3-.9 3 .7 0 1.2-3 2-3 3.7h3',
   'marca-texto': 'M9 11l-5 5v3h3l5-5M9 11l6-6 4 4-6 6zM14 20h6',
   'limpar-formato': 'M6 5h12M12 5l-3 14M4 4l16 16',

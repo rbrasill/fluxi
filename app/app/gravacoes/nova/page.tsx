@@ -265,7 +265,7 @@ export default function NovaGravacaoPage() {
           <div>
             {pop
               ? <Link href={`/app/pops/${pop.id}`} className="voltar"><Icone nome="voltar" tamanho={16} />{pop.nome}</Link>
-              : <Link href="/app/inicio" className="voltar"><Icone nome="voltar" tamanho={16} />Início</Link>}
+              : <Link href="/app/tarefas" className="voltar"><Icone nome="voltar" tamanho={16} />Minhas tarefas</Link>}
             <h1>{continuacao ? 'Continuar a gravação' : 'Gravar a tela para o POP'}</h1>
             <p>Grave o passo a passo no sistema narrando o que faz. Nos momentos importantes, clique em <b>Incluir esta tela no POP</b>: as telas marcadas ficam disponíveis como print dos passos.</p>
           </div>

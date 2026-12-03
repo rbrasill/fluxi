@@ -112,6 +112,8 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'referencias': { GET: 'livre' },
   'icones': { GET: 'livre' },
   'perfil': { GET: 'livre', PATCH: 'livre' },
+  // Só as tarefas da própria pessoa, filtradas pelo que ela vê (a rota confere).
+  'tarefas': { GET: 'livre' },
   'ia/fluxograma': { POST: { algum: ['editar'] } },
   // A rota confere: o texto do próprio perfil é livre; os de POP e de processo pedem "editar" em algum lugar.
   'ia/melhorar-texto': { POST: 'livre' },

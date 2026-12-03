@@ -2838,3 +2838,31 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .dialogo-papeis .acessos-rodape svg { flex: none; margin-top: 2px; }
 @media (max-width: 620px) { .acessos-lista .acesso-quem { flex-basis: calc(100% - 48px); } .acessos-lista select { margin-left: 48px; } }
 .seletor-erro { color: var(--vermelho-700); }
+
+/* ===== Minhas tarefas (decisão 187) ===== */
+.pagina-tarefas .grupo-tarefas:first-of-type { margin-top: 24px; }
+.lista-tarefas { list-style: none; margin: 0; padding: 0; }
+.linha-tarefa { color: inherit; text-decoration: none; transition: border-color .15s, background .15s; }
+.linha-tarefa:hover { border-color: var(--indigo-300); }
+.linha-tarefa:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; }
+.linha-tarefa .pop-nome strong { overflow-wrap: anywhere; }
+.linha-tarefa .tarefa-onde { font-size: 13px; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
+.linha-tarefa .tarefa-detalhe { font-size: 13px; color: var(--neutro-texto); }
+.linha-tarefa.aguardando { background: var(--neutro-fundo); }
+.linha-tarefa.aguardando .tarefa-detalhe { color: var(--neutro-texto-2); }
+.linha-tarefa > .btn { flex: none; }
+.tarefa-icone { flex: none; width: 28px; height: 28px; border-radius: var(--canto); display: grid; place-items: center; }
+.tarefa-validar_pop { background: var(--verde-100); color: var(--verde-700); }
+.tarefa-regras { background: #E0F7F4; color: #0F4C5C; }
+.tarefa-conversa { background: var(--maia-100); color: var(--maia-600); }
+.tarefa-criar_pop { background: #fef4ea; color: #b45309; }
+.tarefa-rascunho { background: var(--indigo-100); color: var(--indigo-700); }
+.tarefa-alteracoes { background: #FFEDD5; color: #9A3412; }
+.secao-head h2 .conta-aba { margin-left: 2px; font-size: 13px; font-weight: 600; color: var(--neutro-texto-2); }
+.tarefas-em-dia { margin-top: 24px; }
+.tarefas-em-dia-icone { width: 56px; height: 56px; border-radius: 999px; display: grid; place-items: center; background: var(--verde-100); color: var(--verde-700); }
+.tarefas-erro { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+@media (max-width: 560px) {
+  .linha-tarefa { flex-wrap: wrap; }
+  .linha-tarefa > .btn { width: 100%; justify-content: center; }
+}

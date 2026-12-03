@@ -39,7 +39,7 @@ export default function PerfilPage() {
   }, []);
 
   if (p === undefined) return <div className="page"><p className="notice">Carregando…</p></div>;
-  if (p === null) return <div className="page"><div className="empty"><h2>Perfil indisponível</h2><p>{erro}</p><Link href="/app/inicio" className="btn btn-primary">Voltar ao início</Link></div></div>;
+  if (p === null) return <div className="page"><div className="empty"><h2>Perfil indisponível</h2><p>{erro}</p><Link href="/app/tarefas" className="btn btn-primary">Voltar ao início</Link></div></div>;
 
   /** Manda para o servidor só o que mudou. Nome vazio não é salvo: volta ao que estava. */
   async function salvar(campos: (keyof AlteracaoDoPerfil)[], atual: Perfil = p!) {

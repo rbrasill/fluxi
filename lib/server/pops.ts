@@ -260,11 +260,19 @@ export async function conferirTelasDoConteudo(id: string, conteudo: ConteudoPop,
   }
 }
 
-export async function atualizar(id: string, dados: Partial<{ nome: string; identificacao: string; conteudo: ConteudoPop; posicao: Posicao | null; status: string; processo_id: string | null }>) {
+/**
+ * `editorId`: quem fez a alteração. Fica guardado quando muda o documento (nome, identificação ou conteúdo), para
+ * "Minhas tarefas" lembrar essa pessoa de publicar (decisão 187). Sem a migração 0042, segue sem guardar.
+ */
+export async function atualizar(id: string, dados: Partial<{ nome: string; identificacao: string; conteudo: ConteudoPop; posicao: Posicao | null; status: string; processo_id: string | null }>, editorId: string | null = null) {
   // Mudou de processo: o código do processo no documento acompanha.
   const codigo = dados.processo_id ? { codigo: (await garantirProcesso(dados.processo_id)).codigo } : {};
-  const { data, error } = await supabase().from('pops').update({ ...dados, ...codigo, atualizado_em: new Date().toISOString() })
+  const agora = new Date().toISOString();
+  const editou = editorId && (dados.nome !== undefined || dados.identificacao !== undefined || dados.conteudo !== undefined);
+  const gravar = (comEditor: boolean) => supabase().from('pops').update({ ...dados, ...codigo, atualizado_em: agora, ...(comEditor ? { editado_por_id: editorId, editado_em: agora } : {}) })
     .eq('tenant_id', TENANT_PADRAO).eq('id', id).select('id, atualizado_em').maybeSingle();
+  let { data, error } = await gravar(!!editou);
+  if (error && editou && semColunaDoCriador(error)) ({ data, error } = await gravar(false));
   if (error) throw error;
   if (!data) throw new ErroApi(404, 'POP não encontrado');
   if (dados.processo_id !== undefined) esquecerAcessos();
@@ -458,6 +466,14 @@ export function comImagensFinais(conteudo: ConteudoPop, marcs: Map<string, Marca
 }
 
 /** O conteúdo como é comparado e publicado: a imagem final de cada passo e, nas etapas, só os arquivos que existem. */
+/** O POP publicado tem alterações que ainda não foram publicadas (a mesma conta da tela do POP). */
+export async function temAlteracoesNaoPublicadas(id: string) {
+  const pop = await buscar(id);
+  if (pop.status !== 'publicado') return false;
+  const [marcs, arquivos] = await Promise.all([marcacoesDoPop(pop.conteudo), anexos.doPop(id)]);
+  return temAlteracoes(pop, finalDoConteudo(pop.conteudo, marcs, arquivos), arquivos);
+}
+
 const finalDoConteudo = (conteudo: ConteudoPop, marcs: Map<string, MarcacaoDoPop>, arquivos: { id: string }[]) =>
   anexos.soArquivosExistentes(comImagensFinais(conteudo, marcs), new Set(arquivos.map((a) => a.id)));
 
