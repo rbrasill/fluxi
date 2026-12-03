@@ -1686,8 +1686,38 @@ O Rafael pediu para tirar a aba Histórico de Controle de acesso e apagar o que 
 
 **Para depois** (também em "Em aberto"): **voltar com o histórico quando os acessos estiverem validados.** Ele volta com uma tabela nova e com o que a varredura da decisão 183 apontou: gravar também o Gestor que entra na lista ao restringir, registrar os nomes de quem sai de um grupo (não só a quantidade) e não perder o registro em silêncio se a gravação falhar.
 
+## 186. Migração do banco para o PostgreSQL no Coolify: como e quando (03/12/2026)
+
+O Rafael decidiu migrar o banco do Supabase para um PostgreSQL próprio, no Coolify, **depois**. Análise completa em `docs/migracao-banco.md`. Ficam decididos o caminho e as condições; a execução fica para depois.
+
+**Como a aplicação fala com o banco novo**
+- Um **PostgREST no Coolify**, o mesmo que o Supabase usa, ligado ao banco pelo **endereço interno** do Coolify. A aplicação não muda: troca só o endereço e a chave na Vercel. A alternativa de reescrever o acesso para SQL direto (opção B) fica descartada para esta migração.
+- O **endereço externo** (`db.apps.appinc.com.br:7432`) é só para administração: scripts de conferência e configuração, migrações e a cópia dos dados. O pedido é restringir a porta aos endereços de quem administra.
+- Os papéis têm os mesmos nomes do Supabase (`anon`, `authenticated`, `service_role`), mais `inc_flow_dono` (dono da estrutura e das migrações) e `inc_flow_leitura` (só leitura). As extensões ficam no esquema `extensions`. Tabelas futuras já nascem liberadas, e o PostgREST relê a estrutura sozinho depois de cada migração.
+- Os arquivos continuam no Supabase até a migração para o Backblaze (`docs/migracao-storage.md`). Por isso, o código vai separar o endereço do banco do endereço dos arquivos.
+
+**Condições para a troca** (sem elas, não migra)
+1. **Servidor pronto:**
+   - `scripts/configurar-banco-novo.sql` rodado pelo administrador, com superusuário.
+   - Postgres 17, SSL ligado, cópia de segurança automática (de preferência com restauração para um ponto no tempo) e registro de consultas lentas.
+   - PostgREST no ar.
+   - `scripts/conferir-banco-novo.sql` com todos os itens "ok".
+2. **Ensaio completo no banco `inc_flow_homolog`**, com uma cópia da produção:
+   - Contagem de linhas e resumo dos ids de cada tabela batendo com o Supabase.
+   - Testes de acesso de ponta a ponta e testes de tela passando.
+   - Login por código, publicar um POP e conversar com a Maia funcionando.
+   - Tempo de resposta das telas medido e aceitável.
+3. **Troca com volta garantida:** janela curta sem uso (a base tem 26 MB). O Supabase fica intacto por alguns dias, e voltar é trocar as variáveis da Vercel.
+
+**Riscos que só o ensaio responde:** a distância entre a Vercel (São Paulo) e o servidor; a compatibilidade entre a versão do PostgREST e a biblioteca do Supabase usada no código; a cópia de segurança configurada e testada no Coolify.
+
+**Já feito:**
+- Análise do banco de hoje.
+- `scripts/conferir-banco-novo.sql` (só leitura, item a item) e `scripts/configurar-banco-novo.sql`, testados num Postgres local. O teste pegou e corrigiu dois problemas: funções novas abertas a quem não tem permissão, e o papel de leitura vendo zero linhas.
+- Credenciais do banco novo só no `.env` (`NOVO_DB_URL` e `NOVO_DB_URL_INTERNA`).
+
 ## Em aberto
-- Migração do banco de dados para o PostgreSQL no Coolify: análise em `docs/migracao-banco.md` (03/12). Aguarda o resultado de `scripts/conferir-banco-novo.sql` (rodado pelo Rafael, com os dois usuários), a confirmação do PostgREST no Coolify (opção A), a localização do servidor e as cópias de segurança
+- Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
 - Acesso (decisão 185): voltar com o Histórico de mudanças de acesso depois que os acessos forem testados e validados
 - Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)
 - Acesso (decisões 183 e 184): decidir quem ouve o áudio das regras de negócio; hoje quem vê as regras recebe a gravação inteira da sessão (recomendação: só quem confirma as regras ou vê as conversas)
