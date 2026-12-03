@@ -1606,6 +1606,20 @@ Três ajustes de desenho pedidos pelo Rafael, mais a tabela de papéis à mão.
 
 Sem migração.
 
+## 182. Correção: endereço fixo vence o com parâmetro na tabela de regras (03/12/2026)
+
+**O que aconteceu.** A lista de pessoas para escolher o responsável pela criação, quem valida o POP e quem confirma as regras vinha vazia para todos, inclusive administradores, desde que o controle por papéis foi ligado (migração 0039). O convite para conversas com a Maia usa a mesma lista e também falhava.
+
+**Causa.** Na tabela de `lib/server/guarda.ts`, o porteiro testava os padrões na ordem em que foram escritos. `pessoas/[id]` vinha antes de `pessoas/convidaveis`, então "convidaveis" era lido como um id; como `pessoas/[id]` não tem regra para GET, a rota era recusada. O mesmo acontecia com `regras/pendentes` (lida como `regras/[id]`), que alimenta o selo do menu e os avisos de regras para revisar: eles ficaram calados no mesmo período.
+
+**Correção.**
+- O porteiro passa a ordenar os padrões: em cada parte do endereço, o trecho fixo vence o parâmetro. A ordem da tabela deixa de importar.
+- `scripts/conferir-regras-de-acesso.mjs` passa a acusar qualquer rota que caia na regra de outra.
+- O teste de ponta a ponta do porteiro agora chama as duas rotas esperando sucesso. Antes ele só conferia a recusa para quem não tinha papel, e a recusa vinha, só que pelo motivo errado.
+- **Lista que não carrega mostra o erro.** Os três cartões engoliam a falha e mostravam só "Ninguém", que parece lista vazia. Agora aparece "Não foi possível carregar as pessoas. Cancele e tente de novo.", e reabrir tenta de novo.
+
+Sem migração.
+
 ## Em aberto
 - Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. Pendências no fim do documento (CORS e versões no Backblaze, chave de serviço do Supabase)
 - Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois

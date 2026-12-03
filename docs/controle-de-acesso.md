@@ -112,7 +112,7 @@ Não há lista de acessos por aba. O que é sensível é uma capacidade do papel
 | Tabela de papéis (aba Papéis e popup Acessos) | `components/acesso/TabelaDePapeis.tsx` |
 | Seletor de pessoa ou grupo, com busca | `components/SeletorDePessoa.tsx` |
 | Decisão do papel, herança e restrição | `lib/server/acesso.ts` |
-| **Regra de cada rota de API**, num lugar só | `lib/server/guarda.ts` |
+| **Regra de cada rota de API**, num lugar só (o endereço fixo vence o com parâmetro) | `lib/server/guarda.ts` |
 | Chamada da regra antes de toda rota | `proxy.ts` (`conferirAcesso`) |
 | Grupos, acessos, restrição e histórico | `lib/server/gestao-de-acessos.ts` |
 | Tabelas | `supabase/migrations/0039_controle_de_acesso.sql` e `0040_acesso_no_pop_e_padrao.sql` |

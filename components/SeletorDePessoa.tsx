@@ -23,7 +23,7 @@ export function MarcaDaOpcao({ o, pequena = false }: { o: Pick<OpcaoDoSeletor, '
     : <span className={`avatar avatar-${corDoAvatar(o.detalhe || o.nome)}${classe}`} aria-hidden="true">{iniciais(o.nome)}</span>;
 }
 
-export function SeletorDePessoa({ rotulo, pessoas, grupos, valor = null, aoEscolher, vazio = 'Escolher…', nenhum, embutido = false, desabilitado = false, aoCancelar }: {
+export function SeletorDePessoa({ rotulo, pessoas, grupos, valor = null, aoEscolher, vazio = 'Escolher…', nenhum, embutido = false, desabilitado = false, aoCancelar, erro }: {
   /** O nome do campo, para quem usa leitor de tela. */
   rotulo: string;
   /** `null`: ainda carregando. */
@@ -40,6 +40,8 @@ export function SeletorDePessoa({ rotulo, pessoas, grupos, valor = null, aoEscol
   embutido?: boolean;
   desabilitado?: boolean;
   aoCancelar?: () => void;
+  /** A lista não carregou: a mensagem aparece no lugar das pessoas (nunca uma lista vazia, que parece "ninguém"). */
+  erro?: string;
 }) {
   const id = useId();
   const [aberto, setAberto] = useState(false);
@@ -51,7 +53,7 @@ export function SeletorDePessoa({ rotulo, pessoas, grupos, valor = null, aoEscol
   const botao = useRef<HTMLButtonElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const mostrando = embutido || aberto;
-  const carregando = aba === 'pessoa' && pessoas === null;
+  const carregando = !erro && aba === 'pessoa' && pessoas === null;
 
   const itens = useMemo(() => {
     const termo = semAcento(busca.trim());
@@ -138,8 +140,9 @@ export function SeletorDePessoa({ rotulo, pessoas, grupos, valor = null, aoEscol
               value={busca} onChange={(e) => setBusca(e.target.value)} onKeyDown={tecla} disabled={desabilitado} />
           </label>
           <ul id={`${id}-lista`} role="listbox" aria-label={rotulo} className="seletor-lista">
+            {erro && <li className="seletor-aviso seletor-erro" role="alert">{erro}</li>}
             {carregando && <li className="seletor-aviso">Carregando…</li>}
-            {!carregando && itens.length === 0 && (
+            {!carregando && !erro && itens.length === 0 && (
               <li className="seletor-aviso">{busca.trim() ? (aba === 'grupo' ? 'Nenhum grupo com esse nome.' : 'Ninguém com esse nome.') : aba === 'grupo' ? 'Nenhum grupo para incluir.' : 'Ninguém para incluir.'}</li>
             )}
             {!carregando && itens.map((o, i) => {

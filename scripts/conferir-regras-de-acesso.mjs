@@ -39,5 +39,18 @@ for (const arquivo of rotas(api)) {
 }
 for (const rota of regras.keys()) if (!vistas.has(rota)) falha(`regra sem rota: ${rota}`);
 
+// Cada rota precisa cair na própria regra, e não na de outra que também casa com o endereço (como
+// "pessoas/convidaveis" dentro de "pessoas/[id]"). O porteiro confere com a mesma ordem: fixo antes de parâmetro.
+const peso = (padrao) => padrao.split('/').map((parte) => (parte.startsWith('[') ? '1' : '0')).join('');
+const ordem = [...regras.keys()]
+  .map((padrao) => ({ padrao, peso: peso(padrao), re: new RegExp('^' + padrao.replace(/[.*+?^${}()|\\]/g, '\\$&').replace(/\[[^\]]+\]/g, '([^/]+)') + '/?$') }))
+  .sort((a, b) => (a.peso < b.peso ? -1 : a.peso > b.peso ? 1 : 0));
+for (const rota of vistas) {
+  const amostra = rota.replace(/\[[^\]]+\]/g, 'amostra-123');
+  const primeira = ordem.find((r) => r.re.test(amostra));
+  if (primeira && primeira.padrao !== rota) falha(`${rota} cai na regra de ${primeira.padrao}`);
+}
+if (!guarda.includes('.sort((a, b) => (a.peso < b.peso')) falha('o porteiro não ordena os padrões (fixo antes de parâmetro)');
+
 console.log(falhas ? `${falhas} problema(s)` : `tudo certo: ${vistas.size} rotas com regra`);
 process.exit(falhas ? 1 : 0);

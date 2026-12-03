@@ -131,11 +131,18 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'acessos/eventos': { GET: 'admin' },
 };
 
-const compiladas = Object.entries(REGRAS).map(([padrao, metodos]) => ({
-  padrao,
-  metodos,
-  re: new RegExp('^' + padrao.replace(/[.*+?^${}()|\\]/g, '\\$&').replace(/\[[^\]]+\]/g, '([^/]+)') + '/?$'),
-}));
+// O endereço fixo vence o com parâmetro: "pessoas/convidaveis" antes de "pessoas/[id]", senão "convidaveis" vira um
+// id e a rota fica sem regra (recusada para todos). Só concorrem padrões com o mesmo número de partes; a ordem é
+// parte a parte, o trecho fixo antes do parâmetro. Assim a ordem da tabela não importa.
+const peso = (padrao: string) => padrao.split('/').map((parte) => (parte.startsWith('[') ? '1' : '0')).join('');
+const compiladas = Object.entries(REGRAS)
+  .map(([padrao, metodos]) => ({
+    padrao,
+    metodos,
+    peso: peso(padrao),
+    re: new RegExp('^' + padrao.replace(/[.*+?^${}()|\\]/g, '\\$&').replace(/\[[^\]]+\]/g, '([^/]+)') + '/?$'),
+  }))
+  .sort((a, b) => (a.peso < b.peso ? -1 : a.peso > b.peso ? 1 : 0));
 
 /** A regra da rota: `undefined` se a rota (ou o método) não está na tabela. */
 export function regraDe(caminho: string, metodo: string): { regra: Regra | undefined; id: string | null } {

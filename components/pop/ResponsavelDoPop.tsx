@@ -12,6 +12,7 @@ import { definirResponsavel, definirValidador, obterResponsavel, validarPop, typ
 // Responsável pela criação do POP (decisão 175), na coluna lateral do editor: gestores e administradores escolhem
 // a pessoa; ela vê a pendência no Início até o POP ser publicado. Mesmo desenho de "Quem confirma as regras".
 
+const ERRO_DA_LISTA = 'Não foi possível carregar as pessoas. Cancele e tente de novo.';
 const opcoes = (pessoas: PessoaConvidavel[] | null, menos?: string | null): OpcaoDoSeletor[] | null =>
   pessoas && pessoas.filter((p) => p.id !== menos).map((p) => ({ tipo: 'pessoa', id: p.id, nome: p.nome, detalhe: p.email }));
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
@@ -32,6 +33,7 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
   const eu = useEu();
   const gestor = useAcesso('pop', popId).pode('atribuir'); // quem escolhe responsáveis neste processo (decisão 178)
   const [pessoas, setPessoas] = useState<PessoaConvidavel[] | null>(null);
+  const [erroDaLista, setErroDaLista] = useState('');
   const [escolhendo, setEscolhendo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const v = d.validacao;
@@ -45,7 +47,7 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
 
   function abrirEscolha() {
     setEscolhendo(true);
-    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
+    if (!pessoas) { setErroDaLista(''); listarConvidaveis().then(setPessoas).catch(() => setErroDaLista(ERRO_DA_LISTA)); }
   }
   async function escolher(id: string) {
     setSalvando(true);
@@ -85,7 +87,7 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
         <button type="button" className="btn btn-largo" onClick={abrirEscolha}><Icone nome="pessoa" tamanho={16} />{v.validador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>
       )}
       {podeEscolher && escolhendo && (
-        <SeletorDePessoa embutido rotulo="Pessoa que valida" pessoas={opcoes(pessoas, d.responsavel?.id)} nenhum="Ninguém" desabilitado={salvando}
+        <SeletorDePessoa embutido rotulo="Pessoa que valida" pessoas={opcoes(pessoas, d.responsavel?.id)} nenhum="Ninguém" desabilitado={salvando} erro={erroDaLista}
           valor={v.validador ? { tipo: 'pessoa', id: v.validador.id, nome: v.validador.nome } : null}
           aoEscolher={(o) => void escolher(o?.id ?? '')} aoCancelar={() => setEscolhendo(false)} />
       )}
@@ -97,6 +99,7 @@ function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
   const eu = useEu();
   const gestor = useAcesso('pop', popId).pode('atribuir'); // quem escolhe responsáveis neste processo (decisão 178)
   const [pessoas, setPessoas] = useState<PessoaConvidavel[] | null>(null);
+  const [erroDaLista, setErroDaLista] = useState('');
   const [escolhendo, setEscolhendo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const concluido = !!publicadoEm;
@@ -122,7 +125,7 @@ function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
 
   function abrirEscolha() {
     setEscolhendo(true);
-    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
+    if (!pessoas) { setErroDaLista(''); listarConvidaveis().then(setPessoas).catch(() => setErroDaLista(ERRO_DA_LISTA)); }
   }
   async function escolher(id: string) {
     setSalvando(true);
@@ -153,7 +156,7 @@ function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
         <button type="button" className="btn btn-largo" onClick={abrirEscolha}><Icone nome="pessoa" tamanho={16} />{d.responsavel ? 'Trocar pessoa' : 'Escolher pessoa'}</button>
       )}
       {podeEscolher && escolhendo && (
-        <SeletorDePessoa embutido rotulo="Pessoa responsável" pessoas={opcoes(pessoas, d.validacao?.validador?.id)} nenhum="Ninguém" desabilitado={salvando}
+        <SeletorDePessoa embutido rotulo="Pessoa responsável" pessoas={opcoes(pessoas, d.validacao?.validador?.id)} nenhum="Ninguém" desabilitado={salvando} erro={erroDaLista}
           valor={d.responsavel ? { tipo: 'pessoa', id: d.responsavel.id, nome: d.responsavel.nome } : null}
           aoEscolher={(o) => void escolher(o?.id ?? '')} aoCancelar={() => setEscolhendo(false)} />
       )}

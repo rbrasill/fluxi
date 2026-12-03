@@ -2839,3 +2839,4 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .dialogo-papeis .acessos-rodape { align-items: flex-start; line-height: 1.45; }
 .dialogo-papeis .acessos-rodape svg { flex: none; margin-top: 2px; }
 @media (max-width: 620px) { .acessos-lista .acesso-quem { flex-basis: calc(100% - 48px); } .acessos-lista select { margin-left: 48px; } }
+.seletor-erro { color: var(--vermelho-700); }

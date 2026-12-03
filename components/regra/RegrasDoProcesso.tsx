@@ -49,6 +49,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
   const [menu, setMenu] = useState('');
   const [tocando, setTocando] = useState('');
   const [pessoas, setPessoas] = useState<PessoaConvidavel[] | null>(null);
+  const [erroDaLista, setErroDaLista] = useState('');
   const [escolhendo, setEscolhendo] = useState(false);
   const [iniciando, setIniciando] = useState(false);
   const [ajuda, setAjuda] = useState(false); // a explicação dos tipos de regra (decisão 91)
@@ -108,7 +109,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
 
   async function abrirEscolha() {
     setEscolhendo(true);
-    if (!pessoas) listarConvidaveis().then(setPessoas).catch(() => setPessoas([]));
+    if (!pessoas) { setErroDaLista(''); listarConvidaveis().then(setPessoas).catch(() => setErroDaLista('Não foi possível carregar as pessoas. Cancele e tente de novo.')); }
   }
   async function escolher(id: string) {
     try { await escolherConfirmador(processoId, id || null); setEscolhendo(false); await recarregar(); } catch (e) { void avisar('Não foi possível escolher quem confirma.', msg(e)); }
@@ -274,7 +275,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
           {d.confirmador && <p className="lateral-texto">Revisa as sugestões da Maia e decide o que vale no processo. Administradores também confirmam.</p>}
           {escolhe && !arquivado && !escolhendo && <button type="button" className="btn btn-largo" onClick={() => void abrirEscolha()}><Icone nome="pessoa" tamanho={16} />{d.confirmador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>}
           {escolhendo && (
-            <SeletorDePessoa embutido rotulo="Pessoa que confirma as regras" nenhum={papeis ? 'Ninguém (vale o papel)' : 'Ninguém (só administradores)'}
+            <SeletorDePessoa embutido rotulo="Pessoa que confirma as regras" erro={erroDaLista} nenhum={papeis ? 'Ninguém (vale o papel)' : 'Ninguém (só administradores)'}
               pessoas={pessoas && pessoas.map((p) => ({ tipo: 'pessoa' as const, id: p.id, nome: p.nome, detalhe: p.email }))}
               valor={d.confirmador ? { tipo: 'pessoa', id: d.confirmador.id, nome: d.confirmador.nome } : null}
               aoEscolher={(o) => void escolher(o?.id ?? '')} aoCancelar={() => setEscolhendo(false)} />
