@@ -1771,8 +1771,10 @@ Pedido do Rafael: migrar os arquivos do Supabase Storage para o Backblaze B2, co
 
 **Achado:** o B2 responde 403, e não 404, ao pedido de um arquivo que não existe. A camada confirma a ausência pela listagem.
 
+**Virada em 04/12 (00h03 UTC):** produção em `s3-com-reserva`, sem o teste no preview (sem usuários no momento, a pedido do Rafael). Conferida logo depois: prints e PDFs das páginas públicas servidos pelo Backblaze, idênticos aos de antes; cópia complementar sem novidades e conferência total com 100%. Começa a observação (etapa G).
+
 ## Em aberto
-- Arquivos no Backblaze (decisão 188): testar no preview em `s3-com-reserva` e medir o tempo de carga (o B2 fica nos EUA); depois a virada em produção, a cópia complementar, a observação e a desativação do Supabase Storage (etapas D a I do plano)
+- Arquivos no Backblaze (decisão 188): produção já no Backblaze desde 04/12. Falta testar o uso (gravar, anexar, conversa com a Maia) e medir a velocidade; depois de 7 dias sem leitura na reserva, modo `s3`, e, com confirmação do Rafael, desativar o Supabase Storage (etapas G a I)
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
 - Acesso (decisão 185): voltar com o Histórico de mudanças de acesso depois que os acessos forem testados e validados
 - Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)

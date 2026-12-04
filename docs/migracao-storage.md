@@ -1,6 +1,6 @@
 # Migração dos arquivos: Supabase Storage → Backblaze B2
 
-**Plano técnico, versão 2 (03/12/2026), aprovado pelo Rafael em 03/12.** Em execução: as etapas A, B e C estão feitas (ver "Andamento"). A produção continua lendo e gravando no Supabase até a virada (etapa E).
+**Plano técnico, versão 2 (03/12/2026), aprovado pelo Rafael em 03/12.** Em execução: as etapas A a F estão feitas (ver "Andamento"). **Desde 04/12, 00h03 UTC, a produção grava no Backblaze** e lê dele, com o Supabase de reserva.
 
 O Supabase não foi alterado: os arquivos foram **copiados**, e nenhum foi apagado ou movido.
 
@@ -11,10 +11,13 @@ As chaves do Backblaze e a chave de serviço do Supabase ficam só no `.env` (fo
 | Etapa | Situação |
 |---|---|
 | A. Backblaze configurado | Concluída (03/12) |
-| B. Camada de armazenamento no código | Pronta e testada (03/12). Entra no ar com a publicação deste código, ainda em modo `supabase` |
+| B. Camada de armazenamento no código | Concluída (03/12) |
 | C. Cópia completa com conferência | **Concluída (03/12): 1.696 arquivos, 1.266.541.692 bytes, 100% conferidos** |
-| D. Testes no preview em `s3-com-reserva` | **Próxima.** Depende das variáveis na Vercel (seção 15) |
-| E a I | Aguardando |
+| D. Testes no preview em `s3-com-reserva` | Pulada a pedido do Rafael (sem usuários no momento): os testes foram feitos direto na produção, logo após a virada |
+| E. Virada: produção em `s3-com-reserva` | **Concluída (04/12, 00h03 UTC).** Conferido na produção: 3 POPs públicos, 67 prints servidos pelo Backblaze, todos abrindo; os 3 PDFs com os mesmos bytes de antes |
+| F. Cópia complementar e nova conferência | Concluída (04/12): nada novo entrou no Supabase entre a cópia e a virada; conferência total de novo com 100% |
+| G. Observação (mínimo 7 dias) | **Em andamento.** Testes de uso pelo Rafael (seção 10) e medição de velocidade |
+| H e I | Aguardando |
 
 **Resultado da cópia e da conferência (03/12, 23h30 UTC):**
 - **Cópia:** 1.696 copiados, nenhuma falha. Cada arquivo foi conferido na hora: tamanho, MD5 contra o Supabase e contra o Backblaze (o próprio Backblaze recusa o envio se os bytes chegarem diferentes).
