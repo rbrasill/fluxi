@@ -1773,8 +1773,10 @@ Pedido do Rafael: migrar os arquivos do Supabase Storage para o Backblaze B2, co
 
 **Virada em 04/12 (00h03 UTC):** produção em `s3-com-reserva`, sem o teste no preview (sem usuários no momento, a pedido do Rafael). Conferida logo depois: prints e PDFs das páginas públicas servidos pelo Backblaze, idênticos aos de antes; cópia complementar sem novidades e conferência total com 100%. Começa a observação (etapa G).
 
+**Definitivo em 04/12 (00h30 UTC):** por decisão do Rafael, sem esperar os 7 dias: nova varredura (conferência total, auditoria independente dos dados e revisão do código) sem nada que impedisse, e a produção passou para o modo `s3`, só Backblaze. O Supabase Storage fica intacto e sem uso; nada é apagado lá sem a confirmação do Rafael. O que for apagado na plataforma daqui em diante sai só do Backblaze.
+
 ## Em aberto
-- Arquivos no Backblaze (decisão 188): produção já no Backblaze desde 04/12. Falta testar o uso (gravar, anexar, conversa com a Maia) e medir a velocidade; depois de 7 dias sem leitura na reserva, modo `s3`, e, com confirmação do Rafael, desativar o Supabase Storage (etapas G a I)
+- Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
 - Acesso (decisão 185): voltar com o Histórico de mudanças de acesso depois que os acessos forem testados e validados
 - Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)

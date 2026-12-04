@@ -1,6 +1,6 @@
 # Migração dos arquivos: Supabase Storage → Backblaze B2
 
-**Plano técnico, versão 2 (03/12/2026), aprovado pelo Rafael em 03/12.** Em execução: as etapas A a F estão feitas (ver "Andamento"). **Desde 04/12, 00h03 UTC, a produção grava no Backblaze** e lê dele, com o Supabase de reserva.
+**Plano técnico, versão 2 (03/12/2026), aprovado pelo Rafael em 03/12.** Em execução: as etapas A a F estão feitas (ver "Andamento"). **Desde 04/12, 00h30 UTC, a produção usa só o Backblaze** (modo `s3`). O Supabase Storage segue intacto, sem uso, como cópia de segurança.
 
 O Supabase não foi alterado: os arquivos foram **copiados**, e nenhum foi apagado ou movido.
 
@@ -16,8 +16,11 @@ As chaves do Backblaze e a chave de serviço do Supabase ficam só no `.env` (fo
 | D. Testes no preview em `s3-com-reserva` | Pulada a pedido do Rafael (sem usuários no momento): os testes foram feitos direto na produção, logo após a virada |
 | E. Virada: produção em `s3-com-reserva` | **Concluída (04/12, 00h03 UTC).** Conferido na produção: 3 POPs públicos, 67 prints servidos pelo Backblaze, todos abrindo; os 3 PDFs com os mesmos bytes de antes |
 | F. Cópia complementar e nova conferência | Concluída (04/12): nada novo entrou no Supabase entre a cópia e a virada; conferência total de novo com 100% |
-| G. Observação (mínimo 7 dias) | **Em andamento.** Testes de uso pelo Rafael (seção 10) e medição de velocidade |
-| H e I | Aguardando |
+| G. Observação | Encurtada por decisão do Rafael (04/12): em vez dos 7 dias, nova varredura completa no mesmo dia. Conferência total, auditoria independente dos dados e revisão do código para o modo `s3`: nada impedia. Os 10 arquivos criados no uso real depois da virada (gravação, prints, conversa com a Maia, anexos) estavam íntegros no Backblaze |
+| H. Produção em `s3` | **Concluída (04/12, 00h30 UTC),** variável trocada pelo Rafael. Conferido na produção logo depois |
+| I. Desativação do Supabase Storage | Aguardando. **Nada é apagado no Supabase sem a confirmação explícita do Rafael** |
+
+**Atenção, a partir do modo `s3`:** o que é apagado na plataforma sai só do Backblaze e continua no Supabase até a limpeza final. Por isso, voltar para `s3-com-reserva` faria arquivos apagados reaparecerem; voltar para `supabase` deixaria de fora o que foi criado depois da virada (seria preciso copiar de volta antes).
 
 **Resultado da cópia e da conferência (03/12, 23h30 UTC):**
 - **Cópia:** 1.696 copiados, nenhuma falha. Cada arquivo foi conferido na hora: tamanho, MD5 contra o Supabase e contra o Backblaze (o próprio Backblaze recusa o envio se os bytes chegarem diferentes).
