@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 // Dois modelos em cascata, até 25 s cada.
 export const maxDuration = 60;
 
-/** Revisa com IA (Groq) um passo ou o objetivo do POP, ou a descrição do processo. Só sugere: quem decide é a pessoa. */
+/** Revisa com IA (GPT-6 Luna, com a Groq de reserva) um passo ou o objetivo do POP, ou a descrição do processo. Só sugere: quem decide é a pessoa. */
 export const POST = (req: Request) =>
   responder(async () => {
     const p = Pedido.parse(await req.json());

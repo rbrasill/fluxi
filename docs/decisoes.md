@@ -1782,6 +1782,17 @@ Pedido do Rafael: migrar os arquivos do Supabase Storage para o Backblaze B2, co
 - **Excluir uma conversa** apagava só os arquivos com o nome atual (`conversa-<número>.webm`); os do formato antigo (`conversa.webm`) ficavam. Agora apaga a pasta inteira da conversa, com as pastas de pedaços.
 - **Áudio avulso para transcrever** ("Novo fluxograma") nunca era apagado. Agora sai do armazenamento quando a transcrição termina (pronta ou com erro); o texto já foi entregue.
 
+## 189. "Melhorar com IA" com o GPT-6 Luna (04/12/2026)
+
+Motivo: a Groq avisou que, a partir de 14/12/2026, o plano gratuito passa a ter 10 pedidos por minuto e 100 por dia por modelo, o que pode travar o "Melhorar com IA" num dia de muito uso. Pedido do Rafael: usar a API da OpenAI, que a plataforma já tem (Maia), com o GPT-6 Luna.
+
+- **Modelo principal:** `gpt-6-luna` (OpenAI, Chat Completions), o modelo da OpenAI para tarefas curtas e de alto volume. Custa US$ 0,10 por 1M tokens de entrada e US$ 0,50 de saída: menos de US$ 0,001 por revisão. Limite inicial de 5.000 pedidos por minuto.
+- **Reserva:** os modelos da Groq de antes (`openai/gpt-oss-120b` e `openai/gpt-oss-20b`). Se o Luna falhar, demorar mais de 25 s, devolver resposta fora do formato ou a chave faltar ou for recusada, a plataforma tenta a Groq.
+- **Pedido:** o mesmo da decisão 30 (uma mensagem só, JSON com schema estrito, raciocínio baixo, médio nos textos longos). Para a OpenAI não vai temperatura, que os modelos de raciocínio não aceitam.
+- **Chave:** a mesma `OPENAI_API_KEY` da Maia. `GROQ_API_KEY` continua, só para a reserva.
+- **Na tela:** a sugestão mostra quem respondeu ("GPT-6 Luna · OpenAI" ou "GPT-OSS 120B (reserva) · Groq").
+- **Código:** `lib/server/ia-texto.ts` substitui `lib/server/groq.ts`.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

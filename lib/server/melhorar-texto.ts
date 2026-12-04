@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { termosAlterados } from '@/lib/pop/termos-protegidos';
 import { lerTexto, mapearTrechos, normalizarHtml, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { chaveRef } from '@/lib/referencias';
-import { completarJson } from './groq';
+import { completarJson } from './ia-texto';
 import { ErroApi } from './http';
 
 // Revisão de texto com IA: um passo ou o objetivo do POP, ou a descrição do processo. Corrige e

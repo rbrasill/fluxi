@@ -82,7 +82,7 @@ export const moverPop = (id: string, processo_id: string) =>
 /** Copia o POP para um processo: a cópia nasce como rascunho, com os textos, prints e referências. */
 export const copiarPop = (id: string, dados: { processo_id: string; nome?: string }) =>
   api<{ id: string }>(`/api/pops/${id}/copiar`, { method: 'POST', body: JSON.stringify(dados) });
-/** Sugestão da IA (Groq) para o texto de um passo ou do objetivo; só aplica se a pessoa escolher. */
+/** Sugestão da IA (GPT-6 Luna, com a Groq de reserva) para o texto de um passo ou do objetivo; só aplica se a pessoa escolher. */
 export type SugestaoIa = { texto: string; mudancas: string[]; igual: boolean; modelo: string };
 export type PedidoMelhoria = {
   campo: 'passo' | 'objetivo' | 'descricao' | 'atividades'; texto: string;
