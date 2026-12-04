@@ -1792,6 +1792,7 @@ Motivo: a Groq avisou que, a partir de 14/12/2026, o plano gratuito passa a ter 
 - **Chave:** a mesma `OPENAI_API_KEY` da Maia. `GROQ_API_KEY` continua, só para a reserva.
 - **Na tela:** a sugestão mostra quem respondeu ("GPT-6 Luna · OpenAI" ou "GPT-OSS 120B (reserva) · Groq").
 - **Código:** `lib/server/ia-texto.ts` substitui `lib/server/groq.ts`.
+- **Validado em produção (04/12):** o Rafael testou o "Melhorar com IA" e a sugestão veio do GPT-6 Luna.
 
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
