@@ -1775,6 +1775,8 @@ Pedido do Rafael: migrar os arquivos do Supabase Storage para o Backblaze B2, co
 
 **Definitivo em 04/12 (00h30 UTC):** por decisão do Rafael, sem esperar os 7 dias: nova varredura (conferência total, auditoria independente dos dados e revisão do código) sem nada que impedisse, e a produção passou para o modo `s3`, só Backblaze. O Supabase Storage fica intacto e sem uso; nada é apagado lá sem a confirmação do Rafael. O que for apagado na plataforma daqui em diante sai só do Backblaze.
 
+**Limpeza de restos (04/12):** a pedido do Rafael, apagados só no Backblaze 13 arquivos (108,5 MB) sem nenhum vínculo no banco: 2 áudios avulsos de transcrição e 11 gravações de 6 conversas com a Maia já excluídas. Conferido antes (nenhum citado pelo banco, nenhum cadastro) e depois (nenhum restou, sem versões escondidas). O Supabase não foi tocado e segue com as cópias (1.696 arquivos).
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
