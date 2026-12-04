@@ -1777,6 +1777,11 @@ Pedido do Rafael: migrar os arquivos do Supabase Storage para o Backblaze B2, co
 
 **Limpeza de restos (04/12):** a pedido do Rafael, apagados só no Backblaze 13 arquivos (108,5 MB) sem nenhum vínculo no banco: 2 áudios avulsos de transcrição e 11 gravações de 6 conversas com a Maia já excluídas. Conferido antes (nenhum citado pelo banco, nenhum cadastro) e depois (nenhum restou, sem versões escondidas). O Supabase não foi tocado e segue com as cópias (1.696 arquivos).
 
+**Por que sobravam arquivos sem vínculo (04/12), corrigido:**
+- **Excluir um processo** apagava os arquivos dos POPs, das gravações e do fluxograma, mas não os das conversas com a Maia: as conversas saem junto pelo banco (cascata) e as gravações delas ficavam no armazenamento. Agora a exclusão do processo apaga também os arquivos de cada conversa.
+- **Excluir uma conversa** apagava só os arquivos com o nome atual (`conversa-<número>.webm`); os do formato antigo (`conversa.webm`) ficavam. Agora apaga a pasta inteira da conversa, com as pastas de pedaços.
+- **Áudio avulso para transcrever** ("Novo fluxograma") nunca era apagado. Agora sai do armazenamento quando a transcrição termina (pronta ou com erro); o texto já foi entregue.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

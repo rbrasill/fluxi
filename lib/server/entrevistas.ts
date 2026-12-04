@@ -645,8 +645,7 @@ export async function excluir(id: string, quem?: Pessoa | null) {
   const desde = Date.now() - new Date(linha.atualizado_em).getTime();
   if (emLigacao(linha)) throw new ErroApi(409, MSG_EM_LIGACAO, 'em_ligacao');
   if (linha.status === 'processando' && desde < 3 * 60_000) throw new ErroApi(409, 'O resultado desta entrevista está sendo gerado. Tente de novo em alguns minutos.', 'processando');
-  const arquivos = [...await gravacoes(id), ...await todasAsPartes(id)];
-  await armazenamento.apagar(arquivos);
+  await apagarArquivos(id);
   const { error } = await supabase().from('entrevistas').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id);
   if (error) throw error;
 }
@@ -1408,10 +1407,15 @@ export async function urlsDasPartes(id: string, p: z.infer<typeof PartesDoAudioS
 const partesDe = async (id: string, chave: string) => {
   return (await armazenamento.listar(pastaDasPartes(id, chave))).map((f) => f.nome).filter((n) => RE_PARTE.test(n)).sort();
 };
-/** Todos os pedaços guardados da entrevista (para apagar junto com ela). */
-async function todasAsPartes(id: string) {
-  const chaves = (await armazenamento.listar(pastaDoAudio(id))).map((f) => RE_PASTA_DE_PARTES.exec(f.nome)?.[1]).filter((c): c is string => !!c);
-  return (await Promise.all(chaves.map(async (c) => (await partesDe(id, c)).map((n) => `${pastaDasPartes(id, c)}/${n}`)))).flat();
+/**
+ * Apaga todos os arquivos da conversa: as gravações (qualquer nome, inclusive as antigas `conversa.webm`) e as
+ * pastas de pedaços. Usado ao excluir a conversa e ao excluir o processo (a linha sai junto com ele, pelo banco).
+ */
+export async function apagarArquivos(id: string) {
+  const pasta = pastaDoAudio(id);
+  const itens = await armazenamento.listar(pasta);
+  const dentro = await Promise.all(itens.filter((f) => f.pasta).map(async (p) => (await armazenamento.listar(`${pasta}/${p.nome}`)).filter((f) => !f.pasta).map((f) => `${pasta}/${p.nome}/${f.nome}`)));
+  await armazenamento.apagar([...itens.filter((f) => !f.pasta).map((f) => `${pasta}/${f.nome}`), ...dentro.flat()]);
 }
 
 /** A gravação inteira da sessão já está guardada: os pedaços dela podem ir embora (só apaga se o arquivo inteiro existe). */

@@ -45,6 +45,7 @@ type Resposta = {
   error?: string;
   text?: string;
   audio_duration?: number;
+  audio_url?: string;
   utterances?: { speaker: string; start: number; end: number; text: string }[];
 };
 
@@ -52,7 +53,7 @@ type Resposta = {
 export async function consultarFalas(id: string, deslocamentoMs = 0) {
   if (!/^[\w-]+$/.test(id)) throw new ErroApi(400, 'id inválido');
   const j = await chamar<Resposta>(`/transcript/${id}`);
-  if (j.status === 'error') return { status: 'erro' as const, erro: j.error ?? 'erro desconhecido' };
+  if (j.status === 'error') return { status: 'erro' as const, erro: j.error ?? 'erro desconhecido', audio: j.audio_url ?? null };
   if (j.status !== 'completed') return { status: 'processando' as const };
   // Transcrição já apagada no AssemblyAI (consultada de novo depois de pronta): o texto não existe mais.
   if (/^deleted by user\.?$/i.test(j.text?.trim() ?? '')) return { status: 'erro' as const, erro: 'a transcrição já foi usada e apagada; envie o áudio de novo' };
@@ -63,7 +64,7 @@ export async function consultarFalas(id: string, deslocamentoMs = 0) {
     texto: u.text,
   }));
   if (!falas.length && j.text) falas.push({ falante: 'A', inicio_ms: deslocamentoMs, fim_ms: deslocamentoMs, texto: j.text });
-  return { status: 'pronta' as const, falas, duracaoSeg: j.audio_duration ?? 0 };
+  return { status: 'pronta' as const, falas, duracaoSeg: j.audio_duration ?? 0, audio: j.audio_url ?? null };
 }
 
 /** Apaga a transcrição no AssemblyAI (LGPD): o texto já está salvo no INCFlow. */
@@ -89,9 +90,21 @@ export async function iniciar(caminho: string) {
 /** Fluxo do áudio avulso: devolve `processando`, `erro` ou `pronta` com o texto (o mesmo status do processamento da gravação). */
 export async function consultar(id: string) {
   const r = await consultarFalas(id);
-  if (r.status !== 'pronta') return r;
+  if (r.status === 'processando') return r;
+  // Terminou (pronta ou com erro): o áudio avulso não fica guardado. Só apaga o que está na pasta dos áudios avulsos.
+  await apagarAudioAvulso(r.audio ?? null);
+  if (r.status !== 'pronta') return { status: r.status, erro: r.erro };
   void excluirRemota(id);
   return { status: 'pronta' as const, texto: formatarFalas(r.falas), duracaoSeg: r.duracaoSeg };
+}
+
+/** O caminho do arquivo vem do endereço que a AssemblyAI baixou (assinado por nós, do Supabase ou do Backblaze). */
+async function apagarAudioAvulso(url: string | null) {
+  if (!url) return;
+  let caminho = '';
+  try { caminho = decodeURIComponent(new URL(url).pathname); } catch { return; }
+  const m = new RegExp(`(tenants/${TENANT_PADRAO}/audios/[^/]+)$`).exec(caminho);
+  if (m && !m[1].includes('..')) await armazenamento.apagar([m[1]]).catch((e) => console.warn('áudio avulso não foi apagado:', e));
 }
 
 export function formatarFalas(falas: Fala[], comTempo = false) {
