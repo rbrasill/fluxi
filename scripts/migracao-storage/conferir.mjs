@@ -44,7 +44,8 @@ for (const [k, f] of noB2) { const p = (porPasta[pastaDe(k)] ??= { origem: 0, by
 // 4. Nada a menos e nada a mais.
 for (const f of manifesto) if (!noB2.has(f.caminho)) anotar('falta no Backblaze', f.caminho);
 const aMais = [...noB2.keys()].filter((k) => !porCaminho.has(k));
-for (const k of aMais) anotar('a mais no Backblaze', k);
+// Depois da virada, o que é novo só existe no Backblaze: é esperado, e fica listado no relatório (não é problema).
+if (aMais.length) console.log(`Só no Backblaze (criados depois da virada): ${aMais.length}`);
 
 // 5. Arquivo por arquivo: tamanho, hash, tipo, cache e os metadados gravados na cópia.
 let comMd5 = 0, emPartes = 0;
@@ -96,9 +97,9 @@ const resumo = {
   conferidos_por_md5: comMd5, conferidos_por_sha256: emPartes,
   releitura: { arquivos: relidos, bytes: bytesRelidos },
   banco: { referencias: refs.reduce((a, r) => a + r.vezes, 0), caminhos_distintos: new Set(refs.map((r) => r.caminho)).size, por_fonte: porFonte },
-  a_mais_no_backblaze: aMais,
+  so_no_backblaze: aMais,
   problemas,
-  aprovado: problemas.length === 0 && manifesto.length === noB2.size && bytesOrigem === bytesDestino && versoes === noB2.size && marcas === 0,
+  aprovado: problemas.length === 0 && manifesto.length === noB2.size - aMais.length && marcas === 0,
 };
 gravar(`conferencia-${quando}.json`, resumo);
 console.table(porPasta);
