@@ -10,8 +10,6 @@ import { melhorarTextoComIa, type PedidoMelhoria, type SugestaoIa } from '@/lib/
 
 type Estado = { fase: 'carregando' } | { fase: 'pronto'; sugestao: SugestaoIa } | { fase: 'erro'; mensagem: string };
 
-const NOME_MODELO: Record<string, string> = { 'openai/gpt-oss-120b': 'GPT-OSS 120B', 'openai/gpt-oss-20b': 'GPT-OSS 20B (reserva)' };
-
 export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', rotulo }: {
   /** Monta o pedido na hora do clique (com o texto atual). */
   pedido: () => PedidoMelhoria;
@@ -120,7 +118,7 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
                   </div>
                 )}
                 <div className="dialog-actions ia-acoes">
-                  <span className="notice">{NOME_MODELO[estado.sugestao.modelo] ?? estado.sugestao.modelo} · Groq</span>
+                  <span className="notice">{estado.sugestao.modelo}</span>
                   <button type="button" className="btn btn-ghost" onClick={() => void pedir()}>Gerar outra</button>
                   <button type="button" className="btn" onClick={fechar}>{estado.sugestao.igual ? 'Fechar' : 'Manter o meu'}</button>
                   {!estado.sugestao.igual && (

@@ -39,6 +39,8 @@ export function NovoFluxograma({ processoId, substituir = false, modoInicial = '
   // As conversas com a Maia deste processo que já têm resultado (null enquanto carrega) e as escolhidas.
   const [conversas, setConversas] = useState<EntrevistaDoProcesso[] | null>(null);
   const [marcadas, setMarcadas] = useState<string[]>([]);
+  // Conversas que ainda têm etapas a confirmar: ficam fora da lista até alguém confirmar (decisão 166).
+  const [aConfirmar, setAConfirmar] = useState<EntrevistaDoProcesso[]>([]);
   const [etapa, setEtapa] = useState('');
   const [erro, setErro] = useState('');
   const ocupado = etapa !== '';
@@ -46,7 +48,7 @@ export function NovoFluxograma({ processoId, substituir = false, modoInicial = '
   // As conversas já vêm todas marcadas (até o limite): o fluxograma do processo junta o que cada pessoa contou.
   useEffect(() => {
     listarEntrevistasDoProcesso(processoId)
-      .then((l) => { const prontas = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em); /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ setConversas(prontas); setMarcadas(prontas.slice(0, MAX_CONVERSAS_FLUXO).map((x) => x.id)); })
+      .then((l) => { const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em && x.finalidade !== 'regras'); const prontas = comResultado.filter((x) => !x.etapas_a_confirmar); setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0)); /* as conversas de regras de negócio não descrevem as etapas (decisão 89) */ /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ setConversas(prontas); setMarcadas(prontas.slice(0, MAX_CONVERSAS_FLUXO).map((x) => x.id)); })
       .catch(() => setConversas([]));
   }, [processoId]);
   const alternar = (id: string) => setMarcadas((m) => (m.includes(id) ? m.filter((x) => x !== id) : m.length < MAX_CONVERSAS_FLUXO ? [...m, id] : m));
@@ -119,7 +121,18 @@ export function NovoFluxograma({ processoId, substituir = false, modoInicial = '
             {fonte === 'maia' ? (
               <>
                 {conversas === null && <p className="notice">Carregando as conversas…</p>}
-                {conversas?.length === 0 && <p className="notice">Este processo ainda não tem conversa concluída com a Maia. Convide quem executa o processo na seção “Entrevistas com a Maia”; quando a conversa terminar, ela aparece aqui.</p>}
+                {conversas && aConfirmar.length > 0 && (
+                  <div className="aviso conversas-a-confirmar">
+                    <strong>{aConfirmar.length === 1 ? '1 conversa espera a confirmação das etapas' : `${aConfirmar.length} conversas esperam a confirmação das etapas`}</strong>
+                    <span>O fluxograma só é gerado a partir de uma conversa quando todas as etapas descritas pela Maia estão confirmadas. Abra a conversa, confira as etapas e confirme:</span>
+                    <ul>
+                      {aConfirmar.map((c) => (
+                        <li key={c.id}><a href={`/app/entrevistas/${c.id}`} target="_blank" rel="noreferrer">{c.entrevistado ?? 'Pessoa entrevistada'}</a> · {c.etapas_a_confirmar === 1 ? '1 etapa a confirmar' : `${c.etapas_a_confirmar} etapas a confirmar`}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {conversas?.length === 0 && aConfirmar.length === 0 && <p className="notice">Este processo ainda não tem conversa concluída com a Maia. Convide quem executa o processo na seção “Entrevistas com a Maia”; quando a conversa terminar, ela aparece aqui.</p>}
                 {conversas && conversas.length > 0 && (
                   <>
                     <p className="notice">A IA lê o que cada pessoa contou à Maia (a conversa inteira e o resumo) e desenha o fluxograma. {conversas.length > 1 ? `Com mais de uma conversa marcada, junta tudo num desenho só (até ${MAX_CONVERSAS_FLUXO}).` : ''}</p>

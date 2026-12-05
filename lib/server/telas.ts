@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Anotacoes } from '@/lib/marcacao/anotacoes';
+import { armazenamento, conferirTamanho } from './armazenamento';
 import { ErroApi } from './http';
 import { TENANT_PADRAO, supabase } from './supabase';
 
@@ -7,7 +8,6 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // durante a gravação, com o tempo) ou a um POP (anexada depois, no editor). As duas ficam na
 // tabela gravacao_marcacoes; o que muda é o dono e a pasta do arquivo no Storage.
 
-export const BUCKET = 'gravacoes';
 const URL_VALIDADE_S = 60 * 60 * 2;
 
 export type Dono = { gravacao_id: string } | { pop_id: string };
@@ -32,14 +32,13 @@ export async function urlDeUpload(d: Dono, tipo: 'segmento' | 'imagem', extensao
   await garantirDono(d);
   const ext = extensao.replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'bin';
   const caminho = pastaDe(d) + (tipo === 'segmento' ? `segmento-${crypto.randomUUID()}.${ext}` : `tela-${crypto.randomUUID()}.${ext}`);
-  const { data, error } = await supabase().storage.from(BUCKET).createSignedUploadUrl(caminho);
-  if (error) throw error;
-  return { caminho, url: data.signedUrl };
+  return { caminho, url: await armazenamento.urlDeEnvio(caminho) };
 }
 
 export async function criar(d: Dono, m: { tempo_ms?: number; imagem_caminho: string; instrucao?: string; largura?: number; altura?: number }) {
   validarCaminho(d, m.imagem_caminho);
   await garantirDono(d);
+  await conferirTamanho(m.imagem_caminho);
   const { data, error } = await supabase()
     .from('gravacao_marcacoes').insert({ tenant_id: TENANT_PADRAO, ...d, ...m, tempo_ms: m.tempo_ms ?? null, instrucao: m.instrucao || null })
     .select('id').single();
@@ -64,6 +63,7 @@ export async function salvarAnotacao(d: Dono, telaId: string, a: { anotacoes: An
   if (a) {
     validarCaminho(d, a.imagem_anotada_caminho);
     if (!a.imagem_anotada_caminho.endsWith('.png')) throw new ErroApi(400, 'A imagem marcada deve ser PNG');
+    await conferirTamanho(a.imagem_anotada_caminho);
   }
   const db = supabase();
   const { data: atual, error: e1 } = await db.from('gravacao_marcacoes').select('imagem_anotada_caminho')
@@ -79,7 +79,7 @@ export async function salvarAnotacao(d: Dono, telaId: string, a: { anotacoes: An
   }).eq('tenant_id', TENANT_PADRAO).match(d).eq('id', telaId);
   if (error) throw error;
   if (atual.imagem_anotada_caminho && atual.imagem_anotada_caminho !== a?.imagem_anotada_caminho) {
-    await db.storage.from(BUCKET).remove([atual.imagem_anotada_caminho]);
+    await armazenamento.apagar([atual.imagem_anotada_caminho]);
   }
   const url = a ? (await assinar([a.imagem_anotada_caminho])).get(a.imagem_anotada_caminho) ?? null : null;
   return { ok: true, imagem_anotada_url: url };
@@ -90,21 +90,18 @@ export async function excluir(d: Dono, telaId: string) {
     .from('gravacao_marcacoes').delete()
     .eq('tenant_id', TENANT_PADRAO).match(d).eq('id', telaId).select('imagem_caminho, imagem_anotada_caminho').maybeSingle();
   if (error) throw error;
-  if (data) await supabase().storage.from(BUCKET).remove([data.imagem_caminho, data.imagem_anotada_caminho].filter(Boolean) as string[]);
+  if (data) await armazenamento.apagar([data.imagem_caminho, data.imagem_anotada_caminho].filter(Boolean) as string[]);
   return { ok: true };
 }
 
 /** Apaga todos os arquivos da pasta do dono (ao excluir a gravação ou o POP). */
 export async function removerPasta(d: Dono) {
   const pasta = pastaDe(d).slice(0, -1);
-  const { data: arquivos } = await supabase().storage.from(BUCKET).list(pasta, { limit: 1000 });
-  if (arquivos?.length) await supabase().storage.from(BUCKET).remove(arquivos.map((a) => `${pasta}/${a.name}`));
+  const arquivos = (await armazenamento.listar(pasta)).filter((a) => !a.pasta);
+  await armazenamento.apagar(arquivos.map((a) => `${pasta}/${a.nome}`));
 }
 
 export async function assinar(caminhos: string[]) {
-  const unicos = [...new Set(caminhos)];
-  if (!unicos.length) return new Map<string, string>();
-  const { data, error } = await supabase().storage.from(BUCKET).createSignedUrls(unicos, URL_VALIDADE_S);
-  if (error) throw error;
-  return new Map(data.filter((d) => d.signedUrl).map((d) => [d.path as string, d.signedUrl]));
+  if (!caminhos.length) return new Map<string, string>();
+  return armazenamento.urlsDeLeitura(caminhos, URL_VALIDADE_S);
 }

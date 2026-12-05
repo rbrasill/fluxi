@@ -559,6 +559,7 @@ Escolhido por ser familiar. Complementos: `multer` (uploads), Zod (validação),
 - **Logo:** o logo do menu tem o nome em branco, para fundo escuro. No cartão branco entra `public/logo-incflow-escuro.png`, o mesmo logo com o nome na cor do texto, gerado por `scripts/gerar-logo-escuro.mjs`.
 - **Celular:** o painel com a ilustração vai para cima, menor, e o formulário ocupa a largura toda.
 - **A ilustração** (`public/login-ilustracao.png`) tem 450 × 450 px: em telas de alta densidade fica um pouco suave. Uma versão com 900 px ou mais deixaria mais nítida, é só trocar o arquivo.
+- **Substituída pela decisão 76** (o login do redesign).
 
 ## 74. Entrevista imediata: o administrador abre a sua na hora, sem convite (12/11/2026)
 - **Pedido do Rafael:** quem já conhece o processo e quer ser entrevistado pela Maia precisava se convidar, abrir o e-mail do convite e só então entrar. O fluxo tem que ser instantâneo, sem o autoconvite. Por enquanto, só para administradores.
@@ -568,10 +569,1265 @@ Escolhido por ser familiar. Complementos: `multer` (uploads), Zod (validação),
 - **Como aparece:** a entrevista nasce sem convite (`convidado_em` vazio, sem `convidado_por`). Enquanto a ligação não começa, a linha mostra "Aberta sem convite em …" e o selo "Ainda não começou", sem "Reenviar convite" (não há e-mail); "Cancelar" apaga a entrevista vazia. Depois da primeira ligação, ela segue igual às outras (pausar, concluir, complemento, arquivar).
 - **Sem migração:** usa as colunas que já existem.
 
+## 75. Redesign: sistema de cores novo (12/11/2026)
+- **Pedido do Rafael:** reformular o design de toda a plataforma a partir de telas desenhadas com uma IA, enviadas aos poucos. A primeira entrega foi o **sistema de cores** e a **tela de login**; as cores ficam guardadas para todas as telas seguintes.
+- **O sistema:** quatro famílias com papel fixo (**índigo** = ação e marca, **teal** = Maia e IA, **verde** = concluído e no ar, **rosa e pêssego** = atenção) sobre uma base de neutros (80% da tela). Seis regras de uso (um só botão índigo sólido por área, teal só para IA, verde, rosa e pêssego só para estado, texto sempre em tom 700 ou mais escuro, selos com fundo 100, texto 700 e ponto 500, botão sólido teal ou rosa só nos tons 700/600). Tudo em `docs/design/sistema-de-cores.md`, com a referência em `docs/design/referencias/`.
+- **O que muda em relação a hoje:** a cor de ação deixa de ser o azul-petróleo (`#005f73`) e passa a ser o índigo (`#4338CA`); o teal fica reservado ao que a Maia e a IA fazem. O fluxograma continua com as cores da biblioteca (decisão 62) e a fonte continua a Plus Jakarta Sans (decisão 71).
+- **Como entra:** as cores estão como variáveis em `app/globals.css` e são aplicadas tela a tela, à medida que as telas do redesign chegam e são validadas.
+
+## 76. Redesign: tela de login (12/11/2026)
+- **Pedido do Rafael:** a tela de login do redesign, no sistema de cores novo (decisão 75), com a ilustração que ele mandou (`docs/design/referencias/login.webp` é a referência), ajustada às cores do sistema; **o logo continua o original** (o símbolo em degradê com o nome), não o quadrado índigo com "∞" do desenho.
+- **Como ficou:** fundo neutro (`#F6F7F9`) e um cartão branco em duas partes. À esquerda, o logo, "Entrar no INCFlow", a explicação, o campo "E-mail corporativo" com borda, o botão índigo na largura toda (cinza enquanto o e-mail está vazio), a caixa "Acesso sem senha" com o escudo e, embaixo, a ajuda "Não consegue entrar? Só pessoas cadastradas têm acesso. Fale com um administrador da sua empresa." À direita, o painel índigo-claro (`#E0E7FF`) com a ilustração e a frase "Gestão de conhecimento do estratégico ao operacional". Foco dos campos com o anel índigo (`#A5B4FC`), erros em rosa 600, links em índigo 700. A etapa do código segue o mesmo desenho.
+- **A ilustração** (`public/login-ilustracao.svg`, vetorial, nítida em qualquer tela) é a do Rafael com as cores trocadas pelas do sistema por `scripts/recolorir-ilustracao-login.py`: contornos e moldura em índigo 950, círculos e roupas em índigo 700 e 500, detalhes em índigo 300 e 100, o diamante, os terminais, a lâmpada e as placas em pêssego e rosa 400, e sem o fundo branco. A imagem 3D da decisão 73 saiu.
+- **O que não muda:** o fluxo (e-mail, código de 6 dígitos, reenviar e trocar e-mail) e a fonte (Plus Jakarta Sans). No celular, o painel com a ilustração e a frase vai para cima.
+
+## 77. Redesign: menu lateral, página do processo e diálogo de convite (12/11/2026)
+
+Segunda tela do redesign (referência em `docs/design/referencias/processo.webp`), no sistema de cores da decisão 75.
+
+- **Cores de base para o app todo.** As variáveis antigas (`--primary`, `--bg`, `--ink`, `--line`, `--danger`) passaram a apontar para o sistema novo: índigo na ação, neutros no resto. As telas ainda não redesenhadas herdam as cores por aqui, para o app não ficar metade teal, metade índigo. O que é da IA ("Melhorar com IA", "Gerar com IA", convidar para entrevista) ficou em teal, como manda a decisão 75; na imagem de referência o "Melhorar com IA" aparece em índigo, e valeu a regra do sistema de cores.
+- **Menu lateral** branco, com o logo original (nome escuro), item ativo em índigo claro, botão de recolher ao lado do logo e o cartão da conta (iniciais, nome, nível e sair) no rodapé.
+- **Página do processo:** caminho no topo, cabeçalho com avatar de iniciais, selo "Processo", código com copiar e a área; abas **Visão geral**, **POPs** e **Entrevistas** (a aba fica no endereço: `#pops`, `#entrevistas`). A aba ativa fica em índigo (texto 700, fundo 100, sublinhado e contagem sólida); as outras, em cinza, ficam brancas ao passar o mouse. Na visão geral, o fluxograma e a descrição à esquerda; à direita, os cartões Resumo, Página pública (chave em índigo) e Entrevistas com a Maia (botão teal "Convidar pessoa"), nessa ordem. O cartão "Atividade recente" chegou a entrar e foi removido a pedido do Rafael.
+- **Resumo** (o primeiro cartão da coluna lateral): organização, área, POPs (com quantos publicados), entrevistas ativas e a data da alteração mais recente entre o processo, o fluxograma e os POPs.
+- **Diálogo de convite** no estilo novo: ícone da Maia, busca, pessoas com avatar, botão teal. Os demais diálogos herdam a moldura nova (cantos, borda, foco).
+- **Ficou de fora, a pedido do Rafael:** o cartão "Maturidade do processo".
+- **Ficou para depois:** "Regras de negócio" (aba e cartão). É funcionalidade nova: a Maia extrair regras das entrevistas para o gestor confirmar pede tabela, extração e tela próprias. A barra fixa de formatação da descrição também não entrou: a barra continua aparecendo ao clicar no texto.
+
+## 78. Redesign: aba POPs da página do processo (12/11/2026)
+
+Referência em `docs/design/referencias/processo-pops.webp`. Só com o que já temos, sem mudar o banco.
+
+- **Um cartão** com "POPs do processo", a explicação e o botão "Novo POP"; embaixo, o filtro por situação (**Todos**, **Rascunhos**, **Publicados**, cada um com a contagem; **Arquivados** só aparece quando há algum) e a busca por nome ou identificação. No rodapé, "Mostrando X de Y POPs".
+- **Cada linha:** ícone na cor da situação (pêssego no rascunho, verde no publicado, cinza no arquivado), nome com o selo (Rascunho, Publicado ou Publicado · offline), e a linha de dados: identificação (ou **"Sem identificação · Definir"**, em pêssego, que leva ao campo no POP), versão e data. À direita, o botão PDF (o DOCX saiu na decisão 79) e a ação: **"Continuar edição"** (índigo, retoma onde parou) no rascunho, **"Abrir POP"** no publicado, **"Restaurar"** no arquivado.
+- **"Sem código" virou "Sem identificação"**: no INCFlow o "código" é o identificador interno; o que falta preencher é a "Identificação POP" (ex.: POP-001), que é o que a linha mostra.
+- **Selos no sistema de cores** (vale para o app todo): Rascunho em pêssego, Publicado em verde, Publicado · offline em rosa.
+- **Não entrou:** a aba "Regras de negócio" da imagem (mesma avaliação da decisão 77).
+
+## 79. O POP sai só em PDF: o DOCX saiu da plataforma (12/11/2026)
+
+**Pedido do Rafael:** não ter mais a opção de baixar o POP em DOCX; agora é somente PDF. Não é só um ajuste de tela: a plataforma deixa de ter a funcionalidade.
+
+- **Telas:** saíram os botões DOCX do editor do POP, da lista de POPs, da aba POPs do processo e da página pública do POP. Os textos que citavam "o PDF e o DOCX" passaram a citar só o PDF.
+- **Servidor:** saíram as rotas `/api/pops/<id>/docx` e `/api/publico/pops/<link>/docx` (respondem 404), o gerador `lib/pop/docx.ts`, o template com marcadores (`modelo-pop-v3.template.docx`), o script que o gerava (`npm run modelo-pop`) e as bibliotecas `docxtemplater` e `pizzip`. O que o PDF aproveitava do gerador antigo (dados, cores, cabeçalho e sequência de passos) foi para `lib/pop/documento.ts`.
+- **Fica:** o `Modelo_POP_v3.docx` original, como referência do layout, e as imagens já extraídas dele (`templates/pop/imagens/`), que o PDF usa. Se o modelo mudar, as imagens novas precisam ser extraídas à mão (o script saiu junto com o DOCX).
+- Muda o que dizem as decisões anteriores que falam do DOCX (entre elas, 18, 19, 21, 24, 28, 29, 31, 32, 34, 35 e 37): onde citam os dois formatos, vale só o PDF.
+
+## 80. Redesign: editor do POP (12/11/2026)
+
+Referência em `docs/design/referencias/pop.webp`. Só com o que já temos, sem mudar o banco; o que o editor salva continua igual.
+
+- **Esqueleto igual ao da página do processo:** caminho no topo (termina em "POP <identificação>"), cabeçalho com o ícone na cor da situação, o selo "POP", a situação, a data da publicação e "Tudo salvo"; à direita, mover e arquivar como ícones e "Baixar PDF". Para o rascunho continuam "Pausar e sair" e "Publicar" (e "Publicar alterações", em pêssego, quando há alteração não publicada). O fundo pêssego da página saiu: fundo neutro.
+- **Coluna principal:** Identificação (com a faixa "Preenchidos automaticamente": código do processo e data de criação), Objetivo, Envolvidos (com os títulos Área e Cargo), Procedimentos, Fluxograma do processo, Referenciado em e Histórico de revisões.
+- **Coluna lateral** (acompanha a rolagem): Página pública (o mesmo cartão do processo), **"Nesta página"** (índice das seções, com a marca verde no que já está preenchido e as contagens) e Gravações de tela.
+- **Procedimentos em etapas e passos:** o que o editor chamava de "procedimento" passou a se chamar **etapa** ("Etapa 1", "Adicionar etapa"), e o passo aparece como "Passo 1.2" (etapa.passo). O número do passo continua editável para mover de posição. O print fica ao lado das ações (Marcar tela, Trocar print, Remover imagem).
+- **Atenção:** no PDF os passos continuam numerados do início ao fim do POP (Passo 1, 2, 3…), como no modelo; só o editor mostra etapa.passo.
+- **Ficou como está hoje:** "Área" continua campo de texto (na imagem é uma lista); "Adicionar passo com print", "Levar telas para os passos" e o histórico de revisões, que a imagem não mostra, foram mantidos. O botão DOCX da imagem não existe (decisão 79).
+
+## 81. Redesign: Pessoas e acessos (12/11/2026)
+
+Referência em `docs/design/referencias/pessoas.webp`. Só com o que já temos, sem mudar o banco nem as regras de acesso.
+
+- **Lista "Pessoas com acesso"** num cartão: contagem, busca por nome ou e-mail e filtro por acesso com a contagem (**Todos**, **Administradores**, **Gestores**, **Comuns**). Cada linha tem o avatar de iniciais, nome, e-mail, a lista para mudar o acesso (em índigo quando é Administrador) e a lixeira para remover. Quem está logado aparece com o selo "você" e não pode mudar o próprio acesso nem se remover, como já era.
+- **"Cadastrar pessoa"** foi para a coluna lateral, com o acesso escolhido em cartões que explicam cada nível; embaixo, o cartão "Acesso sem senha".
+- **Três níveis, não dois:** a imagem mostra só Comum e Administrador, mas o INCFlow tem também o **Gestor** (convida pessoas para conversas com a Maia, decisão 53). O Gestor foi mantido no filtro, na lista e no cadastro.
+- **Botão principal desabilitado** fica cinza (vale para o app todo), como na imagem.
+
+## 82. Redesign: página da organização, com as áreas em pastas (12/11/2026)
+
+Referência em `docs/design/referencias/organizacao.webp`. Só com o que já temos, sem mudar o banco.
+
+- **Cabeçalho:** voltar para Organizações, a sigla da organização num quadrado índigo escuro, o nome (editável, como antes) e "Organização · N áreas · N processos". À direita, o menu "…" (onde ficou "Excluir organização") e "Nova área".
+- **Áreas em pastas:** cada área é uma pasta com a sigla colorida, o nome e, embaixo, a quantidade de processos. **O ícone da quantidade é uma engrenagem, não uma pasta** (pedido do Rafael: representa melhor "processos"). A pasta inteira abre a área. No fim, a pasta tracejada "Nova área".
+- **Busca, ordem e vista:** busca por nome, ordem (A–Z, Z–A, mais processos) e a troca entre pastas e lista. A escolha vale enquanto a página está aberta; não fica guardada.
+- **Siglas dos avatares:** organização, área e processo usam a primeira palavra quando ela já é uma sigla ("INC", "SST"); senão, a inicial das duas primeiras palavras, pulando "de", "da", "e" ("Baú da Felicidade" → BF). Pessoas usam a inicial do primeiro e do último nome.
+
+## 83. Redesign: gravação de tela, com player próprio (12/11/2026)
+
+Referências em `docs/design/referencias/gravando.webp` e `gravacao.webp`. Sem mudar o banco nem a forma de gravar.
+
+- **Player próprio, sem biblioteca.** O vídeo da gravação tocava com os controles do navegador. Agora o player é nosso (`components/gravacao/PlayerSegmentos.tsx`): moldura índigo escura, vídeo arredondado, botão de tocar, tempo e a **linha do tempo com cada tela marcada como um número; clicar no número leva até a tela**. Também dá para clicar ou arrastar na linha, usar as setas do teclado (5 s), tirar o som e abrir em tela cheia.
+- **Por que sem biblioteca:** o que a imagem pede (controles e marcadores sobre a linha do tempo) se faz com o `<video>` do navegador e pouco código. Uma biblioteca de player (Vidstack, Plyr, Video.js) traria peso e tema próprios, e nenhuma resolve o que temos de particular: a gravação é salva em várias partes (uma a cada 3 minutos, ou uma por retomada) que precisam tocar em sequência numa linha do tempo só. Isso já era código nosso e continua sendo.
+- **Tela da gravação:** caminho (processo › POP › Gravação), cabeçalho com o resumo (tempo, telas marcadas, quantas no POP), "Continuar gravando", "Abrir POP" e o menu "…" com "Excluir gravação". A faixa pêssego avisa das telas novas, com "Levar N telas para o POP". Cada tela tem o número, o tempo (leva ao vídeo), "Marcar na tela", "Incluir no POP", a lixeira e a instrução do passo.
+- **Tela "Gravando":** título com o selo REC, o cartão com o tempo grande, pausar, Encerrar, o botão "Incluir esta tela no POP" e a instrução do passo; embaixo, as telas marcadas. Ao lado, os cartões "Janela flutuante" e "Para uma boa gravação". O painel da janela flutuante usa o mesmo desenho.
+- **Não mudou:** a tela de preparar a gravação (nome, microfone e áudio), que só herdou as cores novas.
+
+## 84. Meu perfil (12/11/2026)
+
+Tela nova do redesign (referência em `docs/design/referencias/perfil.webp`): não existia. Avaliação do que a imagem pede e o que entrou.
+
+- **Entrou agora:** a página **Meu perfil** (`/app/perfil`), aberta pelo cartão da conta no rodapé do menu. Cada pessoa vê e muda só o próprio perfil: nome, **cargo**, **área** (uma das áreas cadastradas), **gestor(a) direto(a)** e **"O que você faz"**, com "Melhorar com IA". Salva sozinho. No topo, quanto do perfil está preenchido (nome, e-mail, cargo, área e atividades; o gestor é opcional). Ao lado, o cartão **Acesso** (tipo de acesso, e-mail de entrada e organização), só para ver: e-mail e nível continuam com os administradores, em Pessoas e acessos.
+- **A Maia usa o perfil:** quando a pessoa preencheu a área, o cargo ou as atividades, a Maia já abre a entrevista sabendo quem ela é e não pergunta de novo (a mesma regra da decisão 67, que antes só valia para o que a pessoa contou numa conversa anterior). O perfil vale mais que a conversa antiga.
+- **Banco:** migração `0023_perfil.sql` (colunas `cargo`, `area_id`, `gestor` e `atividades` em `pessoas`, todas opcionais). Antes da migração, a página abre, avisa e não deixa salvar; o resto do app e a Maia seguem como antes.
+- **"Processos em que você participa"** mostra só o papel que o INCFlow sabe de verdade: **Entrevistado** (os processos sobre os quais a pessoa conversou com a Maia). Os outros papéis da imagem ficaram para depois, porque hoje não há esse dado: **Responsável** (o processo não tem um responsável cadastrado), **Elaborador** ("Elaborado por" no POP é texto livre, não a pessoa) e **Executor** ("Executor" no POP é um cargo em texto livre). Para tê-los, é preciso ligar processos e POPs a pessoas, o que é uma entrega própria.
+- **Ficou para depois:** a foto do perfil (a imagem tem o botão de câmera; pede envio e armazenamento de imagem).
+
+## 85. Redesign: resultado da entrevista (12/11/2026)
+
+Referência em `docs/design/referencias/entrevista.webp`. **Pedido do Rafael:** manter as informações que a tela já tem (ele gosta da estrutura atual) e só seguir o desenho da imagem; a quantidade de falas não precisa aparecer.
+
+- **As mesmas informações, no desenho novo.** À esquerda, a **Ficha do processo** (os destaques Objetivo, Começa quando e Termina com; as etapas numeradas, com o responsável, o que entra, o que sai, as ferramentas, as regras de negócio em teal e as exceções em pêssego; as dificuldades relatadas), a **Descrição do processo** e a **Conversa transcrita**. Ao lado, **Ficou em aberto** (cada dúvida num cartão com a caixa de marcar; o botão fica travado até marcar alguma), **Quem foi entrevistado** e **Para outra pessoa responder**.
+- **Cabeçalho:** caminho, o ícone da Maia, o tema com o selo "Entrevista concluída" e "Entrevista com Fulano · convite de Sicrano em data". O mesmo cabeçalho vale para as outras telas da entrevista.
+- **Saiu a quantidade de falas** do título da conversa transcrita. (Nas outras telas da entrevista, onde ela explica o estado da conversa pausada, continua.)
+- **Não entrou o que a imagem tem e o INCFlow não tem:** "Gerar POP com esta ficha", "Ouvir conversa" com o player em ondas, a busca na conversa, "Carregar mais falas" e "Regras encontradas". A conversa continua recolhida, abrindo ao clicar, com os áudios no player do navegador.
+
+## 86. Redesign: a tela da ligação com a Maia (12/11/2026)
+
+Referência em `docs/design/referencias/ligacao.webp`. Sem mudar o banco nem o jeito de a Maia conversar.
+
+- **Tela inteira, sem o menu:** quem está na ligação vê só a entrevista. No topo, "Entrevista sobre <processo>", quem convidou e a área, o tempo de conversa e **Sair** (pausa a entrevista e sai; a conversa fica guardada).
+- **A esfera vibra só com a voz da Maia** (pedido do Rafael): a voz de quem é entrevistado não mexe mais nela. Embaixo, o que a Maia está fazendo ("Maia está ouvindo", "Maia está falando", "Chamando a Maia…") e os controles: **microfone** (desliga e religa), **Pausar** e **Encerrar entrevista**.
+- **Sem transcrição ao vivo.** A imagem traz a transcrição ao lado e ela chegou a entrar, mas o Rafael pediu para tirar: a tela da ligação continua sem o texto da conversa, como na decisão 52. A conversa transcrita aparece depois, no resultado.
+- **Microfone desligado:** a Maia não ouve nada e a tela avisa. As proteções de custo continuam valendo (muito tempo em silêncio, a ligação pausa sozinha).
+- **Não entrou, porque o INCFlow não tem esse dado ao vivo:** o **"Roteiro da conversa"** (os tópicos marcados conforme a conversa anda) e os selos **"Regra de negócio identificada"** nas falas. Os dois pedem que a Maia avise, durante a ligação, em que tópico está e o que reconheceu; é uma entrega própria, junto com as regras de negócio (decisão 77).
+
+## 87. Editor do POP em abas: Conteúdo e Recursos (12/11/2026)
+
+- O editor do POP ganhou duas abas, no mesmo estilo das abas do processo: **Conteúdo** (identificação, objetivo, envolvidos, procedimentos, referências, histórico e a coluna lateral) e **Recursos**.
+- **Recursos** reúne o que apoia o POP: o fluxograma do processo e as gravações de tela (gravar, abrir, continuar e levar as telas para os passos). O número na aba é a soma das gravações com o fluxograma, quando existe.
+- A aba fica no endereço (`#recursos`), então recarregar ou compartilhar o link abre no mesmo lugar. O índice "Nesta página" troca de aba sozinho quando o destino está na outra.
+- À direita das abas fica o resumo "N etapas · N passos".
+- Nada muda no banco.
+
+## 88. Áreas em cartões, sem forma de pasta (12/11/2026)
+
+- Corrige a decisão 82: a forma de pasta é só dos **processos**. As áreas voltam a ser cartões simples: ícone da área num quadrado colorido, nome e "N processos".
+- O mesmo cartão (`components/CartaoArea.tsx`) vale na lista de Áreas e na página da organização; nesta, a busca, a ordem, a vista em lista, o menu "…" e o cartão tracejado "Nova área" continuam.
+- A cor do quadrado sai da paleta dos avatares, fixa por área.
+- Nada muda no banco.
+
+## 89. Regras de negócio: uma segunda finalidade para a Maia (12/11/2026)
+
+A entrevista com a Maia passa a ter uma **finalidade**: mapeamento de processo (a de sempre) ou **regras de negócio**. Cada uma tem a sua condução, a sua análise e o seu convite.
+
+- **Escopo:** as regras são do processo. Cada regra se aplica ao processo inteiro ou a um POP dele. Regras de uma área inteira ficam para depois.
+- **Condução da entrevista de regras** (`instrucoesDeRegras`, em `lib/server/entrevistas.ts`): a Maia avisa, na abertura, que não vai pedir o passo a passo. Fecha uma regra por vez (a condição, o valor ou o prazo, a quem se aplica, a exceção), pede casos reais, testa a regra com uma situação no limite, desconfia de "sempre" e "nunca", pergunta de onde a regra vem e o que acontece quando não é cumprida, e repete cada regra para a pessoa confirmar. Se a pessoa começa a descrever etapas, traz de volta para a regra. Antes de se despedir, confere limites e alçadas, prazos, proibições, exceções e comportamento. O jeito de falar e as políticas de voz são os mesmos do mapeamento. A Maia já entra sabendo as regras confirmadas do processo e as dúvidas marcadas para a conversa.
+- **Análise** (`lib/server/regras.ts`): no fim, o Claude separa as regras que a pessoa afirmou ou confirmou. Cada sugestão vem com o tipo (**RN**, regra de negócio, ou **RC**, regra de comportamento), o trecho da fala e o número da fala (que vira o ponto da gravação), o POP a que se aplica e, se for o caso, o possível conflito com uma regra já confirmada. A análise recebe as regras confirmadas, as sugestões em revisão e as descartadas, para não repetir.
+- **Nada entra sem confirmação.** As sugestões ficam na aba **Regras de negócio** do processo. Quem confirma, edita e descarta é **a pessoa escolhida para o processo** por um gestor ou administrador (pode ser a própria pessoa entrevistada) e os administradores. Só a regra confirmada ganha código (RN-01, RC-01: sequência por processo e por tipo). Regra escrita à mão por quem confirma já nasce confirmada. Quem confirma vê, no Início, o aviso das regras à espera.
+- **Conflito e dúvida:** quando a sugestão pode conflitar com uma regra confirmada, a aba avisa e oferece "Perguntar na próxima entrevista". A dúvida vai para as instruções da Maia na próxima entrevista de regras do processo; o que a pessoa responder fica anotado na sugestão, e quem confirma decide.
+- **Ouvir o trecho:** o botão toca a gravação a partir da fala. O navegador passa a guardar onde cada sessão de voz começa na linha do tempo (`bases_ms`), para achar a fala quando a conversa teve pausas.
+- **Convite:** o diálogo pede a finalidade e o e-mail muda com ela (`finalidade` nos dados do carteiro; os dois passos do workflow do Pipedream precisam ser atualizados, ver `docs/convites.md`). Uma pessoa pode ter uma entrevista aberta de cada finalidade no mesmo processo.
+- **Fontes:** só as entrevistas de regras. A conversa de regras não entra no fluxograma. Ler também os POPs e as fichas das entrevistas de mapeamento fica para depois.
+- **Banco:** migração 0024 (`entrevistas.finalidade`, `processos.confirmador_regras_id` e a tabela `regras`). Enquanto ela não está aplicada, o app segue como antes: a aba não aparece e o convite não mostra a finalidade.
+- **Ficou para a segunda entrega:** as regras confirmadas na página pública do processo e numa seção do PDF dos POPs.
+
+## 90. Ajustes da Maia de regras depois da primeira entrevista real (13/11/2026)
+
+A primeira entrevista de regras de negócio de verdade (6 minutos, com uma volta para completar) mostrou pontos a acertar na condução e na análise.
+
+- **Condução:**
+  - perguntar com palavras do dia a dia e com exemplos, sem termos de análise ("condição", "o que precisa ser verdade"), que confundiram a pessoa;
+  - resposta vaga ("talvez", "acho que") pede um exemplo do que entra e do que não entra antes de seguir;
+  - caso real: pedir uma vez só por regra e não insistir;
+  - se a pessoa disser que a pergunta não é sobre regra, concordar e seguir, sem discutir;
+  - se a pessoa falar de regras de outro assunto, perguntar se valem para o processo da entrevista.
+- **Análise:**
+  - quem autoriza ou aprova faz parte da regra, não vira regra separada ("o CEO dá o aval" tinha virado uma sugestão à parte);
+  - falta de regra ("não tem formato obrigatório") e recomendação ("o ideal é") não viram regra;
+  - "o que um cargo pode decidir" é regra de negócio (alçada), não de comportamento;
+  - a regra só vai para um POP quando o assunto dela aparece no nome ou no objetivo dele (uma regra sobre projetos estratégicos tinha ido para o POP de sorteio);
+  - o trecho sai sem hesitações e repetições;
+  - pendência é sobre regra, não sobre como uma tarefa é feita (formato, canal, antecedência).
+- As regras já confirmadas não mudam. Nada muda no banco.
+
+## 91. Definição como terceiro tipo de regra, ajuda dos tipos e a saudação da Maia (13/11/2026)
+
+- **Definição (DF):** além da regra de negócio (RN) e da regra de comportamento (RC), a regra pode ser uma definição: o que um termo quer dizer no processo ("Projeto estratégico: …"). As regras dependem dessas palavras, e a primeira entrevista real mostrou isso (a regra sobre projetos estratégicos ficou sem dizer quais são). Tem numeração própria (DF-01) e filtro na lista. Boa prática ("o ideal é") continua fora: não é regra.
+- **Maia:** na entrevista de regras, quando uma regra depende de uma palavra que cada um entende de um jeito, ela pergunta o que a palavra quer dizer, com um exemplo do que é e do que não é, e confirma. A análise registra como definição só o que a pessoa explicou com clareza; termo vago vira pendência.
+- **Ajuda dos tipos:** um botão de informação bem à vista, em rosa claro, abre a explicação da diferença entre os três tipos (o que é, como reconhecer, exemplos, o que não é regra). Fica em "Para revisar", no cartão "Tipos de regra" e ao lado da escolha do tipo, ao criar ou editar uma regra. O texto sai de `TIPOS_REGRA`, em `lib/entrevista/topicos.ts`.
+- **Saudação:** a Maia cumprimenta com "bom dia", "boa tarde" ou "boa noite", pelo horário de Brasília na hora em que a ligação começa (5h às 12h, 12h às 18h, e o resto), na abertura e quando a pessoa volta. Vale para as duas finalidades.
+- **Banco:** migração 0025 (o tipo `definicao` na tabela `regras`). Enquanto ela não está aplicada, criar uma definição à mão avisa o que falta, e a definição que a Maia sugerir entra como regra de negócio, para não se perder.
+
+## 92. Ajuda dos tipos de regra: ícone discreto e texto simples, sem exemplos (13/11/2026)
+
+- Ajusta a decisão 91. O botão de ajuda passa a ser **só o ícone de informação**, sem texto, num rosa bem claro e pequeno (32 px): o anterior chamava atenção demais.
+- A explicação de cada tipo deixa de trazer exemplos e "como reconhecer": um exemplo que não encaixa na realidade de quem lê confunde mais do que ajuda. Fica um texto curto, em linguagem simples, para qualquer pessoa: o que é a regra de negócio, a de comportamento e a definição, mais "Na dúvida" e "O que não é regra".
+- O campo de escrever a regra troca o exemplo por uma dica do que escrever em cada tipo.
+- Nada muda no banco.
+
+## 93. Cabeçalho do processo mais limpo (13/11/2026)
+
+- Saem do alto da página do processo: o quadrado com a sigla do nome, o código do processo (com o botão de copiar) e a escolha da área. Fica o nome, o selo "Processo" e as ações (Mover ou copiar, Arquivar).
+- Trocar de área continua possível por **Mover ou copiar**. O código continua existindo (nos POPs e no fluxograma), só não aparece mais ali.
+- As abas não mostram mais barra de rolagem: aparecia uma, vertical, ao lado delas no Windows.
+- Nada muda no banco.
+
+## 94. Cabeçalho do POP mais limpo (13/11/2026)
+
+- Como no processo (decisão 93), saem do alto do editor do POP: o quadrado com o ícone do POP, a data de publicação ao lado do selo "Publicado" e o resumo "N etapas · N passos" ao lado das abas.
+- A contagem de etapas e passos continua no cartão Procedimentos; a data de publicação continua no cartão da página pública.
+- Nada muda no banco.
+
+## 95. Convite para entrevista: nada espremido em tela baixa (13/11/2026)
+
+- Com a escolha da finalidade (decisão 89), o diálogo do convite ficou mais alto que a tela em monitores comuns, e o navegador espremia a busca e a lista de pessoas para caber: a lista quase sumia e os campos se encostavam.
+- Agora nenhum diálogo espreme o conteúdo: quando não cabe na altura da tela, o diálogo rola por inteiro (regra geral, em `.dialog > *`).
+- No convite, as opções de finalidade ficaram mais compactas e a lista de pessoas tem altura mínima (duas pessoas à vista) e, em telas baixas, altura máxima menor.
+- Nada muda no banco.
+
+## 96. A Maia em rosa (13/11/2026)
+
+- Tudo o que envolve a Maia e a IA troca o teal pelo **rosa**, escolhido pelo Rafael por ser mais feminino e humano. Depois de comparar opções num HTML de teste, ficou o `#F472B6` "nos detalhes, botão um tom mais fechado": o F472B6 aparece na esfera, nos ícones, no play e nas bordas; o botão sólido usa o `#DB2777` (texto branco legível, 4,6:1); textos em `#BE185D` e `#9D174D`; fundos e bordas em `#FDF2F8`, `#FCE7F3` e `#FBCFE8`.
+- Entra em tudo o que era teal: os botões da Maia e "Melhorar com IA", o convite, os selos "Gerada/Sugerida pela Maia", a aba de regras, o trecho com o play, a esfera e os estados da ligação ("Maia está falando" em rosa sólido), o cartão escuro de "gerando o resultado" (agora vinho), o avatar da Maia.
+- Para nada ser confundido com a Maia: o rosa avermelhado que marcava perigo (erro, excluir, "Offline", gravando) passa a **vermelho** (`#DC2626`), e o ícone de ajuda dos tipos de regra passa a **cinza**. As cores de identidade de pessoas e áreas (avatares teal e rosa) continuam como estavam.
+- O sistema de cores (`docs/design/sistema-de-cores.md`) foi atualizado. Nada muda no banco.
+
+## 97. O rosa é só da Maia; as outras IAs voltam ao teal (13/11/2026)
+
+- Ajusta a decisão 96: o rosa fica só no que é da Maia (entrevistas, convites, ligação, resultado das conversas, regras sugeridas, "Perguntar na próxima entrevista", Conversas e Painel da Maia).
+- As outras IAs voltam ao teal de antes: "Melhorar com IA" (descrição, objetivo, passos do POP, atividades do perfil), "Gerar com IA" e "Gerar de novo com IA" (fluxograma) e a sugestão de texto.
+- Perigo continua vermelho e a ajuda continua cinza. Nada muda no banco.
+
+## 98. Ajustes da Maia depois da entrevista de mapeamento com quem não executa o processo
+
+Na entrevista do processo de Permuta, a pessoa entrevistada era de TI e conhecia só uma parte. A Maia perguntou "esse processo" sem dizer o nome, seguiu perguntando o que a pessoa não sabia, juntou duas e três perguntas na mesma fala, não voltou às outras modalidades e fez o resumo sem pedir confirmação. Ajustes no roteiro e na análise:
+
+- A primeira pergunta sobre o processo diz o nome dele.
+- Logo no começo a Maia pergunta qual é a parte da pessoa no processo e aprofunda o que ela conhece de perto.
+- Diante de "não sei", pergunta quem saberia (área e, se a pessoa souber, o nome) e volta para o que a pessoa conhece.
+- Processo com mais de uma modalidade: percorre a que a pessoa conhece melhor e, antes de encerrar, pergunta o que muda nas outras.
+- Uma pergunta por fala.
+- O resumo traz só o que foi dito e termina com "é isso mesmo?".
+- Na análise, "quem sabe" leva o nome citado entre parênteses e não é adivinhado ("A definir" quando a conversa não mostra); o nome de quem faz uma etapa entra na descrição da etapa, e o responsável continua sendo a área ou o cargo.
+
+## 99. Editar o nome e o e-mail de uma pessoa cadastrada
+
+Quem cadastra pode digitar o nome ou o e-mail errado, e a única saída era remover e cadastrar de novo. Em Pessoas e acessos, cada linha ganhou um botão de editar, que abre um diálogo com o nome e o e-mail.
+
+- Só administradores editam (a mesma rota que muda o nível).
+- O e-mail novo passa pelas mesmas regras do cadastro (domínio corporativo, sem repetir) e derruba a sessão aberta com o e-mail antigo.
+- O administrador não muda o próprio e-mail, para um erro de digitação não o trancar do lado de fora; o próprio nome ele muda.
+
+## 100. Etapas da ficha em texto simples
+
+O formato do redesign (decisão 85), com caixas "Entra" e "Sai" em cada etapa, ficou difícil de ler, e nem toda etapa tem uma entrada e uma saída claras. Cada etapa volta a ser texto simples: nome, responsável, descrição e, quando houver, linhas curtas "Precisa de:", "Resulta em:" e "Usa:". A regra de negócio e a exceção continuam em destaque, cada uma na sua caixa colorida.
+
+Na análise, ferramentas, entradas e saídas só entram quando a pessoa disse; a IA não deduz um documento ou um resultado para preencher a lista.
+
+## 101. Sugestão da IA: erro de digitação consertado não conta como termo deformado
+
+A conferência de termos da IA de texto (decisão 30) descartava a sugestão quando uma palavra com inicial maiúscula no meio da frase mudava de forma parecida, para pegar casos como "Fluig" virar "FluFlig". Mas "Pedio" e "Pagaemnto" eram erros de digitação do próprio texto, e a IA os consertou ("Pedido", "Pagamento"): a conferência tomou o conserto por deformação e recusou a sugestão toda.
+
+Agora, se a palavra nova já aparece escrita certa em outro ponto do texto original (mesmo em minúscula ou sem acento), é conserto, não deformação. A deformação de um nome que não existe no texto original ("FluFlig") continua barrada. Quando a recusa acontece, a mensagem agora diz que, se for erro de digitação no texto, vale corrigir lá e pedir de novo.
+
+## 102. A IA de texto melhora de verdade, não só corrige
+
+O pedido pedia "corrigir e deixar mais claro", mas o resto do roteiro ("só corrija", exemplos que mudavam pouco) empurrava o modelo para trocar poucas letras. O pedido agora diz que melhorar é reescrever a forma: desfazer frases confusas ou truncadas, cortar repetições e rodeios, pôr as ideias em ordem e usar termos profissionais e simples. A trava continua: nenhuma informação do texto original some e nada é acrescentado. Entrou um exemplo de reescrita de verdade no roteiro. Não foi possível testar com o modelo real nesta sessão (a chave da IA não está no ambiente), então vale experimentar com textos reais e ajustar.
+
+## 103. Mover e copiar: destino escolhido em etapas
+
+Com muitos processos e POPs, a lista única de destinos (agrupada por "Organização › Área") ficava longa e difícil de percorrer. O diálogo agora pede o destino em etapas, cada campo só com o que pertence à escolha anterior: organização, área e processo (para o POP). Trocar um campo zera os de baixo. As opções mostram só o nome (a contagem de áreas, processos e POPs na frente do texto foi tirada a pedido), e o local de hoje aparece como "(atual)", bloqueado ao mover e permitido ao copiar.
+
+Para um processo são só dois campos, organização e área. O nome da cópia segue como era. A lista "o que já está no destino" e o quadro de resumo do que muda ao mover ou copiar um POP foram tirados a pedido; o resumo de mover ou copiar um processo continua. A opção foi escolhida em protótipo (a outra era uma lista com caminho e busca).
+
+## 104. A tela Áreas igual à lista da organização
+
+A tela Áreas do menu mostrava só os cartões, sem a busca, a ordem e a troca entre cartões e lista que a página da organização tem (decisão 82). As duas agora usam a mesma lista (componente ListaDeAreas): busca sem acento, ordem por nome ou por mais processos, cartões ou lista e o cartão "Nova área" no fim da grade. Na tela Áreas, com mais de uma organização, as áreas continuam agrupadas por organização, e a busca e a ordem valem para todos os grupos.
+
+## 105. O draw.io continua no servidor deles (embed.diagrams.net)
+
+O editor de fluxograma continua abrindo o draw.io hospedado por eles, em modo embed, e não uma cópia nossa. Segundo a página de segurança e a política de privacidade do draw.io (novembro de 2026), o diagrama fica no navegador enquanto é editado e não é gravado nos servidores deles; só passa por lá em exportação para PDF, imagem em navegador antigo, colaboração em tempo real, abrir arquivo por endereço e IA, e é apagado em seguida. O INCFlow usa só exportação SVG e PNG feita no navegador, e o arquivo é guardado no nosso banco (Supabase). As mensagens do editor só são aceitas vindas de embed.diagrams.net.
+
+Pontos em aberto para quando o INCFlow for oferecido a outras empresas: os termos de uso do draw.io não citam o embed.diagrams.net nem uso dentro de um produto vendido a terceiros, e o serviço é gratuito, sem garantia de disponibilidade, podendo mudar ou ser encerrado. Antes de vender, confirmar com o draw.io se esse uso é permitido. Se for preciso sair do servidor deles, o plano B é servir o editor como arquivos estáticos (ou a imagem Docker jgraph/drawio) e trocar só o endereço em lib/drawio.ts; o repositório deles avisa que essa versão é de teste e que há uma versão paga para produção.
+
+## 106. Colaboração em tempo real e IA do draw.io: fica como está
+
+Pesquisa na documentação oficial do draw.io (novembro de 2026), para testes futuros:
+
+- Colaboração em tempo real: várias pessoas editam o mesmo diagrama ao mesmo tempo, cada uma com uma cor, cursor com o nome e seleção destacada. Só funciona com o arquivo guardado no Google Drive, OneDrive, Confluence ou Nextcloud; vem ligada por padrão nesses casos (parâmetro sync=auto, manual ou none). As alterações passam por servidores do draw.io (Cloudflare, União Europeia), criptografadas, e ficam lá no máximo 5 minutos. A página do modo embed não fala desse recurso. Como os fluxogramas do INCFlow ficam no nosso banco, ela não se aplica. Para ter colaboração no INCFlow, o modo embed oferece troca de alterações entre o editor e o sistema (diffSync, getDiff, patch, resetDiff), que a documentação diz servir para construir colaboração; a sincronização entre as pessoas teria de ser feita por nós. A configuração tem ainda shareCursorPosition e showRemoteCursors.
+- IA (Gerar diagrama): cria e altera diagramas a partir de texto, com OpenAI, Claude ou Gemini; gratuita no serviço deles, com pedidos de até 10 mil caracteres. Vai só o texto, a não ser que a pessoa anexe o diagrama; os provedores não treinam com os pedidos e apagam em até 30 dias. Só vem ligada por padrão no app.diagrams.net (enableAi), então está desligada no INCFlow. Dá para usar chave própria (claudeApiKey, gptApiKey, geminiApiKey), mas a configuração vai para o navegador e a chave ficaria visível aos usuários; para uso no mercado, a geração teria de passar pelo nosso servidor. O INCFlow já gera fluxogramas com IA a partir das entrevistas.
+
+Decisão: manter como está; colaboração pode ser testada no futuro.
+
+## 107. Regras de negócio em PDF
+
+Na aba "Regras de negócio" do processo, o botão "Baixar PDF" (aparece quando há regras confirmadas) gera um documento com as regras do processo, com a identidade do POP: o logo da INC, títulos em azul-marinho e o laranja da marca nos detalhes. No topo, o nome do processo, a organização e a área, quantas regras e a data de emissão, e três quadros com a quantidade de cada tipo. Depois, uma seção por tipo (regras de negócio, de comportamento e definições), com o que o tipo quer dizer e as regras na ordem do código (RN-01, RN-02…), cada uma com "Aplica-se a" quando vale só para um POP. O título de cada seção nunca fica sozinho no pé da página, e nenhuma regra é cortada entre páginas; o rodapé traz o processo e o número da página.
+
+Entram só as regras confirmadas. Quem falou, quem confirmou e de onde veio não aparecem no corpo: ficam num resumo de "Observações e histórico" no fim (quem confirma as regras do processo, quantas vieram da Maia e quantas foram escritas pela equipe, as entrevistas consideradas, quem confirmou e quantas, a data da última confirmação e quantas sugestões ainda estão em revisão). Qualquer pessoa logada que vê o processo pode baixar.
+
+## 108. Validação das regras: aviso que acompanha a pessoa e pedido de ajuste
+
+Revisão do fluxo de confirmação das regras de negócio. Antes, o aviso só aparecia no Início, era carregado uma vez e os administradores eram avisados de todos os processos, mesmo dos que têm uma pessoa escolhida para confirmar.
+
+- Quem é avisado: a pessoa escolhida para confirmar as regras do processo; nos processos sem ninguém escolhido, os administradores. Os administradores continuam podendo confirmar em qualquer processo.
+- Selo no menu: o item "Início" mostra quantas regras esperam a pessoa (com o menu recolhido, o número fica sobre o ícone).
+- Aviso flutuante: ao entrar na plataforma, e sempre que chegam regras novas enquanto a pessoa usa, aparece no canto um aviso com quantas regras esperam e em que processo, com o botão "Revisar". Ao fechar, só volta se o número aumentar. No Início e no próprio processo das regras ele não aparece, porque a página já mostra.
+- Sem precisar entrar de novo: o selo e os avisos se atualizam a cada minuto com a aba aberta, ao voltar para a aba e logo depois de cada confirmação.
+- Na aba do processo, quem confirma vê o que fazer com cada regra: confirmar, editar, pedir ajuste ou descartar. As regras confirmadas mostram quem confirmou e quando.
+- Pedir ajuste (migração 0026): quem confirma diz o que precisa mudar. A regra continua em revisão, com o pedido guardado (o que, quem e quando), sai da fila de quem confirma e vai para os administradores, que são avisados. Quando alguém edita a regra, o pedido é resolvido e ela volta para quem confirma. Confirmar ou descartar também resolve o pedido. Sem a migração, o botão não aparece.
+
+Fica para depois: avisar por e-mail quando a Maia sugerir regras (o carteiro já existe, mas o e-mail ainda está sendo acertado).
+
+## 109. Entrevista de regras: objetivo claro, contexto usado, regras aprofundadas e resultado organizado
+
+Ajustes depois da entrevista de regras do processo de Viabilidades, com as observações de quem convidou.
+
+Na condução da Maia:
+- Objetivo dito com todas as letras na abertura: levantar as regras de negócio do processo (o que pode, o que não pode, limites, prazos e quem autoriza), e não mapear nem avaliar o processo. Durante a conversa, quando precisa perguntar como algo é feito, ela diz que é para entender a regra, e lembra de vez em quando que o assunto são as regras.
+- Contexto: o que foi escrito no convite deixou de ser um texto solto no meio das instruções. O pedido de quem convidou é o assunto principal: vem na primeira pergunta de regra e entra na conferência antes da despedida. A descrição do processo no cadastro serve para perguntar com precisão, sem valer como regra. O mesmo vale para a entrevista de mapeamento.
+- Aprofundar: cada regra só é deixada depois de saber quando vale e a quem se aplica, o valor e sobre o que ele é calculado, o que tem de ser verdade para ela valer, as exceções e quem autoriza, e o que acontece quando não é cumprida. Nada fica subentendido: grupo de coisas citado sem a lista ("as premissas") pede a lista com os valores; número pede a base; valores estranhos juntos pedem conferência; sigla e termo técnico pedem o significado.
+- Repetição: na entrevista analisada, a pergunta sobre o que é proibido repetiu a pergunta de abertura (vinha do roteiro), e a lista de premissas foi relida inteira depois de uma correção; a segunda correção do "G&A" partiu do entrevistado. Agora o que já foi respondido conta como feito na conferência do fim, a regra é repetida para confirmar uma vez só, e depois de uma correção ela confirma só o item corrigido.
+- Repasse final: uma regra por frase curta, numerada em voz ("primeira", "segunda"), com valores de uma mesma lista juntos.
+
+Na análise:
+- Redação da regra: começa por quem ou pelo quê vale, usa verbo direto ("deve", "só pode", "não pode") e termina com a condição, o valor ou o prazo, em frase curta; o que a pessoa disse que delimita a regra vai para o texto.
+- Lista de valores do mesmo assunto (as premissas fixas de um cálculo) vira uma regra só, com os itens em sequência.
+- Conferência ou controle do processo é regra de negócio; comportamento é só a atitude de quem executa.
+- Descrição geral da conversa organizada: um parágrafo curto, uma lista com um item por assunto e, se houver, o que ficou em aberto.
+- Pendências passam a incluir o que sustenta a regra e ficou implícito, e o pedido de quem convidou, quando a conversa não o fechou.
+- Regra descartada por quem revisa não volta: além da instrução, o sistema barra a sugestão que repete uma descartada com outras palavras (texto quase igual, ou mesmo trecho da conversa e mesmo assunto).
+
+No resultado da entrevista de regras, além da descrição geral, aparecem as regras daquela conversa organizadas por tipo, com a situação de cada uma (código quando confirmada, "Em revisão" ou "Ajuste pedido").
+
+Ficou como estava, a pedido: a Maia falar mais que a pessoa e manter a sigla entre parênteses quando a pessoa a corrige.
+
+## 110. Entrevista de regras: visão ampla do processo; as observações do convite são direcionadores
+
+Ajuste depois da segunda entrevista de regras (processo de viabilidade de lançamento) e da avaliação de quem convidou: a Maia deu peso demais à observação escrita no convite, que citava um caso específico, e a conversa ficou nas regras de um assunto só. A decisão 109 tinha feito do "pedido de quem convidou" o assunto principal e a primeira pergunta da conversa; essa parte foi desfeita.
+
+O que se espera: a entrevista de regras busca a visão geral das regras do processo. O que quem convida escreve são pontos que a Maia não pode deixar de abordar e validar, não o assunto da conversa. Ela tem autonomia para ir além deles e precisa perceber quando a pessoa fica só neles.
+
+Na condução da Maia:
+- Roteiro em fases: abertura; visão geral (em que assuntos o processo tem regra, antes de aprofundar qualquer uma); assunto por assunto; ampliar; pergunta de fechamento, repasse e despedida.
+- A primeira pergunta de regra é sempre a de visão geral ("em que pontos desse processo tem regra?"), com "E além disso?" até ter os assuntos principais. Mapa curto não trava a conversa: ela aprofunda o que a pessoa citou e abre o resto depois.
+- Observações do convite: cada ponto pede uma pergunta dela e a confirmação da pessoa (ser citado de passagem não conta). Ela não abre a conversa por eles. Se a observação cita um caso (um empreendimento, um cliente), o caso serve para testar as regras: o que um caso assim tem de cumprir, do começo ao fim, e se alguma regra muda por causa do tamanho, do lugar ou do tipo; depois, o que vale nos outros casos.
+- Do exemplo para a regra geral: regra que aparece a partir de um caso pede a pergunta "vale sempre ou só nesse caso?" e pelo menos um cenário diferente.
+- Ampliar: uma lista numerada, percorrida com uma pergunta concreta por item, que é também a conferência obrigatória antes da despedida: as observações de quem convidou (quando há); o que decide o resultado do processo (o que faz um caso ser aprovado ou recusado); limites, valores e alçadas; prazos; o que é proibido; exceções; como as pessoas devem agir; outro cenário (um caso bem diferente); as partes do processo que não apareceram. No item que já apareceu, ela só pergunta se existe mais alguma regra daquele tipo.
+- "Só cuido de uma parte" não encerra a busca: ela pergunta que outras regras existem no processo e quem cuida de cada uma.
+- Estreitamento: resposta que se restringe sozinha ("para essa premissa, não", "nesse caso é assim") vale só para aquilo; ela refaz a pergunta para o resto. Se continuar, diz que quer olhar o processo inteiro e volta à lista.
+- Amplitude não substitui profundidade: regra citada sem o valor, a condição ou o prazo não está levantada. Palavra sem medida ("muito", "completamente") pede o número.
+- Antes do repasse, a pergunta de fechamento: "Pensando no processo todo, e não só no que a gente conversou: ficou de fora alguma regra importante?"
+- Com regras já confirmadas no processo, a visão geral parte do que elas cobrem e procura o que falta.
+- Quando a pessoa volta só para completar pontos em aberto, nada disso entra: ela percorre só os pontos escolhidos, como antes.
+- A entrevista de mapeamento usa as observações do mesmo jeito: são direcionadores, e o assunto é o processo de ponta a ponta.
+
+Na análise:
+- Regra na forma geral: vale para os casos do processo e é escrita sem o nome do caso citado. O que valia só para aquele caso não vira regra; se ficou em dúvida, vira pendência.
+- A consequência do descumprimento e o pedido de exceção ficam na mesma regra, não em regras separadas.
+- Observação do convite que não foi abordada vira pendência escrita na forma geral. Conversa que ficou em um assunto ou em um caso só é dita na descrição geral e gera uma pendência que abre os outros assuntos.
+
+Nas telas: o campo do convite passou de "O que a Maia deve focar" para "Pontos que a Maia não pode deixar de abordar", com a explicação de que a conversa é sobre o processo inteiro. A tela de quem foi convidado e o modelo do e-mail (`docs/pipedream-convite-enviar.js`, que precisa ser copiado para o Pipedream) dizem o mesmo.
+
+Como foi conferido: além dos testes automáticos, com 30 entrevistas simuladas em texto, usadas também para ajustar as instruções. Um modelo fez a Maia com as instruções do app e outro fez um entrevistado fictício, com nove assuntos de regra inventados, que puxa toda resposta para o caso do convite.
+- Com as instruções da decisão 109 (três simulações), a Maia entrou no caso do convite na segunda fala e levantou 4 ou 5 dos 9 assuntos.
+- Com as novas, nas quatro últimas simulações ela começou pela visão geral, trouxe o ponto do convite depois de percorrer os assuntos e levantou os 9; nas versões intermediárias, de 7 a 9.
+- Com um entrevistado que insiste em dizer que só cuida de um assunto, as instruções novas não foram melhores que as antigas (de 1 a 7 assuntos, contra 4 e 5), e em parte dessas conversas a Maia não chegou a fazer a pergunta sobre o ponto do convite. Nesse caso o que a conversa consegue é registrar quem saberia responder, e a análise leva o ponto não abordado para as pendências.
+- As conversas ficaram mais longas: de 30 a 50 falas da Maia, contra cerca de 20.
+A simulação usa modelos de texto, não o modelo de voz, e dados inventados: serve de indício. A confirmação é a próxima entrevista de verdade.
+
+## 111. Maia: orientações por princípio, adaptadas ao negócio de cada entrevista
+
+Ajuste pedido logo depois da decisão 110: as instruções da Maia não podem ser regras fixas e específicas, iguais para toda situação. Ela conversa com pessoas de áreas, empresas e ramos diferentes, e precisa entender a realidade de cada negócio e conduzir a conversa de acordo com ela. A decisão 110 tinha criado uma lista numerada de itens a percorrer em ordem, com perguntas pensadas para um processo de aprovação (o que faz um caso ser aprovado ou recusado, a partir de que valor muda, o que vem depois da decisão).
+
+O que mudou:
+- **Cada negócio é um.** Uma seção nova, nas duas entrevistas (mapeamento e regras): entender primeiro em que realidade o processo acontece (que negócio é, o que o processo entrega e para quem), falar a língua da pessoa, tratar os exemplos das instruções só como ilustração do jeito de perguntar, e usar o julgamento quando uma orientação não fizer sentido naquele processo. O que não muda: o objetivo da conversa, a abertura e as frases de encerramento.
+- **Caminho, não roteiro.** A sequência da entrevista de regras (visão geral, assunto por assunto, observações do convite, ampliar, fechamento) passou a ser "um caminho que costuma funcionar", que ela adapta à conversa; saiu o "siga nesta ordem".
+- **Ampliar sem lista fixa.** Saiu a lista numerada. Ela continua tendo de procurar o que a pessoa não lembrou de citar, mas olhando os tipos de regra (condições, limites, prazos, obrigações, proibições, exceções, comportamento e os demais) e perguntando só sobre os que fazem sentido naquele processo, com as palavras e as situações dele. O que não cabe, ela pula.
+- **Conferência por julgamento.** Antes do repasse, ela confere se os assuntos citados foram percorridos, se as observações do convite foram perguntadas e confirmadas, se fez as perguntas de ampliação e se ficou algo citado sem detalhe. Deixou de ser uma lista obrigatória de itens.
+- **Primeira pergunta.** Continua sendo a de visão geral, mas os exemplos que ela dá do que procura saem do próprio processo.
+- **Exemplos neutros.** Saíram das instruções e da análise os exemplos tirados do caso de um cliente (viabilidade, premissas, percentuais reais). Entraram exemplos genéricos, e a análise passou a dizer que eles só mostram a forma.
+- Os tipos de regra do objetivo viraram referência ("servem para reconhecer uma regra e lembrar do que procurar"), não lista a cumprir.
+
+O que ficou como estava, de propósito: o objetivo dito na abertura, o foco nas regras, a visão geral primeiro, as observações do convite como pontos a abordar e validar (decisão 110), o aprofundamento de cada regra e o repasse numerado (decisão 109). Na entrevista de mapeamento, a conferência do fim (quem faz, prazos, o que acontece quando dá errado, o que dá problema) também ficou, porque vale para qualquer processo.
+
+Como foi conferido: testes automáticos e 11 novas entrevistas simuladas em texto, agora em quatro ramos fictícios (incorporação, farmácia de hospital, qualidade em indústria de alimentos e secretaria de escola), cada um com nove assuntos de regra inventados.
+- Com a lista fixa da decisão 110, as perguntas saíam iguais em todo lugar e às vezes não cabiam (numa farmácia: "o que acontece depois da decisão?"; numa escola: "o que faz um pedido ser aprovado ou recusado?"). Cobertura: 33 de 36 assuntos.
+- Na primeira versão flexível, a Maia adaptou as perguntas, mas trocou a ampliação por "falta alguma coisa?" e a cobertura caiu para 28 de 36. Por isso a ampliação voltou a ser uma etapa que ela não pula, só que sem lista fixa.
+- Na versão final, 32 de 36, com perguntas na linguagem de cada negócio (na farmácia, armazenamento e transporte dos medicamentos; na escola, como agir quando a família reclama) e conversas um pouco mais curtas.
+É uma simulação com modelos de texto e dados inventados, uma rodada por cenário: serve de indício. A confirmação é nas próximas entrevistas de verdade, de preferência em áreas diferentes.
+
+## 112. Mapeamento: o mesmo espírito da decisão 111, mantendo o que já funciona
+
+A entrevista de mapeamento ficou como está, a pedido (o jeito de conduzir agrada): visão geral e início, etapas na ordem, e a conferência obrigatória do fim com os quatro pontos (quem faz, prazos, o que acontece quando dá errado, o que dá problema). Entraram só dois ajustes de flexibilidade, além da seção "Cada negócio é um" da decisão 111:
+- A ordem das etapas é o caminho que costuma funcionar: se a pessoa começar por outra parte, a Maia acompanha e depois volta para completar o processo do início ao fim.
+- Na conferência do fim, as perguntas são feitas com as palavras e as situações do processo; o que a pessoa já respondeu com clareza conta como perguntado, e o ponto que de fato não couber pode ser pulado. A lista continua obrigatória.
+
+Conferido só com os testes automáticos; não foi simulado.
+
+## 113. Mapeamento: observações do convite confirmadas, pistas seguidas e resumo no fim
+
+Ajustes depois da entrevista de mapeamento do processo de assistência técnica. A conversa cobriu o processo de ponta a ponta, mas a observação do convite ("quando de fato o problema do cliente está solucionado") não foi validada com a pessoa, o processo novo que ela citou não foi explorado e algumas pontas ficaram soltas.
+
+Na condução do mapeamento (o resto continua como estava):
+- Observações de quem convidou: antes do resumo final, cada ponto pede uma pergunta da Maia e a confirmação da pessoa, como já era na entrevista de regras. Aparecer de passagem não conta.
+- Pistas: o que a pessoa cita de passagem e de que o processo depende (uma compra, uma espera, uma recusa, outra área) é retomado antes do resumo. Resposta confusa pede que a Maia diga o que entendeu e confirme.
+- Processo em mudança: se a pessoa disser que há um jeito novo sendo implantado, a Maia pergunta qual dos dois está sendo descrito e, depois do atual, o que muda no novo.
+- O resumo com "é isso mesmo?" vem depois da conferência, como último passo antes da despedida.
+- Perguntas: em geral uma por fala; duas, quando forem do mesmo assunto e uma completar a outra. Deixou de ser "uma por fala, sempre".
+
+Na análise do mapeamento: viram pendência o ponto das observações do convite que a conversa não abordou ou não fechou e aquilo de que o processo depende e foi citado sem explicação.
+
+Conferido só com os testes automáticos; não foi simulado.
+
+## 114. Tela de ligar para a Maia: texto novo e sem a caixa de ciência
+
+- Na entrevista de mapeamento, o "Como funciona" passou a ter quatro itens curtos, com o texto pedido: conversar por voz (pode interromper, corrigir ou complementar), tirar dúvidas em tempo real, documentação automática ao final e a dica dos fones. A entrevista de regras manteve o texto dela.
+- Saiu a caixa "Estou ciente de que a conversa é gravada e processada por serviços de IA": o aviso vai para os termos de uso. O botão "Ligar para a Maia" fica liberado de saída.
+- Como era a caixa que pedia o microfone antes (decisão 55), agora o navegador pede a permissão ao ligar. Na primeira vez, a ligação espera a pessoa permitir.
+
+## 115. Tela da ligação: sem o selo de quem fala e sem o contador de tempo
+
+- Saiu o selo que alternava entre "Maia está ouvindo" e "Maia está falando": mudava a todo momento e a esfera já mostra quem fala. Continuam só os avisos de transição ("Chamando a Maia…", "Encerrando a conversa…" e as etapas do processamento).
+- Saiu o contador de tempo da ligação, no topo. A duração continua registrada nas métricas da entrevista.
+
+## 116. Tela de ligar, entrevista de regras: o mesmo formato do mapeamento
+
+O "Como funciona" da entrevista de regras passou para os quatro itens da decisão 114, adaptados: conversar por voz sobre as regras de negócio (o que pode, o que não pode, os limites e os prazos), tirar dúvidas em tempo real, regras organizadas ao final para quem cuida do processo confirmar, e a dica dos fones.
+
+## 117. Mapeamento: a abertura diz o objetivo, como na entrevista de regras
+
+A abertura falada do mapeamento dizia só quem é a Maia, com quem trabalha e que a conversa fica gravada. Passou a dizer também o objetivo, como a de regras já fazia (decisão 109): entender como funciona o processo, do começo ao fim (as etapas, quem faz cada uma, os sistemas usados e o que costuma dar problema), e que não é uma avaliação de ninguém, só o registro de como o trabalho acontece hoje. O resto da abertura continua igual: a pergunta sobre a pessoa e depois "para que serve o processo".
+
+## 118. Mapeamento: fechar pontas na própria conversa, com a pendência como rede de segurança
+
+Depois da entrevista de reserva de salas, que foi boa mas deixou três pontas sem pergunta (o que é "reunião importante", como a chave volta, como funciona a sala alternativa). Quatro orientações, por princípio:
+- Palavra que decide um caminho ("quando é importante", "se for urgente"): a Maia pergunta na hora o que quer dizer ali e quem decide.
+- Saída alternativa citada (outro lugar, outro fornecedor): ela pergunta como funciona, quem aciona e com quem.
+- Fim de verdade: antes do resumo, confere se o que foi entregue, aberto ou emprestado teve destino; se a conversa não disse como termina, pergunta.
+- Pergunta que a pessoa não entendeu não é repetida com as mesmas palavras: vira uma situação concreta do dia a dia dela.
+
+Rede de segurança na análise: se mesmo assim escapar, a palavra não explicada, a saída alternativa sem explicação e o fim que faltou viram pendência, para a volta rápida.
+
+Conferido só com os testes automáticos; não foi simulado.
+
+## 119. Menu lateral sem o item "Início"
+
+O item "Início" saiu do menu lateral; "Áreas" passou a ser o primeiro. A página Início continua existindo: o logo leva a ela, o endereço raiz também, e o aviso flutuante das regras com vários processos aponta para ela.
+
+Junto saiu o selo com o número de regras esperando confirmação, que ficava nesse item (decisão 108). Continua o aviso flutuante, que aparece ao entrar e quando chega regra nova.
+
+## 120. Ícone de aba
+
+A aba do navegador passou a mostrar a marca do INCFlow (o símbolo colorido, o mesmo do menu recolhido), em vez do ícone genérico. O arquivo é `app/icon.png`, com uma cópia em `app/apple-icon.png` para o atalho na tela de início do iPhone. Aparece em todas as páginas, inclusive no login e nas páginas públicas.
+
+## 121. Cor dos textos: #2B3D55
+
+O texto principal passou de `#0E1525` (quase preto) para `#2B3D55`, um azul-ardósia mais suave, a pedido. Vale para títulos e textos de todas as telas, porque as duas variáveis de texto (`--ink` e `--neutro-texto`) mudaram juntas. Os textos secundários (`#5A6372`) e as cores de ação, da Maia e de status ficaram como estavam. Contraste sobre o branco: 11:1 (sobre o fundo cinza da página, 10,3:1), acima do mínimo de acessibilidade (4,5:1). O fundo escuro do avatar da Maia continua `#0E1525`.
+
+## 122. Raio de borda de 15px em todo o site
+
+Os cantos arredondados passaram para 15px em todo o site: cartões (antes 20px), diálogos, botões, campos, listas, menus, avisos, abas e painéis, que antes variavam entre 10px e 28px. A variável `--radius` também passou para 15px.
+
+Ficaram como estavam, porque são de outro tipo: o que é pílula ou círculo (etiquetas, contadores, avatares redondos, a chave liga/desliga), os detalhes pequenos (até 9px, como selos e marcadores) e os ícones quadrados pequenos (os quadradinhos coloridos com ícone), que com 15px virariam quase círculos.
+
+## 123. Página do processo: descrição antes do fluxograma, e prévia do fluxograma menor
+
+Na visão geral do processo, a descrição passou a vir primeiro e o fluxograma depois. A prévia do fluxograma ficou menor: a área tem no mínimo 160px de altura (antes, 230px), a imagem do fluxograma vai até 170px (antes, 260px) e o desenho de exemplo, quando ainda não há fluxograma, até 340px de largura (antes, 460px).
+
+## 124. Cartão do fluxograma: miniatura de verdade e "Processo sem fluxograma"
+
+- **Com fluxograma:** o cartão mostra a miniatura do desenho. Antes, só aparecia quando o editor tinha salvo uma miniatura (2 dos 15 fluxogramas); nos outros, aparecia o desenho ilustrativo. Agora, sem miniatura salva, a prévia usa o SVG publicado pelo editor, que todos têm, servido por uma rota nova só para quem está logado (`/api/fluxogramas/[id]/svg`, com a mesma política de segurança da rota pública e funcionando também em processo arquivado). Se nenhuma das duas existir ou a imagem não carregar, fica o desenho ilustrativo.
+- **Sem fluxograma:** continua o desenho ilustrativo (a imagem de referência enviada não foi usada). Saíram os textos "Este processo ainda não tem fluxograma" e "O fluxograma mostra o processo como um todo…". A etiqueta "Fluxograma" virou a pílula "Processo sem fluxograma", com ícone de alerta, fundo amarelo-claro (`#FEF9C3`), borda `#FDE68A` e texto dourado (`#854D0E`, contraste 6,4:1): atenção, sem cara de erro. Os botões Desenhar e Gerar com IA continuam; em processo arquivado, o cartão fica só com o desenho e a pílula.
+
+## 125. Identidade de cada ambiente: azul no processo, verde no POP
+
+Para a pessoa perceber, sem ler o título, se está num processo ou num POP. Validado pelo Rafael num exemplo em HTML montado sobre as telas reais.
+
+- **Fundo em degradê:** a página do processo tem um degradê azul e a do POP, um degradê verde, no mesmo desenho: a cor mais forte no alto, à direita, um tom bem claro no alto, à esquerda, e outro no canto de baixo, à direita, sobre uma base quase branca (`#F7F9FC` no processo, `#F7FBF9` no POP). O degradê fica preso à janela (não estica com a rolagem) e não aparece na impressão. As outras telas continuam com o fundo neutro.
+- **Leitura:** os cartões continuam brancos e opacos, então nada dentro deles muda. O que fica direto sobre o fundo (caminho, título e abas) tem contraste de 4,9:1 ou mais; para isso, os links do caminho, nessas duas páginas, passaram do cinza `#6B7280` para `#5A6372` (sem isso, cairiam para 3,9:1 sobre o azul).
+- **Selos do tipo:** "Processo" e "POP", abaixo do nome, deixaram de ser iguais (índigo claro). "Processo" ficou azul (fundo `#EFF6FF`, borda `#BFDBFE`, texto `#1D4ED8`, 6,2:1), com o ícone das duas etapas ligadas; "POP" ficou verde (fundo `#ECFDF5`, borda `#A7F3D0`, texto `#047857`, 5,2:1), com o ícone do documento. O selo é o componente `SeloDocumento`, que já existia e estava sem uso nas páginas.
+
+## 126. Degradê dos ambientes mais suave, só à direita e sobre o cinza claro
+
+O Rafael achou o azul e o verde da decisão 125 fortes demais e as manchas grandes demais. Validado num exemplo em HTML montado sobre as telas reais, a partir de uma imagem de referência.
+
+- **Tons pastel:** azul `rgba(188, 213, 250, .85)` e verde `rgba(196, 240, 210, .8)` no canto de cima, e um tom ainda mais claro de cada um no canto de baixo. Os dois ficaram com a mesma intensidade aparente.
+- **Só no lado direito:** saiu a mancha do alto à esquerda. A mancha de cima chega até perto da borda direita da coluna principal (onde o Rafael marcou) e desce até mais ou menos o começo dos cartões; a de baixo é menor.
+- **Base no cinza claro de sempre** (`#F6F7F9`), no lugar do quase branco da decisão 125: o lado esquerdo e o meio da tela ficam como nas outras telas.
+- **Leitura:** o que fica direto sobre o fundo tem contraste de 5,6:1 ou mais (antes, 4,9:1). Os selos da decisão 125 não mudaram.
+
+## 127. Processos da área com busca, ordem e pastas ou lista
+
+A página da área ganhou os mesmos controles da lista de áreas (decisão 82): uma barra "Processos" com a busca, a ordem e o botão de ver em pastas ou em lista. O componente novo é `ListaDeProcessos`.
+
+- **Busca:** pelo nome ou pelo código do processo, sem diferença de acento nem de maiúscula ("cotacao" acha "Cotação"). Sem resultado, aparece "Nenhum processo com “…”".
+- **Ordem:** Nome (A–Z), que é a de sempre; Nome (Z–A); Atualizados recentemente; e Mais POPs (no empate, pelo nome). Nas áreas, a terceira opção é "Mais processos".
+- **Pastas ou lista:** as pastas continuam como eram (decisão 61). Na lista, cada linha tem a cor da pasta, o nome, a data da última atualização e o selo Online ou Offline; a linha inteira abre o processo. No arquivado, aparece a data de arquivamento e o botão Restaurar, fora do link. No celular, a data e o selo descem para baixo do nome.
+- **Abas de arquivo:** "Ativos" e "Arquivados" ficam entre a barra e a lista; a busca, a ordem e a vista valem para a aba aberta e continuam ao trocar de aba. Como nas áreas, a escolha de pastas ou lista não fica guardada.
+
+## 128. A publicação nunca é automática
+
+Regra do Rafael: "a publicação de processo e POP não pode nunca ser automática; sempre tem que ser o usuário publicar". Verificado o que ficava público sem ação de ninguém:
+
+- **Processo:** a página pública (`/pr/<link>`) nascia **no ar**: a coluna `processos.link_publico_ativo` tinha padrão `true` (decisão 35, "ligada por padrão"), e a cópia de processo também nascia no ar. Em 25/11/2026, 37 dos 42 processos ativos estavam no ar. **Agora o processo novo e a cópia nascem fora do ar**; só a pessoa liga a chave "Página pública" na página do processo. O código grava `false` ao criar (não depende do banco) e a migração 0027 muda o padrão da coluna para `false`. Os processos que já existem não foram alterados.
+- **Fluxograma:** a página `/f/<link>` e o SVG público abriam para qualquer processo não arquivado, mesmo sem nada publicado. **Agora só abrem com a página do processo no ar ou com um POP do processo publicado e no ar** (a página e o PDF desse POP mostram o fluxograma e levam a esse link); senão, "Este fluxograma não está disponível".
+- **POP:** já seguia a regra. Só fica público quando a pessoa clica em "Publicar", e a página mostra a versão guardada nesse clique (decisão 32): editar depois não muda o que está publicado até publicar de novo. A cópia de POP nasce como rascunho.
+- **Em aberto (resolvido na decisão 129):** com a página do processo no ar, o que se mudava na descrição e no fluxograma aparecia na hora na página pública, sem um "Publicar" como o do POP.
+
+## 129. Tudo fora do ar, e o processo passa a ter "Publicar"
+
+Pedido do Rafael: tirar do ar todos os processos e POPs, e as mudanças só irem para a página pública quando a pessoa publicar.
+
+- **Tudo fora do ar** (migração 0028, aplicada pelo Rafael): `link_publico_ativo = false` em todos os processos e POPs. Nada foi apagado: a versão publicada de cada POP e os links continuam; quem abre um link vê "não disponível" até a chave ser ligada de novo.
+- **"Publicar" no processo**, como no POP (decisão 32). Ao publicar, o INCFlow guarda o nome, o código, a descrição e o fluxograma: o nome do desenho, o link e a imagem SVG (migração 0029: `processos.publicacao`, `publicacao_svg` e `publicado_em`). A página pública do processo, a página do fluxograma (`/f/<link>`), o SVG público e o fluxograma mostrado na página e no PDF de um POP passam a usar só essa cópia. Editar depois não muda o que está no ar até publicar de novo.
+- **Na página do processo:** o selo de situação ao lado de "Processo" (Rascunho, Publicado ou Publicado · offline), o botão "Publicar" (ou "Publicar alterações", em destaque) e o aviso "Alterações não publicadas" quando o nome, a descrição ou o desenho do fluxograma mudaram desde a publicação. A conta usa o XML do fluxograma, não a imagem, que o editor refaz ao abrir; refazer a imagem não vira alteração. O "Publicar" salva antes o nome e a descrição que ainda estiverem pendentes. A chave "Página pública" fica travada até a primeira publicação ("Não publicado"; "Publique o processo para poder colocar a página pública no ar"), e o servidor recusa ligar a chave sem publicação. "Ver na página pública" do fluxograma só aparece com o processo publicado e no ar.
+- **Fluxograma sem imagem:** depois de "Gerar de novo com IA", a imagem só existe quando o editor abre. Publicar nesse momento é recusado com o pedido de abrir o fluxograma antes, para a página não ficar sem o desenho.
+- **POP publicado antes da decisão 32** (3 em produção, sem versão guardada): antes, a primeira visita à página pública publicava o conteúdo atual sozinho. Agora a página responde "não disponível" até alguém clicar em "Publicar alterações" no editor do POP, que já mostra o aviso.
+- **Referências e "Voltar para":** um processo nunca publicado aparece como "Não publicado" no seletor de referências e não ganha link na página pública; o "Voltar para" usa o nome publicado.
+- **Na página pública do processo:** o rodapé mostra "Versão publicada em …".
+
+## 130. Selo "Offline" no lugar de "Publicado · offline"
+
+Pedido do Rafael: "Publicado · offline" confundia. O selo de quem está publicado com a página pública desligada passa a dizer só **"Offline"** (mesma cor vermelha clara), no topo do POP e do processo e nas listas de POPs. Passando o mouse, o título explica: publicado, com a página pública desligada; a versão publicada está guardada, fora do ar. Rascunho continua "Rascunho" e no ar continua "Publicado".
+
+## 131. Textos mais diretos no diálogo "Anexar print"
+
+Textos enviados pelo Rafael para as opções do diálogo (com ou sem a opção "Tela da gravação"):
+
+- **Tela da gravação:** "Selecione uma tela já marcada na gravação deste POP."
+- **Capturar uma janela** (antes, "Capturar uma janela agora"): "Selecione a janela aberta no sistema. O INCFlow captura a tela automaticamente."
+- **Colar print copiado:** "Tire um print (Print Screen ou Win + Shift + S) e cole aqui com Ctrl + V."
+- **Escolher arquivo:** "Selecione uma imagem salva no computador (PNG, JPG ou WebP)."
+
+Na lista de três opções, o título veio como "Colar uma captura" e, na de quatro, "Colar print copiado". Como é o mesmo botão nas duas, ficou um título só: "Colar print copiado", que usa a palavra "print" como o resto do diálogo ("Anexar print", "Usar este print").
+
+## 132. Layout do diálogo "Anexar print"
+
+Pedido do Rafael: melhorar o layout da janela e dos cartões. Antes, quatro cartões estreitos numa janela de 680px: os títulos quebravam em duas linhas com um ícone pequeno ao lado e as descrições ficavam em colunas de quatro ou cinco linhas.
+
+- **Janela:** 720px com três opções e 900px quando há "Tela da gravação". O topo tem "Anexar print", o passo logo abaixo ("Passo 1.1") e o botão de fechar (X), como os outros diálogos do redesign; "Cancelar" continua no rodapé.
+- **Cartões:** todos com a mesma largura e altura, o ícone em destaque em cima (quadrado de 40px em índigo claro), o título numa linha só (15px) e a descrição embaixo (13px, até quatro linhas). Ao passar o mouse, a borda e o fundo ficam em índigo claro, com uma sombra leve.
+- **Telas menores:** até 900px, as quatro opções ficam em duas colunas; até 640px, viram uma lista, com o ícone ao lado do título e da descrição.
+
+## 133. Ícone do processo, escolhido entre todos os ícones do Lucide
+
+Ideia do Rafael: trocar o quadradinho colorido da pasta por um ícone de verdade, escolhido pela pessoa. Validado num exemplo em HTML; depois dele, o Rafael pediu a biblioteca inteira (a plataforma vai atender empresas de vários segmentos), os nomes em português e a troca dentro do processo, ao lado do nome.
+
+- **Biblioteca:** [Lucide](https://lucide.dev), pacote `lucide-static` na versão 1.80.0, fixada: 2.119 ícones, no mesmo traço dos ícones que o INCFlow já usa. Licença ISC (uso comercial liberado; o aviso de licença está em `docs/licencas-de-terceiros.md`). Os desenhos vêm do pacote instalado: nenhum arquivo de ícone é baixado ou guardado à mão no projeto.
+- **Em português:** `lib/icones/pt.json` tem, para cada um dos 2.119 ícones, o nome em português, as palavras de busca e uma de 20 categorias (Pessoas e RH, Saúde e segurança, Financeiro, Documentos e arquivos, Jurídico e proteção, Compras e estoque, Logística e transporte, Obras e manutenção, Imóveis e lugares, Comercial e atendimento, Comunicação, Tecnologia, Gestão e indicadores, Tempo e agenda, Alimentação, Educação e ciência, Lazer, esporte e viagem, Natureza e clima, Design, texto e mídia, Setas, formas e símbolos). A tradução foi feita em lotes e conferida (sem nome repetido, toda categoria válida). Ao atualizar a versão do Lucide, um ícone novo sem tradução aparece com o nome em inglês até ganhar a dele; o teste de servidor acusa o que faltar.
+- **Onde troca:** na página do processo, o quadro do ícone fica ao lado do nome; clicar abre o seletor. Não há lápis nem outra marca de edição sobre o ícone (o Rafael pediu para tirar o lápis da primeira versão): o que avisa é o contorno ao passar o mouse e a dica "Trocar o ícone do processo". Processo arquivado não troca.
+- **O seletor:** prévia no topo, busca em português sem diferença de acento (o nome em inglês também serve), as 20 categorias, a lista (120 por vez, com "Mostrar mais"), as 12 cores (decisão 134) e "Sem ícone", que volta ao quadradinho. Nada é sugerido nem aplicado sozinho (decisão 134).
+- **Onde aparece:** ao lado do nome do processo, na pasta e na lista da área e em "Todos os processos". Quem não tem ícone continua com o quadradinho colorido de sempre.
+- **Cores:** as 8 cores pastel das pastas e, desde a decisão 134, mais 4; o ícone usa um tom escuro de cada uma (contraste de 4,2:1 ou mais sobre o fundo). Sem escolha, a cor continua saindo do id do processo, só entre as 8 das pastas.
+- **Como carrega:** o catálogo completo (109 KB compactado) só é pedido quando alguém abre o seletor (`GET /api/icones`, com login, guardado um dia pelo navegador). Para mostrar o ícone nas pastas não se carrega nada: o processo guarda o nome do ícone, a cor e o desenho (`processos.icone`, migração 0030).
+- **Segurança:** o navegador manda só o nome do ícone e a cor (`PUT /api/processos/[id]/icone`); o desenho guardado é o do catálogo do servidor, e nome fora do Lucide é recusado. Na tela, o desenho é montado elemento por elemento, só com as marcas e os atributos que um ícone do Lucide usa.
+- **Não muda:** trocar o ícone não altera a data de atualização do processo nem conta como alteração a publicar; a cópia de processo leva o ícone.
+
+## 134. Seletor de ícone sem sugestões, 12 cores e selo do POP em violeta
+
+Respostas do Rafael às pendências dos ícones e dos selos.
+
+- **Processo sem ícone escolhido:** continua com o quadradinho colorido de sempre. O sistema não põe ícone sozinho.
+- **Seletor sem "Sugestões pelo nome":** a seção saiu do seletor e o código que calculava as sugestões foi removido. Fica a busca em português e as 20 categorias.
+- **12 cores:** além das 8 das pastas, entram Vermelho, Lima, Marrom e Grafite (cada uma com tom escuro de contraste de 4,5:1 ou mais sobre o fundo). As 4 novas só aparecem por escolha: a cor que o processo recebe sozinho continua saindo do id, entre as 8 primeiras, então nenhuma pasta mudou de cor. No celular as cores ficam em 2 linhas de 6.
+- **Selo do POP em violeta:** o verde do selo parecia o verde de "Publicado" lado a lado. O selo "POP" passou a violeta, o lilás que o sistema de cores já usa (fundo `#F5F3FE`, borda `#DDD5F7`, texto `#6448BD`, 6:1), com o mesmo ícone. O degradê verde do fundo da página do POP não mudou.
+- **Mantidos:** o título "Colar print copiado" e a vista em pastas como padrão a cada visita (a escolha entre pastas e lista não é lembrada por enquanto).
+- **Tradução dos ícones:** os 2.119 ícones do Lucide 1.80.0 estão traduzidos (nenhum sem tradução). A conferência de qualidade foi por amostra; nome estranho se ajusta quando for apontado.
+- **Deixado para depois:** o Rafael publica os 3 POPs antigos ("Publicar alterações") quando puder; o aviso de gravação e IA nos termos de uso entra quando a plataforma estiver mais madura.
+
+## 135. Traço dos ícones mais fino: 1,65
+
+O Rafael pediu ícones com traço mais fino. Comparamos 1,8 (o de antes), 1,65 e 1,5 nos tamanhos que o app usa (14, 16, 18 e 22 px) e em contexto (menu, botões, busca); ele escolheu 1,65.
+
+- **Por que não 1,5:** o traço na tela é a espessura × tamanho ÷ 24. Aos 16 px, o tamanho mais usado, 1,5 desenha 1,0 px, no limite do nítido em tela comum (não retina), e os ícones cinza perdem contraste. 1,65 desenha 1,1 px.
+- **Vale para todos os ícones da interface:** os do app (antes 1,8), o ícone do processo e os do seletor do Lucide (antes 2) e os das referências no texto rico, no editor e nas páginas públicas (antes 2).
+- **Um lugar só:** a espessura fica em `TRACO_DOS_ICONES` (`lib/icones/index.ts`); os componentes leem dali.
+- **Não muda:** os traços do fluxograma e dos desenhos de marcação no print, que não são ícones.
+
+## 136. Seletor de ícone com o nome do processo como título
+
+Pedido do Rafael: no topo do seletor de ícone, o título "Ícone do processo" deu lugar ao nome do processo, e o subtítulo (o nome do processo e o do ícone escolhido) saiu. Ao lado do título fica só a prévia do ícone na cor escolhida; o ícone escolhido aparece marcado na lista. Para leitor de tela, a janela continua se apresentando como "Ícone do processo" seguido do nome.
+
+## 137. POP: área e "Elaborado por" automáticos, aba Gravações
+
+Pedidos do Rafael para o editor do POP.
+
+- **Área:** saiu dos campos de Identificação. A área do documento é sempre o nome atual da área do processo do POP: no PDF, na versão publicada e onde mais aparecer. Se a área for renomeada ou o processo mudar de área, o documento acompanha. POP sem processo fica com a área que estava guardada. Na data desta decisão, nenhum POP tinha área diferente da do processo, então nenhum POP publicado passou a mostrar "Alterações não publicadas" por isso.
+- **Elaborado por:** preenchido sozinho com o nome de quem está logado e cria o POP; não se edita mais (a rota de salvar ignora o campo). Aparece junto dos dados preenchidos automaticamente (código do processo e data de criação). Na cópia de POP, "Elaborado por" é quem copiou, porque a cópia é um POP novo, com histórico próprio. Os POPs que já existiam ficam com o nome que tinham; 35 rascunhos antigos estavam sem nome e continuam assim (aparece "—").
+- **Aba Gravações:** a aba "Recursos" passou a se chamar "Gravações" e mostra só as gravações de tela do POP. O fluxograma do processo saiu dela; ele continua na página do processo, no PDF do POP (link "Abrir diagrama") e na página pública. O endereço antigo `#recursos` ainda abre a aba.
+- **Versão e histórico de revisões:** continuam como estavam até definirmos o versionamento (proposta em aberto: versão semântica X.Y.Z dada na publicação).
+
+## 138. Versionamento do POP: X.Y.Z dado na publicação
+
+O Rafael propôs versionar o POP como software (X.Y.Z). Validamos num exemplo em HTML; ele pediu "Ajuste" no lugar de "Melhoria" (uma mudança nem sempre melhora), "O que mudou" obrigatório com mínimo de caracteres e o histórico numa aba, não no rodapé.
+
+- **A versão vem da publicação, não é digitada.** Rascunho nunca publicado não tem versão. A primeira publicação é a **1.0.0**. O campo "Versão" saiu da Identificação: a versão aparece nos dados automáticos e num selo ao lado de "Publicado".
+- **Janela de publicar.** A partir da segunda publicação, quem publica escolhe o tamanho da alteração e escreve o que mudou; a janela mostra a versão que vai sair:
+  - **Correção** (Z, 1.2.0 → 1.2.1): não muda o que a pessoa faz (erro de digitação, print trocado, texto mais claro).
+  - **Ajuste** (Y, 1.2.0 → 1.3.0): muda um detalhe; o jeito de fazer continua o mesmo (passo novo ou mais detalhado, envolvido novo, ordem dos passos).
+  - **Mudança no procedimento** (X, 1.2.0 → 2.0.0): o jeito de fazer mudou; quem executa precisa ser avisado.
+  - **"O que mudou":** obrigatório, de 10 a 300 caracteres (espaços repetidos não contam). O servidor confere de novo.
+  - Sem alteração desde a última versão, não há o que publicar: o servidor recusa.
+- **Aba Versões.** O "Histórico de revisões" digitado à mão, no fim do conteúdo, deu lugar à aba Versões (Conteúdo, Gravações, Versões): uma linha por versão, com data, quem publicou, tamanho e o que mudou. É preenchida sozinha. Todos os POPs só tinham a linha "Rev. 01" que o sistema criava, então nada digitado se perdeu; a coluna `pops.historico` fica no banco, sem uso.
+- **Cada versão fica guardada** (tabela `pop_versoes`, migração 0031), com o documento e os prints daquele dia. Na aba, "Ver" abre a versão só para leitura (com aviso quando não é a atual) e o botão ao lado baixa o PDF dela. O print que não mudou de uma versão para a outra é reaproveitado, sem cópia nova.
+- **Documentos.** No PDF e na página pública, "Versão" é a publicada e a tabela "Históricos de Revisões" tem uma linha por versão: data, quem publicou e "versão · tamanho: o que mudou" (a coluna "Revisão" ficou mais larga). O PDF baixado do editor sai como "Rascunho" quando o POP nunca foi publicado ou tem alterações não publicadas, com uma linha dizendo isso.
+- **POPs que já existiam.** Os publicados com cópia guardada viraram 1.0.0 ("Versão inicial (publicada antes do versionamento)"), tendo como quem publicou o "Elaborado por", porque não havia esse registro. Eles não passam a mostrar "Alterações não publicadas": a comparação com a cópia antiga continua sendo feita do jeito antigo até a próxima publicação. Os 3 publicados sem cópia guardada ganham a 1.0.0 na próxima publicação. Os rascunhos ficam sem versão.
+- **Duas pessoas publicando ao mesmo tempo:** a segunda é recusada, com aviso para recarregar.
+- **Processo:** o versionamento do processo fica para uma etapa posterior (ver "Em aberto").
+
+## 139. Versionamento do processo
+
+O processo ganhou versão, com a regra sugerida na decisão 138 e aceita pelo Rafael: a mesma mecânica do POP, sem medir o fluxograma.
+
+- **Versão própria, independente dos POPs.** Publicar um POP não muda a versão do processo, e publicar o processo não muda a dos POPs.
+- **Muda só ao publicar o processo**, que guarda o nome, a descrição e o fluxograma. A primeira publicação é a **1.0.0**.
+- **A pessoa escolhe o tamanho**, na mesma janela do POP, com as palavras do processo:
+  - **Correção** (Z): não muda como o processo funciona (erro de digitação, texto mais claro, aparência do fluxograma).
+  - **Ajuste** (Y): muda um detalhe; o caminho continua o mesmo (etapa mais detalhada, anotação nova, descrição complementada).
+  - **Mudança no processo** (X): o caminho mudou (etapas, decisões ou responsáveis diferentes); quem participa precisa ser avisado.
+  - "O que mudou" obrigatório, de 10 a 300 caracteres, como no POP. Sem alteração desde a última versão, o servidor recusa.
+- **Aba Versões** na página do processo (depois de Visão geral, POPs, Entrevistas e Regras de negócio), o selo da versão ao lado de "Publicado" e a versão no resumo.
+- **Cada versão fica guardada** (`processo_versoes`, migração 0032), com a descrição e a imagem do fluxograma daquele dia. "Ver" abre a versão só para leitura, com aviso quando não é a atual. O processo não tem PDF, então não há botão de baixar. Os POPs não aparecem na leitura da versão: cada um tem as suas.
+- **Página pública do processo:** o rodapé diz "Versão X.Y.Z publicada em …".
+- **Processos que já existiam:** nenhum estava publicado na data desta decisão, então todos começam pela 1.0.0 na primeira publicação.
+- **Código comum:** as regras da versão ficam em `lib/versao.ts`; a janela de publicar (`components/PublicarVersao.tsx`), a aba (`components/VersoesPublicadas.tsx`) e o repositório das versões (`lib/server/versoes.ts`) servem ao POP e ao processo.
+
+## 140. Desenho novo do documento do POP (página pública e PDF)
+
+O Rafael mandou um exemplo em HTML com o desenho novo do POP e pediu para aplicar. Perguntei onde, e ele escolheu a página pública e o PDF. O editor não muda.
+
+- **O desenho.** Cabeçalho com a logo num bloco preto sobre o padrão cinza; "POP - Procedimento Operacional Padrão" e a área como título, com régua laranja; cada seção com uma faixa em degradê do azul ao laranja e um ícone; ficha do procedimento (nome, mês/ano e versão; data de criação, código do procedimento e identificação; executor); os envolvidos numa tabela; cada etapa com uma faixa escura ("Etapa N" numa caixa branca e o nome ao lado); cada passo num cartão com o número num selo laranja, o print em cima e o texto embaixo numa caixa creme com barra laranja, e uma linha ligando os passos da etapa; histórico de revisões; rodapé com a identificação, o código e a organização.
+- **Onde vale.** Na página pública do POP (`/p/<link>`), na leitura de uma versão dentro do app (decisão 138) e no PDF, nas três saídas dele: o do editor, o de uma versão e o da página pública. A página e o PDF usam a mesma lista de etapas e passos (`etapasDoDocumento`, em `lib/pop/documento.ts`).
+- **O que ficou diferente do exemplo, e por quê:**
+  - **Toda etapa tem a faixa escura** "Etapa N | nome". No exemplo só algumas tinham; o POP guarda etapas com nome, então a regra é uma só.
+  - **Os passos são numerados do início ao fim do POP** (decisão 24), e não recomeçam em 1 a cada etapa.
+  - **O passo não tem título.** O exemplo tinha um título em negrito em cada passo; o POP guarda um texto só por passo, que aparece como foi escrito. O rótulo "Passo N:" saiu: o número já está no selo.
+  - **Sem o índice "Neste POP"** e sem tema escuro, que o exemplo trazia.
+  - **Fonte:** a página usa a fonte do app; o PDF, a Roboto, como antes.
+  - **"Baixar PDF"** fica ao lado de "POP - Procedimento Operacional Padrão". A imagem do fluxograma continua na página, em "Recursos do processo", abaixo da linha com "Abrir diagrama".
+  - **Seção vazia não aparece** (objetivo sem texto, nenhum envolvido), na página e no PDF. Antes o PDF mostrava a seção com um traço.
+- **PDF.** O gerador (`lib/pop/pdf.ts`) foi refeito no desenho novo; o do Modelo POP v3 (decisão 24) saiu.
+  - **O print não é cortado:** ocupa a largura do cartão; o que é mais alto (tela de celular) fica menor e centralizado. Na página, o print em pé é cortado e amplia ao clicar; no papel não há clique.
+  - **O passo não se parte entre páginas**, e a faixa da etapa fica na mesma página do primeiro passo dela (a da seção, na da primeira etapa). O passo de texto muito longo é a exceção: o selo e o print ficam juntos e o texto continua na página seguinte.
+  - **Rodapé em todas as páginas:** identificação e código à esquerda; organização e "Página X de Y" à direita.
+  - **Arquivos:** a logo e o padrão ficam em `templates/pop/imagens/` (para o PDF) e em `public/pop/` (para a página). As imagens do modelo antigo (faixa, ícones e decoração) saíram; os ícones agora são desenhados no código. O `Modelo_POP_v3.docx` fica no repositório só como registro do desenho anterior.
+- **Sem mudança no banco.** POPs já publicados passam a aparecer no desenho novo, na página e no PDF, sem precisar publicar de novo: o que se guarda é o conteúdo, não a aparência.
+
+## 141. Gestão de arquivos no POP
+
+O Rafael mandou a especificação (anexar, descrever, ligar a etapas, visualizar no navegador, controlar a validade e reunir tudo na tela do processo, sem versões do arquivo). Três pontos dependiam dele, e ele respondeu: os arquivos aparecem na página pública **ao publicar**; o prazo do aviso de vencimento é **por arquivo**; o arquivo expirado **ninguém abre**.
+
+- **Aba Arquivos no POP** (entre Gravações e Versões). Para anexar: o arquivo (até 50 MB, que é o limite do armazenamento), a descrição (obrigatória), as etapas relacionadas (opcional) e a validade. O arquivo em si não se troca: cada atualização é um arquivo novo. Dá para editar a descrição, as etapas e a validade, e excluir.
+- **Etapas.** Um arquivo pode estar em várias etapas ou em nenhuma ("Geral do POP"), sem cópia. A ligação é feita na janela do arquivo ou dentro da própria etapa, no editor ("Adicionar arquivo": escolhe um já anexado ou anexa um novo). Fica guardada no conteúdo do POP (`procedimentos[].arquivos`), então acompanha a etapa quando ela muda de lugar e sai com ela.
+- **Validade.** "Sem validade definida" ou uma data. O arquivo vale até o fim do dia da data e expira no dia seguinte (horário de Brasília). Situações: **Vigente**, **Próximo do vencimento** (faltam os dias do aviso ou menos; 30 por padrão, de 0 a 365, escolhido em cada arquivo) e **Expirado**.
+  - **Expirado:** continua guardado e listado, marcado, mas não abre para ninguém, em lugar nenhum, até alguém alterar a validade ou excluir. Some da página pública e do PDF, e não é oferecido para entrar numa etapa. Quem recusa é o servidor, na hora de abrir.
+- **Visualização dentro da plataforma**, em tela cheia, sem sair da tela: PDF com páginas e zoom (pdf.js, porque o leitor do navegador não mostra PDF dentro da página no celular); imagem ampliada, passando pelas outras imagens da lista; vídeo e áudio com os controles do navegador; nos outros formatos, o download. SVG e HTML só baixam, porque podem trazer script.
+- **Central de arquivos no processo:** aba "Arquivos" na tela do processo, com os arquivos de todos os POPs ativos, agrupados por POP e, dentro dele, por etapa; resumo por situação e filtros por POP, etapa e situação. É só consulta: anexar, editar e excluir é em cada POP.
+- **Publicação** (segue a regra "nada vai ao ar sem publicar"):
+  - Arquivo novo, exclusão e mudança de descrição ou de etapa são alterações a publicar: o POP mostra "Alterações não publicadas" e o arquivo novo só aparece na página pública depois de "Publicar alterações". A versão publicada guarda a lista dos arquivos, com o nome e a descrição daquele dia.
+  - **O que sai, sai na hora:** arquivo excluído ou expirado some da página pública sem publicar. A validade também vale na hora (alterar a data não pede publicação).
+  - Na página pública e na leitura de uma versão, os arquivos da etapa ficam logo abaixo da faixa dela e os gerais, em "Recursos do processo". O PDF lista os mesmos arquivos; "Abrir" leva ao arquivo na página pública, quando ela está no ar.
+  - Qualquer pessoa com o link da página pública abre os arquivos da versão publicada, como já acontece com os prints.
+- **Copiar e excluir o POP:** a cópia leva os arquivos (arquivos novos, nas mesmas etapas); excluir o POP apaga os arquivos dele.
+- **Não tem:** versões ou histórico do arquivo (pedido expresso) e aviso por e-mail de vencimento. A aba do POP e a do processo mostram em laranja quando há arquivo expirado ou perto de vencer.
+- **Onde está:** tabela `pop_arquivos` (migração 0033); `lib/anexos.ts` (regras da validade, formatos, chamadas do navegador) e `lib/server/anexos.ts`; telas em `components/arquivos/`. No código o nome é "anexo", para não confundir com "arquivar"; na tela é sempre "arquivo". Os endereços dos arquivos são temporários e pedidos ao servidor na hora de abrir.
+
+## 142. Etapas no editor do POP: faixa escura e lista no índice
+
+O Rafael pediu para navegar pelas etapas a partir do índice "Nesta página" (mandou um esboço) e para deixar o título da etapa mais evidente: no editor, ela se parecia muito com um passo.
+
+- **Faixa da etapa.** O topo da etapa no editor virou a mesma faixa escura do documento publicado (decisão 140): "Etapa N" numa caixa branca com texto laranja, o nome em branco e maior, e quantos passos ela tem. O nome continua editável ali mesmo; os botões de subir, descer e excluir ficam na faixa. Há mais espaço entre uma etapa e outra. No celular, o nome desce para uma linha própria.
+- **Índice.** Embaixo de "Procedimentos", em árvore, a lista das etapas ("Etapa N" e o nome; "Sem nome" quando não tem). Clicar leva à etapa e a destaca por um instante; ao rolar a página, a etapa que está na tela fica marcada. A lista acompanha na hora o que muda: etapa nova, nome digitado, ordem. Com muitas etapas, a lista rola dentro do índice.
+- **De passagem:** o "Mover para…" de cada passo ficava da largura do nome de etapa mais longo e, com um nome comprido, a tela do celular passava a rolar para o lado. Agora tem largura máxima.
+
+## 143. Botão de voltar: sobe um nível
+
+O Rafael pediu um botão de voltar no topo das telas do POP e do processo e, depois, também nas telas da área (as pastas dos processos) e da gravação.
+
+- **Onde:** um botão redondo com seta, à esquerda do caminho (organização › área › processo › POP), no topo das telas do POP, do processo, da área e da gravação.
+- **O que faz: sobe sempre um nível na hierarquia**, venha a pessoa de onde vier. Da gravação vai para o POP (aba Gravações; sem POP, para o processo), do POP para o processo (aba POPs), do processo para a área e da área para a organização. A dica do botão diz para onde ele leva. Para voltar à tela anterior, continua valendo o voltar do navegador.
+  - A primeira versão voltava à tela anterior; o Rafael pediu que voltasse ao nível anterior.
+- **No POP**, antes de sair, o botão salva o que estiver pendente, como "Pausar e sair".
+
+## 144. "Adicionar passo" em amarelo; sai o "Adicionar passo com print"
+
+O Rafael pediu mais destaque para o "Adicionar passo" no editor do POP. Validamos em HTML: quatro opções (contornado, tom suave, próximo passo, sólido), depois cinco cores do botão sólido e, por fim, seis versões em amarelo. Ficou o amarelo cheio.
+
+- **O botão:** amarelo (#FFC531) com texto escuro e uma borda mais escura embaixo, como uma tecla, no fim de cada etapa. O amarelo não aparece em outro lugar do app, então o botão se destaca sem competir com os botões índigo (Publicar, Baixar PDF). O contraste do texto é de 8,5:1.
+- **Sai o "Adicionar passo com print":** fazia o mesmo que criar o passo e usar o "Anexar print" dele.
+
+## 145. Encerrar pela janela flutuante traz a aba do INCFlow de volta
+
+Durante a gravação, a pessoa trabalha em outros programas e janelas, e a aba do INCFlow fica escondida. O Rafael pediu que, ao encerrar, a tela da gravação voltasse sozinha.
+
+- **O que acontece:** ao clicar em **Encerrar** (ou em "continuar outro dia", na pausa) na janela flutuante, a aba do INCFlow volta para a frente e a janela flutuante fecha. Na aba, a pessoa acompanha o envio das últimas partes e, em seguida, vai para a página da gravação, como antes.
+- **Como:** o navegador deixa a janela flutuante trazer de volta a aba que a abriu, desde que o pedido parta dela e seja no próprio clique. Por isso a aba volta no momento do clique, e não ao fim do envio, que pode levar mais tempo. O pedido é feito de dois jeitos no mesmo clique: por um script da própria janela flutuante (a forma prevista no padrão) e, como reforço, pela página.
+- **Navegadores:** Chrome e Edge 123 ou mais novos (o Edge usa a mesma base do Chrome). No Firefox (151 ou mais novo, quando ganhou a janela flutuante), usamos a forma do padrão, que os testes do próprio Firefox cobrem; não foi possível testar nele daqui. No Safari não há janela flutuante: os controles já ficam na aba.
+- **Limites:** se a pessoa parar pelo "Parar compartilhamento" do navegador, não há clique na janela flutuante e a aba não volta sozinha (a gravação termina do mesmo jeito). Se algum navegador recusar o pedido, a janela flutuante fecha e a gravação termina normalmente; a pessoa só precisa clicar na aba.
+
+## 146. Explicar as opções da janela de compartilhamento antes de gravar
+
+O Rafael pediu que a tela de iniciar a gravação mostrasse, com imagens e texto simples, o que cada aba da janela de compartilhamento do navegador grava.
+
+- **Onde:** na tela "Gravar a tela para o POP", acima das dicas, três cartões com a imagem de cada aba e uma frase curta.
+- **Tela inteira (recomendada):** grava tudo o que aparece no monitor, e a pessoa troca de programa à vontade; a janelinha de controles aparece nos prints, então ela deve ficar num canto. O seletor do navegador já abre nesta aba.
+- **Janela:** grava só o programa escolhido; o que for aberto fora dele não entra.
+- **Guia:** grava só uma aba do navegador, para sistemas que abrem no navegador. O nome é só "Guia" porque cada navegador chama de um jeito ("Guia do Chrome", "Guia do Microsoft Edge").
+- Na primeira versão a recomendada era a Janela; o Rafael preferiu a Tela inteira.
+- As imagens são as que o Rafael enviou, recortadas (`public/gravacao/`). A dica antiga sobre qual opção escolher saiu da lista, porque os cartões já explicam.
+
+## 147. Login: avisar quem não tem cadastro
+
+Quem digitava um e-mail do domínio sem cadastro via "Se o e-mail estiver cadastrado, o código chega em instantes" e ficava esperando um e-mail que nunca chegava. O Rafael pediu uma mensagem clara.
+
+- **O que muda:** e-mail sem cadastro fica na etapa do e-mail com "Este e-mail não está cadastrado no INCFlow. Para ter acesso, fale com um administrador da sua empresa." Nenhum código é gerado nem enviado. Quem tem cadastro vê "O código chega em instantes".
+- **O que se perde:** a resposta igual para todos (decisão 50) escondia quem tem cadastro. Agora dá para saber se um e-mail do domínio está cadastrado. Ficam os freios: só e-mails do domínio da empresa, e os limites de 5 pedidos a cada 10 minutos por IP e 5 por hora por e-mail, contados antes da consulta.
+
+## 148. Login aceita qualquer domínio de e-mail
+
+O INCFlow vai ser oferecido ao mercado, então o login não pode valer só para `@meuinc.com.br`. O Rafael pediu para tirar a regra do domínio.
+
+- **O que muda:** o login e o cadastro em Pessoas e acessos aceitam e-mail de qualquer domínio. Continua entrando só quem um administrador cadastrou; quem não tem cadastro vê o aviso da decisão 147. A variável `INC_AUTH_DOMINIO` deixou de existir.
+- **O que se perde:** o domínio era um freio a mais contra quem testa e-mails. Ficam os limites de 5 pedidos a cada 10 minutos por IP e 5 por hora por e-mail.
+- **Carteiro (Pipedream):** o passo `validar_envio` também recusava e-mails de fora do domínio. O código em `docs/login.md` foi atualizado; é preciso aplicar a mesma mudança no workflow, senão o código não chega para outros domínios.
+
+## 149. Cabeçalho em duas linhas e prévia antes de publicar (POP e processo)
+
+O Rafael pediu dois ajustes nas telas do POP e do processo.
+
+**Cabeçalho.** Os botões ficavam ao lado do título, desalinhados dos selos, e tomavam o espaço do nome. Agora o título ocupa a largura toda e, embaixo, os selos ficam à esquerda e os botões à direita, na mesma linha.
+
+**Prévia antes de publicar.** O botão "Ver prévia" abre o POP (ou o processo) como está agora no editor, no formato da página pública, para conferir antes de publicar.
+
+- **O aviso:** fica preso no topo enquanto a pessoa rola. Com versão publicada, o texto (do Rafael) é: "**Prévia de alterações não publicadas.** O conteúdo exibido abaixo é apenas uma prévia e não possui validade oficial. Até que uma nova versão seja publicada, a versão oficial permanece sendo a **1.0.0**. Esta página é visível exclusivamente para você, responsável pela criação deste POP." No que nunca foi publicado, o título é "Prévia de POP ainda não publicado" e o texto diz que ainda não há versão oficial. No POP, a ficha mostra "Versão: Prévia" e o histórico ganha a linha "Prévia: ainda não publicado".
+- **Quem vê: só quem criou.** A prévia fica dentro do app (`/app/pops/<id>/previa` e `/app/processos/<id>/previa`) e o servidor só a entrega a quem criou o documento. Outra pessoa, mesmo logada e com o endereço em mãos, vê só o aviso de que a prévia é restrita; o botão nem aparece para ela. É para a prévia não circular com cara de documento oficial.
+- **Quem criou:** passa a ficar guardado em `criado_por_id` (migração 0034), ao criar e ao copiar. No que já existia, a migração deduz: no POP, a pessoa do "Elaborado por"; senão, quem publicou a primeira versão. O que ficar sem criador só abre para administradores, para não ficar sem prévia para ninguém.
+- **Quando o botão aparece:** quando há o que conferir, ou seja, documento nunca publicado ou com alterações não publicadas. Antes de abrir, o que estiver pendente é salvo.
+- **Processo:** a prévia mostra o nome, a descrição e o fluxograma de hoje, e os POPs que já estão no ar. Cada POP tem a sua prévia.
+- **Fora da prévia:** o "Baixar PDF" do POP continua igual; o PDF de um POP com alterações já sai marcado como "Rascunho" (decisão 138). O editor continua aberto a quem já tinha acesso.
+
+## 150. Prévia para todos os perfis e aviso de alterações
+
+O Rafael pediu que o "Ver prévia" apareça para todos os perfis de acesso e que a prévia deixe claro quando o documento tem alterações ainda não publicadas. Muda a regra de acesso da decisão 149.
+
+- **Quem vê:** qualquer pessoa logada, de qualquer perfil (comum, gestor ou administrador), no POP e no processo. Sai a regra de "só quem criou" e, do aviso, a frase "Esta página é visível exclusivamente para você…". A prévia continua dentro do app: sem login, ninguém a abre. Quem criou continua guardado (`criado_por_id`), mas não decide mais o acesso.
+- **Quando o botão aparece:** sempre, menos no que está arquivado. Antes só aparecia com alterações a publicar.
+- **O aviso diz se há alterações:**
+  - Com alterações: "Prévia de alterações não publicadas. Este POP foi alterado depois da versão 1.0.0 e as alterações ainda não foram publicadas. Última alteração em dd/mm/aaaa." Em seguida, o texto da decisão 149 sobre a validade oficial.
+  - Nunca publicado: "Prévia de POP ainda não publicado", sem validade oficial, com a data da última alteração.
+  - Sem alterações: "Prévia sem alterações", igual à versão oficial, em verde.
+
+## 151. Selo do POP em verde-claro
+
+O Rafael pediu o selo "POP" (abaixo do nome do POP) no estilo de uma referência: fundo verde-claro, texto verde-escuro e cantos arredondados, sem o ícone da referência.
+
+- **O selo:** fundo #E8FBD3, texto #14612E (contraste de 7:1), cantos de 8 px, sem borda. Continua com o ícone de documento do INCFlow. Troca o violeta da decisão 134.
+- O selo "Processo" continua azul.
+
+## 152. Fundo do processo em azul-céu
+
+O Rafael pediu o degradê azul da tela do processo no azul de uma imagem de referência (um céu azul-ciano). Validamos três opções em HTML: o céu inteiro no topo com texto branco, o brilho de hoje em azul-céu e uma faixa clara no topo. Ficou o brilho no canto.
+
+- **O que muda:** o mesmo desenho da decisão 126 (brilho no canto de cima e no de baixo, à direita, sobre o cinza claro), trocando o azul-lavanda pelo azul-céu: rgba(60, 180, 233, .55) em cima e rgba(158, 221, 248, .6) embaixo.
+- **Contraste:** o texto que fica direto sobre o fundo (caminho, selos, abas) tem 5,3:1 ou mais, medido na tela a 1440 px e 1920 px.
+- O fundo verde do POP não muda.
+
+## 153. Selo do processo em azul-céu
+
+O Rafael pediu o selo "Processo" (abaixo do nome do processo) no azul-céu do fundo da tela (decisão 152).
+
+- **O selo:** fundo #DDF2FC, texto #075985 (contraste de 6,5:1), cantos de 8 px e sem borda, no mesmo formato do selo do POP (decisão 151). Continua com o ícone do processo. Troca o azul da decisão 125.
+
+## 154. Brilho do fundo até o meio da tela (processo e POP)
+
+O Rafael pediu para estender o azul do fundo do processo até o meio da tela e fazer o mesmo no verde do POP.
+
+- **O que muda:** a mancha de cima (canto direito) ficou mais larga: vai clareando até perto do meio da tela, em vez de sumir logo depois do canto. A cor e a força no canto não mudaram (azul-céu da decisão 152 no processo, verde da decisão 126 no POP). A mancha de baixo continua igual.
+- **Contraste:** o texto direto sobre o fundo (caminho, selos, abas) ficou com 4,9:1 ou mais, medido na tela do processo a 1440 px e 1920 px (o mínimo recomendado é 4,5:1).
+
+## 155. Abas não selecionadas mais escuras (processo e POP)
+
+O Rafael pediu as abas não selecionadas das telas do processo e do POP na cor #1f2a3c, mais escura que o cinza de antes.
+
+- **O que muda:** só a cor do texto das abas não selecionadas. A aba selecionada e o passar do mouse continuam em índigo. As outras telas com abas não mudam.
+- **Contraste:** as abas passam de 4,9:1 para mais de 12:1 sobre o brilho do fundo. O menor contraste da tela agora é o do caminho no topo (5,2:1).
+
+## 156. Fundo da plataforma em teste: #fafbf7de
+
+O Rafael pediu para testar o fundo da plataforma em #fafbf7de (um off-white levemente esverdeado, com 87% de opacidade) e guardar a cor de antes.
+
+- **O que muda:** o fundo das páginas do app, inclusive a base das telas do processo e do POP (por baixo dos brilhos azul e verde). Os cartões continuam brancos. O tom cinza usado dentro de cartões e menus (passar o mouse, caixas de apoio) continua o de antes, para não sumir sobre o branco. As páginas públicas não mudam.
+- **Para voltar:** a cor de antes (#F6F7F9) está guardada em `app/globals.css`, na variável `--fundo-plataforma-anterior`. Basta trocar o valor de `--fundo-plataforma` por ela.
+
+## 157. Pendência da entrevista só entra depois de conferida com a conversa inteira
+
+Na entrevista de regras da Cleise (Recrutamento e Seleção | Obra), a análise deixou em aberto perguntas que ela já tinha respondido: a lista de documentos (respondida em várias falas) e quem cancela a vaga (respondida numa correção durante a recapitulação). A instrução "pergunta respondida está fechada" já existia, mas a análise não conferia cada pergunta contra a conversa toda.
+
+- **O que muda:** nas duas análises (processo e regras), antes da lista de pendências a IA preenche uma conferência para cada pergunta candidata: o que a pessoa já disse sobre o assunto e o que ainda falta. A resposta pode estar numa correção, num "correto" dado a uma recapitulação ou espalhada em várias falas.
+- **Quem decide é o código:** só vira pendência a pergunta em que a conferência diz que falta alguma coisa. Se a pessoa respondeu em parte, a pergunta pede só o que falta.
+- Nada muda no banco nem nas telas. Na volta para completar (decisão 66), a lista continua saindo da situação de cada pendência anterior.
+
+## 158. Confirmação antes de remover a imagem do passo
+
+O Rafael pediu uma confirmação antes de tirar o print de um passo no editor do POP.
+
+- **O que muda:** "Remover imagem" abre a janela "Deseja remover a imagem deste passo?", só com a pergunta (o Rafael pediu sem texto explicativo). "Remover", em vermelho, tira o print; "Cancelar" mantém.
+
+## 159. Espessura das marcações na tela
+
+O Rafael pediu uma barra deslizante, como a de volume, para ajustar a espessura das setas e das caixas no editor de marcação das telas, e também nas outras marcações em que fizer sentido.
+
+- **A barra:** fica na barra de ferramentas, ao lado das cores, de 0,5× (fino) a 3× (grosso) a espessura padrão, em passos de 0,25. Na caixa e na seta muda a grossura do traço; no número e no texto muda o tamanho, e a barra passa a se chamar "Tamanho". No borrão e no recorte ela fica desligada.
+- **Como funciona:** vale para as próximas marcações; com uma marcação selecionada, muda a dela (como a cor). Trocar para uma ferramenta de desenho tira a seleção, para a escolha não mudar a marcação que acabou de ser desenhada.
+- **Banco:** cada marcação guarda a espessura junto (`espessura`, opcional, nas anotações). As marcações antigas não têm o campo e continuam com a espessura de antes. Sem migração.
+
+## 160. Mapa de conexões: processos anteriores e posteriores
+
+O Rafael pediu para vincular, em cada processo, os processos que acontecem antes e os que acontecem depois dele, para enxergar a cadeia inteira (ex.: Organização do evento → Porta da Esperança → Entrega dos prêmios). Processos em paralelo ficam para uma etapa futura.
+
+- **Onde aparece:** na visão geral do processo, abaixo da descrição, do fluxograma e da coluna lateral, ocupando a largura toda, no cartão "Mapa de conexões" (nome escolhido pelo Rafael). É um mapa, como um mapa mental: o processo atual no centro, os anteriores à esquerda e os posteriores à direita, ligados a ele por curvas com seta no sentido da sequência. No celular, fica de cima para baixo. Cada processo do mapa é um link para a página dele.
+- **Como vincular:** o botão "Vincular processo anterior" (ou posterior) fica no topo de cada lado, como o Rafael pediu. Abre uma janela em que o processo se escolhe por hierarquia, com a mesma lógica do "Mover ou copiar" (decisão 103): organização, área e, por fim, os processos daquela área, com a organização e a área do processo atual marcadas "(atual)". Dá para marcar vários processos, inclusive de áreas diferentes: trocar de área mantém o que já foi marcado, e o rodapé conta quantos estão marcados em outra área. O "×", que aparece ao passar o mouse num processo, remove o vínculo, com confirmação.
+- **As setas:** curvas suaves, com um ponto na saída e a ponta da seta na chegada, sempre no sentido da sequência (anterior → atual → posterior). A curva do processo sob o mouse fica em destaque. Os "+" das laterais do processo atual saíram, para as setas chegarem limpas nele (o vincular fica no topo de cada lado).
+- **Baixar imagem:** o botão "Baixar imagem", no canto do mapa, baixa um PNG em alta resolução (3×, cerca de 4.000 px de largura), com o título, o processo, a organização e a área, o mapa e a data. A imagem é desenhada à parte, então sai igual em qualquer tamanho de tela. Funciona também em processo arquivado.
+- **Vale para os dois lados:** o vínculo é um só. Se A é anterior de B, B aparece sozinho como posterior de A.
+- **Regras:** um processo não se vincula a ele mesmo nem pode ser anterior e posterior do mesmo processo ao mesmo tempo. Processo arquivado não entra na seleção e some das conexões enquanto estiver arquivado (volta ao ser restaurado); num processo arquivado as conexões ficam só para leitura. Excluir um processo apaga os vínculos dele. A cópia de um processo nasce sem conexões.
+- **Página pública (pedido do Rafael):** o mapa aparece na página pública do processo, abaixo do fluxograma, só leitura. Como todo o resto da página pública, ele entra **só quando alguém publica o processo**: a versão publicada guarda os processos ligados naquele dia (`publicacao.conexoes`), e mudar as conexões passa a contar como "Alterações não publicadas" (as conexões entram na impressão digital da publicação só quando existem, para os processos sem conexões não mudarem). Na página pública, o processo ligado com página no ar vira link para ela; o que não tem página pública aparece só com o nome, em tracejado; o que foi arquivado depois some do mapa. A prévia mostra o mapa como sairia publicado.
+- **Cor do processo atual:** o quadro do processo atual tem fundo #FFF6EA (pedido do Rafael), no app, na página pública e na imagem.
+- **Ampliar e baixar:** na página pública, clicar no mapa (fora dos links) ou em "Ampliar" abre a visualização ampliada em tela cheia: arrastar move, a roda do mouse, a pinça e os botões +/− dão zoom (até 400%), "Ajustar à tela" volta ao mapa inteiro, clique duplo aproxima, Esc fecha. É a mesma imagem em alta resolução que "Baixar imagem" baixa. O cartão do app ganhou o mesmo "Ampliar".
+- **Banco:** tabela `processo_conexoes` (migração 0035), uma linha por par (anterior, posterior). Sem a migração aplicada, a página do processo abre normalmente, sem o cartão.
+
+## 161. Mapa de conexões: "Não possui processo anterior/posterior"
+
+O Rafael pediu uma forma de registrar que um processo não tem processo anterior ou posterior, em vez de o lado vazio parecer algo que falta vincular.
+
+- **Onde fica:** no Mapa de conexões do processo, embaixo do lado que está sem vínculos, a caixa "Não possui processo anterior" (ou "posterior"). Marcada, o lado mostra "Não possui processo anterior · Este processo inicia a sequência." (ou "encerra a sequência"), sem seta, e o botão de vincular daquele lado some. Desmarcar volta ao normal. Só aparece com o lado vazio; num processo arquivado, só leitura.
+- **Coerência:** com o lado sinalizado, o processo não recebe vínculo daquele lado, nem a partir de outro processo: na janela de vincular, o processo sinalizado aparece indisponível ("Sem processo anterior" / "Sem processo posterior"), e o servidor recusa com a explicação.
+- **Imagem e página pública:** a imagem baixada e o mapa público mostram "Não possui processo anterior/posterior" no lado sinalizado. Na página pública, como o resto do mapa, vale o que foi publicado: marcar ou desmarcar conta como alteração a publicar (só entra na impressão digital quando marcado).
+- **Banco:** colunas `sem_processo_anterior` e `sem_processo_posterior` em `processos` (migração 0036). Sem a migração, a opção não aparece e o resto do mapa funciona.
+
+## 162. Sem o cartão das entrevistas na visão geral do processo
+
+O Rafael pediu para tirar o cartão "Entrevistas com a Maia" (com "Convidar pessoa" e "Ver entrevistas") da visão geral do processo. As entrevistas continuam na aba "Entrevistas", com o convite e a contagem; o "Resumo" continua mostrando quantas há.
+
+## 163. Fluxograma por IA: mais contexto, instruções reforçadas e esforço alto
+
+O Rafael gerou o fluxograma do Onboarding a partir da conversa do Gabriel Motta com a Maia e pediu uma análise da geração. O desenho seguia a entrevista, mas: copiou do resumo da Maia uma etapa com o responsável trocado (o RH "apresentando o colaborador ao setor", quando depois o Gabriel diz que o líder apresenta o time), deixou a restrição "só nos setores administrativos" como alerta em vez de decisão e juntou três anotações num nó. A IA também só recebia o nome do processo e as conversas.
+
+- **Contexto do processo:** a IA passa a receber um bloco com o nome, a área, a descrição cadastrada e o Mapa de conexões (decisão 160), em qualquer origem (conversas com a Maia, descrição ou transcrição). A descrição é contexto: etapa que só aparece nela não é desenhada. Processos anteriores viram "link de entrada" ligados à primeira etapa; os posteriores viram "link de saída" no fim do caminho principal (com mais de um, um paralelo abre um link para cada). Lado marcado como "não possui" (decisão 161) fica sem link.
+- **Instruções reforçadas (conversas com a Maia):** resumo e transcrição divergentes: vale a transcrição, com alerta obrigatório no nó; a pessoa dizendo duas coisas: vale a mais recente, também com alerta. Etapa que só vale para parte dos casos vira decisão, com o caminho conhecido e o alerta do que não foi explicado. Exceção comentada sem ponto na sequência, ou que acontece antes do gatilho, fica como nota, sem criar caminho. Ponto em aberto sobre etapa citada e não explicada vira alerta no nó mais próximo. No máximo um alerta e uma nota por nó.
+- **Regras gerais do desenho:** o encerramento pode ser "fim" ou "link de saída"; o "link de entrada" não precisa de conexão de entrada.
+- **Esforço alto:** a geração do fluxograma passa de esforço médio para alto (limite de 32 mil tokens, por causa do raciocínio). Custa um pouco mais por geração.
+- **Como foi testado:** a chave da IA não fica no ambiente de desenvolvimento. As instruções foram simuladas com a conversa real do Gabriel, com e sem Mapa de conexões, e os desenhos passaram pelo gerador do draw.io sem erro. Vale conferir com uma geração de verdade.
+
+## 164. Análise das conversas com a Maia no Claude Opus 4.8
+
+O Rafael perguntou como funciona a análise depois da conversa com a Maia. A Maia (voz, `gpt-live-1`) só conduz a conversa; quem escreve a descrição, a ficha, as pendências e o perfil é uma chamada separada ao Claude, quando a conversa termina. Na análise do Gabriel (Onboarding), o resumo trocou o responsável de uma etapa, apesar da regra "o que foi dito depois vale". Proposta minha: subir o esforço do Sonnet 5.5 para alto. O Rafael preferiu trocar de modelo.
+
+- **Como ficou:** a análise passa a usar o Claude Opus 4.8, com o mesmo esforço médio, raciocínio adaptativo e o mesmo limite. Vale para as conversas de mapeamento do processo e de regras de negócio, e para a reanálise quando a pessoa volta para completar. As consultas no meio da conversa ("vou verificar") continuam no Sonnet 5.5, porque precisam ser rápidas.
+- **Troca automática quando o modelo recusa:** o Opus 4.8 não tem esse recurso no servidor (ele é o modelo de reserva dos outros); a chamada vai sem ele.
+- **Custo:** US$ 5 / 25 por milhão de tokens (o Sonnet 5.5 é US$ 2 / 10): cada análise sai cerca de 2,5 vezes mais cara, na faixa de US$ 0,05 a 0,18. O custo entra nas métricas de cada entrevista e no Painel da Maia, com o modelo que respondeu.
+- **Variável:** `INCFLOW_MODELO_ANALISE` na Vercel continua trocando o modelo; se ela estiver preenchida, vale o que estiver nela.
+
+## 165. Correção das etapas da ficha da entrevista
+
+Nas conversas do Rafael e da Sara com a Maia, as etapas que a análise escreve saíram boas, mas com um detalhe errado aqui e ali. Na da Sara, por exemplo, quem baixa a parcela é o Contas a Receber, e a ficha pôs a Equipe de Cobrança. O Rafael pediu para corrigir só o ponto errado, como já se faz nas regras de negócio.
+
+- **Como ficou:** cada etapa da ficha ganha o botão "Editar". A janela traz o nome da etapa, quem faz, a descrição e as listas (precisa de, resulta em, usa, regras de negócio, exceções), um item por linha. Ao salvar, a etapa ganha o selo "Corrigida por (nome) em (data)".
+- **Quem pode:** a pessoa entrevistada e os gestores e administradores. Não aparece em entrevista arquivada nem nas conversas de regras de negócio.
+- **O que a correção muda:** a ficha da conversa e o fluxograma gerado a partir dela. A IA do fluxograma recebe a etapa marcada como corrigida por uma pessoa, e a correção vale sobre a transcrição, sem alerta de divergência. A descrição do processo não muda.
+- **Voltar para completar:** a reanálise recebe as etapas corrigidas e as mantém. Na ficha nova, o selo volta nas etapas de mesmo nome.
+- **Conflito:** se a etapa mudou de nome ou de posição desde que a página abriu (por exemplo, a conversa foi reanalisada), o salvamento é recusado e pede para atualizar a página.
+- **Sem migração:** a correção fica no resultado da entrevista, que já é JSON.
+
+## 166. Fluxograma só a partir de conversa com as etapas confirmadas
+
+Pedido do Rafael: o fluxograma só pode ser gerado a partir de uma conversa com a Maia quando todas as etapas descritas por ela estiverem confirmadas por uma pessoa.
+
+- **Confirmar:** cada etapa da ficha ganha "Confirmar", ao lado do "Editar", e a ficha ganha "Confirmar todas" (ou "Confirmar as que faltam"), com o andamento ("3 de 9 confirmadas"). A etapa confirmada mostra o selo "Confirmada por (nome) em (data)". Salvar uma correção (decisão 165) já confirma a etapa.
+- **Quem pode:** as mesmas pessoas que corrigem: a pessoa entrevistada, gestores e administradores. Quem não pode vê o andamento e o aviso, sem os botões.
+- **Lista do fluxograma:** em "Gerar com IA → Conversa com a Maia" só aparecem as conversas com todas as etapas confirmadas. As outras ficam fora da lista, com um aviso que diz quantas etapas faltam em cada uma e leva à conversa. O servidor também recusa gerar a partir de conversa com etapa a confirmar.
+- **Conversas antigas:** também precisam de confirmação.
+- **Voltar para completar:** na ficha refeita, continua confirmada a etapa que saiu igual à que já estava confirmada e a etapa corrigida que foi mantida; etapa nova ou alterada pela análise volta a pedir confirmação.
+- **Sem migração:** a confirmação fica no resultado da entrevista.
+
+## 167. A Maia não fica presa a um segmento; supervisor da entrevista (avaliado)
+
+- **Princípio:** o INCFlow vai ser usado por empresas de vários segmentos. Nada do que orienta a Maia (a conversa, as consultas, a análise, o fluxograma) pode trazer regra fixa de um negócio: as instruções falam de tipos de lacuna e de pergunta, e o conteúdo vem da conversa. Por isso a análise não corrige siglas e nomes de sistemas ("SACOC" estava certo): quem corrige é a pessoa, na ficha.
+- **Supervisor (ideia do Rafael):** antes do resumo final, a conversa inteira vai ao Claude, que devolve até cinco lacunas, com a pergunta pronta, e a Maia pergunta antes de encerrar. Usa o mesmo canal das consultas ("vou verificar").
+- **Teste:** as instruções do supervisor foram rodadas sobre as conversas da Sara e do Gabriel, cortadas antes do resumo final, numa simulação (fora da API de produção, sem medir tempo nem custo). Na da Sara apontou o cancelamento sem responsável e sem prazo, a baixa da parcela nos boletos, o caminho dos boletos (termo e negociação), quem gera o boleto e onde se consulta o CRI. Na do Gabriel apontou a contradição sobre quem apresenta a pessoa ao time, os acessos sem responsável, os setores não administrativos e a passagem do RH para o líder.
+
+## 168. Supervisor da Maia: conferência das anotações antes do resumo final
+
+O Rafael aprovou o supervisor avaliado na decisão 167.
+
+- **Como funciona:** na conversa de mapeamento do processo, antes do resumo final, a Maia diz "Só um instante, deixa eu conferir as minhas anotações". O app reconhece a frase, manda a conversa inteira ao Claude e entrega à Maia até cinco perguntas que ainda faltam, em ordem de importância. Ela pergunta uma por vez e só depois faz o resumo e se despede. Sem lacuna, ou se a conferência falhar, ela segue para o resumo.
+- **Trava:** se a Maia se despedir sem ter conferido, o app segura o encerramento uma vez e manda ela conferir antes. Se ela se despedir de novo, a conversa encerra (a pessoa não fica presa).
+- **Uma vez por sessão**, para não alongar a conversa. Não vale para a conversa de regras de negócio nem para a volta para completar, que já tem a lista de pontos.
+- **Modelo:** Claude Opus 4.8, esforço baixo, sem raciocínio estendido, limite de 25 s (`INCFLOW_MODELO_SUPERVISOR` troca o modelo). O tempo e o custo ainda não foram medidos em produção: cada entrevista passa a mostrar, nas métricas, quantas perguntas a conferência devolveu, quanto a pessoa esperou e o custo.
+- **Sem segmento:** as instruções do supervisor falam de tipos de lacuna (etapa sem dono, passagem não explicada, decisão sem critério, prazo, caminho sem fim, caso contado pela metade, contradição, pedido de quem convidou) e mandam usar só o que está na conversa (decisão 167).
+
+## 169. Aviso na tela enquanto a Maia confere as anotações
+
+Pedido do Rafael: durante a conferência das anotações (decisão 168), a tela da ligação mostra, entre a esfera e a legenda, uma pílula discreta, nas cores da Maia, com três pontos animados e o texto "Um momento, a Maia está revisando as anotações…" (no celular, "A Maia está revisando as anotações…", para caber em uma linha).
+
+- **Quando aparece:** assim que o app pede a conferência ao Claude.
+- **Quando some:** quando a Maia volta a falar depois do resultado. Se ela não falar em 15 s, ou se a ligação acabar, some sozinho.
+- **Como:** abre e fecha com uma transição curta, sem empurrar a tela de repente. Com "reduzir movimento" ligado no sistema, sem animação. O leitor de tela ouve o aviso.
+
+## 170. Voz da Maia no GPT-Live 1.1
+
+A Maia usava o `gpt-live-1`. A OpenAI lançou o `gpt-live-1.1` (anúncio de 15/10/2026, segundo um agregador de lançamentos; a página de documentação da OpenAI não traz data) e o Rafael pediu a troca.
+
+- **O que mudou:** só o identificador do modelo na abertura da sessão (`gpt-live-1.1`). O endpoint é o mesmo (`POST /v1/live/sessions`), e a documentação da OpenAI lista o 1.1 como suportado nele. A variável `INCFLOW_MODELO_VOZ` na Vercel continua trocando o modelo; se estiver preenchida com `gpt-live-1`, vale o que estiver nela.
+- **Preço:** o mesmo, US$ 0,05 por minuto de sessão ativa. A página nova também cita US$ 0,02 por minuto de espera (sessão WebRTC com a inferência pausada); a Maia ainda não usa isso, e as métricas seguem com o valor ativo.
+- **O que a OpenAI diz que melhorou:** transcrição mais precisa e sotaque e voz mais consistentes entre idiomas (um agregador cita também melhor desempenho em francês, alemão, hindi, espanhol do México, coreano e japonês e 13 vozes novas, sem confirmação na página da OpenAI). Nada sobre latência nem sobre mudança de eventos ou parâmetros.
+- **Ressalva:** o system card, segundo o agregador, registra pioras em prompts sintéticos de conteúdo sexual, saúde mental, dependência emocional e violência gráfica, sem causa conhecida. Não afeta o uso da Maia, que conduz entrevista de trabalho.
+- **O que ainda não foi testado:** uma ligação real no 1.1. Conferir na primeira entrevista: se a sessão abre, se a voz `bossa` continua valendo, a transcrição (nomes de sistemas e siglas) e o tempo de reação da Maia nas métricas. Os limites de sessões simultâneas do 1.1 e do 1 são separados.
+
+## 171. Reprodutor da conversa com a Maia e a conversa em Markdown
+
+O Rafael pediu para ouvir a conversa num reprodutor no estilo de uma referência da OpenAI (o GPT-Live separado em faixas), com as falas acompanhando o áudio, e para baixar a conversa em Markdown.
+
+- **Faixas:** o reprodutor separa quem fala em duas faixas, a pessoa entrevistada (verde) e a Maia (azul), cada uma com a onda nos momentos em que ela fala. Na faixa da Maia, uma linha fina com "OUVINDO" marca os trechos em que a pessoa fala; os "aham" dela aparecem como pequenas barras. O play fica à esquerda, fora do cartão, e a agulha corre com o áudio, com o ponto no alto.
+- **A onda:** antes do primeiro play, a onda é desenhada pelos tempos das falas. No primeiro play, a gravação é lida no navegador e a onda passa a mostrar o volume de verdade de cada trecho.
+- **Navegação:** clicar ou arrastar nas faixas leva o áudio ao ponto. Sobre as faixas, o cursor muda e uma etiqueta mostra o tempo, quem fala e o começo da fala daquele ponto. Teclado: espaço toca e pausa; setas andam 5 s (15 s com Shift). Velocidade 1×, 1,25×, 1,5× e 2×.
+- **A fala do momento:** embaixo das faixas, um bloco fixo, na largura do cartão e com altura fixa, mostra a fala que está tocando, ligado por uma seta ao ponto em que ela começou. A fala entra inteira e as palavras vão sendo destacadas conforme o áudio; se ela não couber, o bloco rola de leve para manter a linha do áudio à vista, e as bordas esmaecem quando há texto acima ou abaixo. O texto não muda de lugar enquanto toca. Uma fala curta dentro de outra que continua (um "entendi" da Maia no meio do relato da pessoa) aparece na onda, mas não troca o bloco. Antes do play, o bloco já ocupa o mesmo lugar, com o aviso para apertar o play. Com gravação, a lista de falas em texto que ficava embaixo do áudio sai (pedido do Rafael): as falas aparecem no reprodutor e a conversa inteira em texto está no Markdown. Sem gravação, a lista continua, com o botão do Markdown, e as cores dos nomes nela passam a ser as do reprodutor.
+- **Várias gravações:** cada sessão de voz é uma gravação ("Parte 1", "Parte 2"…); a fala de outra parte abre a parte certa, e uma parte que termina passa para a seguinte. Entrevistas antigas, sem o início de cada sessão guardado, ficam com o tocador simples para as gravações que não dá para alinhar.
+- **Markdown:** "Baixar .md" gera a conversa com o cabeçalho (tipo, processo, área, pessoa, data, duração e número de falas) e as falas na ordem, com o tempo de cada uma, sem os "aham" da Maia. A volta para fechar pontos em aberto vira uma seção, com os pontos escolhidos, e as pausas ficam marcadas.
+- **Celular:** o play sobe para a linha do relógio, as faixas ficam com a largura toda e o bloco da fala ocupa a largura do cartão.
+
+## 172. Reprodutor: cada gravação na sessão certa
+
+Na segunda entrevista do Fábio (02/12), o reprodutor tocava o fim da conversa com as falas do começo. A conversa teve duas sessões de voz (24 min e 6 min), mas só a gravação da segunda foi guardada: a primeira sessão terminou sem pausa nem encerramento (a página fechou ou recarregou) e a gravação, que fica na memória do navegador até o fim da sessão, se perdeu. O reprodutor supunha que a primeira gravação era sempre da primeira sessão.
+
+- **Correção:** o servidor diz de que sessão é cada gravação. Com menos gravações do que sessões, cada arquivo vai para a sessão de duração mais parecida com a dele, mantendo a ordem (a gravação do navegador sai em cerca de 130 kbps, medido nas entrevistas guardadas). Vale também para "ouvir o trecho" das regras de negócio (decisão 89).
+- **Na tela:** as abas mostram o número da sessão ("Parte 2") e um aviso diz qual parte ficou sem gravação; as falas dela estão no arquivo .md.
+- **Não recuperável:** o áudio dos primeiros 24 minutos dessa conversa não existe. A transcrição está inteira.
+- **A perda em si** foi tratada na decisão 173.
+
+## 173. Gravação da conversa guardada aos poucos
+
+A gravação da ligação ficava na memória do navegador e só ia para o Storage quando a sessão terminava (pausa ou encerrar). Se a página fechava ou recarregava antes, a gravação da sessão se perdia inteira (foi o caso da decisão 172). O Rafael aprovou guardar aos poucos.
+
+- **Durante a ligação:** a cada 10 s, o navegador envia o pedaço que acabou de gravar para o Storage do Supabase (bucket `gravacoes`, pasta da entrevista, subpasta `partes-<sessão>`). Os pedaços vão em ordem, um por vez; se a rede falha, o envio é refeito em 5 s. As URLs de envio são pedidas de 30 em 30 (5 minutos).
+- **Sessão que termina bem:** o navegador envia a gravação inteira, como antes (`conversa-<sessão>.webm`), e os pedaços temporários são apagados. Só são apagados depois de a gravação inteira estar guardada.
+- **Sessão que não terminou** (a página fechou): na primeira vez que alguém abre a entrevista fora da ligação, o servidor junta os pedaços na ordem em um arquivo só, guarda como a gravação da sessão e apaga os temporários. Se faltar um pedaço no meio, junta até ele.
+- **Perda máxima:** os últimos segundos (o pedaço que estava sendo gravado ou enviado quando a página fechou).
+- **Espaço:** o mesmo de antes (cerca de 1 MB por minuto); os pedaços são temporários.
+- **Verificado:** uma gravação feita no Chromium em pedaços, juntada sem o último pedaço, toca e permite ir a qualquer ponto. O servidor foi testado com um armazenamento simulado; falta a primeira ligação real.
+
+## 174. Maia: conferir, resumir e só então se despedir; tom de voz constante
+
+Na segunda conversa do Fábio (02/12), a Maia se despediu e só depois foi conferir as anotações. O que aconteceu: na primeira sessão ela conferiu as anotações, fez as perguntas e o resumo, na ordem certa; a ligação caiu logo depois do "é isso mesmo?" (decisão 172). Na sessão seguinte, ela se despediu direto, e o app, que guardava a conferência só por sessão, segurou a despedida e pediu uma conferência nova. O Rafael pediu uma sequência fixa: conferir as anotações, resumir e só então se despedir.
+
+- **Ordem fixa nas instruções:** o fim da conversa virou uma lista numerada (tópicos e lista de conferência; conferência das anotações; resumo com "é isso mesmo?"; despedida), com a regra "a despedida é sempre a última coisa": antes da conferência e do resumo confirmado, ela não agradece pela conversa, não diz que deu para entender o processo nem diz a frase de encerramento. Na volta para completar (sem conferência), a ordem é resumo e despedida. Na conversa de regras, o repasse vem antes da despedida.
+- **Conferência por entrevista, não por sessão:** se a conferência já foi feita numa sessão anterior, o app não pede outra nem segura a despedida.
+- **Aviso no resumo:** se ela começar o resumo final ("resumir", "resumo", "recapitular", depois de pelo menos 12 falas da pessoa) sem ter conferido, o app pede uma vez que ela pare e confira antes. A trava da despedida (decisão 168) continua como último recurso.
+- **Volta depois de uma queda:** se a conversa parou no resumo, ao voltar ela pergunta se o resumo ficou certo antes de se despedir; nunca se despede logo ao voltar.
+- **Tom de voz:** não havia nenhuma instrução de tom ou personalidade; só de ritmo. A energia variava de uma conversa para outra porque o modelo de voz escolhia o tom sozinho a cada sessão. Entrou a seção "Personalidade e tom": simpática, acolhedora, com sorriso na voz e energia leve e animada, igual do começo ao fim e em toda conversa, sem euforia nem elogios em excesso. A voz continua a `bossa`; o GPT-Live não tem ajuste numérico de tom ou velocidade, então a instrução é o meio de controlar.
+
+## 175. Responsável pela criação do POP
+
+Pedido do Rafael: o gestor ou administrador escolhe uma pessoa para criar um POP, e ela vê essa pendência no Início, como já acontece com a ligação para a Maia.
+
+- **Onde:** no editor do POP, na coluna lateral, o cartão "Responsável pela criação", acima de "Página pública". Segue o desenho de "Quem confirma as regras": a pessoa com o avatar, o botão "Escolher pessoa" (ou "Trocar pessoa") e a lista de pessoas, com "Ninguém" para tirar a escolha.
+- **Quem escolhe:** gestores e administradores. Os outros veem o responsável, sem o botão; se não há responsável, não veem o cartão.
+- **Situação:** "Criação pendente até a publicação" e quem atribuiu e quando. O POP só conta como criado quando é **publicado**, com ou sem a página pública no ar; publicado, o cartão mostra "Criação concluída em (data)" e a escolha não muda mais.
+- **No Início:** a pessoa responsável vê "Você é responsável por criar o POP (nome), do processo (nome)", com o botão "Abrir POP". Com mais de um, uma lista com o link de cada POP. O aviso some quando o POP é publicado ou arquivado, ou quando outra pessoa é escolhida.
+- **Banco:** migração `0037_responsavel_pelo_pop.sql` (três colunas em `pops` e um índice), aplicada pelo Rafael. Antes dela, o cartão e o aviso não aparecem e o resto funciona como antes.
+- **Fora desta entrega (sugestões):** avisar a pessoa por e-mail quando for escolhida; mostrar o responsável nas listas de POPs.
+
+## 176. POP publicado mostra quem criou e quando (02/12/2026)
+
+No POP publicado, o cartão da lateral deixa de sumir quando não há responsável. Ele passa a se chamar **Criado por** e mostra a pessoa e "Criação concluída em dd/mm/aaaa às hh:mm" (horário de Brasília), sem botão de troca.
+
+- **Quem criou:** o responsável pela criação (decisão 175); sem ele, quem abriu o POP (`criado_por_id`); sem isso, quem publicou a primeira versão.
+- **Quando:** a **primeira** publicação (`pop_versoes`), e não `pops.publicado_em`, que muda a cada nova versão.
+- O dado vem junto do GET `/api/pops/[id]/responsavel` (campo `criacao`).
+
+## 177. Responsável pela validação do POP (02/12/2026)
+
+Além de quem cria (decisão 175), o gestor ou administrador pode escolher, de forma **opcional**, quem valida o POP. Exemplo: Rafael pede ao João a criação e escolhe a Maria para validar.
+
+- **Cartão "Responsável pela validação"** na lateral do editor, abaixo do de criação. Quem valida precisa ser outra pessoa, diferente de quem cria (a lista já tira a pessoa; o servidor recusa).
+- **Aviso no Início** para a pessoa escolhida, desde a escolha: "Você é responsável por validar o POP X. A validação começa quando João concluir a criação." Quando o POP é publicado (criação concluída), o aviso muda para "O POP X está pronto para você validar." Some quando ela valida.
+- **Validar:** com o POP publicado, só a pessoa escolhida vê o botão "Validar POP", com confirmação. Fica registrado quem, dia, hora e a versão validada; o cartão passa a "Validado por".
+- A validação não publica nada nem muda o POP (a publicação continua sendo sempre do usuário). Uma nova versão publicada depois não apaga a validação: o cartão diz qual versão foi validada.
+- Trocar a pessoa zera a validação; depois de validado, o cartão não oferece troca.
+- Migração `0038_validador_do_pop.sql` (aplicada pelo Rafael). Sem ela, o cartão e o aviso não aparecem e o resto funciona.
+- Rotas: PUT e POST `/api/pops/[id]/validador`, GET `/api/pops/para-validar`.
+
+## 178. Controle de acesso por papéis, com grupos e herança (03/12/2026)
+
+Substitui os três níveis globais (comum, gestor, administrador) por papéis dados em cada lugar, no modelo do Zenkit adaptado ao INCFlow. O guia completo está em `docs/controle-de-acesso.md`.
+
+Definições do Rafael:
+- **Quatro papéis:** Gestor, Editor, Colaborador e Leitor. O Editor publica. O Colaborador edita e publica só o POP de que é responsável.
+- **Ninguém vê nada até receber acesso.** Administradores veem e gerenciam tudo.
+- **Três níveis:** Organização, Área e Processo. Vale o mais específico; o processo herda da área e a área da organização, e a exceção pode ser para mais ou para menos.
+- **O papel individual vence o do grupo** (no mesmo nível); entre grupos, vale o maior.
+- **Grupos**, com o grupo padrão "Todas as pessoas" (todo mundo, sem lista), que não dá acesso a nada até ser incluído em algum lugar.
+- **Acesso restrito** em área e processo: só quem está na lista, sem herdar de cima.
+- **Papel como pacote de capacidades:** o servidor confere a capacidade, não o nome do papel.
+- **Toda conferência no servidor:** uma tabela única com a regra de cada rota de API (`lib/server/guarda.ts`), aplicada no porteiro antes de qualquer rota. Rota sem regra é recusada.
+- **Telas:** "Pessoas e acessos" vira **Controle de acesso** (Pessoas, Grupos, Papéis e Histórico), e Organização, Área e Processo ganham o botão **Acessos**.
+
+Decisões minhas, para o Rafael rever:
+- Sem acesso, a resposta é 404; com acesso e sem a capacidade, 403 com o motivo.
+- Responsável, validador e quem confirma regras precisam ter acesso ao processo. A pessoa convidada para a Maia não precisa.
+- Só administradores criam e excluem organizações.
+- Na virada, quem é gestor vira Gestor de todas as organizações; quem é comum fica sem acesso até receber (a migração traz um bloco opcional que dá Leitor a todos).
+- Antes da migração 0039, nada muda. `INCFLOW_ACESSOS=desligado` volta ao modo antigo numa emergência.
+
+Limites conhecidos e o que falta: ver "Limites conhecidos" no guia.
+
+## 179. Acesso padrão, POP como quarto nível e acesso que nasce da atribuição (03/12/2026)
+
+Continuação da decisão 178, depois de ver o controle em produção. O princípio do Rafael: o acesso nasce padrão em cima, e os níveis de baixo têm controle específico. Guia em `docs/controle-de-acesso.md`.
+
+Definições do Rafael:
+- **Acesso padrão da INC:** Leitor na organização.
+- **Conversas de outras pessoas com a Maia:** só Gestor e Editor abrem.
+- **Responsável por criar um POP, sem outro acesso:** vê o POP dele e a descrição e o fluxograma do processo, para ter contexto.
+
+O que foi feito, na ordem combinada:
+1. **Acesso padrão visível:** campo no topo do popup Acessos (Nenhum, Leitor ou Editor). É o papel do grupo "Todas as pessoas", mostrado à parte da lista; nos níveis de baixo aparece o herdado.
+2. **Acesso que nasce da atribuição:** escolher o responsável pela criação, quem valida ou quem confirma as regras já dá o acesso necessário, e ele sai junto com a atribuição. Deixa de valer a exigência de dar acesso antes (decisão 178).
+3. **POP como quarto nível:** o POP herda do processo, aceita exceção para mais ou para menos e pode ter acesso restrito. Popup Acessos dentro do POP.
+4. **Dentro do processo, controle por capacidade:** nova capacidade "Ver as conversas de outras pessoas com a Maia". Sem lista de acessos por aba.
+5. **Por que esta pessoa tem acesso:** em Controle de acesso, cada pessoa tem a lista do que dá acesso a ela, com a origem.
+
+Consequência: **Colaborador e Leitor ficaram iguais**, porque agora qualquer pessoa edita o POP de que é responsável. Resolvido na decisão 180.
+
+Migração `0040_acesso_no_pop_e_padrao.sql` (aplicada pelo Rafael): o POP como recurso de acesso, o acesso restrito do POP e o padrão Leitor nas organizações. Sem ela, os itens 2, 4 e 5 já valem.
+
+## 180. Colaborador: valida, confirma, propõe e cria; o escolhido vence (03/12/2026)
+
+Resolve a pendência da decisão 179 (Colaborador e Leitor tinham ficado iguais), com a ideia do Rafael: o Leitor só lê, e o Colaborador colabora com o processo e com o POP.
+
+- **Colaborador** passa a: validar POPs, propor e confirmar regras de negócio, e criar POPs, editando e publicando só os que criou ou recebeu. Editor e Gestor fazem tudo isso também.
+- **O escolhido vence; sem escolhido, vale o papel.** Se há alguém escolhido para validar o POP ou para confirmar as regras do processo, só essa pessoa faz (como antes). Sem ninguém escolhido, faz quem tem a capacidade no papel. Antes, sem escolhido, só administradores confirmavam regras e ninguém validava.
+- **Quem criou o POP não valida o próprio POP.**
+- **Propor regra:** havendo outra pessoa escolhida para confirmar, a regra de quem propõe entra em "Para revisar", com o nome de quem propôs.
+- Quem valida pelo papel fica registrado como o validador do POP.
+- Os avisos do Início continuam indo só para a pessoa escolhida e para os administradores.
+
+Sem migração: usa as colunas que já existem.
+
+## 181. Seletor com busca, abas Pessoas e Grupos, e um padrão só de cantos (03/12/2026)
+
+Três ajustes de desenho pedidos pelo Rafael, mais a tabela de papéis à mão.
+
+- **Seletor com busca** (`components/SeletorDePessoa.tsx`): todo campo que escolhe uma pessoa deixou de ser uma lista corrida. A pessoa digita o nome ou o e-mail (sem depender de acento) e escolhe na lista, com avatar, nome e e-mail. Setas percorrem, Enter escolhe, Esc fecha. Vale no popup Acessos, no responsável pela criação do POP, em quem valida o POP e em quem confirma as regras. O convite para conversas e a edição de grupo já tinham busca.
+- **Abas Pessoas e Grupos:** onde dá para escolher os dois (o popup Acessos), o seletor tem duas abas, cada uma com ícone e contagem. Onde só cabe pessoa, o seletor mostra só a busca. As abas da tela Controle de acesso ganharam os mesmos ícones. Os ícones das abas usam traço mais fino (1,4) que o dos botões (1,65).
+- **"Pessoas", não "Usuários":** a aba se chama Pessoas porque é o termo da plataforma inteira ("Cadastrar pessoa", "Pessoa ou grupo") e porque "Usuário" já é o nome de um nível (Usuário ou Administrador). Usar a mesma palavra para as duas coisas confundiria.
+- **Cantos:** eram 11 raios diferentes entre 6 e 16 px (o mais comum, 15 px). Agora são três, em variáveis no `:root` de `app/globals.css`: `--canto` (6 px: campos, botões, cartões, listas), `--canto-p` (4 px: o que fica dentro deles) e `--canto-g` (8 px: diálogos, menus e painéis flutuantes). A referência foi o cartão de contato do Teams (4 px em botões de 32 px); 6 px nos controles de 44 px do INCFlow dá a mesma proporção. Pílulas, avatares e interruptores seguem redondos, e os detalhes miúdos (barras e marcas de 1 a 4 px) ficaram como estavam. Para mudar o padrão, basta trocar as três variáveis.
+- **Fora do padrão de cantos, de propósito:** as formas do fluxograma e o PDF do POP, que são conteúdo e documento, não interface.
+- **Tabela de papéis** (`components/acesso/TabelaDePapeis.tsx`): a mesma tabela da aba Papéis abre também no popup Acessos, pelo link "Ver o que cada papel pode", ao lado de onde o papel é escolhido.
+
+Sem migração.
+
+## 182. Correção: endereço fixo vence o com parâmetro na tabela de regras (03/12/2026)
+
+**O que aconteceu.** A lista de pessoas para escolher o responsável pela criação, quem valida o POP e quem confirma as regras vinha vazia para todos, inclusive administradores, desde que o controle por papéis foi ligado (migração 0039). O convite para conversas com a Maia usa a mesma lista e também falhava.
+
+**Causa.** Na tabela de `lib/server/guarda.ts`, o porteiro testava os padrões na ordem em que foram escritos. `pessoas/[id]` vinha antes de `pessoas/convidaveis`, então "convidaveis" era lido como um id; como `pessoas/[id]` não tem regra para GET, a rota era recusada. O mesmo acontecia com `regras/pendentes` (lida como `regras/[id]`), que alimenta o selo do menu e os avisos de regras para revisar: eles ficaram calados no mesmo período.
+
+**Correção.**
+- O porteiro passa a ordenar os padrões: em cada parte do endereço, o trecho fixo vence o parâmetro. A ordem da tabela deixa de importar.
+- `scripts/conferir-regras-de-acesso.mjs` passa a acusar qualquer rota que caia na regra de outra.
+- O teste de ponta a ponta do porteiro agora chama as duas rotas esperando sucesso. Antes ele só conferia a recusa para quem não tinha papel, e a recusa vinha, só que pelo motivo errado.
+- **Lista que não carrega mostra o erro.** Os três cartões engoliam a falha e mostravam só "Ninguém", que parece lista vazia. Agora aparece "Não foi possível carregar as pessoas. Cancele e tente de novo.", e reabrir tenta de novo.
+
+Sem migração.
+
+## 183. Varredura das regras de acesso: o que foi corrigido (03/12/2026)
+
+Depois do defeito da decisão 182, o Rafael pediu uma varredura. Foram três leituras independentes do código (rotas livres e listas; rotas com id e sub-recursos; lógica central), e cada achado foi conferido antes de corrigir.
+
+**Mudanças de regra**
+- **O acesso padrão é um piso.** Antes, definir o acesso padrão num nível mais específico rebaixava todo mundo ali, inclusive quem herdava Gestor de cima: mudar o padrão de uma área para Editor tirava do próprio Gestor a gestão dela, e só um administrador desfazia. Agora o padrão vale só para quem não herda um papel maior; um papel dado à própria pessoa naquele lugar continua vencendo. Papel de grupo comum num nível mais específico segue valendo como antes.
+- **Quem escreve o POP não valida, também quando é escolhido.** A regra só era conferida quando ninguém estava escolhido. E "quem escreve" passou a ser a pessoa responsável pela criação ou, sem responsável, quem criou o POP: o gestor que abre o POP e passa a criação para outra pessoa pode validar.
+
+**Vazamentos fechados**
+- **Copiar um processo** levava junto os POPs restritos que quem copia não vê. A cópia agora leva só os POPs à vista.
+- **Telas dos passos do POP:** o conteúdo aceitava qualquer endereço de arquivo, e o servidor assinava o endereço ao abrir o POP. Agora cada tela nova precisa ser do próprio POP ou de uma gravação que a pessoa vê.
+- **Transcrição de áudio avulso** aceitava qualquer arquivo do cliente, inclusive as conversas com a Maia. Agora só a pasta dos áudios enviados para transcrever.
+- **Aba de regras:** listava o nome de todos os POPs do processo, inclusive os restritos, e deixava ligar uma regra a um POP que a pessoa não vê.
+- **Perfil:** a lista de áreas para escolher trazia todas, inclusive as restritas. Agora só as que a pessoa vê.
+- **Fluxograma com IA sem processo:** quem não é administrador criava um desenho solto que só administradores abriam. Agora é recusado, como já era ao criar um fluxograma em branco.
+
+**Bloqueio indevido**
+- **Melhorar com IA no perfil** era recusado para Leitor e para quem não tinha papel. O texto do próprio perfil é de qualquer pessoa.
+
+**Robustez**
+- Criar ou mover área, processo e POP faz a conferência seguinte ler do banco, em vez de esperar os 5 segundos (o item novo podia sumir da lista de quem criou).
+- Pedir ids que não existem não força mais uma releitura completa da estrutura a cada pedido (no máximo uma por segundo).
+- As concessões dos grupos são lidas de mil em mil (o banco corta respostas maiores).
+- Um "%" solto no endereço responde "não encontrado", não erro interno.
+
+**Não mudou, e por quê** (está em "Limites conhecidos" do guia): o áudio da regra entrega a gravação inteira da sessão; um Gestor consegue rebaixar o próprio acesso; a edição de conteúdo arquivado é bloqueada só na tela.
+
+O teste de ponta a ponta do porteiro ganhou esses casos.
+
+Sem migração.
+
+## 184. Toda conferência de acesso fica no servidor (03/12/2026)
+
+Princípio, registrado a pedido do Rafael para orientar o que vier depois: **quem decide o que cada pessoa pode ver e fazer é o servidor. A tela só esconde o que a pessoa não pode, por conveniência.** Nada que a tela deixe de mostrar é proteção.
+
+**Como está feito**
+- **Na entrada:** antes de qualquer rota da API, `proxy.ts` confere a regra da rota na tabela única de `lib/server/guarda.ts`. Rota sem regra é recusada, até para administrador. Na tabela, o endereço fixo vence o com parâmetro (decisão 182).
+- **O que vem no pedido:** quando o pedido aponta para outro lugar (o processo de destino ao mover um POP, a área ao criar um processo, a gravação de onde vem uma tela), a própria rota confere o acesso nesse lugar com `exigirEm` (`lib/server/sessao.ts`).
+- **Listas:** organizações, áreas, processos, POPs e conversas saem do servidor já filtradas pelo que a pessoa vê (`meuAcesso().visivel` e `pode`). Sem acesso, a resposta é "não encontrado", como se o item não existisse; vendo mas sem a capacidade, "sem acesso".
+- **Papel e herança:** calculados no servidor a partir do banco (`lib/server/acesso.ts`), com cache de 5 segundos, zerado a cada mudança de acesso ou de estrutura.
+
+**Exceções que existem de propósito**
+- Páginas públicas de POP e processo (`/api/publico/*`) abrem sem login: mostram só a versão publicada, e só com o link público ligado.
+- `INCFLOW_ACESSOS=desligado` na Vercel volta ao modo antigo (Usuário e Administrador, sem papéis). Hoje não está ligada; é uma saída de emergência.
+
+**Regras para o que for construído**
+- Rota nova entra na tabela de `guarda.ts` antes de ir ao ar; `node scripts/conferir-regras-de-acesso.mjs` acusa rota sem regra, ou capturada pela regra de outra.
+- Todo id que chega no corpo ou no endereço, além do recurso principal, é conferido na rota.
+- Lista nova sai filtrada no servidor, nunca na tela.
+- Cada mudança de regra ganha um caso no teste de ponta a ponta do porteiro (servidor de verdade com banco de mentira).
+
+**Para depois** (também em "Em aberto")
+- Recusar no servidor a edição de conteúdo de POP e processo arquivados. Hoje só a tela bloqueia, para quem já tem papel de edição.
+- Decidir quem ouve o áudio das regras de negócio: hoje quem vê as regras recebe a gravação inteira da sessão. A recomendação é limitar a quem confirma as regras ou vê as conversas.
+- Modo só de leitura no editor do fluxograma e na tela da gravação: hoje quem só lê mexe na tela, mas o servidor não salva.
+
+## 185. O Histórico de acessos sai por enquanto (03/12/2026)
+
+O Rafael pediu para tirar a aba Histórico de Controle de acesso e apagar o que ela guardou no banco. Os acessos ainda estão sendo testados, e o histórico gravado nesse período (testes, grupos montados e desfeitos) não serve de registro.
+
+- **Na plataforma:** sai a aba Histórico, a rota `/api/acessos/eventos` e a gravação de cada mudança (dar, mudar ou tirar um papel, restringir, criar, alterar e excluir grupo). O resto do controle de acesso não muda.
+- **No banco:** a migração `0041_remove_historico_de_acessos.sql` apaga a tabela `acesso_eventos` com tudo o que ela guardou. Não mexe em acessos, grupos nem pessoas. Aplicada pelo Rafael no SQL Editor do Supabase.
+- **Ordem:** o código novo não usa a tabela, então tanto faz publicar antes ou depois da migração.
+
+**Para depois** (também em "Em aberto"): **voltar com o histórico quando os acessos estiverem validados.** Ele volta com uma tabela nova e com o que a varredura da decisão 183 apontou: gravar também o Gestor que entra na lista ao restringir, registrar os nomes de quem sai de um grupo (não só a quantidade) e não perder o registro em silêncio se a gravação falhar.
+
+## 186. Migração do banco para o PostgreSQL no Coolify: como e quando (03/12/2026)
+
+O Rafael decidiu migrar o banco do Supabase para um PostgreSQL próprio, no Coolify, **depois**. Análise completa em `docs/migracao-banco.md`. Ficam decididos o caminho e as condições; a execução fica para depois.
+
+**Como a aplicação fala com o banco novo**
+- Um **PostgREST no Coolify**, o mesmo que o Supabase usa, ligado ao banco pelo **endereço interno** do Coolify. A aplicação não muda: troca só o endereço e a chave na Vercel. A alternativa de reescrever o acesso para SQL direto (opção B) fica descartada para esta migração.
+- O **endereço externo** (`db.apps.appinc.com.br:7432`) é só para administração: scripts de conferência e configuração, migrações e a cópia dos dados. O pedido é restringir a porta aos endereços de quem administra.
+- Os papéis têm os mesmos nomes do Supabase (`anon`, `authenticated`, `service_role`), mais `inc_flow_dono` (dono da estrutura e das migrações) e `inc_flow_leitura` (só leitura). As extensões ficam no esquema `extensions`. Tabelas futuras já nascem liberadas, e o PostgREST relê a estrutura sozinho depois de cada migração.
+- Os arquivos continuam no Supabase até a migração para o Backblaze (`docs/migracao-storage.md`). Por isso, o código vai separar o endereço do banco do endereço dos arquivos.
+
+**Condições para a troca** (sem elas, não migra)
+1. **Servidor pronto:**
+   - `scripts/configurar-banco-novo.sql` rodado pelo administrador, com superusuário.
+   - Postgres 17, SSL ligado, cópia de segurança automática (de preferência com restauração para um ponto no tempo) e registro de consultas lentas.
+   - PostgREST no ar.
+   - `scripts/conferir-banco-novo.sql` com todos os itens "ok".
+2. **Ensaio completo no banco `inc_flow_homolog`**, com uma cópia da produção:
+   - Contagem de linhas e resumo dos ids de cada tabela batendo com o Supabase.
+   - Testes de acesso de ponta a ponta e testes de tela passando.
+   - Login por código, publicar um POP e conversar com a Maia funcionando.
+   - Tempo de resposta das telas medido e aceitável.
+3. **Troca com volta garantida:** janela curta sem uso (a base tem 26 MB). O Supabase fica intacto por alguns dias, e voltar é trocar as variáveis da Vercel.
+
+**Riscos que só o ensaio responde:** a distância entre a Vercel (São Paulo) e o servidor; a compatibilidade entre a versão do PostgREST e a biblioteca do Supabase usada no código; a cópia de segurança configurada e testada no Coolify.
+
+**Já feito:**
+- Análise do banco de hoje.
+- `scripts/conferir-banco-novo.sql` (só leitura, item a item) e `scripts/configurar-banco-novo.sql`, testados num Postgres local. O teste pegou e corrigiu dois problemas: funções novas abertas a quem não tem permissão, e o papel de leitura vendo zero linhas.
+- Credenciais do banco novo só no `.env` (`NOVO_DB_URL` e `NOVO_DB_URL_INTERNA`).
+
+## 187. Minhas tarefas: a tela de entrada (03/12/2026)
+
+Pedido do Rafael: uma tela que reúne tudo o que a pessoa ainda precisa fazer, para ela não ter de procurar pela plataforma. É a primeira opção do menu lateral e a tela de entrada: a raiz, o login e o logotipo levam para ela.
+
+**O que entra** (só o que é da pessoa, e só no que ela vê; uma tarefa por POP, na mais específica):
+- **Validar POPs:** a pessoa foi escolhida para validar. Antes da publicação, aparece como "aguardando a criação", com o nome de quem cria.
+- **Confirmar regras de negócio:** a mesma regra do aviso do Início. É a pessoa escolhida para confirmar; os administradores veem também os processos sem ninguém escolhido e os pedidos de ajuste.
+- **Conversas com a Maia:** convites e conversas em andamento da própria pessoa, inclusive os pontos em aberto para fechar.
+- **Criar POPs:** a pessoa é responsável pela criação, e o POP ainda não foi publicado.
+- **Rascunhos não publicados:** POPs que a própria pessoa começou, nunca publicados e sem outra pessoa responsável.
+- **Alterações não publicadas:** POPs publicados com alterações depois da última versão. O lembrete vai para quem alterou por último, para o responsável e para quem criou, desde que a pessoa possa publicar. A conta é a mesma da tela do POP.
+
+**Organização** (ajustada pelo Rafael no mesmo dia, depois de ver um protótipo):
+- **Duas visualizações**, que a pessoa alterna com "Lista" e "Quadro", sem outro texto. A escolha fica guardada no navegador.
+- **Lista:** uma tabela por tipo, com as colunas POP (ou Processo), Processo, Área e Atualizado em. Nas regras e nas conversas, o nome já é o processo.
+- **Quadro:** uma coluna por tipo, ocupando toda a largura da tela. Cada cartão mostra o nome, "Área › Processo" e a data. Com colunas demais para a tela, o quadro rola de lado.
+- **Uma ação só:** "Abrir", nas duas visualizações. Antes eram "Validar", "Continuar", "Revisar regras", "Ligar para a Maia" e outras.
+- **Menos informação:** saíram "Parou em", "Atribuído por" e o nome da organização. Fica só a etiqueta "Aguardando a criação", para ninguém tentar validar um POP que ainda não pode ser validado.
+- **Sem números:** sem total, sem contagem por grupo e sem selo no menu.
+- **Ordem:** os grupos põem primeiro o que outras pessoas aguardam (validar, regras, conversas, criar, rascunhos, alterações). Dentro de cada grupo, a tarefa atualizada por último vem primeiro.
+- **"Atualizado em":** do POP, a última alteração; das regras, a regra para confirmar mais recente do processo; da conversa, a última atualização dela.
+- **Estados:** sem tarefas, aparece "Parabéns! 🎉 Você não possui tarefas pendentes. Está tudo em dia!". Se a lista não carregar, aparece o erro com "Tentar de novo", e nunca a mensagem de tudo em dia.
+
+**Como está feito**
+- **Servidor:** `lib/server/tarefas.ts` monta a lista. A rota `GET /api/tarefas` é livre no porteiro porque só devolve as tarefas da própria pessoa, filtradas pelo que ela vê.
+- **Tela:** `app/app/tarefas/page.tsx`.
+- **Migração `0042_quem_alterou_o_pop.sql`:** guarda quem alterou o POP por último (`editado_por_id`, `editado_em`), gravado ao salvar o nome, a identificação ou o conteúdo. Sem ela, tudo funcionaria, e o lembrete de alterações iria só para o responsável e para quem criou.
+
+**O Início saiu.** Minhas tarefas faz o papel do "Continue de onde parou" (decisão do Rafael). Também saíram:
+- o resumo e os "Processos sem POP", que eram do Início;
+- os avisos do Início, a origem destes grupos;
+- as rotas `pops/para-criar` e `pops/para-validar`, que só alimentavam esses avisos.
+
+O endereço `/app/inicio` agora leva a Minhas tarefas, para quem o tem salvo. O aviso flutuante de regras e o selo do menu continuam.
+
+Migração 0042 aplicada e conferida no banco (03/12).
+
+## 188. Arquivos no Backblaze B2: camada de armazenamento e cópia (03/12/2026)
+
+Pedido do Rafael: migrar os arquivos do Supabase Storage para o Backblaze B2, com integridade e sem mudar a lógica de acesso. O plano está em `docs/migracao-storage.md` (versão 2, aprovada em 03/12).
+
+**O que foi decidido:**
+- **Mesmo caminho nos dois serviços.** O banco guarda só o caminho do arquivo, então nenhum registro muda.
+- **Uma camada única** (`lib/server/armazenamento.ts`): todo o servidor fala com o armazenamento por ela. O navegador continua recebendo um endereço assinado e enviando com `PUT`; as permissões (porteiro e regras por rota) não mudam.
+- **Três modos,** pela variável `ARMAZENAMENTO`: `supabase` (padrão), `s3-com-reserva` (grava no B2; lê do B2 e, se faltar, do Supabase; apaga dos dois) e `s3`. A troca é por variável na Vercel, sem parar a plataforma, e voltar é trocar a variável de volta.
+- **Tudo privado.** Não há arquivo público: as páginas públicas seguem com endereços assinados pelo servidor. O bucket público do B2 fica sem uso.
+- **Apagar é apagar:** no B2 (versões ligadas), a camada apaga todas as versões do arquivo.
+- **Limite de 50 MB:** o endereço de envio do S3 não limita o tamanho, então o servidor confere o tamanho ao registrar o arquivo e apaga o que passar.
+- **Sem criptografia extra no bucket (SSE-B2),** por decisão do Rafael.
+- **O Supabase só é desativado** depois de 14 dias sem leitura na reserva, nova conferência e confirmação explícita do Rafael.
+
+**Feito em 03/12:** camada no código (modo `supabase` por padrão, nada muda em produção), cópia completa (1.696 arquivos, 1.266.541.692 bytes) e conferência total com 100% (MD5 ou SHA-256 de cada arquivo, releitura de 141 arquivos, 3.358 vínculos do banco). Registros em `docs/migracao-storage/`.
+
+**Achado:** o B2 responde 403, e não 404, ao pedido de um arquivo que não existe. A camada confirma a ausência pela listagem.
+
+**Virada em 04/12 (00h03 UTC):** produção em `s3-com-reserva`, sem o teste no preview (sem usuários no momento, a pedido do Rafael). Conferida logo depois: prints e PDFs das páginas públicas servidos pelo Backblaze, idênticos aos de antes; cópia complementar sem novidades e conferência total com 100%. Começa a observação (etapa G).
+
+**Definitivo em 04/12 (00h30 UTC):** por decisão do Rafael, sem esperar os 7 dias: nova varredura (conferência total, auditoria independente dos dados e revisão do código) sem nada que impedisse, e a produção passou para o modo `s3`, só Backblaze. O Supabase Storage fica intacto e sem uso; nada é apagado lá sem a confirmação do Rafael. O que for apagado na plataforma daqui em diante sai só do Backblaze.
+
+**Limpeza de restos (04/12):** a pedido do Rafael, apagados só no Backblaze 13 arquivos (108,5 MB) sem nenhum vínculo no banco: 2 áudios avulsos de transcrição e 11 gravações de 6 conversas com a Maia já excluídas. Conferido antes (nenhum citado pelo banco, nenhum cadastro) e depois (nenhum restou, sem versões escondidas). O Supabase não foi tocado e segue com as cópias (1.696 arquivos).
+
+**Por que sobravam arquivos sem vínculo (04/12), corrigido:**
+- **Excluir um processo** apagava os arquivos dos POPs, das gravações e do fluxograma, mas não os das conversas com a Maia: as conversas saem junto pelo banco (cascata) e as gravações delas ficavam no armazenamento. Agora a exclusão do processo apaga também os arquivos de cada conversa.
+- **Excluir uma conversa** apagava só os arquivos com o nome atual (`conversa-<número>.webm`); os do formato antigo (`conversa.webm`) ficavam. Agora apaga a pasta inteira da conversa, com as pastas de pedaços.
+- **Áudio avulso para transcrever** ("Novo fluxograma") nunca era apagado. Agora sai do armazenamento quando a transcrição termina (pronta ou com erro); o texto já foi entregue.
+
+## 189. "Melhorar com IA" com o GPT-6 Luna (04/12/2026)
+
+Motivo: a Groq avisou que, a partir de 14/12/2026, o plano gratuito passa a ter 10 pedidos por minuto e 100 por dia por modelo, o que pode travar o "Melhorar com IA" num dia de muito uso. Pedido do Rafael: usar a API da OpenAI, que a plataforma já tem (Maia), com o GPT-6 Luna.
+
+- **Modelo principal:** `gpt-6-luna` (OpenAI, Chat Completions), o modelo da OpenAI para tarefas curtas e de alto volume. Custa US$ 0,10 por 1M tokens de entrada e US$ 0,50 de saída: menos de US$ 0,001 por revisão. Limite inicial de 5.000 pedidos por minuto.
+- **Reserva:** os modelos da Groq de antes (`openai/gpt-oss-120b` e `openai/gpt-oss-20b`). Se o Luna falhar, demorar mais de 25 s, devolver resposta fora do formato ou a chave faltar ou for recusada, a plataforma tenta a Groq.
+- **Pedido:** o mesmo da decisão 30 (uma mensagem só, JSON com schema estrito, raciocínio baixo, médio nos textos longos). Para a OpenAI não vai temperatura, que os modelos de raciocínio não aceitam.
+- **Chave:** a mesma `OPENAI_API_KEY` da Maia. `GROQ_API_KEY` continua, só para a reserva.
+- **Na tela:** a sugestão mostra quem respondeu ("GPT-6 Luna · OpenAI" ou "GPT-OSS 120B (reserva) · Groq").
+- **Código:** `lib/server/ia-texto.ts` substitui `lib/server/groq.ts`.
+- **Validado em produção (04/12):** o Rafael testou o "Melhorar com IA" e a sugestão veio do GPT-6 Luna.
+
+## 190. Acesso às regras de negócio, regra por regra (05/12/2026)
+
+Pedido do Rafael: as regras de negócio contam onde estão os controles do processo (alçadas, limites, conferências). Quem conhece os controles sabe onde eles falham, e isso abre espaço para fraude. Os POPs já tinham acesso restrito; faltavam as regras.
+
+**O que foi decidido:**
+- **A regra só entra no controle depois de confirmada.** Enquanto está em "Para revisar", ela não tem cadeado e só aparece para quem trabalha nela: quem pode confirmar, quem gerencia o processo, os administradores e quem a propôs. Antes, toda pessoa que via as regras também via as sugestões.
+- **A regra confirmada nasce liberada** para quem vê as regras do processo (o Leitor continua vendo). O modelo é "tudo liberado, restringe o que for sensível".
+- **Cadeado em cada regra confirmada.** Fechado, a regra aparece só para os administradores, para quem gerencia o processo (Gestor), para a pessoa escolhida para confirmar as regras e para as pessoas e os grupos escolhidos na própria regra. As pessoas escolhidas também precisam ter acesso ao processo.
+- **Todas de uma vez:** o menu "Acesso", no topo da lista, restringe ou libera todas as regras confirmadas do processo.
+- **Quem mexe no cadeado:** quem gerencia os acessos do processo (Gestor) e os administradores.
+- **A regra restrita some por completo** para quem não pode ver: da lista, do PDF, do áudio do trecho e da edição (responde "regra não encontrada"). Só a numeração fica com um salto.
+- **Regra restrita e editada continua restrita.** Liberar não apaga a lista de quem via.
+- **Sem ninguém escolhido para confirmar,** quem confirma pelo papel (Colaborador, Editor) não vê nem edita a regra restrita.
+- **Maia:** nada muda na conversa. Ela continua recebendo todas as regras confirmadas, inclusive as restritas, para não repetir perguntas (decisão do Rafael, para não restringir de forma precipitada). O áudio do trecho de uma regra só toca para quem vê a regra.
+
+**Como está feito:** migração `0043_acesso_nas_regras.sql` (coluna `restrita` nas regras e a tabela `regra_acessos`). A conferência "esta pessoa vê esta regra" fica num lugar só, em `lib/server/regras.ts` (`visaoDe`), usada pela aba, pelo PDF, pelo áudio e pela edição. Rotas novas no porteiro: `regras/[id]/acesso` e `processos/[id]/regras/acesso`, com a capacidade "Gerenciar acessos". Sem a migração aplicada, o cadeado não aparece e as regras confirmadas seguem liberadas.
+
+**Testes:** 41 conferências no servidor (cada pessoa tentando ver, ouvir, baixar, editar e restringir), 21 na tela e os 207 testes de acesso que já existiam.
+
 ## Em aberto
+- Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
+- Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
+- Acesso (decisão 185): voltar com o Histórico de mudanças de acesso depois que os acessos forem testados e validados
+- Acesso (decisão 184): recusar no servidor a edição de conteúdo de POP e processo arquivados (hoje só a tela bloqueia)
+- Acesso (decisões 183 e 184): decidir quem ouve o áudio das regras de negócio; hoje quem vê as regras recebe a gravação inteira da sessão (recomendação: só quem confirma as regras ou vê as conversas)
+- Acesso (decisão 184): modo só de leitura no editor do fluxograma e na tela da gravação
+- Migração dos arquivos do Supabase Storage para o Backblaze B2: plano em `docs/migracao-storage.md` (02/12), pausado; nada foi migrado. O Backblaze ficou pronto em 03/12 (versões e CORS conferidos). Falta: apagar a chave temporária `incflow-configuracao` no painel, a camada de armazenamento no código e a chave de serviço do Supabase para a cópia
+- Vários clientes (multitenant): levantamento em `docs/multitenant.md` (02/12); a migração fica para depois
+- Mapa de conexões (decisão 160): processos em paralelo
 - Entrevistas por convite (decisão 49), sobre o login da decisão 50
 - Entrevista com IA (Maia): o estado atual e os pontos em aberto estão em `docs/entrevista-maia.md` (acesso aberto e risco de custo, que o convite com login resolve, microfone na abertura, "pode encerrar" sem oferecer as quatro perguntas, cargos deduzidos na análise, próximo passo: criar o processo a partir do resultado)
-- Permissões por área e nível (decisão 31: "consultar: toda a organização; editar: só a área dona"), agora sobre o login da decisão 50
 - IA dentro do POP: escrever a partir da gravação e apoio no uso (decisão 31)
 - Integração com o Notion
 - Sugestão automática de marcação pela IA (decisão 18)
+- Aviso de gravação e IA nos termos de uso: quando a plataforma estiver mais madura (decisão 134)
+- Salvar a escolha entre pastas e lista nas telas de áreas e de processos (hoje volta a "pastas" a cada visita; decisão 134)
+- Arquivos do POP (decisão 141): aviso por e-mail de arquivo perto de vencer; arquivos maiores que 50 MB (depende do limite do armazenamento)

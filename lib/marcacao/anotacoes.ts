@@ -8,12 +8,21 @@ export const CORES = [COR_PADRAO, '#F5B800', '#16A34A', '#2563EB', '#111827'] as
 
 const num = z.number().finite();
 const cor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+/**
+ * Espessura escolhida na barra deslizante (decisão 159), como multiplicador da espessura padrão: 1 é o padrão; vai
+ * de 0,5 (fino) a 3 (grosso). Na caixa e na seta é a grossura do traço; no número e no texto, o tamanho. Marcações
+ * antigas não têm o campo e valem 1.
+ */
+export const ESPESSURA_MIN = 0.5;
+export const ESPESSURA_MAX = 3;
+export const ESPESSURA_PASSO = 0.25;
+const esp = z.number().min(ESPESSURA_MIN).max(ESPESSURA_MAX).optional();
 
 export const FormaSchema = z.discriminatedUnion('tipo', [
-  z.object({ id: z.string().max(40), tipo: z.literal('caixa'), x: num, y: num, w: num, h: num, cor }),
-  z.object({ id: z.string().max(40), tipo: z.literal('seta'), x1: num, y1: num, x2: num, y2: num, cor }),
-  z.object({ id: z.string().max(40), tipo: z.literal('numero'), x: num, y: num, n: z.number().int().min(1).max(99), cor }),
-  z.object({ id: z.string().max(40), tipo: z.literal('texto'), x: num, y: num, texto: z.string().max(200), cor }),
+  z.object({ id: z.string().max(40), tipo: z.literal('caixa'), x: num, y: num, w: num, h: num, cor, espessura: esp }),
+  z.object({ id: z.string().max(40), tipo: z.literal('seta'), x1: num, y1: num, x2: num, y2: num, cor, espessura: esp }),
+  z.object({ id: z.string().max(40), tipo: z.literal('numero'), x: num, y: num, n: z.number().int().min(1).max(99), cor, espessura: esp }),
+  z.object({ id: z.string().max(40), tipo: z.literal('texto'), x: num, y: num, texto: z.string().max(200), cor, espessura: esp }),
   // Área quadriculada por cima de dados sensíveis (nomes, CPF, e-mails…): sai assim na imagem do POP.
   z.object({ id: z.string().max(40), tipo: z.literal('borrar'), x: num, y: num, w: num, h: num }),
 ]);

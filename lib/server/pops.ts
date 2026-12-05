@@ -1,19 +1,23 @@
 import 'server-only';
+import { esquecerAcessos } from './acesso';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { gerarCodigo } from '@/lib/codigo';
-import { gerarDocx, type DadosPop } from '@/lib/pop/docx';
+import type { ArquivoDoDocumento, DadosPop } from '@/lib/pop/documento';
 import { gerarPdf } from '@/lib/pop/pdf';
 import type { Anotacoes } from '@/lib/marcacao/anotacoes';
 import { conteudoVazio, type ConteudoPop, type Historico, type Passo, type Posicao } from '@/lib/pop/schema';
+import { historicoDasVersoes } from '@/lib/pop/versao';
+import * as anexos from './anexos';
+import { armazenamento } from './armazenamento';
 import { ErroApi } from './http';
+import { semColunaDoCriador } from './criador';
 import { doProcesso as fluxogramaDoProcesso } from './fluxogramas';
 import { excluir as excluirGravacao } from './gravacoes';
 import * as referencias from './referencias';
 import { areaDoDocumento, garantir as garantirProcesso, tocar } from './processos';
 import { TENANT_PADRAO, supabase } from './supabase';
 import * as telas from './telas';
+import * as versoes from './versoes';
 
 const dono = (id: string): telas.Dono => ({ pop_id: id });
 const CAMPOS = 'id, nome, codigo, identificacao, versao, status, autor, posicao, processo_id, arquivado_em, link_publico, link_publico_ativo, publicado_em, criado_em, atualizado_em';
@@ -24,7 +28,7 @@ type Arquivavel = { arquivado_em: string | null; processo: { arquivado_em: strin
 /** Arquivado por si ou pelo processo: some das listas e não pode ser editado. */
 export const arquivado = (p: Arquivavel) => !!p.arquivado_em || !!p.processo?.arquivado_em;
 
-const hoje = () => new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+export const hoje = () => new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 
 /** POPs ativos (ou só os arquivados, por si ou pelo processo). */
 export async function listar(arquivados = false) {
@@ -34,16 +38,23 @@ export async function listar(arquivados = false) {
 }
 
 export async function buscar(id: string) {
-  const { data, error } = await supabase().from('pops').select(`${CAMPOS}, ${ONDE}, conteudo, historico, publicacao_hash:publicacao->>versao_hash`).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle();
+  const { data, error } = await supabase().from('pops').select(`${CAMPOS}, ${ONDE}, conteudo, historico, publicacao_hash:publicacao->>versao_hash, publicacao_v:publicacao->>hash_v, publicacao_versao:publicacao->>versao, publicacao_historico:publicacao->historico`).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) throw new ErroApi(404, 'POP não encontrado');
-  return data as unknown as {
+  const pop = data as unknown as {
     id: string; nome: string; codigo: string; identificacao: string; versao: string; status: string; autor: string; posicao: Posicao | null;
     processo_id: string | null; arquivado_em: string | null; link_publico: string; publicado_em: string | null; criado_em: string; atualizado_em: string;
-    processo: { id: string; nome: string; arquivado_em: string | null } | null;
+    processo: { id: string; nome: string; arquivado_em: string | null; area?: { nome?: string; organizacao?: { nome?: string } | null } | null } | null;
     conteudo: ConteudoPop; historico: Historico[];
     publicacao_hash: string | null; // da versão publicada, para saber se há alterações não publicadas
+    // Só para comparar com as versões publicadas antes do versionamento (ver `temAlteracoes`).
+    publicacao_v: string | null; publicacao_versao: string | null; publicacao_historico: Historico[] | null;
   };
+  // A "Área" do documento não se edita mais (decisão 137): é sempre o nome atual da área do processo, no editor,
+  // no PDF e na versão publicada. Sem processo, fica a que estava guardada.
+  const area = pop.processo?.area?.nome;
+  if (area) pop.conteudo = { ...pop.conteudo, area };
+  return pop;
 }
 
 export type MarcacaoDoPop = {
@@ -80,8 +91,33 @@ export const pastaPublicacao = (id: string) => `tenants/${TENANT_PADRAO}/publica
  * Impressão digital do que o POP mostra (com a imagem final de cada passo, então marcar uma tela
  * também conta). Se for diferente da versão publicada, há alterações não publicadas.
  */
-export function hashDaVersao(p: { nome: string; identificacao: string; versao: string; autor: string; historico: Historico[] }, conteudoFinal: ConteudoPop) {
-  return createHash('sha256').update(JSON.stringify([p.nome, p.identificacao, p.versao, p.autor, p.historico, conteudoFinal])).digest('hex');
+export function hashDaVersao(p: { nome: string; identificacao: string }, conteudoFinal: ConteudoPop, arquivos: ArquivoDaVersao[] = []) {
+  const partes: unknown[] = ['v2', p.nome, p.identificacao, conteudoFinal];
+  // Os arquivos anexados também contam (decisão 141): anexar, excluir ou mudar a descrição é uma alteração a publicar.
+  // A validade não entra: vale na hora. POP sem arquivo tem a mesma impressão digital de antes.
+  if (arquivos.length) partes.push([...arquivos].sort((x, y) => x.id.localeCompare(y.id)).map((x) => [x.id, x.descricao]));
+  return createHash('sha256').update(JSON.stringify(partes)).digest('hex');
+}
+/** O que a versão publicada guarda de cada arquivo: o nome e a descrição daquele dia. */
+export type ArquivoDaVersao = { id: string; nome: string; descricao: string };
+/** Marca das publicações feitas com `hashDaVersao` (decisão 138). As de antes não têm a marca. */
+export const VERSAO_DO_HASH = 2;
+// Antes do versionamento (decisão 138), a impressão digital incluía a versão e o histórico digitados à mão e o
+// "Elaborado por". Para as publicações daquela época, a conta é refeita do mesmo jeito, com a versão e o histórico que
+// ficaram guardados nelas (hoje ninguém os edita mais).
+const hashAntigo = (p: { nome: string; identificacao: string; versao: string; autor: string; historico: Historico[] }, conteudoFinal: ConteudoPop) =>
+  createHash('sha256').update(JSON.stringify([p.nome, p.identificacao, p.versao, p.autor, p.historico, conteudoFinal])).digest('hex');
+
+type ComPublicacao = { nome: string; identificacao: string; autor: string; status: string; publicacao_hash: string | null; publicacao_v: string | null; publicacao_versao: string | null; publicacao_historico: Historico[] | null };
+/** Publicado, mas o que está no editor não é o que foi publicado por último. */
+export function temAlteracoes(pop: ComPublicacao, conteudoFinal: ConteudoPop, arquivos: ArquivoDaVersao[] = []) {
+  if (pop.status !== 'publicado') return false;
+  // Publicado antes do versionamento: não havia arquivos, então ter algum agora já é uma alteração.
+  if (pop.publicacao_v !== String(VERSAO_DO_HASH) && arquivos.length) return true;
+  const atual = pop.publicacao_v === String(VERSAO_DO_HASH)
+    ? hashDaVersao(pop, conteudoFinal, arquivos)
+    : hashAntigo({ nome: pop.nome, identificacao: pop.identificacao, versao: pop.publicacao_versao ?? '', autor: pop.autor, historico: pop.publicacao_historico ?? [] }, conteudoFinal);
+  return pop.publicacao_hash !== atual;
 }
 
 const telasUsadas = (c: ConteudoPop) => new Set(c.procedimentos.flatMap((p) => p.passos.map((s) => s.marcacao_id)).filter(Boolean) as string[]);
@@ -126,10 +162,11 @@ export async function telasDasGravacoes(id: string) {
  */
 export async function obter(id: string) {
   const pop = await buscar(id);
-  const [marcs, gravacoes, fluxo, refs, referenciado_em] = await Promise.all([
+  const [marcs, arquivos, gravacoes, lista, refs, referenciado_em] = await Promise.all([
     marcacoesDoPop(pop.conteudo),
+    anexos.doPop(id),
     gravacoesDoPop(id, pop.conteudo),
-    pop.processo_id ? fluxogramaDoProcesso(pop.processo_id) : null,
+    versoes.doPop.listar(id),
     referencias.resolverDosTextos(referencias.textosDoPop(pop.conteudo).map((t) => t.valor)),
     referencias.referenciadoEm({ tipo: 'pop', id }),
   ]);
@@ -145,18 +182,27 @@ export async function obter(id: string) {
     altura: m.altura,
     anotacoes: m.anotacoes,
   }]));
-  const { publicacao_hash, ...resto } = pop;
+  const { publicacao_hash: _h, publicacao_v: _v, publicacao_versao: _pv, publicacao_historico: _ph, historico: _hist, ...resto } = pop;
   // Publicado, mas o que está no editor não é o que está na página pública.
-  const alteracoes_nao_publicadas = pop.status === 'publicado' && publicacao_hash !== hashDaVersao(pop, comImagensFinais(pop.conteudo, marcs));
-  // O fluxograma é do processo (decisão 31): o editor só o mostra, como informação.
-  const fluxograma = fluxo
-    ? { id: fluxo.id as string, nome: fluxo.nome as string, origem: fluxo.origem as string, miniatura: (fluxo.miniatura as string | null) ?? null, tem_svg: !!fluxo.tem_svg, atualizado_em: fluxo.atualizado_em as string }
-    : null;
-  return { ...resto, imagens, telas: telasDoPop, gravacoes, alteracoes_nao_publicadas, fluxograma, referencias: refs, referenciado_em };
+  const alteracoes_nao_publicadas = temAlteracoes(pop, finalDoConteudo(pop.conteudo, marcs, arquivos), arquivos);
+  // O fluxograma é do processo (decisão 31) e saiu do editor do POP (decisão 137): fica só na página do processo.
+  // As versões publicadas, da mais nova para a mais antiga (decisão 138): a aba Versões e a janela de publicar.
+  // Os arquivos anexados (decisão 141), com a situação de hoje; em que etapas estão fica no conteúdo.
+  return { ...resto, imagens, telas: telasDoPop, gravacoes, arquivos, versoes: lista, alteracoes_nao_publicadas, referencias: refs, referenciado_em };
+}
+
+/** Grava o POP novo com quem o criou (decisão 149). Com o banco ainda sem a coluna (migração 0034), grava sem ela. */
+async function inserirPop(linha: Record<string, unknown>, criadorId: string | null) {
+  const inserir = (l: Record<string, unknown>) => supabase().from('pops').insert(l).select('id').single();
+  const r = await inserir(criadorId ? { ...linha, criado_por_id: criadorId } : linha);
+  const final = r.error && criadorId && semColunaDoCriador(r.error) ? await inserir(linha) : r;
+  if (!final.error) esquecerAcessos(); // o POP novo entra na estrutura já na próxima conferência
+  return final;
 }
 
 /** POP novo, em branco, dentro de um processo. As gravações de tela são feitas a partir dele. */
-export async function criar(p: { nome?: string; processo_id?: string }) {
+/** `autor` ("Elaborado por") é o nome de quem está logado e criou o POP (decisão 137); `criadorId`, a pessoa (decisão 149). */
+export async function criar(p: { nome?: string; processo_id?: string }, autor = '', criadorId: string | null = null) {
   const processoId = p.processo_id ?? null;
   let conteudo = conteudoVazio();
   const nome = p.nome?.trim() || 'Novo POP';
@@ -169,26 +215,68 @@ export async function criar(p: { nome?: string; processo_id?: string }) {
     if (area) conteudo = { ...conteudo, area };
   }
 
-  const { data, error } = await supabase().from('pops').insert({
+  const { data, error } = await inserirPop({
     tenant_id: TENANT_PADRAO,
     nome,
     codigo,
     conteudo,
-    historico: [{ data: hoje(), elaborado_por: '', revisao: 'Rev. 01' }],
+    autor,
+    versao: '', // a versão vem da publicação (decisão 138)
+    historico: [],
     processo_id: processoId,
-  }).select('id').single();
+  }, criadorId);
   if (error) throw error;
   await tocar(processoId);
   return data;
 }
 
-export async function atualizar(id: string, dados: Partial<{ nome: string; identificacao: string; versao: string; autor: string; conteudo: ConteudoPop; historico: Historico[]; posicao: Posicao | null; status: string; processo_id: string | null }>) {
+/**
+ * As telas dos passos só podem vir do próprio POP ou de uma gravação que a pessoa vê (decisão 183). O conteúdo chega
+ * do navegador, e o servidor assina o endereço de cada imagem ao abrir o POP: sem esta conferência, quem edita um POP
+ * poderia apontar um passo para o arquivo de outro lugar e abri-lo por aqui. O que já estava salvo no POP continua valendo.
+ */
+export async function conferirTelasDoConteudo(id: string, conteudo: ConteudoPop, veGravacao: (gravacaoId: string) => Promise<boolean>) {
+  const chave = (s: Passo) => `${s.imagem_caminho ?? ''}|${s.marcacao_id ?? ''}`;
+  const passos = (c: ConteudoPop) => c.procedimentos.flatMap((p) => p.passos).filter((s) => s.imagem_caminho || s.marcacao_id);
+  const novos = passos(conteudo);
+  if (!novos.length) return;
+  const salvas = new Set(passos((await buscar(id)).conteudo).map(chave));
+  const conferir = novos.filter((s) => !salvas.has(chave(s)));
+  if (!conferir.length) return;
+  const invalida = () => new ErroApi(400, 'Uma das imagens dos passos não é deste POP. Anexe a imagem de novo.');
+  const marcs = await marcacoesDoPop({ ...conteudo, procedimentos: [{ nome: '', passos: conferir }] });
+  const pasta = telas.pastaDe(dono(id));
+  const vistas = new Map<string, boolean>();
+  for (const s of conferir) {
+    if (!s.marcacao_id) {
+      if (!s.imagem_caminho!.startsWith(pasta) || s.imagem_caminho!.includes('..')) throw invalida();
+      continue;
+    }
+    const m = marcs.get(s.marcacao_id);
+    if (!m || (s.imagem_caminho && s.imagem_caminho !== m.imagem_caminho)) throw invalida();
+    if (m.pop_id === id) continue;
+    if (!m.gravacao_id) throw invalida();
+    if (!vistas.has(m.gravacao_id)) vistas.set(m.gravacao_id, await veGravacao(m.gravacao_id));
+    if (!vistas.get(m.gravacao_id)) throw invalida();
+  }
+}
+
+/**
+ * `editorId`: quem fez a alteração. Fica guardado quando muda o documento (nome, identificação ou conteúdo), para
+ * "Minhas tarefas" lembrar essa pessoa de publicar (decisão 187). Sem a migração 0042, segue sem guardar.
+ */
+export async function atualizar(id: string, dados: Partial<{ nome: string; identificacao: string; conteudo: ConteudoPop; posicao: Posicao | null; status: string; processo_id: string | null }>, editorId: string | null = null) {
   // Mudou de processo: o código do processo no documento acompanha.
   const codigo = dados.processo_id ? { codigo: (await garantirProcesso(dados.processo_id)).codigo } : {};
-  const { data, error } = await supabase().from('pops').update({ ...dados, ...codigo, atualizado_em: new Date().toISOString() })
+  const agora = new Date().toISOString();
+  const editou = editorId && (dados.nome !== undefined || dados.identificacao !== undefined || dados.conteudo !== undefined);
+  const gravar = (comEditor: boolean) => supabase().from('pops').update({ ...dados, ...codigo, atualizado_em: agora, ...(comEditor ? { editado_por_id: editorId, editado_em: agora } : {}) })
     .eq('tenant_id', TENANT_PADRAO).eq('id', id).select('id, atualizado_em').maybeSingle();
+  let { data, error } = await gravar(!!editou);
+  if (error && editou && semColunaDoCriador(error)) ({ data, error } = await gravar(false));
   if (error) throw error;
   if (!data) throw new ErroApi(404, 'POP não encontrado');
+  if (dados.processo_id !== undefined) esquecerAcessos();
   // O texto mudou: o índice de referências acompanha (decisão 35).
   if (dados.conteudo) await referencias.indexar({ tipo: 'pop', id }, referencias.textosDoPop(dados.conteudo));
   return data;
@@ -212,11 +300,12 @@ export async function excluirDefinitivo(id: string) {
   const { data: doPop, error: e2 } = await supabase().from('gravacao_marcacoes').select('imagem_caminho, imagem_anotada_caminho').eq('tenant_id', TENANT_PADRAO).eq('pop_id', id);
   if (e2) throw e2;
   const caminhos = (doPop ?? []).flatMap((m) => [m.imagem_caminho, m.imagem_anotada_caminho]).filter(Boolean) as string[];
-  if (caminhos.length) await supabase().storage.from(telas.BUCKET).remove(caminhos);
+  await armazenamento.apagar(caminhos);
   await telas.removerPasta(dono(id)); // prints anexados no POP
+  await anexos.removerDoStorage(id); // arquivos anexados (o cadastro sai junto com o POP)
   const pasta = pastaPublicacao(id); // cópias da versão publicada
-  const { data: copias } = await supabase().storage.from(telas.BUCKET).list(pasta, { limit: 1000 });
-  if (copias?.length) await supabase().storage.from(telas.BUCKET).remove(copias.map((a) => `${pasta}/${a.name}`));
+  const copias = (await armazenamento.listar(pasta)).filter((a) => !a.pasta);
+  await armazenamento.apagar(copias.map((a) => `${pasta}/${a.nome}`));
   const { error } = await supabase().from('pops').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id);
   if (error) throw error;
   await referencias.removerDoIndice({ tipo: 'pop', id });
@@ -253,23 +342,30 @@ export async function moverParaProcesso(id: string, processoId: string) {
 
 /**
  * Copia o POP para um processo (decisão 36): textos, prints (copiados para a pasta do POP novo, com
- * as marcações) e referências. A cópia nasce como rascunho, versão 1.0, com link público próprio e
+ * as marcações), arquivos anexados e referências. A cópia nasce como rascunho, versão 1.0, com link público próprio e
  * a mesma identificação (a pessoa ajusta). Gravações de tela não vão.
  */
-export async function copiar(id: string, p: { processo_id: string; nome?: string }) {
+export async function copiar(id: string, p: { processo_id: string; nome?: string }, quemCopia = '', criadorId: string | null = null) {
   const pop = await buscar(id);
   const destino = await processoDestino(p.processo_id);
   const mesmo = pop.processo_id === destino.id;
   const nome = p.nome?.trim() || (mesmo ? `${pop.nome} (cópia)` : pop.nome);
   const db = supabase();
-  const { data: novo, error } = await db.from('pops').insert({
-    tenant_id: TENANT_PADRAO, nome, codigo: destino.codigo, identificacao: pop.identificacao, versao: '1.0', autor: pop.autor, status: 'rascunho',
-    processo_id: destino.id, conteudo: conteudoVazio(), historico: [{ data: hoje(), elaborado_por: pop.autor ?? '', revisao: 'Rev. 01' }],
-  }).select('id').single();
+  // Quem copia é quem criou a cópia (decisão 149): a prévia dela é dessa pessoa.
+  const { data: novo, error } = await inserirPop({
+    tenant_id: TENANT_PADRAO, nome, codigo: destino.codigo, identificacao: pop.identificacao, versao: '', autor: quemCopia || pop.autor, status: 'rascunho',
+    processo_id: destino.id, conteudo: conteudoVazio(), historico: [],
+  }, criadorId);
   if (error) throw error;
   const novoId = novo.id as string;
   const marcs = await marcacoesDoPop(pop.conteudo);
-  const conteudo = await copiarPrints(pop.conteudo, marcs, novoId);
+  const comPrints = await copiarPrints(pop.conteudo, marcs, novoId);
+  // Os arquivos anexados vão junto (decisão 141): cada um vira um arquivo do POP novo, nas mesmas etapas.
+  const novos = await anexos.copiarParaPop(id, novoId, quemCopia);
+  const conteudo = anexos.soArquivosExistentes({
+    ...comPrints,
+    procedimentos: comPrints.procedimentos.map((e) => (e.arquivos ? { ...e, arquivos: e.arquivos.map((x) => novos.get(x) ?? x) } : e)),
+  }, new Set(novos.values()));
   conteudo.area = areaDoDocumento(conteudo.area ?? '', areaDoPop(pop), destino.areaNome);
   const { error: e2 } = await db.from('pops').update({ conteudo }).eq('tenant_id', TENANT_PADRAO).eq('id', novoId);
   if (e2) throw e2;
@@ -284,10 +380,7 @@ async function copiarPrints(conteudo: ConteudoPop, marcs: Map<string, MarcacaoDo
   const pasta = telas.pastaDe(dono(novoId));
   const ext = (c: string) => c.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() ?? 'png';
   const copias = new Map<string, { caminho: string; marcacao_id: string }>();
-  const copiarArquivo = async (de: string, para: string) => {
-    const { error } = await db.storage.from(telas.BUCKET).copy(de, para);
-    if (error) throw error;
-  };
+  const copiarArquivo = (de: string, para: string) => armazenamento.copiar(de, para);
   const passoCopiado = async (s: Passo): Promise<Passo> => {
     if (!s.imagem_caminho) return s;
     const ja = copias.get(s.imagem_caminho);
@@ -370,18 +463,54 @@ export function comImagensFinais(conteudo: ConteudoPop, marcs: Map<string, Marca
   };
 }
 
+/** O conteúdo como é comparado e publicado: a imagem final de cada passo e, nas etapas, só os arquivos que existem. */
+/** O POP publicado tem alterações que ainda não foram publicadas (a mesma conta da tela do POP). */
+export async function temAlteracoesNaoPublicadas(id: string) {
+  const pop = await buscar(id);
+  if (pop.status !== 'publicado') return false;
+  const [marcs, arquivos] = await Promise.all([marcacoesDoPop(pop.conteudo), anexos.doPop(id)]);
+  return temAlteracoes(pop, finalDoConteudo(pop.conteudo, marcs, arquivos), arquivos);
+}
+
+const finalDoConteudo = (conteudo: ConteudoPop, marcs: Map<string, MarcacaoDoPop>, arquivos: { id: string }[]) =>
+  anexos.soArquivosExistentes(comImagensFinais(conteudo, marcs), new Set(arquivos.map((a) => a.id)));
+
+/** O estado do POP para comparar com a versão publicada e para publicar: o conteúdo final e os arquivos anexados. */
+export async function estadoFinal(pop: { id: string; conteudo: ConteudoPop }) {
+  const [marcs, arquivos] = await Promise.all([marcacoesDoPop(pop.conteudo), anexos.doPop(pop.id)]);
+  return { conteudo: finalDoConteudo(pop.conteudo, marcs, arquivos), arquivos };
+}
+
+/**
+ * Os arquivos como o PDF mostra: da lista dada, os que existem e não expiraram. O link abre o arquivo na página
+ * pública do POP, e só existe se ela está no ar e o arquivo faz parte da versão publicada.
+ */
+export async function arquivosDoDocumento(popId: string, lista: ArquivoDaVersao[], origem: string): Promise<ArquivoDoDocumento[]> {
+  if (!lista.length) return [];
+  const [vivos, { data }] = await Promise.all([
+    anexos.paraLeitura(popId, lista),
+    supabase().from('pops').select('status, link_publico, link_publico_ativo, arquivado_em, publicados:publicacao->arquivos').eq('tenant_id', TENANT_PADRAO).eq('id', popId).maybeSingle(),
+  ]);
+  const pop = data as { status: string; link_publico: string; link_publico_ativo: boolean; arquivado_em: string | null; publicados: { id: string }[] | null } | null;
+  const noAr = !!pop && pop.status === 'publicado' && pop.link_publico_ativo && !pop.arquivado_em;
+  const publicados = new Set((pop?.publicados ?? []).map((a) => a.id));
+  return vivos.map((a) => ({ id: a.id, nome: a.nome, descricao: a.descricao, validade: a.validade, link: noAr && publicados.has(a.id) ? `${origem}/p/${pop!.link_publico}?arquivo=${a.id}` : null }));
+}
+
 /** Link público "só o fluxograma" do processo (decisão 32): o "Abrir diagrama" do documento leva para ele. */
 export const linkDoFluxograma = (origem: string, link: string) => `${origem}/f/${link}`;
 
 export type BaseDocumento = { nome: string; codigo: string; identificacao: string; versao: string; autor: string; criado_em: string; historico: Historico[]; conteudo: ConteudoPop };
+/** O que o documento leva além do conteúdo: o link do fluxograma publicado e a organização (rodapé). */
+export type ContextoDoDocumento = { linkFluxograma: string | null; organizacao: string | null; arquivos?: ArquivoDoDocumento[] };
 
-/** Gera o DOCX ou o PDF a partir do conteúdo (com as imagens já nos caminhos finais). `origem` é a base dos links públicos das referências. */
-export async function gerarDocumento(formato: 'docx' | 'pdf', base: BaseDocumento, linkFluxograma: string | null, origem: string) {
+/** Gera o PDF do POP a partir do conteúdo (com as imagens já nos caminhos finais). `origem` é a base dos links públicos das referências. O POP sai só em PDF (decisão 79). */
+export async function gerarDocumento(base: BaseDocumento, contexto: ContextoDoDocumento, origem: string) {
   const caminhos = [...new Set(base.conteudo.procedimentos.flatMap((p) => p.passos.map((s) => s.imagem_caminho)).filter(Boolean) as string[])];
   const imagens = new Map<string, Uint8Array>();
   await Promise.all(caminhos.map(async (c) => {
-    const { data } = await supabase().storage.from(telas.BUCKET).download(c);
-    if (data) imagens.set(c, new Uint8Array(await data.arrayBuffer()));
+    const bytes = await armazenamento.baixar(c).catch(() => null);
+    if (bytes) imagens.set(c, bytes);
   }));
   const dados: DadosPop = {
     ...base.conteudo,
@@ -392,22 +521,28 @@ export async function gerarDocumento(formato: 'docx' | 'pdf', base: BaseDocument
     autor: base.autor,
     criado_em: base.criado_em,
     historico: base.historico,
-    link_fluxograma: linkFluxograma,
+    organizacao: contexto.organizacao,
+    link_fluxograma: contexto.linkFluxograma,
+    arquivos: contexto.arquivos ?? [],
     referencias: referencias.paraDocumento(await referencias.resolverDosTextos(referencias.textosDoPop(base.conteudo).map((t) => t.valor)), origem),
   };
   const nomeBase = `POP ${base.identificacao ? `${base.identificacao} ` : ''}${base.nome}`.replace(/[\\/:*?"<>|]+/g, ' ').trim();
-  if (formato === 'pdf') return { arquivo: await gerarPdf(dados, imagens), nomeArquivo: `${nomeBase}.pdf` };
-  const modelo = await readFile(path.join(process.cwd(), 'templates/pop/modelo-pop-v3.template.docx'));
-  return { arquivo: gerarDocx(modelo, dados, imagens), nomeArquivo: `${nomeBase}.docx` };
+  return { arquivo: await gerarPdf(dados, imagens), nomeArquivo: `${nomeBase}.pdf` };
 }
 
-/** Documento do POP como está agora (o que a área está editando). */
-async function documento(id: string, origem: string, formato: 'docx' | 'pdf') {
+/**
+ * PDF do POP como está agora (o que a área está editando). Se é igual à última versão publicada, sai com o número
+ * dela; se nunca foi publicado ou tem alterações não publicadas, sai como "Rascunho", com uma linha no histórico
+ * dizendo isso (decisão 138).
+ */
+export async function pdf(id: string, origem: string) {
   const original = await buscar(id);
-  const conteudo = comImagensFinais(original.conteudo, await marcacoesDoPop(original.conteudo));
-  const fluxo = original.processo_id ? await fluxogramaDoProcesso(original.processo_id) : null;
-  return gerarDocumento(formato, { ...original, conteudo }, fluxo ? linkDoFluxograma(origem, fluxo.link_publico) : null, origem);
+  const { conteudo, arquivos } = await estadoFinal(original);
+  const [fluxo, lista] = await Promise.all([original.processo_id ? fluxogramaDoProcesso(original.processo_id) : null, versoes.doPop.listar(id)]);
+  const rascunho = !lista.length || temAlteracoes(original, conteudo, arquivos);
+  const historico = historicoDasVersoes(lista);
+  if (rascunho) historico.push({ data: hoje(), elaborado_por: original.autor, revisao: lista.length ? `Rascunho: alterações ainda não publicadas (depois da ${lista[0].versao})` : 'Rascunho: ainda não publicado' });
+  const contexto = { linkFluxograma: fluxo ? linkDoFluxograma(origem, fluxo.link_publico) : null, organizacao: original.processo?.area?.organizacao?.nome ?? null, arquivos: await arquivosDoDocumento(id, arquivos, origem) };
+  return gerarDocumento({ ...original, versao: rascunho ? 'Rascunho' : lista[0].versao, historico, conteudo }, contexto, origem);
 }
 
-export const docx = (id: string, origem: string) => documento(id, origem, 'docx');
-export const pdf = (id: string, origem: string) => documento(id, origem, 'pdf');

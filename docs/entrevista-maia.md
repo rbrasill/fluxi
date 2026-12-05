@@ -18,7 +18,7 @@ A Maia é a entrevistadora por voz do INCFlow: conversa ao vivo com quem executa
 
 ## O que sai no fim
 
-O Claude Sonnet 5.5 lê a conversa inteira e escreve:
+O Claude Opus 4.8 (esforço médio; decisão 164) lê a conversa inteira e escreve:
 - **Descrição** do processo (dois a cinco parágrafos, tom de documento).
 - **Ficha:** objetivo, gatilho, resultado e as etapas na ordem, cada uma com responsável, descrição, ferramentas, entradas, saídas, regras e exceções; dificuldades relatadas.
 - **Pendências:** o que ficou sem resposta, escrito como perguntas para a próxima conversa.
@@ -29,18 +29,20 @@ Regras da análise: corrige nomes pela transcrição sem inventar; falas ditas p
 
 | Parte | Como |
 |---|---|
-| Voz | OpenAI **GPT-Live** (`gpt-live-1`), o modelo *full duplex* (não a Realtime API, que é por turnos). O navegador fala direto com a OpenAI por WebRTC; voz `bossa` (pt-BR) |
+| Voz | OpenAI **GPT-Live** (`gpt-live-1.1`, desde a decisão 170), o modelo *full duplex* (não a Realtime API, que é por turnos). O navegador fala direto com a OpenAI por WebRTC; voz `bossa` (pt-BR) |
 | Abrir a sessão | `POST /api/entrevistas/:id/sessao`: o servidor chama `POST /v1/live/sessions` com a chave (que não vai para o navegador), as instruções da Maia e, ao continuar, o histórico |
 | Condução | Só pelas instruções da sessão (`instrucoesDaSessao` em `lib/server/entrevistas.ts`), no esqueleto do guia do GPT-Live: papel, jeito de falar, `Backchannel policy`, `Interruption policy`, `Delegation policy`, tópicos, condução e encerramento |
 | Pronúncia | O modelo fala do jeito que lê: tudo o que ela lê traz "Ínqui" escrito (instruções, tema, contexto, histórico); nada de "INC" |
 | Pesquisa | `session.delegation.created` → o navegador manda o fim da conversa para `POST /api/entrevistas/:id/consulta` → Claude Sonnet 5.5 → a resposta volta por `session.commentary.append` |
+| Conferência antes do resumo (decisão 168) | A Maia diz "deixa eu conferir as minhas anotações" → o navegador manda a conversa inteira para `POST /api/entrevistas/:id/supervisao` → Claude Opus 4.8 devolve até cinco perguntas que faltam → voltam por `session.commentary.append`. Se ela se despedir sem conferir, o app segura o encerramento uma vez. Só no mapeamento do processo |
+| Gravação (decisão 173) | O navegador grava a ligação e envia um pedaço a cada 10 s para o Storage (`partes-<sessão>/00001.webm`…). No fim da sessão vai a gravação inteira e os pedaços são apagados; se a página fechar antes, o servidor junta os pedaços quando a entrevista for aberta |
 | Conversa e métricas | Os pedaços de transcrição dos dois lados viram a conversa no navegador (`lib/entrevista/conversa.ts`), guardada a cada 15 s e no fim (`PUT …/conversa`) |
 | Em andamento | Enquanto a pessoa está na ligação, o navegador dela renova o prazo `em_ligacao_ate` a cada 15 s (na conversa guardada ou no pulso `POST …/pulso`) e apaga ao pausar, encerrar ou fechar a página. Com o prazo valendo, a entrevista aparece como "Em andamento" e só a própria pessoa recebe a conversa; os outros, inclusive o administrador, esperam a ligação terminar (decisão 69) |
 | Entrevista imediata | O administrador abre a própria entrevista na página do processo ("Iniciar entrevista agora"), sem convite nem e-mail, e cai direto na tela de ligar (decisão 74). A regra de quem pode fica em `podeIniciarSemConvite` |
 | Arquivar | A entrevista passa por três estados: ativa, arquivada e excluída (decisão 72). Arquivar é dentro da entrevista (gestores e administradores); a arquivada sai do processo, do fluxograma e das perguntas para outras pessoas, fica na aba Arquivadas e pode ser restaurada; excluir definitivamente, só a arquivada e só o administrador |
 | Gravação | Os dois lados num arquivo por sessão, no Storage (`tenants/<t>/entrevistas/<id>/conversa-<n>.webm`) |
-| Resultado | `POST …/encerrar`: Claude Sonnet 5.5 com saída estruturada |
-| Tela | Esfera animada (`components/entrevista/Orbe.tsx`), legenda fixa, tempo, oito indicadores, botões Pausar e Encerrar |
+| Resultado | `POST …/encerrar`: Claude Opus 4.8 com saída estruturada (decisão 164) |
+| Tela | Tela inteira, sem o menu (decisão 86): esfera animada (`components/entrevista/Orbe.tsx`) que vibra só com a voz da Maia, o que a Maia está fazendo, o tempo e os botões de microfone, Pausar e Encerrar. Os indicadores ficam no Painel da Maia |
 | Servidor | Vercel em São Paulo (`gru1`), junto do Supabase (`sa-east-1`) |
 
 Arquivos principais: `lib/server/entrevistas.ts` (instruções, sessão, consulta, análise), `lib/entrevista/motor.ts` (WebRTC, eventos, pausa, proteções de custo), `lib/entrevista/conversa.ts` (transcrição e métricas), `lib/entrevista/topicos.ts` (tópicos, tipos, custos), `app/app/entrevistas/` (telas), `app/api/entrevistas/` (rotas). Banco: tabela `entrevistas` (migrações 0016 a 0022).
@@ -50,7 +52,7 @@ Arquivos principais: `lib/server/entrevistas.ts` (instruções, sessão, consult
 | Item | Preço | Num teste de 5 min |
 |---|---|---|
 | Voz (GPT-Live) | US$ 0,05 por minuto de sessão aberta, cobrado por segundo | US$ 0,25 (cerca de 90% do total) |
-| Análise no fim (Claude Sonnet 5.5) | US$ 2 / 10 por milhão de tokens | US$ 0,02 a 0,03 |
+| Análise no fim (Claude Opus 4.8, decisão 164) | US$ 5 / 25 por milhão de tokens | cerca de 2,5 vezes o do Sonnet: US$ 0,05 a 0,18 |
 | Pesquisas (Claude Sonnet 5.5, decisão 59) | US$ 2 / 10 por milhão de tokens | cerca de US$ 0,01 cada |
 
 Os testes custaram de US$ 0,13 a 0,42; uma entrevista de 20 minutos sai por volta de US$ 1,05.

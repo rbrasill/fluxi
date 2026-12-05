@@ -15,7 +15,7 @@ export function SoAdministradores({ titulo, children }: { titulo: string; childr
           <Icone nome="pessoas" tamanho={28} />
           <h2>{titulo} é só para administradores</h2>
           <p>Se você precisa cadastrar uma pessoa ou mudar um acesso, peça a um administrador do INCFlow.</p>
-          <Link href="/app/inicio" className="btn btn-primary">Voltar ao início</Link>
+          <Link href="/app/tarefas" className="btn btn-primary">Ir para Minhas tarefas</Link>
         </div>
       </div>
     );

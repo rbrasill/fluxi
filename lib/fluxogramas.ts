@@ -43,7 +43,7 @@ export const excluir = (id: string) => api<{ ok: true }>(`/api/fluxogramas/${id}
 export const gerarComIa = (p: ({ texto: string; origem: 'descricao' | 'transcricao' } | { entrevistas: string[]; origem: 'entrevista' }) & { nome?: string; processo_id?: string; substituir?: boolean }) =>
   api<FluxogramaResumo>('/api/ia/fluxograma', { method: 'POST', body: JSON.stringify(p) });
 
-const LIMITE_AUDIO_BYTES = 50 * 1024 * 1024; // limite por arquivo do Storage (Supabase Free)
+const LIMITE_AUDIO_BYTES = 50 * 1024 * 1024; // limite por arquivo do armazenamento
 const ESPERA_MAXIMA_MS = 30 * 60 * 1000;
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 
@@ -53,7 +53,6 @@ function enviarComProgresso(url: string, arquivo: File, aoProgresso: (pct: numbe
     const x = new XMLHttpRequest();
     x.open('PUT', url);
     x.setRequestHeader('content-type', arquivo.type || 'application/octet-stream');
-    x.setRequestHeader('x-upsert', 'false');
     x.upload.onprogress = (e) => e.lengthComputable && aoProgresso(Math.round((e.loaded / e.total) * 100));
     x.onload = () => (x.status < 300 ? ok() : falha(new ErroCliente(x.status === 413 ? 'O arquivo passa do limite de 50 MB.' : 'Falha ao enviar o áudio.', x.status)));
     x.onerror = () => falha(new ErroCliente('Falha ao enviar o áudio. Verifique a conexão.', 0));
