@@ -87,7 +87,9 @@ No popup Acessos, essas pessoas aparecem em "Por atribuição" e não se mudam a
 Não há lista de acessos por aba. O que é sensível é uma capacidade do papel:
 
 - **Conversas com a Maia:** só Gestor e Editor abrem a conversa de outra pessoa (transcrição, áudio e resultado). O Editor precisa delas para gerar o fluxograma. Cada pessoa sempre vê a própria.
-- **Regras de negócio:** quem tem leitura no processo vê. Confirma a pessoa escolhida ou, sem ninguém escolhido, quem é Colaborador, Editor ou Gestor (ver "O escolhido vence").
+- **Regras de negócio:** quem tem leitura no processo vê as regras confirmadas e liberadas. Confirma a pessoa escolhida ou, sem ninguém escolhido, quem é Colaborador, Editor ou Gestor (ver "O escolhido vence").
+- **Regra em revisão** (decisão 190): só aparece para quem trabalha nela: quem pode confirmar, quem gerencia o processo, os administradores e quem a propôs.
+- **Regra com acesso restrito** (decisão 190): cada regra confirmada tem um cadeado. Fechado, só a veem os administradores, quem gerencia o processo, a pessoa escolhida para confirmar e as pessoas e os grupos escolhidos na regra (que também precisam ter acesso ao processo). Para os outros, ela some da lista, do PDF e do áudio. Mexe no cadeado quem gerencia os acessos do processo; o menu "Acesso" restringe ou libera todas de uma vez.
 - **POP confidencial:** acesso restrito no próprio POP.
 
 ## Grupos

@@ -76,11 +76,14 @@ export async function tokenDoCookie() {
  * A pessoa logada, para as regras de negócio (decisão 180): `papel_nas_regras` diz se o papel dela no processo
  * permite propor e confirmar regras. Se há alguém escolhido para confirmar, só essa pessoa confirma (regras.ts).
  */
-export async function pessoaNasRegras(recurso: 'processo' | 'regra', id: string): Promise<(Pessoa & { papel_nas_regras?: boolean; ve_pop?: (popId: string) => boolean }) | null> {
+export async function pessoaNasRegras(recurso: 'processo' | 'regra', id: string): Promise<(Pessoa & { papel_nas_regras?: boolean; gere_regras?: boolean; ve_pop?: (popId: string) => boolean }) | null> {
   const p = await pessoaLogada();
   if (!p || p.nivel === 'admin') return p;
   const a = await acessoDe(p);
-  return a.ativo ? { ...p, papel_nas_regras: await a.permite(recurso, id, 'confirmar'), ve_pop: (popId: string) => a.visivel('pop', popId) } : p;
+  if (!a.ativo) return p;
+  // `gere_regras`: gerencia os acessos do processo, e por isso vê todas as regras e mexe no cadeado delas (decisão 190).
+  const [papel_nas_regras, gere_regras] = await Promise.all([a.permite(recurso, id, 'confirmar'), a.permite(recurso, id, 'acessos')]);
+  return { ...p, papel_nas_regras, gere_regras, ve_pop: (popId: string) => a.visivel('pop', popId) };
 }
 
 /** A pessoa logada, para a validação do POP (decisão 180): se o papel dela no POP permite validar. */

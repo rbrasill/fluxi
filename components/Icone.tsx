@@ -27,6 +27,7 @@ const caminhos: Record<string, string> = {
   grade: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   'pessoa-mais': 'M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M8.500 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6',
   cadeado: 'M6 11h12v9H6zM8.5 11V8a3.500 3.500 0 0 1 7 0v3',
+  'cadeado-aberto': 'M6 11h12v9H6zM8.5 11V7.500a3.500 3.500 0 0 1 6.700-1.400',
   'seta-cima': 'M12 19V5M6 11l6-6 6 6',
   'seta-para-baixo': 'M12 5v14M6 13l6 6 6-6',
   livro: 'M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15zM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7.5h6M9 11h4',

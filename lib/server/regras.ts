@@ -24,6 +24,8 @@ type Linha = {
   criado_por: string | null; confirmada_por: string | null; confirmada_em: string | null; criado_em: string; atualizado_em: string;
   // Pedido de ajuste (decisão 108, migração 0026): vazio quando não há pedido.
   ajuste?: string; ajuste_por?: string | null; ajuste_em?: string | null;
+  // Acesso restrito (decisão 190, migração 0043): só vale na regra confirmada.
+  restrita?: boolean;
 };
 const CAMPOS = 'id, processo_id, tipo, texto, situacao, numero, pop_id, origem, entrevista_id, trecho, trecho_ms, conflito_regra_id, conflito, perguntar_em, esclarecimento, esclarecimento_entrevista_id, criado_por, confirmada_por, confirmada_em, criado_em, atualizado_em';
 
@@ -62,8 +64,26 @@ export async function bancoTemAjuste() {
   }
   return temAjuste;
 }
-/** Os campos da regra; com a migração 0026, também o pedido de ajuste. */
-const campos = async () => ((await bancoTemAjuste()) ? `${CAMPOS}, ajuste, ajuste_por, ajuste_em` : CAMPOS);
+let temRestricao = false;
+let restricaoConferidaEm = 0;
+/** Verdadeiro quando o banco já guarda o acesso restrito das regras (migração 0043). */
+export async function bancoTemRestricao() {
+  if (temRestricao) return true;
+  if (Date.now() - restricaoConferidaEm < 60_000) return false;
+  restricaoConferidaEm = Date.now();
+  try {
+    const [a, b] = await Promise.all([supabase().from('regras').select('restrita').limit(1), supabase().from('regra_acessos').select('id').limit(1)]);
+    temRestricao = !a.error && !b.error;
+  } catch {
+    temRestricao = false;
+  }
+  return temRestricao;
+}
+/** Os campos da regra; com a migração 0026, também o pedido de ajuste; com a 0043, o acesso restrito. */
+const campos = async () => {
+  const [ajuste, restricao] = await Promise.all([bancoTemAjuste(), bancoTemRestricao()]);
+  return `${CAMPOS}${ajuste ? ', ajuste, ajuste_por, ajuste_em' : ''}${restricao ? ', restrita' : ''}`;
+};
 const SEM_AJUSTE = { ajuste: '', ajuste_por: null, ajuste_em: null };
 
 const MSG_SEM_BANCO = 'As regras de negócio ainda não estão ligadas neste ambiente (falta aplicar a migração 0024 no banco).';
@@ -84,7 +104,8 @@ async function processoDasRegras(id: string) {
 
 /** A pessoa nas regras: `papel_nas_regras` diz se o papel dela no processo permite propor e confirmar (decisão 180). */
 /** `ve_pop`: se a pessoa vê o POP (o acesso restrito de um POP também vale na aba de regras). Sem ele, vê todos. */
-type QuemNasRegras = (Pessoa & { papel_nas_regras?: boolean; ve_pop?: (popId: string) => boolean }) | null | undefined;
+/** `gere_regras`: gerencia os acessos do processo (Gestor), e por isso vê todas as regras e mexe no cadeado (decisão 190). */
+type QuemNasRegras = (Pessoa & { papel_nas_regras?: boolean; gere_regras?: boolean; ve_pop?: (popId: string) => boolean }) | null | undefined;
 const vePop = (pessoa: QuemNasRegras, popId: string) => !pessoa?.ve_pop || pessoa.ve_pop(popId);
 
 /**
@@ -98,6 +119,56 @@ export const podeConfirmar = (pessoa: QuemNasRegras, processo: Pick<ProcessoDasR
 /** Quem propõe uma regra: quem confirma, e quem tem a capacidade no papel mesmo havendo outra pessoa escolhida para confirmar. */
 export const podePropor = (pessoa: QuemNasRegras, processo: Pick<ProcessoDasRegras, 'confirmador_regras_id'>) =>
   podeConfirmar(pessoa, processo) || !!pessoa?.papel_nas_regras;
+
+// --- Quem vê cada regra (decisão 190) ---
+// A regra em revisão ainda não é do processo: só a vê quem trabalha nela (quem confirma, quem gerencia o processo, os
+// administradores e quem a propôs). A regra confirmada nasce liberada para quem vê as regras do processo; com o
+// cadeado, fica restrita a quem sempre vê (administradores, quem gerencia o processo e a pessoa escolhida para
+// confirmar) e às pessoas e aos grupos da lista dela.
+
+/** Vê todas as regras do processo e mexe no cadeado: administradores e quem gerencia os acessos do processo. */
+export const gereRegras = (pessoa: QuemNasRegras) => !pessoa || pessoa.nivel === 'admin' || !!pessoa.gere_regras;
+
+type ListaDaRegra = { pessoas: string[]; grupos: string[] };
+/** A lista de quem vê cada regra restrita. */
+async function listasDe(ids: string[]) {
+  const listas = new Map<string, ListaDaRegra>();
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await supabase().from('regra_acessos').select('regra_id, pessoa_id, grupo_id').eq('tenant_id', TENANT_PADRAO).in('regra_id', ids.slice(i, i + 150)).limit(5000);
+    if (error) throw error;
+    for (const l of (data ?? []) as { regra_id: string; pessoa_id: string | null; grupo_id: string | null }[]) {
+      const x = listas.get(l.regra_id) ?? { pessoas: [], grupos: [] };
+      if (l.pessoa_id) x.pessoas.push(l.pessoa_id); else if (l.grupo_id) x.grupos.push(l.grupo_id);
+      listas.set(l.regra_id, x);
+    }
+  }
+  return listas;
+}
+async function gruposDaPessoa(pessoaId: string) {
+  const { data, error } = await supabase().from('grupo_pessoas').select('grupo_id').eq('pessoa_id', pessoaId);
+  if (error) throw error;
+  return new Set(((data ?? []) as { grupo_id: string }[]).map((x) => x.grupo_id));
+}
+
+/** Devolve a conferência "esta pessoa vê esta regra?", já com as listas das regras restritas lidas. */
+async function visaoDe(pessoa: QuemNasRegras, processo: Pick<ProcessoDasRegras, 'confirmador_regras_id'>, linhas: Pick<Linha, 'id' | 'situacao' | 'restrita' | 'criado_por'>[]) {
+  if (gereRegras(pessoa)) return () => true;
+  const eu = pessoa!.id;
+  const revisa = podeConfirmar(pessoa, processo);
+  const escolhida = processo.confirmador_regras_id === eu;
+  const restritas = escolhida ? [] : linhas.filter((l) => l.restrita && l.situacao !== 'sugerida').map((l) => l.id);
+  const naLista = new Set<string>();
+  if (restritas.length) {
+    const [listas, grupos] = await Promise.all([listasDe(restritas), gruposDaPessoa(eu)]);
+    for (const [id, x] of listas) if (x.pessoas.includes(eu) || x.grupos.some((g) => grupos.has(g))) naLista.add(id);
+  }
+  return (l: Pick<Linha, 'id' | 'situacao' | 'restrita' | 'criado_por'>) =>
+    l.situacao === 'sugerida' ? revisa || l.criado_por === eu : !l.restrita || escolhida || naLista.has(l.id);
+}
+/** A regra que a pessoa não vê responde como se não existisse. */
+async function exigirVisao(pessoa: QuemNasRegras, processo: ProcessoDasRegras, regra: Linha) {
+  if (!(await visaoDe(pessoa, processo, [regra]))(regra)) throw new ErroApi(404, 'Regra não encontrada');
+}
 
 function exigirConfirmador(pessoa: QuemNasRegras, processo: ProcessoDasRegras) {
   if (processo.arquivado_em) throw new ErroApi(409, 'Este processo está arquivado.');
@@ -136,7 +207,7 @@ async function popsDoProcesso(processoId: string, comObjetivo = false) {
 /** Tudo o que a aba mostra: as regras para revisar e as confirmadas, quem confirma, os POPs e as conversas analisadas. */
 export async function listar(processoId: string, pessoa?: QuemNasRegras) {
   const processo = await processoDasRegras(processoId);
-  if (!(await bancoTemRegras())) return { disponivel: false as const, regras: [], confirmador: null, pode_confirmar: false, pode_propor: false, pode_pedir_ajuste: false, pops: [], fontes: [] };
+  if (!(await bancoTemRegras())) return { disponivel: false as const, regras: [], confirmador: null, pode_confirmar: false, pode_propor: false, pode_pedir_ajuste: false, pode_restringir: false, pops: [], fontes: [] };
   const db = supabase();
   const [rs, es, pops] = await Promise.all([
     db.from('regras').select(await campos()).eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).in('situacao', ['sugerida', 'confirmada']).order('criado_em'),
@@ -144,7 +215,10 @@ export async function listar(processoId: string, pessoa?: QuemNasRegras) {
     popsDoProcesso(processoId),
   ]);
   for (const r of [rs, es]) if (r.error) throw r.error;
-  const linhas = (rs.data ?? []) as unknown as Linha[];
+  const todas = (rs.data ?? []) as unknown as Linha[];
+  // Só o que a pessoa vê (decisão 190): a regra em revisão é de quem trabalha nela, e a restrita, de quem está na lista.
+  const ve = await visaoDe(pessoa, processo, todas);
+  const linhas = todas.filter(ve);
   const entrevistas = (es.data ?? []) as { id: string; status: string; entrevistado_id: string | null; iniciada_em: string | null; criado_em: string; metricas: { duracao_s?: number } | null }[];
   // Quantas sugestões cada conversa rendeu (inclusive as já confirmadas ou descartadas).
   const { data: contagem, error: e3 } = await db.from('regras').select('entrevista_id').eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).eq('origem', 'maia');
@@ -172,6 +246,8 @@ export async function listar(processoId: string, pessoa?: QuemNasRegras) {
     // Propõe uma regra para quem confirma revisar (quem confirma escreve a regra já confirmada).
     pode_propor: podePropor(pessoa, processo) && !processo.arquivado_em,
     pode_pedir_ajuste: await bancoTemAjuste(),
+    // O cadeado das regras confirmadas: quem gerencia os acessos do processo e os administradores.
+    pode_restringir: gereRegras(pessoa) && !processo.arquivado_em && (await bancoTemRestricao()),
     pops: pops.filter((p) => vePop(pessoa, p.id)).map((p) => ({ id: p.id, rotulo: rotuloDoPop(p) })),
     fontes: entrevistas.map((e) => ({ id: e.id, status: e.status, entrevistado: quem.get(e.entrevistado_id ?? '') ?? null, quando: e.iniciada_em ?? e.criado_em, duracao_s: e.metricas?.duracao_s ?? 0, sugestoes: porEntrevista.get(e.id) ?? 0 })),
     regras: linhas.map((l) => {
@@ -179,11 +255,13 @@ export async function listar(processoId: string, pessoa?: QuemNasRegras) {
       const pop = l.pop_id ? popPorId.get(l.pop_id) : null;
       return {
         id: l.id, tipo: l.tipo, texto: l.texto, situacao: l.situacao, codigo: codigoDaRegra(l.tipo, l.numero), origem: l.origem,
+        restrita: l.situacao === 'confirmada' && !!l.restrita,
         // O POP que a pessoa não vê aparece sem o nome.
         pop: pop ? { id: pop.id, rotulo: vePop(pessoa, pop.id) ? rotuloDoPop(pop) : 'POP com acesso restrito' } : null,
         entrevista: l.entrevista_id ? { id: l.entrevista_id, entrevistado: entrevistado(l.entrevista_id) } : null,
         trecho: l.trecho, trecho_ms: l.trecho_ms,
         // O conflito só vale enquanto a outra regra está confirmada.
+        // O conflito com uma regra que a pessoa não vê não aparece (o texto dele conta o que a outra regra diz).
         conflito: l.conflito && (!l.conflito_regra_id || conflitante?.situacao === 'confirmada') ? { codigo: conflitante ? codigoDaRegra(conflitante.tipo, conflitante.numero) : '', texto: l.conflito } : null,
         perguntar: !!l.perguntar_em,
         esclarecimento: l.esclarecimento ? { texto: l.esclarecimento, de: entrevistado(l.esclarecimento_entrevista_id) } : null,
@@ -210,9 +288,9 @@ export type DocumentoDasRegras = {
 };
 
 /** As regras confirmadas do processo, na ordem do código, e um resumo de onde vieram e de quem confirmou. */
-export async function documento(processoId: string): Promise<DocumentoDasRegras> {
+export async function documento(processoId: string, pessoa?: QuemNasRegras): Promise<DocumentoDasRegras> {
   await exigirBanco();
-  const d = await listar(processoId);
+  const d = await listar(processoId, pessoa); // só as regras que a pessoa vê
   const { data, error } = await supabase().from('processos').select('nome, area:areas(nome, organizacao:organizacoes(nome))').eq('tenant_id', TENANT_PADRAO).eq('id', processoId).maybeSingle();
   if (error) throw error;
   const p = data as unknown as { nome: string; area: { nome: string; organizacao: { nome: string } | null } | null } | null;
@@ -332,6 +410,7 @@ export async function alterar(id: string, d: z.infer<typeof AlteracaoSchema>, pe
   const regra = await carregar(id);
   const processo = await processoDasRegras(regra.processo_id);
   exigirConfirmador(pessoa, processo);
+  await exigirVisao(pessoa, processo, regra); // quem confirma pelo papel não mexe na regra restrita que não vê
   if (regra.situacao === 'descartada' || regra.situacao === 'arquivada') throw new ErroApi(409, 'Esta regra não está mais na lista.');
   const dados: Partial<Linha> = { atualizado_em: agora() };
   if (d.texto !== undefined) dados.texto = d.texto;
@@ -378,11 +457,101 @@ export async function alterar(id: string, d: z.infer<typeof AlteracaoSchema>, pe
 }
 
 /** A conversa e o ponto da fala de onde a regra saiu, para ouvir o trecho. */
-export async function trechoDaRegra(id: string) {
+export async function trechoDaRegra(id: string, pessoa?: QuemNasRegras) {
   await exigirBanco();
   const regra = await carregar(id);
+  await exigirVisao(pessoa, await processoDasRegras(regra.processo_id), regra);
   if (!regra.entrevista_id || regra.trecho_ms === null) throw new ErroApi(404, 'Esta regra não tem um trecho de conversa para ouvir.');
   return { entrevista_id: regra.entrevista_id, ms: regra.trecho_ms };
+}
+
+// --- O cadeado: quem vê cada regra confirmada (decisão 190) ---
+
+const MSG_SEM_RESTRICAO = 'O acesso restrito das regras ainda não está ligado neste ambiente (falta aplicar a migração 0043 no banco).';
+const Ids = (max: number) => z.array(z.string().regex(UUID)).max(max);
+/** `pessoas` e `grupos`: a lista inteira de quem vê a regra restrita; sem eles, a lista fica como está. */
+export const AcessoDaRegraSchema = z.object({ restrita: z.boolean(), pessoas: Ids(300).optional(), grupos: Ids(100).optional() });
+export const AcessoDeTodasSchema = z.object({ restrita: z.boolean() });
+
+async function exigirGestaoDasRegras(pessoa: QuemNasRegras, processo: ProcessoDasRegras) {
+  await exigirBanco();
+  if (!(await bancoTemRestricao())) throw new ErroApi(503, MSG_SEM_RESTRICAO, 'sem_restricao');
+  if (!gereRegras(pessoa)) throw new ErroApi(403, 'Só quem gerencia os acessos do processo, ou um administrador, muda quem vê as regras.');
+  if (processo.arquivado_em) throw new ErroApi(409, 'Este processo está arquivado.');
+}
+
+/** Quem vê a regra, para a janela do cadeado: a lista dela, quem dá para adicionar e quem sempre vê. */
+export async function acessoDaRegra(id: string, pessoa?: QuemNasRegras) {
+  const regra = await carregar(id);
+  const processo = await processoDasRegras(regra.processo_id);
+  await exigirGestaoDasRegras(pessoa, processo);
+  const db = supabase();
+  const [lista, ps, gs] = await Promise.all([
+    listasDe([id]),
+    db.from('pessoas').select('id, nome, email, nivel').eq('tenant_id', TENANT_PADRAO).order('nome').limit(5000),
+    db.from('grupos').select('id, nome, padrao').eq('tenant_id', TENANT_PADRAO).order('nome').limit(1000),
+  ]);
+  for (const r of [ps, gs]) if (r.error) throw r.error;
+  const pessoas = (ps.data ?? []) as { id: string; nome: string; email: string; nivel: string }[];
+  const grupos = ((gs.data ?? []) as { id: string; nome: string; padrao: boolean }[]).filter((g) => !g.padrao); // "Todas as pessoas" seria liberar a regra
+  const x = lista.get(id) ?? { pessoas: [], grupos: [] };
+  const naLista = { pessoas: new Set(x.pessoas), grupos: new Set(x.grupos) };
+  const confirmador = pessoas.find((p) => p.id === processo.confirmador_regras_id);
+  // Administradores e quem confirma já veem: não entram na lista de quem dá para adicionar.
+  const jaVe = (p: { id: string; nivel: string }) => p.nivel === 'admin' || p.id === processo.confirmador_regras_id;
+  return {
+    id, codigo: codigoDaRegra(regra.tipo, regra.numero), texto: regra.texto, restrita: regra.situacao === 'confirmada' && !!regra.restrita,
+    confirmador: confirmador?.nome ?? null,
+    pessoas: pessoas.filter((p) => naLista.pessoas.has(p.id)).map((p) => ({ id: p.id, nome: p.nome, email: p.email })),
+    grupos: grupos.filter((g) => naLista.grupos.has(g.id)).map((g) => ({ id: g.id, nome: g.nome })),
+    disponiveis: {
+      pessoas: pessoas.filter((p) => !naLista.pessoas.has(p.id) && !jaVe(p)).map((p) => ({ id: p.id, nome: p.nome, email: p.email })),
+      grupos: grupos.filter((g) => !naLista.grupos.has(g.id)).map((g) => ({ id: g.id, nome: g.nome })),
+    },
+  };
+}
+
+/** Fecha ou abre o cadeado de uma regra confirmada e, se vier a lista, troca quem a vê. */
+export async function definirAcessoDaRegra(id: string, d: z.infer<typeof AcessoDaRegraSchema>, pessoa?: QuemNasRegras) {
+  const regra = await carregar(id);
+  const processo = await processoDasRegras(regra.processo_id);
+  await exigirGestaoDasRegras(pessoa, processo);
+  if (regra.situacao !== 'confirmada') throw new ErroApi(409, 'Só uma regra confirmada pode ter o acesso restrito.');
+  const db = supabase();
+  if (d.pessoas || d.grupos) {
+    const atual = (await listasDe([id])).get(id) ?? { pessoas: [], grupos: [] };
+    const trocar = async (coluna: 'pessoa_id' | 'grupo_id', antes: string[], depois: string[] | undefined) => {
+      if (!depois) return;
+      const novos = [...new Set(depois)].filter((x) => !antes.includes(x)), saem = antes.filter((x) => !depois.includes(x));
+      if (saem.length) {
+        const { error } = await db.from('regra_acessos').delete().eq('tenant_id', TENANT_PADRAO).eq('regra_id', id).in(coluna, saem);
+        if (error) throw error;
+      }
+      if (novos.length) {
+        const { error } = await db.from('regra_acessos').insert(novos.map((x) => ({ tenant_id: TENANT_PADRAO, regra_id: id, [coluna]: x, criado_por_id: pessoa?.id ?? null })));
+        // A pessoa ou o grupo não existe mais (ou é de outro cliente): recusa sem gravar pela metade o resto.
+        if (error?.code === '23503') throw new ErroApi(400, 'Uma das pessoas ou um dos grupos escolhidos não está mais cadastrado.');
+        if (error && error.code !== '23505') throw error;
+      }
+    };
+    await trocar('pessoa_id', atual.pessoas, d.pessoas);
+    await trocar('grupo_id', atual.grupos, d.grupos);
+  }
+  if (!!regra.restrita !== d.restrita) {
+    const { error } = await db.from('regras').update({ restrita: d.restrita }).eq('tenant_id', TENANT_PADRAO).eq('id', id);
+    if (error) throw error;
+  }
+  return acessoDaRegra(id, pessoa);
+}
+
+/** Fecha ou abre o cadeado de todas as regras confirmadas do processo de uma vez. As listas de cada regra ficam. */
+export async function definirAcessoDeTodas(processoId: string, d: z.infer<typeof AcessoDeTodasSchema>, pessoa?: QuemNasRegras) {
+  const processo = await processoDasRegras(processoId);
+  await exigirGestaoDasRegras(pessoa, processo);
+  const { data, error } = await supabase().from('regras').update({ restrita: d.restrita })
+    .eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).eq('situacao', 'confirmada').eq('restrita', !d.restrita).select('id');
+  if (error) throw error;
+  return { ok: true as const, alteradas: (data ?? []).length };
 }
 
 /**

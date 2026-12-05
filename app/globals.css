@@ -2358,6 +2358,14 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .regra-meta a { color: var(--indigo-700); text-decoration: none; }
 .regra-meta a:hover { text-decoration: underline; }
 .regra-confirmada { display: inline-flex; align-items: center; gap: 4px; color: var(--verde-700); }
+/* O cadeado das regras (decisão 190) */
+.regra-restrita { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--indigo-700); }
+.regra-meta > span + .regra-restrita::before { content: '·'; margin: 0 4px 0 8px; font-weight: 400; color: var(--neutro-rotulo); }
+button.regra-restrita { cursor: pointer; border-radius: var(--canto-p); }
+button.regra-restrita:hover { text-decoration: underline; }
+button.regra-restrita:focus-visible { outline: 2px solid var(--indigo-700); outline-offset: 2px; }
+.regra-cadeado { flex: none; color: var(--neutro-rotulo); }
+.regra-cadeado.fechado { color: var(--indigo-700); }
 .regra-meta > .regra-confirmada::before { content: none; }
 .regra-meta > span + .regra-confirmada { margin-left: 14px; }
 .dicas-maia li::before { background: var(--maia-100); color: var(--maia-800); }

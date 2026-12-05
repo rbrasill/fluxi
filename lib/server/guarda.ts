@@ -48,6 +48,9 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'processos/[id]/regras/pdf': { GET: ['processo', 'regras'] },
   'regras/[id]': { PATCH: ['regra', 'regras'] },
   'regras/[id]/audio': { GET: ['regra', 'regras'] },
+  // O cadeado das regras (decisão 190): quem gerencia os acessos do processo
+  'regras/[id]/acesso': { GET: ['regra', 'acessos'], PUT: ['regra', 'acessos'] },
+  'processos/[id]/regras/acesso': { PUT: ['processo', 'acessos'] },
   'regras/pendentes': { GET: 'livre' },
   // Conversas com a Maia
   'processos/[id]/entrevistas': { GET: ['processo', 'ver'], POST: ['processo', 'entrevistas'] },

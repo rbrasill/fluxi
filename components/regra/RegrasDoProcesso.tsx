@@ -4,14 +4,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { avisar, confirmar } from '@/components/Dialogos';
-import { SeletorDePessoa } from '@/components/SeletorDePessoa';
+import { MarcaDaOpcao, SeletorDePessoa, type OpcaoDoSeletor } from '@/components/SeletorDePessoa';
 import { Icone } from '@/components/Icone';
 import { ehGestor, podeIniciarSemConvite, useEu } from '@/lib/auth/eu';
 import { ROTULO_STATUS, TIPOS_REGRA, rotuloDoTipo, type StatusEntrevista, type TipoRegra } from '@/lib/entrevista/topicos';
 import { iniciarEntrevistaAgora } from '@/lib/entrevistas';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
 import { listarConvidaveis, type PessoaConvidavel } from '@/lib/pessoas';
-import { agirNaRegra, audioDaRegra, criarRegra, editarRegra, escolherConfirmador, listarRegras, pedirAjuste, type AcaoDaRegra, type DadosDaRegra, type Regra, type RegrasDoProcesso as Dados } from '@/lib/regras';
+import { agirNaRegra, audioDaRegra, criarRegra, definirAcessoDaRegra, definirAcessoDeTodasAsRegras, editarRegra, escolherConfirmador, listarRegras, obterAcessoDaRegra, pedirAjuste, type AcaoDaRegra, type AcessoDaRegra, type DadosDaRegra, type QuemVe, type Regra, type RegrasDoProcesso as Dados } from '@/lib/regras';
 import { atualizarRegrasPendentes } from '@/lib/regras-pendentes';
 
 // A aba "Regras de negócio" do processo (decisão 89). A Maia sugere as regras a partir das entrevistas de regras
@@ -54,6 +54,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
   const [iniciando, setIniciando] = useState(false);
   const [ajuda, setAjuda] = useState(false); // a explicação dos tipos de regra (decisão 91)
   const [ajustando, setAjustando] = useState<Regra | null>(null); // o pedido de ajuste (decisão 108)
+  const [quemVe, setQuemVe] = useState<Regra | null>(null); // a janela do cadeado: quem vê a regra (decisão 190)
   const audio = useRef<HTMLAudioElement | null>(null);
 
   const carregar = () => listarRegras(processoId).then((r) => { setD(r); setErro(''); }).catch((e) => setErro(msg(e)));
@@ -84,6 +85,27 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
   }
 
   /** Ouve o trecho: a gravação da conversa, a partir da fala de onde a regra saiu. */
+  // O cadeado (decisão 190). Fechar restringe na hora e abre a janela para escolher quem vê; abrir pede confirmação,
+  // porque a regra volta a aparecer para todos que veem as regras do processo.
+  async function cadeado(r: Regra) {
+    if (r.restrita && !(await confirmar({ titulo: `Liberar a regra ${r.codigo}?`, mensagem: 'Ela volta a aparecer para todas as pessoas que veem as regras deste processo.', acao: 'Liberar' }))) return;
+    setOcupada(r.id);
+    try {
+      await definirAcessoDaRegra(r.id, { restrita: !r.restrita });
+      await carregar();
+      if (!r.restrita) setQuemVe({ ...r, restrita: true });
+    } catch (e) { void avisar('Não foi possível mudar o acesso da regra.', msg(e)); } finally { setOcupada(''); }
+  }
+  async function cadeadoDeTodas(restrita: boolean) {
+    setMenu('');
+    const ok = await confirmar(restrita
+      ? { titulo: 'Restringir todas as regras?', mensagem: 'As regras confirmadas deste processo passam a aparecer só para os administradores, para quem gerencia o processo, para quem confirma as regras e para as pessoas escolhidas em cada regra.', acao: 'Restringir todas' }
+      : { titulo: 'Liberar todas as regras?', mensagem: 'As regras confirmadas voltam a aparecer para todas as pessoas que veem as regras deste processo.', acao: 'Liberar todas' });
+    if (!ok) return;
+    try { await definirAcessoDeTodasAsRegras(processoId, restrita); await carregar(); }
+    catch (e) { void avisar('Não foi possível mudar o acesso das regras.', msg(e)); }
+  }
+
   async function ouvir(r: Regra) {
     const a = audio.current;
     if (!a) return;
@@ -219,6 +241,18 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
                 </div>
               )}
               {confirmadas.length > 0 && <a className="btn" href={`/api/processos/${processoId}/regras/pdf`} title="Baixar as regras confirmadas em PDF"><Icone nome="baixar" tamanho={16} />Baixar PDF</a>}
+              {d.pode_restringir && confirmadas.length > 0 && (
+                <div className="menu">
+                  <button type="button" className="btn" aria-haspopup="true" aria-expanded={menu === 'acesso'} title="Restringir ou liberar todas as regras de uma vez"
+                    onClick={() => setMenu((m) => (m === 'acesso' ? '' : 'acesso'))} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(''); }}><Icone nome="cadeado" tamanho={16} />Acesso</button>
+                  {menu === 'acesso' && (
+                    <div className="menu-list" role="menu">
+                      <button type="button" role="menuitem" disabled={confirmadas.every((r) => r.restrita)} onClick={() => void cadeadoDeTodas(true)}><Icone nome="cadeado" tamanho={16} />Restringir todas</button>
+                      <button type="button" role="menuitem" disabled={confirmadas.every((r) => !r.restrita)} onClick={() => void cadeadoDeTodas(false)} onBlur={() => setMenu('')}><Icone nome="cadeado-aberto" tamanho={16} />Liberar todas</button>
+                    </div>
+                  )}
+                </div>
+              )}
               {(pode || propoe) && <button type="button" className="btn" onClick={() => setEditando('nova')}><Icone nome="mais" tamanho={16} />{pode ? 'Nova regra' : 'Propor regra'}</button>}
             </div>
           </div>
@@ -242,8 +276,16 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
                         ? <span>Maia{r.entrevista ? <> · <Link href={`/app/entrevistas/${r.entrevista.id}`}>entrevista com {r.entrevista.entrevistado ?? 'pessoa entrevistada'}</Link></> : null}</span>
                         : <span>Adicionada por {r.criado_por ?? 'alguém da equipe'}</span>}
                       <span className="regra-confirmada"><Icone nome="check" tamanho={14} />{r.origem === 'maia' && r.confirmada_por ? `Confirmada por ${r.confirmada_por}` : 'Confirmada'}{r.confirmada_em ? ` em ${data(r.confirmada_em)}` : ''}</span>
+                      {r.restrita && (d.pode_restringir
+                        ? <button type="button" className="regra-restrita" onClick={() => setQuemVe(r)} title="Escolher quem vê esta regra"><Icone nome="cadeado" tamanho={14} />Acesso restrito</button>
+                        : <span className="regra-restrita"><Icone nome="cadeado" tamanho={14} />Acesso restrito</span>)}
                     </span>
                   </div>
+                  {d.pode_restringir && (
+                    <button type="button" className={`btn btn-ghost btn-icon regra-cadeado${r.restrita ? ' fechado' : ''}`} disabled={ocupada === r.id} aria-pressed={!!r.restrita}
+                      aria-label={r.restrita ? `Liberar a regra ${r.codigo}` : `Restringir o acesso à regra ${r.codigo}`} title={r.restrita ? 'Acesso restrito. Clique para liberar.' : 'Liberada. Clique para restringir o acesso.'}
+                      onClick={() => void cadeado(r)}><Icone nome={r.restrita ? 'cadeado' : 'cadeado-aberto'} tamanho={18} /></button>
+                  )}
                   {pode && (
                     <div className="menu">
                       <button type="button" className="btn btn-ghost btn-icon" aria-label={`Mais ações da regra ${r.codigo}`} title="Mais ações" aria-haspopup="true" aria-expanded={menu === r.id}
@@ -345,11 +387,103 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
           }} />
       )}
       {ajuda && <AjudaTipos aoFechar={() => setAjuda(false)} />}
+      {quemVe && <DialogoQuemVe regra={quemVe} aoMudar={() => void carregar()} aoFechar={() => setQuemVe(null)} />}
       {ajustando && (
         <DialogoAjuste regra={ajustando} aoFechar={() => setAjustando(null)}
           aoEnviar={async (texto) => { await pedirAjuste(ajustando.id, texto); setAjustando(null); await recarregar(); }} />
       )}
     </div>
+  );
+}
+
+/**
+ * A janela do cadeado (decisão 190): quem vê uma regra restrita. Cada mudança é gravada na hora, como no popup Acessos.
+ */
+function DialogoQuemVe({ regra, aoMudar, aoFechar }: { regra: Regra; aoMudar: () => void; aoFechar: () => void }) {
+  const [d, setD] = useState<AcessoDaRegra | null>(null);
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => { obterAcessoDaRegra(regra.id).then(setD).catch((e) => setErro(msg(e))); }, [regra.id]);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, [aoFechar]);
+  const opcao = (tipo: 'pessoa' | 'grupo') => (x: QuemVe): OpcaoDoSeletor => ({ tipo, id: x.id, nome: x.nome, detalhe: x.email });
+  async function gravar(mudanca: { restrita?: boolean; pessoas?: string[]; grupos?: string[] }, falha: string) {
+    if (!d) return;
+    setOcupado(true);
+    try {
+      setD(await definirAcessoDaRegra(regra.id, { restrita: mudanca.restrita ?? d.restrita, pessoas: mudanca.pessoas, grupos: mudanca.grupos }));
+      aoMudar();
+    } catch (e) { void avisar(falha, msg(e)); } finally { setOcupado(false); }
+  }
+  const adicionar = (o: OpcaoDoSeletor | null) => {
+    if (!o || !d) return;
+    void gravar(o.tipo === 'pessoa' ? { pessoas: [...d.pessoas.map((x) => x.id), o.id] } : { grupos: [...d.grupos.map((x) => x.id), o.id] }, 'Não foi possível adicionar.');
+  };
+  const tirar = (tipo: 'pessoa' | 'grupo', id: string) => {
+    if (!d) return;
+    void gravar(tipo === 'pessoa' ? { pessoas: d.pessoas.filter((x) => x.id !== id).map((x) => x.id) } : { grupos: d.grupos.filter((x) => x.id !== id).map((x) => x.id) }, 'Não foi possível tirar.');
+  };
+  const escolhidos = d ? [...d.grupos.map(opcao('grupo')), ...d.pessoas.map(opcao('pessoa'))] : [];
+  return createPortal(
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="quem-ve-titulo" onClick={aoFechar}>
+      <div className="dialog dialogo-regra dialogo-acessos" onClick={(e) => e.stopPropagation()}>
+        <div className="dialogo-topo">
+          <span className="lateral-icone icone-indigo"><Icone nome="cadeado" tamanho={20} /></span>
+          <div className="dialogo-topo-texto">
+            <h2 id="quem-ve-titulo">Quem vê esta regra</h2>
+            <p className="acessos-recurso">{regra.codigo}</p>
+          </div>
+          <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={aoFechar} title="Fechar" aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>
+        </div>
+        <blockquote className="regra-citada">{regra.texto}</blockquote>
+        {erro && <p className="form-erro" role="alert">{erro}</p>}
+        {!d && !erro && <p className="notice">Carregando…</p>}
+        {d && (
+          <>
+            <div className="acessos-restrito">
+              <span className="acessos-restrito-texto">
+                <strong id="rotulo-regra-restrita">Acesso restrito</strong>
+                <small>{d.restrita ? 'Só as pessoas abaixo veem esta regra.' : 'Todas as pessoas que veem as regras do processo veem esta regra.'}</small>
+              </span>
+              <button type="button" role="switch" aria-checked={d.restrita} aria-labelledby="rotulo-regra-restrita" className={`interruptor${d.restrita ? ' ligado' : ''}`} disabled={ocupado}
+                onClick={() => void gravar({ restrita: !d.restrita }, 'Não foi possível mudar o acesso da regra.')}><span /></button>
+            </div>
+            {d.restrita && (
+              <>
+                <div className="campo-seletor">
+                  <span className="campo-rotulo">Adicionar pessoa ou grupo</span>
+                  <SeletorDePessoa rotulo="Adicionar pessoa ou grupo" pessoas={d.disponiveis.pessoas.map(opcao('pessoa'))} grupos={d.disponiveis.grupos.map(opcao('grupo'))} aoEscolher={adicionar} vazio="Escolher…" desabilitado={ocupado} />
+                </div>
+                <section aria-labelledby="quem-ve-lista">
+                  <h3 id="quem-ve-lista" className="acessos-secao">Escolhidos<small>{escolhidos.length}</small></h3>
+                  {escolhidos.length === 0
+                    ? <p className="notice">Ninguém escolhido ainda.</p>
+                    : (
+                      <ul className="acessos-lista">
+                        {escolhidos.map((o) => (
+                          <li key={`${o.tipo}:${o.id}`}>
+                            <MarcaDaOpcao o={o} />
+                            <span className="acesso-quem"><strong>{o.nome}</strong><small>{o.tipo === 'grupo' ? 'Grupo' : o.detalhe}</small></span>
+                            <button type="button" className="btn btn-ghost btn-icon btn-lixo" disabled={ocupado} aria-label={`Tirar ${o.nome}`} title="Tirar" onClick={() => tirar(o.tipo, o.id)}><Icone nome="lixo" tamanho={18} /></button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                </section>
+                <p className="acessos-rodape"><Icone nome="info" tamanho={15} />Sempre veem: administradores, quem gerencia o processo{d.confirmador ? ` e ${d.confirmador}, que confirma as regras` : ' e quem for escolhido para confirmar as regras'}. As pessoas escolhidas também precisam ter acesso a este processo.</p>
+              </>
+            )}
+          </>
+        )}
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-primary" onClick={aoFechar}>Concluir</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

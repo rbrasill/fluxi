@@ -1794,6 +1794,25 @@ Motivo: a Groq avisou que, a partir de 14/12/2026, o plano gratuito passa a ter 
 - **Código:** `lib/server/ia-texto.ts` substitui `lib/server/groq.ts`.
 - **Validado em produção (04/12):** o Rafael testou o "Melhorar com IA" e a sugestão veio do GPT-6 Luna.
 
+## 190. Acesso às regras de negócio, regra por regra (05/12/2026)
+
+Pedido do Rafael: as regras de negócio contam onde estão os controles do processo (alçadas, limites, conferências). Quem conhece os controles sabe onde eles falham, e isso abre espaço para fraude. Os POPs já tinham acesso restrito; faltavam as regras.
+
+**O que foi decidido:**
+- **A regra só entra no controle depois de confirmada.** Enquanto está em "Para revisar", ela não tem cadeado e só aparece para quem trabalha nela: quem pode confirmar, quem gerencia o processo, os administradores e quem a propôs. Antes, toda pessoa que via as regras também via as sugestões.
+- **A regra confirmada nasce liberada** para quem vê as regras do processo (o Leitor continua vendo). O modelo é "tudo liberado, restringe o que for sensível".
+- **Cadeado em cada regra confirmada.** Fechado, a regra aparece só para os administradores, para quem gerencia o processo (Gestor), para a pessoa escolhida para confirmar as regras e para as pessoas e os grupos escolhidos na própria regra. As pessoas escolhidas também precisam ter acesso ao processo.
+- **Todas de uma vez:** o menu "Acesso", no topo da lista, restringe ou libera todas as regras confirmadas do processo.
+- **Quem mexe no cadeado:** quem gerencia os acessos do processo (Gestor) e os administradores.
+- **A regra restrita some por completo** para quem não pode ver: da lista, do PDF, do áudio do trecho e da edição (responde "regra não encontrada"). Só a numeração fica com um salto.
+- **Regra restrita e editada continua restrita.** Liberar não apaga a lista de quem via.
+- **Sem ninguém escolhido para confirmar,** quem confirma pelo papel (Colaborador, Editor) não vê nem edita a regra restrita.
+- **Maia:** nada muda na conversa. Ela continua recebendo todas as regras confirmadas, inclusive as restritas, para não repetir perguntas (decisão do Rafael, para não restringir de forma precipitada). O áudio do trecho de uma regra só toca para quem vê a regra.
+
+**Como está feito:** migração `0043_acesso_nas_regras.sql` (coluna `restrita` nas regras e a tabela `regra_acessos`). A conferência "esta pessoa vê esta regra" fica num lugar só, em `lib/server/regras.ts` (`visaoDe`), usada pela aba, pelo PDF, pelo áudio e pela edição. Rotas novas no porteiro: `regras/[id]/acesso` e `processos/[id]/regras/acesso`, com a capacidade "Gerenciar acessos". Sem a migração aplicada, o cadeado não aparece e as regras confirmadas seguem liberadas.
+
+**Testes:** 41 conferências no servidor (cada pessoa tentando ver, ouvir, baixar, editar e restringir), 21 na tela e os 207 testes de acesso que já existiam.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
