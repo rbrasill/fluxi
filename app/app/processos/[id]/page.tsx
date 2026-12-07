@@ -44,6 +44,7 @@ const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 // "Regras de negócio" (decisão 89) só aparece quando o banco já tem as regras (migração 0024).
 type Aba = 'visao' | 'pops' | 'arquivos' | 'entrevistas' | 'regras' | 'versoes';
 const ABAS: { id: Aba; rotulo: string }[] = [{ id: 'visao', rotulo: 'Visão geral' }, { id: 'pops', rotulo: 'POPs' }, { id: 'arquivos', rotulo: 'Arquivos' }, { id: 'entrevistas', rotulo: 'Entrevistas' }, { id: 'regras', rotulo: 'Regras de negócio' }, { id: 'versoes', rotulo: 'Versões' }];
+const ICONE_DA_ABA: Record<Aba, string> = { visao: 'layout', pops: 'pop', arquivos: 'clipe', entrevistas: 'microfone', regras: 'balanca', versoes: 'versoes' };
 const abaDoEndereco = (): Aba => {
   const h = typeof location === 'undefined' ? '' : location.hash.slice(1);
   return h === 'pops' || h === 'arquivos' || h === 'entrevistas' || h === 'regras' || h === 'versoes' ? h : 'visao';
@@ -132,7 +133,6 @@ function ProcessoPage() {
 
   if (p === undefined) return <div className="page fundo-processo"><p className="notice">Carregando…</p></div>;
   if (p === null) return <div className="page fundo-processo"><div className="empty"><h2>Processo não encontrado</h2><Link href="/app/processos" className="btn btn-primary">Voltar</Link></div></div>;
-  const totalDeArquivos = (arquivos ?? []).reduce((n, x) => n + x.arquivos.length, 0);
   const arquivosComAtencao = (arquivos ?? []).reduce((n, x) => n + x.arquivos.filter((a) => a.situacao !== 'vigente').length, 0);
   const citadoEm = p.referenciado_em.length ? ` Atenção: este processo é referenciado em ${p.referenciado_em.length} ${p.referenciado_em.length === 1 ? 'documento' : 'documentos'}.` : '';
 
@@ -350,12 +350,12 @@ function ProcessoPage() {
       <div className="abas" role="tablist" aria-label="Seções do processo">
         {ABAS.filter((a) => (a.id !== 'regras' || regras?.disponivel) && (!acesso.contexto || (a.id !== 'entrevistas' && a.id !== 'versoes'))).map((a) => (
           <button key={a.id} type="button" role="tab" id={`aba-${a.id}`} aria-controls={`painel-${a.id}`} aria-selected={aba === a.id} onClick={() => irPara(a.id)}>
+            {/* Ícone discreto e o nome, sem contagem (decisão 193): o número fica dentro de cada aba. O ponto só aparece
+                quando há algo pedindo atenção: arquivos vencidos ou perto de vencer, regras para revisar. */}
+            <Icone nome={ICONE_DA_ABA[a.id]} tamanho={17} traco={1.6} />
             {a.rotulo}
-            {a.id === 'pops' && <span className="aba-conta">{pops.length}</span>}
-            {a.id === 'arquivos' && arquivos !== null && <span className={`aba-conta${arquivosComAtencao ? ' atencao' : ''}`} title={arquivosComAtencao ? `${arquivosComAtencao} ${arquivosComAtencao === 1 ? 'arquivo expirado ou perto de vencer' : 'arquivos expirados ou perto de vencer'}` : undefined}>{totalDeArquivos}</span>}
-            {a.id === 'entrevistas' && entrevistas !== null && <span className="aba-conta">{entrevistas}</span>}
-            {a.id === 'versoes' && <span className="aba-conta">{p.versoes.length}</span>}
-            {a.id === 'regras' && regras && <span className="aba-conta" title={regras.sugeridas ? `${regras.confirmadas} confirmadas · ${regras.sugeridas} para revisar` : undefined}>{regras.confirmadas}{regras.sugeridas > 0 && <i className="aba-ponto" aria-label="há regras para revisar" />}</span>}
+            {a.id === 'arquivos' && arquivosComAtencao > 0 && <i className="aba-sinal sinal-atencao" role="img" aria-label={`${arquivosComAtencao} ${arquivosComAtencao === 1 ? 'arquivo expirado ou perto de vencer' : 'arquivos expirados ou perto de vencer'}`} title={`${arquivosComAtencao} ${arquivosComAtencao === 1 ? 'arquivo expirado ou perto de vencer' : 'arquivos expirados ou perto de vencer'}`} />}
+            {a.id === 'regras' && !!regras?.sugeridas && <i className="aba-sinal sinal-revisar" role="img" aria-label={`${regras.sugeridas} ${regras.sugeridas === 1 ? 'regra para revisar' : 'regras para revisar'}`} title={`${regras.sugeridas} ${regras.sugeridas === 1 ? 'regra para revisar' : 'regras para revisar'}`} />}
           </button>
         ))}
       </div>

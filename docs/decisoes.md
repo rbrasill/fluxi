@@ -1833,6 +1833,12 @@ Ajuste de design pedido pelo Rafael, a partir de imagens de referência (prévia
 - **Botões:** cantos de 8 px em toda a plataforma (antes 6 px, decisão 181).
 - **Aba POPs:** título, Novo POP, filtros e busca sobre o fundo da página; a lista num cartão só dela. Em cada POP, o download vira só o ícone, "Abrir POP" vira "Abrir" e "Continuar edição" vira botão secundário com o lápis. O rodapé "Mostrando X de Y" só aparece quando a busca reduz a lista.
 
+## 193. Abas do processo: ícones no lugar dos números (07/12/2026)
+
+Pedido do Rafael: os números saem das abas do processo, porque já aparecem dentro de cada aba. No lugar, um ícone fino e discreto ao lado do nome (Visão geral, POPs, Arquivos, Entrevistas, Regras de negócio e Versões), em cinza, na cor da aba quando ela está aberta ou com o mouse em cima.
+
+O aviso que o número carregava continua, como um ponto pequeno: laranja em Arquivos quando há arquivo vencido ou perto de vencer, rosa em Regras de negócio quando há regra para revisar. O ponto tem descrição para leitor de tela e para o mouse.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

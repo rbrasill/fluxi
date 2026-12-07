@@ -2327,6 +2327,12 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 /* Regras de negócio do processo (decisão 89): a aba com as sugestões da Maia para revisar e as regras confirmadas. */
 .aba-conta { position: relative; }
 .aba-ponto { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 999px; background: var(--maia-600); box-shadow: 0 0 0 2px #fff; }
+/* Abas do processo sem contagem (decisão 193): ícone discreto e, se for o caso, um ponto de atenção. */
+.abas button svg { opacity: .7; }
+.abas button[aria-selected='true'] svg, .abas button:hover svg { opacity: 1; }
+.aba-sinal { width: 8px; height: 8px; border-radius: 999px; flex: none; margin-left: -2px; }
+.sinal-atencao { background: #EA580C; }
+.sinal-revisar { background: var(--maia-600); }
 .chip-regra { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--neutro-fundo); color: var(--neutro-texto-2); }
 .chip-regra.chip-maia { background: var(--maia-100); color: var(--maia-800); }
 .chip-regra.chip-negocio { background: var(--indigo-100); color: var(--indigo-700); }
