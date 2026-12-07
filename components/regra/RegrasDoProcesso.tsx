@@ -481,7 +481,6 @@ function DialogoQuemVe({ regra, aoMudar, aoFechar }: { regra: Regra; aoMudar: ()
                       </ul>
                     )}
                 </section>
-                <p className="acessos-rodape"><Icone nome="info" tamanho={15} />Sempre veem: administradores, quem gerencia o processo{d.confirmador ? ` e ${d.confirmador}, que confirma as regras` : ' e quem for escolhido para confirmar as regras'}. As pessoas escolhidas também precisam ter acesso a este processo.</p>
               </>
             )}
           </>
