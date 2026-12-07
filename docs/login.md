@@ -79,6 +79,7 @@ Os convites para entrevista com a Maia têm **um workflow próprio** no Pipedrea
 
 - `npm run dev` sem `INC_AUTH_SECRET`: o app abre sem login (só em desenvolvimento).
 - Com `INC_AUTH_SECRET` e sem `AUTH_MAILER_URL`: o código sai no log do servidor (nunca na resposta). Em produção isso é proibido (503).
+- Carteiro fora do ar (decisão 191): o código continua valendo e sai no log do servidor (Vercel → Logs, linha `[login] falha ao enviar o código`), com o e-mail da pessoa. A tela avisa para pedir o código a um administrador. Com o e-mail funcionando, o código nunca vai para o log.
 
 ## Testes (09/11/2026)
 

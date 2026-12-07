@@ -20,6 +20,8 @@ const LIMITE_SOLICITAR_EMAIL: [number, number] = [5, 60 * 60];
 const LIMITE_VALIDAR_IP: [number, number] = [20, 10 * 60];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MENSAGEM_ENVIADO = 'O código chega em instantes.';
+/** O e-mail não saiu (decisão 191): o código vale do mesmo jeito e fica com os administradores. */
+export const MENSAGEM_SEM_EMAIL = 'Não foi possível enviar o e-mail agora. Peça o código a um administrador da plataforma.';
 /** E-mail que não está em `pessoas` (decisão 147): a pessoa fica sabendo que não tem cadastro. */
 export const MENSAGEM_NAO_CADASTRADO = 'Este e-mail não está cadastrado no INCFlow. Para ter acesso, fale com um administrador da sua empresa.';
 
@@ -91,10 +93,11 @@ export async function solicitarCodigo(emailBruto: unknown, ip: string) {
   try {
     await chamarCarteiro(email, pessoa.nome || nomeDoEmail(email), codigo);
   } catch (e) {
-    // Código que não chegou não pode ficar valendo.
-    await supabase().from('login_codigos').delete().eq('email', email);
-    console.error('[login] falha ao enviar o código:', e instanceof Error ? e.message : e);
-    throw new ErroApi(502, 'Não foi possível enviar o e-mail agora.');
+    // O carteiro caiu (decisão 191): o código continua valendo (10 minutos, 5 tentativas, uso único) e vai para o log
+    // do servidor, para um administrador repassar à pessoa. Só quando o envio falha: com o e-mail funcionando, o
+    // código nunca aparece no log.
+    console.error(`[login] falha ao enviar o código: ${e instanceof Error ? e.message : e}. Código de ${email}: ${codigo} (vale por ${VALIDADE_S / 60} minutos)`);
+    return { ok: true, message: MENSAGEM_SEM_EMAIL, enviado: false };
   }
   return { ok: true, message: MENSAGEM_ENVIADO };
 }

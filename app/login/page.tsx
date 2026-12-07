@@ -14,8 +14,8 @@ const CARENCIA_S = 60;
 
 async function postar(url: string, corpo: object) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
-  const j = (await r.json().catch(() => ({}))) as { erro?: string; message?: string };
-  return { ok: r.ok, status: r.status, erro: j.erro, mensagem: j.message };
+  const j = (await r.json().catch(() => ({}))) as { erro?: string; message?: string; enviado?: boolean };
+  return { ok: r.ok, status: r.status, erro: j.erro, mensagem: j.message, semEmail: j.enviado === false };
 }
 
 export default function Login() {
@@ -24,6 +24,7 @@ export default function Login() {
   const [codigo, setCodigo] = useState('');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
+  const [semEmail, setSemEmail] = useState(false); // o e-mail não saiu: o código fica com os administradores (decisão 191)
   const [enviando, setEnviando] = useState(false);
   const [espera, setEspera] = useState(0);
   const campoCodigo = useRef<HTMLInputElement>(null);
@@ -39,7 +40,7 @@ export default function Login() {
     e?.preventDefault();
     setErro('');
     setEnviando(true);
-    const r = await postar('/api/auth/solicitar', { email }).catch(() => ({ ok: false, status: 0, erro: 'Sem conexão. Tente de novo.', mensagem: undefined }));
+    const r = await postar('/api/auth/solicitar', { email }).catch(() => ({ ok: false, status: 0, erro: 'Sem conexão. Tente de novo.', mensagem: undefined, semEmail: false }));
     setEnviando(false);
     if (!r.ok) {
       setErro(r.erro || 'Não foi possível enviar o código agora.');
@@ -47,6 +48,7 @@ export default function Login() {
       return;
     }
     setAviso(r.mensagem || 'O código chega em instantes.');
+    setSemEmail(r.semEmail);
     setCodigo('');
     setEtapa('codigo');
     setEspera(CARENCIA_S);
@@ -96,7 +98,7 @@ export default function Login() {
             <form onSubmit={entrar} className="login-form">
               <div className="login-topo">
                 <h1>Digite o código</h1>
-                <p className="login-sub">{aviso} Ele vale por 10 minutos. Enviado para <strong>{email.trim().toLowerCase()}</strong>.</p>
+                <p className="login-sub">{aviso} Ele vale por 10 minutos. {semEmail ? 'Código de' : 'Enviado para'} <strong>{email.trim().toLowerCase()}</strong>.</p>
               </div>
               <label className="login-campo">
                 <span>Código de 6 dígitos</span>

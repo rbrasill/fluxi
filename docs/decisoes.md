@@ -1815,6 +1815,16 @@ Pedido do Rafael: as regras de negócio contam onde estão os controles do proce
 
 Migração 0043 aplicada pelo Rafael e conferida no banco em 07/12 (coluna `restrita`, tabela `regra_acessos` com os índices e RLS ligado). Código em produção no mesmo dia. As 23 regras confirmadas começaram liberadas.
 
+## 191. Carteiro fora do ar: o código vai para o log do servidor (07/12/2026)
+
+O Pipedream (o carteiro do código de login) ficou fora do ar e respondeu 503: ninguém recebia o código e ninguém entrava.
+
+**De onde vem o código:** do nosso servidor (`lib/server/login.ts`). Ele gera os 6 dígitos, guarda só o hash no banco e controla a validade (10 minutos), as tentativas (5) e o uso único. O Pipedream só recebe o e-mail, o nome e o código e entrega a mensagem; não gera, não valida e não guarda nada. Por isso a queda dele não afeta a validação: só a entrega.
+
+**O que muda:** quando o envio falha, o código continua valendo e aparece no log do servidor, com o e-mail da pessoa (`[login] falha ao enviar o código: ... Código de <e-mail>: <código>`). A tela vai para a etapa do código e avisa: "Não foi possível enviar o e-mail agora. Peça o código a um administrador da plataforma." Um administrador lê o log na Vercel e repassa. Antes, o código era apagado e a pessoa via só um erro.
+
+**Só quando o envio falha:** com o e-mail funcionando, o código nunca vai para o log. Quem lê os logs da Vercel consegue entrar como a pessoa enquanto o código vale, então o código só aparece quando é preciso.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
