@@ -58,7 +58,7 @@ input { font-family: inherit; }
 
 .btn {
   display: inline-flex; align-items: center; gap: 8px;
-  height: 42px; padding: 0 16px; border-radius: var(--canto);
+  height: 42px; padding: 0 16px; border-radius: var(--canto-g); /* decisão 192: botões com 8px */
   border: 1px solid var(--line-strong); background: var(--surface);
   color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
 }
@@ -1372,6 +1372,33 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .sem-codigo a { color: var(--indigo-700); font-weight: 600; }
 .pop-linha-acoes { flex: none; display: flex; align-items: center; gap: 10px; }
 .lista-pops-rodape { margin: 0; padding: 16px 24px; font-size: 14px; color: var(--neutro-texto-2); }
+/* A aba POPs do processo (decisão 192): título e filtros sobre o fundo da página; a lista num cartão só dela. */
+.lista-pops-secao { display: flex; flex-direction: column; gap: 20px; }
+.lista-pops-secao .lista-pops-topo, .lista-pops-secao .lista-pops-filtros { padding: 0; border: 0; }
+.lista-pops-secao .lista-pops-topo { align-items: center; }
+.lista-pops-secao .busca-pops { background: var(--surface); }
+.lista-pops-secao .pops-linhas, .lista-pops-secao .lista-pops-vazia { background: var(--surface); border: 1px solid var(--line); border-radius: var(--canto-g); }
+.lista-pops-secao .pops-linhas { overflow: hidden; }
+.lista-pops-secao .pop-linha:last-child { border-bottom: 0; }
+.lista-pops-secao .lista-pops-rodape { padding: 0; }
+.lista-pops-secao .pop-linha-acoes { gap: 8px; }
+.lista-pops-secao .pop-linha-acoes .btn-icon { color: var(--neutro-texto-2); }
+.lista-pops-secao .pop-linha-acoes .btn-icon:hover { color: var(--neutro-texto); background: var(--neutro-fundo); }
+@media (max-width: 760px) { .lista-pops-secao .pop-linha-acoes .btn-icon { flex: none; } }
+/* O cabeçalho do processo (decisão 192): nome e selos à esquerda, ações à direita, no meio da altura do título. */
+.proc-cabecalho { align-items: center; flex-wrap: nowrap; }
+.proc-cabecalho .proc-acoes { flex: none; margin-left: auto; flex-wrap: nowrap; }
+@media (max-width: 900px) {
+  .proc-cabecalho { flex-wrap: wrap; }
+  .proc-cabecalho .proc-acoes { margin-left: 0; }
+}
+/* Menu de ações com ícones (decisão 192): o mesmo do "Mais ações" do processo. */
+.menu-com-icones { min-width: 220px; border-radius: var(--canto-g); border: 1px solid var(--neutro-borda); box-shadow: 0 12px 32px rgba(14, 21, 37, .12); }
+.menu-com-icones button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; font-size: 15px; font-weight: 500; }
+.menu-com-icones button svg { flex: none; color: var(--neutro-texto-2); }
+.menu-com-icones .menu-perigo svg { color: currentColor; }
+.menu-com-icones button:disabled { opacity: .5; cursor: default; }
+.menu-sep { height: 1px; margin: 6px -6px; background: var(--neutro-borda); }
 @media (max-width: 760px) {
   .pop-linha { flex-wrap: wrap; padding: 16px; }
   .pop-linha-info { flex-basis: calc(100% - 62px); }

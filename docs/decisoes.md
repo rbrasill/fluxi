@@ -1825,6 +1825,14 @@ O Pipedream (o carteiro do código de login) ficou fora do ar e respondeu 503: n
 
 **Só quando o envio falha:** com o e-mail funcionando, o código nunca vai para o log. Quem lê os logs da Vercel consegue entrar como a pessoa enquanto o código vale, então o código só aparece quando é preciso.
 
+## 192. Tela do processo: cabeçalho, menu de ações e lista de POPs (07/12/2026)
+
+Ajuste de design pedido pelo Rafael, a partir de imagens de referência (prévia em HTML antes de aplicar).
+
+- **Cabeçalho:** as ações ficam à direita do nome, na altura do título. À vista, só "Ver prévia" e "Publicar" (botão principal, ícone de envio). Acessos, Mover ou copiar e Arquivar (em vermelho, separado) vão para o menu de três pontos ("Mais ações").
+- **Botões:** cantos de 8 px em toda a plataforma (antes 6 px, decisão 181).
+- **Aba POPs:** título, Novo POP, filtros e busca sobre o fundo da página; a lista num cartão só dela. Em cada POP, o download vira só o ícone, "Abrir POP" vira "Abrir" e "Continuar edição" vira botão secundário com o lápis. O rodapé "Mostrando X de Y" só aparece quando a busca reduz a lista.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

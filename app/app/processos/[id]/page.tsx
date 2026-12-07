@@ -1,5 +1,5 @@
 'use client';
-import { BotaoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
+import { DialogoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
 import { useAcesso } from '@/lib/acessos';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -98,6 +98,8 @@ function ProcessoPage() {
   const [mudouDesdePublicar, setMudouDesdePublicar] = useState(false); // editado nesta visita depois de publicar (decisão 129)
   const [janelaDePublicar, setJanelaDePublicar] = useState(false); // a janela que pede o tamanho da alteração e o que mudou (decisão 139)
   const [movendo, setMovendo] = useState(false);
+  const [maisAcoes, setMaisAcoes] = useState(false); // o menu "Mais ações" do cabeçalho (decisão 192)
+  const [vendoAcessos, setVendoAcessos] = useState(false);
   const [aba, setAba] = useState<Aba>('visao');
   const [entrevistas, setEntrevistas] = useState<number | null>(null); // quantas entrevistas ativas (vem da seção)
   const [pedidoDeConvite, setPedidoDeConvite] = useState(0);
@@ -259,6 +261,7 @@ function ProcessoPage() {
   // O que a pessoa pode aqui (decisão 178). O servidor confere de novo em cada ação.
   const semEdicao = arquivado || !acesso.pode('editar');
   const organiza = acesso.pode('organizar');
+  const gereAcessos = acesso.ativo && acesso.pode('acessos');
   // Sem papel no processo, mas com algo dentro dele (decisão 179): a descrição, o fluxograma e os POPs que a pessoa vê.
   const veTudo = acesso.carregado ? acesso.pode('ver') : !acesso.ativo;
   const veRegras = acesso.carregado ? acesso.regras : !acesso.ativo;
@@ -306,8 +309,6 @@ function ProcessoPage() {
             <input className="titulo-editavel" value={nome} onChange={(e) => { setNome(e.target.value); setMudouDesdePublicar(true); }} aria-label="Nome do processo" readOnly={semEdicao}
               onBlur={() => nome.trim() && nome !== p.nome && salvar({ nome: nome.trim() })} />
           </div>
-          {/* Os selos e os botões ficam na mesma linha, embaixo do título, que ocupa a largura toda (decisão 149). */}
-          <div className="cab-linha">
           <div className="processo-meta">
             <SeloDocumento tipo="processo" />
             {!arquivado && <SeloStatus status={publicado ? 'publicado' : 'rascunho'} offline={publicado && !p.link_publico_ativo} />}
@@ -315,23 +316,33 @@ function ProcessoPage() {
             {versaoAtual && <button type="button" className="chip-versao" onClick={() => irPara('versoes')} title="Versão publicada do processo. Clique para ver todas as versões">v{versaoAtual}</button>}
             {naoPublicadas && !arquivado && <span className="chip-nao-publicado" title="A página pública mostra a versão publicada; publique de novo para atualizá-la">Alterações não publicadas</span>}
           </div>
-        <div className="actions">
-          {/* A prévia antes de publicar (decisões 149 e 150): para todos os perfis. */}
+        </div>
+        {/* As ações do processo (decisão 192): a prévia e a publicação à vista; acessos, mover e arquivar no menu "Mais ações". */}
+        <div className="actions proc-acoes">
           {!arquivado && <button className="btn" onClick={() => void verPrevia()} disabled={ocupado} title="Veja como o processo vai ficar ao ser publicado"><Icone nome="olho" tamanho={16} />Ver prévia</button>}
           {!arquivado && acesso.pode('publicar') && (!publicado || naoPublicadas) && (
-            <button className={`btn ${naoPublicadas ? 'btn-destaque' : ''}`} onClick={abrirPublicar} disabled={publicando || ocupado}
+            <button className="btn btn-primary" onClick={abrirPublicar} disabled={publicando || ocupado}
               title={versaoAtual ? 'Publica uma versão nova do processo: você diz o tamanho da alteração e o que mudou' : 'Publica o processo como versão 1.0.0: a página pública passa a mostrar esta versão'}>
-              <Icone nome="check" tamanho={16} />{publicando ? 'Publicando…' : publicado ? 'Publicar alterações' : 'Publicar'}
+              <Icone nome="enviar" tamanho={16} />{publicando ? 'Publicando…' : publicado ? 'Publicar alterações' : 'Publicar'}
             </button>
           )}
-          <BotaoDeAcessos recurso="processo" id={p.id} nome={p.nome} />
-          {!arquivado && organiza && <button className="btn" title="Mover para outra área ou criar uma cópia" onClick={() => setMovendo(true)} disabled={ocupado}><Icone nome="mover" tamanho={16} />Mover ou copiar</button>}
-          {!arquivado && organiza && <button className="btn" title="Tira o processo das listas, com tudo o que tem; dá para restaurar depois" onClick={arquivar} disabled={ocupado}><Icone nome="arquivar" tamanho={16} />Arquivar</button>}
-        </div>
-          </div>
+          {(gereAcessos || (!arquivado && organiza)) && (
+            <div className="menu">
+              <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={maisAcoes}
+                onClick={() => setMaisAcoes((x) => !x)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
+              {maisAcoes && (
+                <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}>
+                  {gereAcessos && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setVendoAcessos(true); }}><Icone nome="escudo" tamanho={18} />Acessos</button>}
+                  {!arquivado && organiza && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setMovendo(true); }} disabled={ocupado}><Icone nome="copiar" tamanho={18} />Mover ou copiar</button>}
+                  {!arquivado && organiza && <><span className="menu-sep" role="separator" /><button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMaisAcoes(false); void arquivar(); }} disabled={ocupado}><Icone nome="arquivar" tamanho={18} />Arquivar</button></>}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
+      {vendoAcessos && <DialogoDeAcessos recurso="processo" id={p.id} nome={p.nome} aoFechar={() => setVendoAcessos(false)} />}
       {arquivado && <FaixaArquivado tipo="processo" desde={p.arquivado_em!} aoRestaurar={organiza ? restaurar : undefined} aoExcluir={organiza ? excluir : undefined} ocupado={ocupado} />}
 
       <div className="abas" role="tablist" aria-label="Seções do processo">
@@ -443,7 +454,7 @@ function ProcessoPage() {
 
       {/* POPs (decisão 78): a visão micro, um POP por atividade. Filtro por situação, busca e, por linha, o que falta
           (sem identificação), os downloads e a ação principal. */}
-      <section className="cartao lista-pops-cartao" role="tabpanel" id="painel-pops" aria-labelledby="aba-pops" hidden={aba !== 'pops'}>
+      <section className="lista-pops-secao" role="tabpanel" id="painel-pops" aria-labelledby="aba-pops" hidden={aba !== 'pops'}>
         <div className="lista-pops-topo">
           <div>
             <h2>POPs do processo</h2>
@@ -496,10 +507,10 @@ function ProcessoPage() {
                       !semEdicao && <button type="button" className="btn" onClick={() => restaurarPopArquivado(o.id)}><Icone nome="desfazer" tamanho={16} />Restaurar</button>
                     ) : (
                       <>
-                        <a className="btn" href={`/api/pops/${o.id}/pdf`} title="Baixar o POP em PDF"><Icone nome="baixar" tamanho={16} />PDF</a>
+                        <a className="btn btn-ghost btn-icon" href={`/api/pops/${o.id}/pdf`} title="Baixar o POP em PDF" aria-label={`Baixar o POP ${o.nome} em PDF`}><Icone nome="baixar" tamanho={18} /></a>
                         {rascunho && !semEdicao
-                          ? <Link className="btn btn-primary" href={`/app/pops/${o.id}?retomar=1`} title="Abre o POP no ponto em que você parou"><Icone nome="marcar" tamanho={16} />Continuar edição</Link>
-                          : <Link className="btn" href={`/app/pops/${o.id}`}>Abrir POP<Icone nome="avancar" tamanho={16} /></Link>}
+                          ? <Link className="btn" href={`/app/pops/${o.id}?retomar=1`} title="Abre o POP no ponto em que você parou"><Icone nome="editar" tamanho={16} />Continuar edição</Link>
+                          : <Link className="btn" href={`/app/pops/${o.id}`}>Abrir<Icone nome="avancar" tamanho={16} /></Link>}
                       </>
                     )}
                   </div>
@@ -508,7 +519,8 @@ function ProcessoPage() {
             })}
           </ul>
         )}
-        {p.pops.length > 0 && <p className="lista-pops-rodape">Mostrando {popsVisiveis.length} de {contagemPops[filtroAtual]} {contagemPops[filtroAtual] === 1 ? 'POP' : 'POPs'}</p>}
+        {/* A contagem já está nos filtros: o rodapé só aparece quando a busca reduz a lista. */}
+        {p.pops.length > 0 && termoPop && popsVisiveis.length > 0 && <p className="lista-pops-rodape">Mostrando {popsVisiveis.length} de {contagemPops[filtroAtual]} {contagemPops[filtroAtual] === 1 ? 'POP' : 'POPs'}</p>}
       </section>
 
       {/* Entrevistas com a Maia sobre este processo (decisão 53): por convite, uma por pessoa. Fica sempre montada,
