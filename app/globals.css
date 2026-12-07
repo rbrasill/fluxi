@@ -1388,6 +1388,8 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 /* O cabeçalho do processo (decisão 192): as ações ficam na linha dos selos, à direita, alinhadas pelo meio com eles. */
 .proc-cabecalho .cab-linha { align-items: center; }
 .proc-cabecalho .proc-acoes { flex: none; flex-wrap: nowrap; }
+/* No celular, as ações quebram linha em vez de empurrar a página para o lado (decisão 194). */
+@media (max-width: 760px) { .proc-cabecalho .proc-acoes { flex: 1 1 100%; flex-wrap: wrap; margin-left: 0; } }
 /* Menu de ações com ícones (decisão 192): o mesmo do "Mais ações" do processo. */
 .menu-com-icones { min-width: 220px; border-radius: var(--canto-g); border: 1px solid var(--neutro-borda); box-shadow: 0 12px 32px rgba(14, 21, 37, .12); }
 .menu-com-icones button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; font-size: 15px; font-weight: 500; }

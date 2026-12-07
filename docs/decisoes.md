@@ -1839,6 +1839,14 @@ Pedido do Rafael: os números saem das abas do processo, porque já aparecem den
 
 O aviso que o número carregava continua, como um ponto pequeno: laranja em Arquivos quando há arquivo vencido ou perto de vencer, rosa em Regras de negócio quando há regra para revisar. O ponto tem descrição para leitor de tela e para o mouse.
 
+## 194. Tela do POP: o mesmo cabeçalho e as mesmas abas do processo (07/12/2026)
+
+Pedido do Rafael: levar para o POP os ajustes das decisões 192 e 193.
+
+- **Cabeçalho:** as ações ficam à direita, na linha dos selos. À vista: "Pausar e sair" (só no rascunho), "Ver prévia", "Publicar" (botão principal, ícone de envio) e o PDF, agora só o ícone de download, como na lista de POPs do processo. Acessos, Mover ou copiar e Arquivar (em vermelho, separado) vão para o menu de três pontos. Quem só lê vê a prévia e o PDF, sem o menu.
+- **Abas:** sem os números (Gravações, Arquivos e Versões); o ícone de cada aba fica mais fino, igual ao do processo. Em Arquivos, o ponto laranja avisa de arquivo vencido ou perto de vencer.
+- **Celular:** as ações do cabeçalho quebram linha em vez de empurrar a página para o lado (vale também para o processo).
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

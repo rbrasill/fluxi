@@ -1,5 +1,5 @@
 'use client';
-import { BotaoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
+import { DialogoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
 import { useAcesso } from '@/lib/acessos';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -72,6 +72,8 @@ function EditorPop() {
   const [etapaAtual, setEtapaAtual] = useState<number | null>(null); // a etapa que está na tela, marcada no índice
   const [chipOculto, setChipOculto] = useState(false);
   const [movendo, setMovendo] = useState(false);
+  const [maisAcoes, setMaisAcoes] = useState(false); // o menu "Mais ações" do cabeçalho (decisão 194)
+  const [vendoAcessos, setVendoAcessos] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [aba, setAba] = useState<Aba>('conteudo'); // abas do editor (decisões 87, 137, 138 e 141)
   // Arquivos do POP (decisão 141): a janela de anexar ou editar (com as etapas já marcadas) e o arquivo aberto no visualizador.
@@ -481,6 +483,9 @@ function EditorPop() {
   const naoPublicadas = publicado && (pop.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = pop.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão
   const precisamDeAtencao = pop.arquivos.filter((a) => a.situacao !== 'vigente').length;
+  const avisoDeArquivos = `${precisamDeAtencao} ${precisamDeAtencao === 1 ? 'arquivo expirado ou perto de vencer' : 'arquivos expirados ou perto de vencer'}`;
+  const gereAcessos = acesso.ativo && acesso.pode('acessos');
+  const organiza = !arquivado && acesso.pode('organizar');
   // "Nesta página" (decisão 80): o índice das seções, com a marca de preenchido.
   const totalPassos = c.procedimentos.reduce((n, p) => n + p.passos.length, 0);
   const passosEscritos = c.procedimentos.reduce((n, p) => n + p.passos.filter((x) => textoPuro(x.texto) || x.imagem_caminho).length, 0);
@@ -538,25 +543,37 @@ function EditorPop() {
               </button>
             )}
           </p>
-        <div className="actions">
-          {!semEdicao && !publicado && <button className="btn" onClick={pausarESair} title="Salva tudo e guarda onde você parou, para continuar depois"><Icone nome="pausa" tamanho={16} />Pausar e sair</button>}
-          {/* A prévia antes de publicar (decisões 149 e 150): para todos os perfis. */}
-          {!arquivado && <button className="btn" onClick={() => void verPrevia()} title="Veja como o POP vai ficar ao ser publicado"><Icone nome="olho" tamanho={16} />Ver prévia</button>}
-          {!arquivado && acesso.pode('publicar') && (!publicado || naoPublicadas) && (
-            <button className={`btn ${naoPublicadas ? 'btn-destaque' : ''}`} onClick={abrirPublicar} disabled={publicando}
-              title={versaoAtual ? 'Publica uma versão nova: você diz o tamanho da alteração e o que mudou' : 'Publica o POP como versão 1.0.0: a página pública passa a mostrar esta versão'}>
-              <Icone nome="check" tamanho={16} />{publicando ? 'Publicando…' : publicado ? 'Publicar alterações' : 'Publicar'}
-            </button>
-          )}
-          <BotaoDeAcessos recurso="pop" id={pop.id} nome={pop.nome} />
-          {!arquivado && acesso.pode('organizar') && <button className="btn btn-icon" onClick={abrirMover} aria-label="Mover ou copiar" title="Mover para outro processo ou criar uma cópia"><Icone nome="mover" tamanho={16} /></button>}
-          {!semEdicao && <button className="btn btn-icon" onClick={arquivar} disabled={ocupado} aria-label="Arquivar POP" title="Arquivar: tira o POP das listas; dá para restaurar depois"><Icone nome="arquivar" tamanho={16} /></button>}
-          <button className="btn btn-primary" onClick={() => void baixarPdf()}><Icone nome="baixar" tamanho={16} />Baixar PDF</button>
-        </div>
+            {/* As ações do POP (decisão 194, o mesmo da tela do processo, decisão 192): na linha dos selos, à direita. À vista,
+                Pausar e sair (rascunho), Ver prévia, Publicar e o PDF; Acessos, Mover ou copiar e Arquivar no menu de três pontos. */}
+            <div className="actions proc-acoes">
+              {!semEdicao && !publicado && <button className="btn" onClick={pausarESair} title="Salva tudo e guarda onde você parou, para continuar depois"><Icone nome="pausa" tamanho={16} />Pausar e sair</button>}
+              {!arquivado && <button className="btn" onClick={() => void verPrevia()} title="Veja como o POP vai ficar ao ser publicado"><Icone nome="olho" tamanho={16} />Ver prévia</button>}
+              {!arquivado && acesso.pode('publicar') && (!publicado || naoPublicadas) && (
+                <button className="btn btn-primary" onClick={abrirPublicar} disabled={publicando}
+                  title={versaoAtual ? 'Publica uma versão nova: você diz o tamanho da alteração e o que mudou' : 'Publica o POP como versão 1.0.0: a página pública passa a mostrar esta versão'}>
+                  <Icone nome="enviar" tamanho={16} />{publicando ? 'Publicando…' : publicado ? 'Publicar alterações' : 'Publicar'}
+                </button>
+              )}
+              <button type="button" className="btn btn-icon" onClick={() => void baixarPdf()} aria-label="Baixar PDF" title="Baixar PDF"><Icone nome="baixar" tamanho={18} /></button>
+              {(gereAcessos || organiza || !semEdicao) && (
+                <div className="menu">
+                  <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={maisAcoes}
+                    onClick={() => setMaisAcoes((x) => !x)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
+                  {maisAcoes && (
+                    <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}>
+                      {gereAcessos && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setVendoAcessos(true); }}><Icone nome="escudo" tamanho={18} />Acessos</button>}
+                      {organiza && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); void abrirMover(); }}><Icone nome="copiar" tamanho={18} />Mover ou copiar</button>}
+                      {!semEdicao && <>{(gereAcessos || organiza) && <span className="menu-sep" role="separator" />}<button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMaisAcoes(false); void arquivar(); }} disabled={ocupado}><Icone nome="arquivar" tamanho={18} />Arquivar</button></>}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
+      {vendoAcessos && <DialogoDeAcessos recurso="pop" id={pop.id} nome={pop.nome} aoFechar={() => setVendoAcessos(false)} />}
       {pop.arquivado_em && <FaixaArquivado tipo="POP" desde={pop.arquivado_em} aoRestaurar={podeEditar ? restaurar : undefined} aoExcluir={acesso.pode('organizar') ? excluirDefinitivo : undefined} ocupado={ocupado} />}
       {!pop.arquivado_em && pop.processo?.arquivado_em && (
         <div className="aviso arquivado" role="status">
@@ -566,12 +583,15 @@ function EditorPop() {
       )}
 
       <div className="abas" role="tablist" aria-label="Partes do POP">
-        <button type="button" role="tab" id="aba-conteudo" aria-controls="painel-conteudo" aria-selected={aba === 'conteudo'} onClick={() => irParaAba('conteudo')}><Icone nome="pop" tamanho={17} />Conteúdo</button>
-        <button type="button" role="tab" id="aba-gravacoes" aria-controls="painel-gravacoes" aria-selected={aba === 'gravacoes'} onClick={() => irParaAba('gravacoes')}><Icone nome="tela" tamanho={17} />Gravações<span className="aba-conta">{pop.gravacoes.length}</span></button>
+        {/* Ícone discreto e o nome, sem contagem (decisão 194, como no processo, decisão 193). O ponto laranja avisa
+            de arquivo vencido ou perto de vencer. */}
+        <button type="button" role="tab" id="aba-conteudo" aria-controls="painel-conteudo" aria-selected={aba === 'conteudo'} onClick={() => irParaAba('conteudo')}><Icone nome="pop" tamanho={17} traco={1.6} />Conteúdo</button>
+        <button type="button" role="tab" id="aba-gravacoes" aria-controls="painel-gravacoes" aria-selected={aba === 'gravacoes'} onClick={() => irParaAba('gravacoes')}><Icone nome="tela" tamanho={17} traco={1.6} />Gravações</button>
         <button type="button" role="tab" id="aba-arquivos" aria-controls="painel-arquivos" aria-selected={aba === 'arquivos'} onClick={() => irParaAba('arquivos')}>
-          <Icone nome="clipe" tamanho={17} />Arquivos<span className={`aba-conta${precisamDeAtencao ? ' atencao' : ''}`} title={precisamDeAtencao ? `${precisamDeAtencao} ${precisamDeAtencao === 1 ? 'arquivo expirado ou perto de vencer' : 'arquivos expirados ou perto de vencer'}` : undefined}>{pop.arquivos.length}</span>
+          <Icone nome="clipe" tamanho={17} traco={1.6} />Arquivos
+          {precisamDeAtencao > 0 && <i className="aba-sinal sinal-atencao" role="img" aria-label={avisoDeArquivos} title={avisoDeArquivos} />}
         </button>
-        <button type="button" role="tab" id="aba-versoes" aria-controls="painel-versoes" aria-selected={aba === 'versoes'} onClick={() => irParaAba('versoes')}><Icone nome="versoes" tamanho={17} />Versões<span className="aba-conta">{pop.versoes.length}</span></button>
+        <button type="button" role="tab" id="aba-versoes" aria-controls="painel-versoes" aria-selected={aba === 'versoes'} onClick={() => irParaAba('versoes')}><Icone nome="versoes" tamanho={17} traco={1.6} />Versões</button>
       </div>
 
       <div className="proc-grade pop-grade" role="tabpanel" id="painel-conteudo" aria-labelledby="aba-conteudo" hidden={aba !== 'conteudo'}>
