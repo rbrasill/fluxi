@@ -7,6 +7,7 @@
 // devolvendo a resposta para ela falar (decisão 44).
 import { abrirSessaoDeVoz, consultarDuranteEntrevista, pulsoDaLigacao, salvarConversa, supervisionarEntrevista, urlsDasPartesDoAudio } from '@/lib/entrevistas';
 import { Conversa, metricasDaConversa } from './conversa';
+import { SomDeConsulta } from './som-de-consulta';
 import { FRASE_CONFERENCIA, LIMITES_ENTREVISTA, type Consulta, type Metricas, type Turno } from './topicos';
 
 export type Fase = 'parado' | 'conectando' | 'falando' | 'ouvindo' | 'juntos' | 'encerrando';
@@ -67,6 +68,12 @@ export class MotorEntrevista {
   private aberturaMs: number | undefined; // da sessão começar até a IA falar
   private ultimaFala = 0; // performance.now() do último pedaço de transcrição (de qualquer lado)
   private consultando = 0; // consultas em andamento (a espera não conta como inatividade)
+  // O som de teclado enquanto ela consulta (decisão 202): liga quando a consulta começa e some quando a resposta
+  // chega ou ela volta a falar. Duas consultas juntas mantêm o mesmo som.
+  private som = new SomDeConsulta(() => this.ctx);
+  private esperandoConsulta = 0;
+  private somDesde = 0; // quando o som ligou, no tempo da sessão (ms)
+  private fimFalaIa = -Infinity; // fim do último pedaço da fala dela, no tempo da sessão (ms)
   private pausou = false;
   // Os testes de tela encurtam a espera da pausa por inatividade (window.__entrevistaInatividadeMs).
   private inatividadeMs = (globalThis as { __entrevistaInatividadeMs?: number }).__entrevistaInatividadeMs ?? INATIVIDADE_MS;
@@ -121,6 +128,7 @@ export class MotorEntrevista {
     this.ativo = true;
     this.mudar('conectando');
     this.ctx = new AudioContext(); // nasce dentro do clique (política de autoplay)
+    void this.som.carregar(); // o som da consulta (decisão 202): baixa já, sem esperar
     const pronto = !!microfone && microfone.getAudioTracks().some((t) => t.readyState === 'live');
     this.stream = pronto ? microfone! : await navigator.mediaDevices.getUserMedia({ audio: RESTRICOES_MICROFONE });
     // Cada etapa da conexão fica medida (para achar onde está a demora: navegador, Vercel ou OpenAI).
@@ -230,6 +238,8 @@ export class MotorEntrevista {
     if (!this.ativo && this.fase === 'parado') { if (this.erros.length) await this.salvar(true).catch(() => {}); return null; }
     this.ativo = false;
     this.avisarRevisao(false);
+    this.som.encerrar();
+    this.esperandoConsulta = 0;
     this.mudar('encerrando');
     this.timers.forEach(clearInterval);
     window.removeEventListener('beforeunload', this.aoSair);
@@ -269,6 +279,10 @@ export class MotorEntrevista {
           if (!this.iaFalou) this.aberturaMs = Math.max(0, Math.round(typeof m.start_ms === 'number' ? m.start_ms : agoraMs));
           this.iaFalou = true;
           this.ultimaFala = performance.now();
+          // Ela voltou a falar (uma fala nova, depois de um silêncio, começando depois do som): o som sai. O resto da
+          // frase que ela dizia quando a consulta começou ("deixa eu ver aqui") não conta.
+          if (this.som.tocando && inicio - this.fimFalaIa > 600 && inicio >= this.somDesde) this.som.parar();
+          this.fimFalaIa = Math.max(this.fimFalaIa, fim);
           this.conversa.adicionar({ quem: 'ia', texto: m.delta, inicio_ms: inicio, fim_ms: fim });
           if (this.revisando === 'voltando') this.avisarRevisao(false); // ela voltou a falar depois do resultado
           this.verificarConferencia();
@@ -333,17 +347,36 @@ export class MotorEntrevista {
    * instante depois do evento: espera um pouco antes de decidir.
    */
   private async aoDelegar(delegation_id: string | null) {
-    if (this.temSupervisao && this.supervisao !== 'feita') {
-      if (this.supervisao === 'nao') await new Promise((r) => setTimeout(r, 700));
-      if (this.supervisao === 'andando' && performance.now() - this.supervisaoEm < 10_000) { this.supervisaoDelegacao = delegation_id; return; }
+    this.comecarSom(); // pelo evento da consulta, não pela frase dela
+    try {
+      if (this.temSupervisao && this.supervisao !== 'feita') {
+        if (this.supervisao === 'nao') await new Promise((r) => setTimeout(r, 700));
+        if (this.supervisao === 'andando' && performance.now() - this.supervisaoEm < 10_000) { this.supervisaoDelegacao = delegation_id; return; }
+      }
+      return await this.consultar(delegation_id);
+    } finally {
+      this.terminarSom();
     }
-    return this.consultar(delegation_id);
+  }
+
+  /** Uma consulta começou: liga o som (ou mantém, se outra já estava em andamento). */
+  private comecarSom() {
+    this.esperandoConsulta++;
+    this.somDesde = this.inicioSessao ? performance.now() - this.inicioSessao : 0;
+    this.som.tocar();
+  }
+
+  /** Uma consulta terminou: sem nenhuma outra em andamento, o som sai. */
+  private terminarSom() {
+    this.esperandoConsulta = Math.max(0, this.esperandoConsulta - 1);
+    if (this.esperandoConsulta === 0) this.som.parar();
   }
 
   /** Manda a conversa inteira ao Claude e entrega à Maia o que ainda falta perguntar antes do resumo final. */
   private async supervisionar() {
     this.supervisao = 'andando';
     this.avisarRevisao(true);
+    this.comecarSom();
     this.supervisaoEm = performance.now();
     const inicio = performance.now();
     const responder = (content: string) => this.enviar({ type: 'session.commentary.append', delegation_id: this.supervisaoDelegacao, content });
@@ -363,6 +396,7 @@ export class MotorEntrevista {
     } finally {
       this.supervisao = 'feita';
       this.consultando--;
+      this.terminarSom();
       // O aviso some quando ela voltar a falar; se ela não falar em 15 s (ou a sessão acabou), some sozinho.
       if (!this.ativo) this.avisarRevisao(false);
       else { this.revisando = 'voltando'; this.revisandoTimer = setTimeout(() => this.avisarRevisao(false), 15_000); }

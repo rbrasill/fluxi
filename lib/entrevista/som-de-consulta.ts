@@ -1,0 +1,111 @@
+// O som de teclado enquanto a Maia consulta algo durante a entrevista (decisão 202): a consulta comum ("deixa eu ver
+// aqui") e a conferência das anotações. Toca baixo, de fundo, em repetição, e some com um corte suave quando a
+// resposta chega ou ela volta a falar. Passa só pela caixa de som: não entra na gravação da conversa.
+// Nada aqui pode atrapalhar a entrevista: se o arquivo não carregar ou o navegador bloquear o áudio, fica em silêncio.
+
+export const SOM_DA_CONSULTA = '/sons/digitando.mp3';
+const VOLUME = 0.16; // de fundo: bem abaixo da voz da Maia
+const FADE_S = 0.2; // entrada e saída suaves
+const LIMITE_MS = 15_000; // segurança: para sozinho se a espera passar disso
+
+export class SomDeConsulta {
+  private buffer: AudioBuffer | null = null;
+  private carregamento: Promise<void> | null = null;
+  private fonte: AudioBufferSourceNode | null = null;
+  private ganho: GainNode | null = null;
+  private desligar: ReturnType<typeof setTimeout> | null = null;
+  private limite: ReturnType<typeof setTimeout> | null = null;
+  private querTocar = false; // pediram o som antes de o arquivo terminar de carregar
+
+  constructor(
+    private ctx: () => AudioContext | null,
+    private url = SOM_DA_CONSULTA,
+    // Os testes encurtam o limite (window.__somConsultaLimiteMs).
+    private limiteMs = (globalThis as { __somConsultaLimiteMs?: number }).__somConsultaLimiteMs ?? LIMITE_MS,
+  ) {}
+
+  /** Baixa e decodifica o som uma vez, no começo da ligação (sem bloquear nada). */
+  carregar(): Promise<void> {
+    if (this.carregamento) return this.carregamento;
+    const ctx = this.ctx();
+    if (!ctx || typeof fetch !== 'function') return Promise.resolve();
+    this.carregamento = fetch(this.url)
+      .then((r) => { if (!r.ok) throw new Error(`som ${r.status}`); return r.arrayBuffer(); })
+      .then((dados) => ctx.decodeAudioData(dados))
+      .then((buffer) => { this.buffer = buffer; if (this.querTocar) this.tocar(); })
+      .catch(() => { this.buffer = null; }); // sem som: a entrevista segue igual
+    return this.carregamento;
+  }
+
+  /** Está tocando (ou entrando/saindo no fade). */
+  get tocando() { return !!this.fonte; }
+
+  /** Começa (ou mantém) o som. Chamado de novo enquanto toca, não reinicia nem dobra: só cancela a saída, se houver. */
+  tocar() {
+    try {
+      const ctx = this.ctx();
+      if (!ctx || ctx.state === 'closed') return;
+      if (!this.buffer) { this.querTocar = true; void this.carregar(); return; }
+      this.querTocar = false;
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+      const agora = ctx.currentTime;
+      if (this.fonte && this.ganho) {
+        // Já está tocando: se estava saindo, volta ao volume sem recomeçar o áudio.
+        if (this.desligar) { clearTimeout(this.desligar); this.desligar = null; }
+        this.rampa(this.ganho.gain, VOLUME, agora);
+        this.armarLimite();
+        return;
+      }
+      const ganho = ctx.createGain();
+      ganho.gain.setValueAtTime(0, agora);
+      ganho.gain.linearRampToValueAtTime(VOLUME, agora + FADE_S);
+      ganho.connect(ctx.destination);
+      const fonte = ctx.createBufferSource();
+      fonte.buffer = this.buffer;
+      fonte.loop = true;
+      fonte.connect(ganho);
+      fonte.start();
+      this.fonte = fonte;
+      this.ganho = ganho;
+      this.armarLimite();
+    } catch { this.limpar(); }
+  }
+
+  /** Some com o corte suave. */
+  parar() {
+    this.querTocar = false;
+    if (this.limite) { clearTimeout(this.limite); this.limite = null; }
+    try {
+      const ctx = this.ctx();
+      if (!this.fonte || !this.ganho || !ctx || this.desligar) return;
+      this.rampa(this.ganho.gain, 0, ctx.currentTime);
+      this.desligar = setTimeout(() => this.limpar(), FADE_S * 1000 + 60);
+    } catch { this.limpar(); }
+  }
+
+  /** Para na hora, sem fade (a ligação acabou). */
+  encerrar() {
+    this.querTocar = false;
+    if (this.limite) { clearTimeout(this.limite); this.limite = null; }
+    this.limpar();
+  }
+
+  private armarLimite() {
+    if (this.limite) clearTimeout(this.limite);
+    this.limite = setTimeout(() => { this.limite = null; this.parar(); }, this.limiteMs);
+  }
+
+  private rampa(p: AudioParam, alvo: number, agora: number) {
+    p.cancelScheduledValues(agora);
+    p.setValueAtTime(p.value, agora);
+    p.linearRampToValueAtTime(alvo, agora + FADE_S);
+  }
+
+  private limpar() {
+    if (this.desligar) { clearTimeout(this.desligar); this.desligar = null; }
+    try { this.fonte?.stop(); } catch { /* já parado */ }
+    try { this.fonte?.disconnect(); this.ganho?.disconnect(); } catch { /* já desligado */ }
+    this.fonte = null;
+    this.ganho = null;
+  }
+}

@@ -12,7 +12,7 @@ import { pessoaDaSessao } from '@/lib/server/login';
 // Abertos sem login: a tela de login e suas rotas, e as páginas públicas de POP, fluxograma e processo.
 const PUBLICAS = [/^\/login\/?$/, /^\/api\/auth\//, /^\/p\//, /^\/f\//, /^\/pr\//, /^\/api\/publico\//];
 // Arquivos estáticos da pasta public, por extensão conhecida (fora de /api: "/api/x/qualquer.svg" não passa).
-const ESTATICO = /^\/(?!api\/)[^?]*\.(svg|png|jpg|jpeg|webp|gif|ico|woff2|txt|xml|webmanifest)$/i;
+const ESTATICO = /^\/(?!api\/)[^?]*\.(svg|png|jpg|jpeg|webp|gif|ico|woff2|txt|xml|webmanifest|mp3)$/i;
 const ESCRITA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const json = (status: number, erro: string) => NextResponse.json({ erro }, { status, headers: { 'Cache-Control': 'no-store' } });

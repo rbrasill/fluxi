@@ -1890,6 +1890,27 @@ A pedido do Rafael, sai o aviso "Sempre veem: administradores, quem gerencia o p
 
 A pedido do Rafael, a confirmação de "Restringir todas as regras?" vira só um aviso, sem explicar quem continua vendo: "Todas as regras confirmadas deste processo ficam com acesso restrito."
 
+## 202. Som de teclado enquanto a Maia consulta (07/12/2026)
+
+Pedido do Rafael: um som de digitação, de fundo, sempre que a Maia consulta algo durante a entrevista, nas duas finalidades (mapeamento e regras de negócio).
+
+**O que conta como consulta (levantado no código antes de mudar):** a Maia (GPT-Live) não tem ferramentas com nome. São duas esperas:
+- **Consulta comum** ("deixa eu ver aqui"), nas duas finalidades: começa no evento `session.delegation.created` da sessão de voz; o app pergunta ao Claude (`/api/entrevistas/[id]/consulta`, só conhecimento geral) e devolve a resposta (decisão 44).
+- **Conferência das anotações**, só no mapeamento (decisão 168): começa quando o app dispara a conferência (`/api/entrevistas/[id]/supervisao`). Ela não tem evento próprio da OpenAI: o app a dispara ao reconhecer a frase dela, ou junto com a consulta aberta nesse momento.
+As regras confirmadas, na entrevista de regras, vão nas instruções da sessão (não são consulta).
+
+**Como funciona** (`lib/entrevista/som-de-consulta.ts`, ligado em `lib/entrevista/motor.ts`):
+- O som (`public/sons/digitando.mp3`, 10 s, do Pixabay, enviado pelo Rafael) toca em repetição pelo mesmo AudioContext da ligação, a 16% do volume, só na caixa de som: não entra na gravação da conversa.
+- Liga quando a consulta começa (pelo evento, não pela frase) e sai com fade de 200 ms quando a resposta chega ou quando ela começa uma fala nova. O resto da frase que ela dizia quando a consulta começou ("deixa eu ver aqui") não desliga o som.
+- Duas consultas juntas ou seguidas mantêm o mesmo som: não reinicia nem toca em dobro (uma segunda consulta durante o fade traz o volume de volta).
+- Limite de segurança: para sozinho depois de 15 s e só volta numa consulta nova. Ao encerrar ou pausar, para na hora.
+- Se o arquivo não carregar, o navegador bloquear o áudio ou não houver AudioContext, fica em silêncio e a conversa segue igual, sem erro na tela.
+- O arquivo é baixado uma vez, no início da ligação. O porteiro (decisão 50) passa a deixar abrir arquivos `.mp3` da pasta pública, como já fazia com imagens e fontes.
+
+**Testado:** 28 conferências no motor com um AudioContext simulado (consulta comum, duas ao mesmo tempo, seguidas, fala nova dela, conferência com e sem a consulta junto, limite, falha da consulta, limite de consultas da sessão, encerrar, arquivo que não carrega, áudio bloqueado, sem AudioContext) e 8 no Chromium com o arquivo real (carrega, toca baixo, fade, limite, silêncio sem erro). Os testes antigos da conferência e da gravação em pedaços seguem passando.
+
+**Atenção:** o som sai pela caixa de som e o microfone pode captá-lo; o cancelamento de eco do navegador e o volume baixo devem bastar, mas vale conferir numa entrevista real se a Maia não reage ao barulho.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
