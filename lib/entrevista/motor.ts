@@ -30,6 +30,7 @@ const LIMITE_MS = LIMITES_ENTREVISTA.sessao_min * 60_000; // teto de uma sessão
 const INATIVIDADE_MS = LIMITES_ENTREVISTA.inatividade_min * 60_000; // ninguém falou nesse tempo: pausa sozinha (a sessão parada também é cobrada)
 const NIVEL_VOZ = 0.02; // volume (RMS) a partir do qual alguém está falando
 const MAX_CONSULTAS = LIMITES_ENTREVISTA.max_consultas; // por sessão (custo)
+const SOM_SEM_CORTE_MS = 2500; // o som da consulta não sai com o que ela diz logo no começo dela (decisão 204)
 const CONHECIDOS = new Set(['session.started', 'session.input_transcript.delta', 'session.output_transcript.delta', 'session.usage.updated', 'session.closed', 'session.delegation.created', 'session.thinking.appended', 'session.commentary.appended', 'session.instructions.appended', 'session.updated', 'error']);
 
 /** Sem acento, pontuação nem maiúsculas, para achar a frase da despedida (ou da pausa) na transcrição. */
@@ -72,7 +73,7 @@ export class MotorEntrevista {
   // chega ou ela volta a falar. Duas consultas juntas mantêm o mesmo som.
   private som = new SomDeConsulta(() => this.ctx);
   private esperandoConsulta = 0;
-  private somDesde = 0; // quando o som ligou, no tempo da sessão (ms)
+  private somLigouEm = 0; // performance.now() de quando a última consulta ligou o som
   private fimFalaIa = -Infinity; // fim do último pedaço da fala dela, no tempo da sessão (ms)
   private pausou = false;
   // Os testes de tela encurtam a espera da pausa por inatividade (window.__entrevistaInatividadeMs).
@@ -279,9 +280,9 @@ export class MotorEntrevista {
           if (!this.iaFalou) this.aberturaMs = Math.max(0, Math.round(typeof m.start_ms === 'number' ? m.start_ms : agoraMs));
           this.iaFalou = true;
           this.ultimaFala = performance.now();
-          // Ela voltou a falar (uma fala nova, depois de um silêncio, começando depois do som): o som sai. O resto da
-          // frase que ela dizia quando a consulta começou ("deixa eu ver aqui") não conta.
-          if (this.som.tocando && inicio - this.fimFalaIa > 600 && inicio >= this.somDesde) this.som.parar();
+          // Ela voltou a falar (uma fala nova, depois de um silêncio) com a consulta já andando: o som sai. O que ela diz
+          // logo que a consulta começa ("claro, rapidinho", "deixa eu ver aqui") não conta: só depois de 2,5 s.
+          if (this.som.tocando && performance.now() - this.somLigouEm > SOM_SEM_CORTE_MS && inicio - this.fimFalaIa > 600) this.som.parar();
           this.fimFalaIa = Math.max(this.fimFalaIa, fim);
           this.conversa.adicionar({ quem: 'ia', texto: m.delta, inicio_ms: inicio, fim_ms: fim });
           if (this.revisando === 'voltando') this.avisarRevisao(false); // ela voltou a falar depois do resultado
@@ -362,7 +363,7 @@ export class MotorEntrevista {
   /** Uma consulta começou: liga o som (ou mantém, se outra já estava em andamento). */
   private comecarSom() {
     this.esperandoConsulta++;
-    this.somDesde = this.inicioSessao ? performance.now() - this.inicioSessao : 0;
+    this.somLigouEm = performance.now();
     this.som.tocar();
   }
 

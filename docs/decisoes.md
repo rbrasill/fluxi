@@ -1915,6 +1915,10 @@ As regras confirmadas, na entrevista de regras, vão nas instruções da sessão
 
 A pedido do Rafael, o som de teclado da decisão 202 sobe de 16% para 70% do volume do arquivo. No teste no navegador, o nível do som ficou cerca de quatro vezes maior que antes e ainda bem abaixo do volume cheio. O fade, a repetição e o limite de 15 s continuam iguais. Vale conferir numa entrevista real se o microfone não capta o som a ponto de a Maia reagir.
 
+## 204. Som da consulta: o que ela diz logo no começo não desliga (07/12/2026)
+
+O Rafael testou e o som começou e parou na hora. Na entrevista de 07/12 às 19:15, logo depois de a consulta começar, a Maia disse "Claro, rapidinho."; o app tratou essa frase como "ela voltou a falar" e desligou o som, e a resposta só chegou 3,4 s depois. Agora, nos primeiros 2,5 s da consulta, o que ela diz não desliga o som; ele sai quando a resposta chega ou quando ela começa uma fala nova depois disso. O teste reproduz o caso com a linha do tempo real dessa entrevista (falha na versão anterior e passa nesta).
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
