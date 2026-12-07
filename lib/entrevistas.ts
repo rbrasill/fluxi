@@ -1,5 +1,5 @@
 // Cliente da API da entrevista por voz com a Maia (decisões 39, 41 e 53).
-import type { Complemento, Etapa, Finalidade, Metricas, PendenciaOutraPessoa, ResultadoEntrevista, StatusEntrevista, Turno } from './entrevista/topicos';
+import type { Complemento, Etapa, Finalidade, Metricas, ResultadoEntrevista, StatusEntrevista, Turno } from './entrevista/topicos';
 import { ErroCliente } from './fluxogramas';
 
 export type Entrevista = {
@@ -35,7 +35,6 @@ export type EntrevistaDoProcesso = {
   convidado_em: string | null; convite_enviado_em: string | null; iniciada_em: string | null; criado_em: string; encerrado_em: string | null;
   complemento_pendencias: number | null; em_ligacao: boolean; arquivado_em: string | null; arquivado_por: string | null;
   falas: number; duracao_s: number; tem_resultado: boolean; pendencias: number; etapas_a_confirmar: number;
-  pendencias_outra_pessoa: PendenciaOutraPessoa[];
 };
 export type ResultadoConvite = { criadas: { id: string; pessoa: string; email_enviado: boolean }[]; repetidas: string[]; carteiro_configurado: boolean };
 
@@ -90,6 +89,9 @@ export const desistirComplemento = (id: string) => api<{ ok: true }>(`/api/entre
 /** Corrige uma etapa da ficha (decisão 165); devolve o resultado como ficou. */
 export const corrigirEtapaDaFicha = (id: string, indice: number, nome_atual: string, etapa: Omit<Etapa, 'corrigida'>) =>
   api<{ resultado: ResultadoEntrevista }>(`/api/entrevistas/${id}/etapas`, { method: 'PATCH', body: JSON.stringify({ indice, nome_atual, etapa }) });
+/** Reescreve uma dúvida que ficou em aberto ou, sem `texto`, descarta (decisão 205). */
+export const alterarDuvidaDaEntrevista = (id: string, indice: number, texto_atual: string, texto?: string) =>
+  api<{ resultado: ResultadoEntrevista }>(`/api/entrevistas/${id}/duvidas`, { method: 'PATCH', body: JSON.stringify({ indice, texto_atual, ...(texto === undefined ? {} : { texto }) }) });
 /** Confirma uma etapa da ficha, ou todas as que faltam (decisão 166); devolve o resultado como ficou. */
 export const confirmarEtapasDaFicha = (id: string, qual: { indice: number; nome_atual: string } | { todas: true; total: number }) =>
   api<{ resultado: ResultadoEntrevista }>(`/api/entrevistas/${id}/etapas`, { method: 'POST', body: JSON.stringify(qual) });
@@ -122,7 +124,7 @@ export function confirmacaoDeArquivamento(e: { status: StatusEntrevista; entrevi
   const quem = e.entrevistado ?? 'esta pessoa';
   return {
     titulo: `Arquivar a entrevista de ${quem}?`,
-    mensagem: `A entrevista sai da lista do processo, deixa de entrar no fluxograma e nas perguntas para outras pessoas, e não pode ser continuada${e.status === 'em_andamento' ? ' (ela está pausada)' : ''}. Nada é apagado: a conversa, o áudio e o resultado ficam guardados em Arquivadas, e dá para restaurar depois.`,
+    mensagem: `A entrevista sai da lista do processo, deixa de entrar no fluxograma e não pode ser continuada${e.status === 'em_andamento' ? ' (ela está pausada)' : ''}. Nada é apagado: a conversa, o áudio e o resultado ficam guardados em Arquivadas, e dá para restaurar depois.`,
     acao: 'Arquivar',
   };
 }
@@ -140,24 +142,6 @@ export function pegarAvisoDeEntrevistas(processoId: string): AvisoDeEntrevistas 
     sessionStorage.removeItem(chaveAviso(processoId));
     return JSON.parse(v) as AvisoDeEntrevistas;
   } catch { return null; }
-}
-
-/** As perguntas para outras pessoas, juntas por quem saberia responder (decisão 58), com quem não soube. */
-export function perguntasParaOutrasPessoas(lista: { entrevistado: string | null; pendencias_outra_pessoa: PendenciaOutraPessoa[] }[]) {
-  const grupos = new Map<string, { quem_sabe: string; perguntas: { pergunta: string; de: string | null }[] }>();
-  for (const e of lista) for (const p of e.pendencias_outra_pessoa ?? []) {
-    const chave = p.quem_sabe.trim().toLocaleLowerCase('pt-BR');
-    const g = grupos.get(chave) ?? { quem_sabe: p.quem_sabe.trim(), perguntas: [] };
-    g.perguntas.push({ pergunta: p.pergunta, de: e.entrevistado });
-    grupos.set(chave, g);
-  }
-  return [...grupos.values()];
-}
-
-/** O pedido do convite já com as perguntas (até 500 caracteres, o limite da nota). */
-export function notaParaOutraPessoa(quemSabe: string, perguntas: string[]) {
-  const texto = `Perguntas que ficaram para alguém de ${quemSabe}: ${perguntas.join(' ')}`;
-  return texto.length <= 500 ? texto : `${texto.slice(0, 497).trimEnd()}…`;
 }
 
 const dataHora = (iso: string) => { const d = new Date(iso); return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };

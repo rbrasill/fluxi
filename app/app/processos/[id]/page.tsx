@@ -46,8 +46,10 @@ const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 type Aba = 'visao' | 'pops' | 'arquivos' | 'entrevistas' | 'regras' | 'versoes';
 const ABAS: { id: Aba; rotulo: string }[] = [{ id: 'visao', rotulo: 'Visão geral' }, { id: 'pops', rotulo: 'POPs' }, { id: 'arquivos', rotulo: 'Arquivos' }, { id: 'entrevistas', rotulo: 'Entrevistas' }, { id: 'regras', rotulo: 'Regras do processo' }, { id: 'versoes', rotulo: 'Versões' }];
 const ICONE_DA_ABA: Record<Aba, string> = { visao: 'layout', pops: 'pop', arquivos: 'clipe', entrevistas: 'microfone', regras: 'balanca', versoes: 'versoes' };
+// Vale o último "#" do endereço: ao voltar por um link para a aba em que a página já tinha sido aberta, o Next às vezes
+// repete o trecho ("#entrevistas#entrevistas"), e a aba não pode se perder por isso (decisão 205).
 const abaDoEndereco = (): Aba => {
-  const h = typeof location === 'undefined' ? '' : location.hash.slice(1);
+  const h = typeof location === 'undefined' ? '' : location.hash.split('#').pop() ?? '';
   return h === 'pops' || h === 'arquivos' || h === 'entrevistas' || h === 'regras' || h === 'versoes' ? h : 'visao';
 };
 
@@ -116,7 +118,12 @@ function ProcessoPage() {
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // A aba segue o endereço: ao abrir e quando só o "#" muda (um link para outra aba do mesmo processo).
   useEffect(() => {
-    const seguir = () => setAba(abaDoEndereco());
+    const seguir = () => {
+      const a = abaDoEndereco();
+      setAba(a);
+      // Endereço com o "#" repetido: fica só a aba, para o link copiado e o voltar do navegador seguirem certos.
+      if (location.hash.lastIndexOf('#') > 0) { try { history.replaceState(null, '', `${location.pathname}${location.search}#${a}`); } catch { /* fica como está */ } }
+    };
     seguir();
     window.addEventListener('hashchange', seguir);
     return () => window.removeEventListener('hashchange', seguir);

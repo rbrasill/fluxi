@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
 import { Trilha } from '@/components/Trilha';
@@ -17,7 +17,7 @@ import { ConversaEmLigacao } from '@/components/entrevista/ConversaEmLigacao';
 import { ConversaTranscrita } from '@/components/entrevista/ConversaTranscrita';
 import { useAcompanharEntrevista } from '@/lib/entrevista/acompanhar';
 import { RegrasDaConversa } from '@/components/regra/RegrasDaConversa';
-import { aquecerSessaoDeVoz, arquivarEntrevista, confirmarEtapasDaFicha, corrigirEtapaDaFicha, confirmacaoDeArquivamento, confirmacaoDeExclusao, deixarAvisoDeEntrevistas, desistirComplemento, encerrarEntrevista, enviarAudioDaEntrevista, excluirEntrevista, obterEntrevista, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, retomarEntrevista, type Entrevista } from '@/lib/entrevistas';
+import { alterarDuvidaDaEntrevista, aquecerSessaoDeVoz, arquivarEntrevista, confirmarEtapasDaFicha, corrigirEtapaDaFicha, confirmacaoDeArquivamento, confirmacaoDeExclusao, deixarAvisoDeEntrevistas, desistirComplemento, encerrarEntrevista, enviarAudioDaEntrevista, excluirEntrevista, obterEntrevista, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, retomarEntrevista, type Entrevista } from '@/lib/entrevistas';
 
 // Entrevista por voz com a Maia, só com o GPT-Live (decisão 41), fora do processo. Para quem é entrevistado
 // é uma ligação (decisão 52): a abertura (o que vai acontecer e o microfone), a conversa (a esfera vibrando com
@@ -35,6 +35,7 @@ const LEGENDA_CONVERSA = 'Conversa ao vivo: fale com naturalidade e interrompa a
 function EntrevistaPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const de = useSearchParams().get('de'); // de onde a pessoa veio: processo, regras, conversas ou tarefas (decisão 205)
   const eu = useEu();
   const [e, setE] = useState<Entrevista | null | undefined>(undefined);
   const [tela, setTela] = useState<'inicio' | 'conversa' | 'processando' | 'resultado'>('inicio');
@@ -223,12 +224,23 @@ function EntrevistaPage() {
   const regras = e.finalidade === 'regras'; // entrevista de regras de negócio (decisão 89): outra condução e outro resultado
   // Arquivar fica aqui dentro, no alto da entrevista (decisão 72): fora da ligação e com a entrevista já começada.
   const podeArquivar = ehGestor(eu) && !arquivada && !e.conteudo_oculto && !e.em_ligacao && e.status !== 'convidada' && e.status !== 'processando' && (tela === 'inicio' || tela === 'resultado');
+  // De onde a pessoa veio é para onde ela volta (decisão 205): o processo (o padrão, quando a entrevista é de um
+  // processo), as Conversas com a Maia ou Minhas tarefas. A trilha mostra o mesmo caminho.
+  const origem = de === 'tarefas' ? { tipo: 'tarefas' as const, href: '/app/tarefas', rotulo: 'Voltar para Minhas tarefas' }
+    : e.processo && de !== 'conversas' ? { tipo: 'processo' as const, href: `/app/processos/${e.processo.id}#${de === 'regras' ? 'regras' : 'entrevistas'}`, rotulo: 'Voltar para o processo' }
+      : { tipo: 'conversas' as const, href: '/app/entrevistas', rotulo: 'Voltar para as conversas' };
   const cabecalho = (
     <>
+    <Link className="voltar voltar-origem" href={origem.href}><Icone nome="seta-esquerda" tamanho={16} />{origem.rotulo}</Link>
     <Trilha niveis={[
-      ...(e.processo ? [{ tipo: 'processo' as const, nome: e.processo.nome, href: `/app/processos/${e.processo.id}#entrevistas` }] : []),
-      { tipo: 'conversas', nome: 'Conversas com a Maia', href: '/app/entrevistas' },
-      { tipo: 'entrevista', nome: e.tema || 'Entrevista' },
+      ...(origem.tipo === 'processo' && e.processo ? [
+        ...(e.processo.area?.organizacao ? [{ tipo: 'organizacao' as const, nome: e.processo.area.organizacao.nome, href: `/app/organizacoes/${e.processo.area.organizacao.id}` }] : []),
+        ...(e.processo.area ? [{ tipo: 'area' as const, nome: e.processo.area.nome, href: `/app/areas/${e.processo.area.id}` }] : []),
+        { tipo: 'processo' as const, nome: e.processo.nome, href: origem.href },
+      ] : []),
+      ...(origem.tipo === 'conversas' ? [{ tipo: 'conversas' as const, nome: 'Conversas com a Maia', href: origem.href }] : []),
+      ...(origem.tipo === 'tarefas' ? [{ tipo: 'tarefas' as const, nome: 'Minhas tarefas', href: origem.href }] : []),
+      { tipo: 'entrevista', nome: e.entrevistado || e.tema || 'Entrevista' },
     ]} />
     <div className="page-head proc-cabecalho entrevista-cabecalho">
       <span className="proc-avatar avatar-maia" aria-hidden="true"><span /></span>
@@ -239,7 +251,7 @@ function EntrevistaPage() {
       </div>
       {podeArquivar && (
         <div className="actions">
-          <button type="button" className="btn" disabled={ocupadoArquivo} onClick={() => void arquivar()} title="Tira a entrevista do processo. A conversa e o resultado ficam guardados, e dá para restaurar depois"><Icone nome="arquivar" tamanho={16} />Arquivar</button>
+          <button type="button" className="btn" disabled={ocupadoArquivo} onClick={() => void arquivar()} title="Tira a entrevista do processo. A conversa e o resultado ficam guardados, e dá para restaurar depois"><Icone nome="arquivar" tamanho={16} />Arquivar entrevista</button>
         </div>
       )}
     </div>
@@ -392,12 +404,12 @@ function EntrevistaPage() {
     );
   }
 
-  return <Resultado e={e} aviso={aviso} erro={erro} cabecalho={cabecalho} admin={ehAdmin(eu)} minha={souEu(eu, e.entrevistado_id)} gestor={ehGestor(eu)} arquivada={arquivada} aoReprocessar={reprocessar} aoRetomar={retomar}
+  return <Resultado e={e} aviso={aviso} erro={erro} cabecalho={cabecalho} voltar={origem} admin={ehAdmin(eu)} minha={souEu(eu, e.entrevistado_id)} gestor={ehGestor(eu)} arquivada={arquivada} aoReprocessar={reprocessar} aoRetomar={retomar}
     aoCorrigir={(resultado) => setE((x) => x && { ...x, resultado })} />;
 }
 
-function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada, aoReprocessar, aoRetomar, aoCorrigir }: {
-  e: Entrevista; aviso: string; erro: { texto: string; repetir?: () => void } | null; cabecalho: React.ReactNode; admin: boolean; minha: boolean; gestor: boolean; arquivada: boolean;
+function Resultado({ e, aviso, erro, cabecalho, voltar, admin, minha, gestor, arquivada, aoReprocessar, aoRetomar, aoCorrigir }: {
+  e: Entrevista; aviso: string; erro: { texto: string; repetir?: () => void } | null; cabecalho: React.ReactNode; voltar: { href: string; rotulo: string }; admin: boolean; minha: boolean; gestor: boolean; arquivada: boolean;
   aoReprocessar: () => Promise<void>; aoRetomar: (pendencias: string[]) => Promise<void>; aoCorrigir: (r: ResultadoEntrevista) => void;
 }) {
   const r = e.resultado;
@@ -414,7 +426,7 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
   // Confirmação das etapas (decisão 166): uma por vez ou todas; o fluxograma só sai da conversa com todas confirmadas.
   const [confirmando, setConfirmando] = useState<number | 'todas' | null>(null);
   const [erroConfirmar, setErroConfirmar] = useState('');
-  async function confirmar(qual: number | 'todas') {
+  async function confirmarEtapa(qual: number | 'todas') {
     if (!r || confirmando !== null) return;
     setConfirmando(qual); setErroConfirmar('');
     try {
@@ -424,6 +436,33 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
     finally { setConfirmando(null); }
   }
   const primeiroNome = e.entrevistado?.trim().split(/\s+/)[0] ?? 'a pessoa';
+  // Editar ou descartar uma dúvida sem voltar à ligação (decisão 205): quem pode escolher as dúvidas.
+  const [editandoDuvida, setEditandoDuvida] = useState<{ indice: number; texto: string } | null>(null);
+  const [ocupadaDuvida, setOcupadaDuvida] = useState<number | null>(null);
+  const [erroDuvida, setErroDuvida] = useState('');
+  async function salvarDuvida() {
+    if (!r || !editandoDuvida) return;
+    const { indice } = editandoDuvida, atual = r.pendencias[indice], texto = editandoDuvida.texto.replace(/\s+/g, ' ').trim();
+    if (texto === atual) { setEditandoDuvida(null); return; }
+    setOcupadaDuvida(indice); setErroDuvida('');
+    try {
+      const x = await alterarDuvidaDaEntrevista(e.id, indice, atual, texto);
+      setEscolhidas((l) => l.map((p) => (p === atual ? texto : p)));
+      aoCorrigir(x.resultado);
+      setEditandoDuvida(null);
+    } catch (err) { setErroDuvida(`Não foi possível salvar a dúvida. ${msg(err)}`); } finally { setOcupadaDuvida(null); }
+  }
+  async function descartarDuvida(indice: number) {
+    if (!r) return;
+    const atual = r.pendencias[indice];
+    if (!(await confirmar({ titulo: 'Descartar esta dúvida?', mensagem: `“${atual}” sai da lista e a Maia não pergunta mais sobre isso.`, acao: 'Descartar' }))) return;
+    setOcupadaDuvida(indice); setErroDuvida('');
+    try {
+      const x = await alterarDuvidaDaEntrevista(e.id, indice, atual);
+      setEscolhidas((l) => l.filter((p) => p !== atual));
+      aoCorrigir(x.resultado);
+    } catch (err) { setErroDuvida(`Não foi possível descartar a dúvida. ${msg(err)}`); } finally { setOcupadaDuvida(null); }
+  }
   async function retomar() {
     setMarcando(true);
     setErroRetomar('');
@@ -476,7 +515,7 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
                 <div className="sec-titulo">
                   <div className="sec-cabeca">
                     <h3 id="titulo-ficha">Ficha do processo</h3>
-                    <p>Montada pela Maia a partir da conversa.{podeCorrigir && r.ficha.etapas.length > 0 ? ' Se algum detalhe de uma etapa estiver errado, use Editar na própria etapa; se estiver certa, confirme.' : ''}</p>
+                    <p>A Maia montou esta ficha a partir da conversa.{podeCorrigir && r.ficha.etapas.length > 0 ? ' Revise cada etapa: se estiver certa, confirme; se algo estiver errado, edite.' : ''}</p>
                   </div>
                   <span className="selo-maia"><Icone nome="ia" tamanho={14} />Gerada pela Maia</span>
                 </div>
@@ -494,24 +533,25 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
                         return (
                           <div className={`ficha-confirmacao${falta ? '' : ' completa'}`} role="status">
                             <span><Icone nome="check" tamanho={14} />{falta ? `${total - falta} de ${total} confirmadas` : total === 1 ? 'Etapa confirmada' : `As ${total} etapas estão confirmadas`}</span>
-                            {podeCorrigir && falta > 0 && <button type="button" className="btn btn-primary" disabled={confirmando !== null} onClick={() => void confirmar('todas')}>{confirmando === 'todas' ? 'Confirmando…' : falta === total ? 'Confirmar todas' : 'Confirmar as que faltam'}</button>}
+                            {podeCorrigir && falta > 0 && <button type="button" className="btn btn-primary" disabled={confirmando !== null} onClick={() => void confirmarEtapa('todas')}>{confirmando === 'todas' ? 'Confirmando…' : falta === total ? 'Confirmar todas' : 'Confirmar as que faltam'}</button>}
                           </div>
                         );
                       })()}
                     </div>
-                    {etapasAConfirmar(r.ficha.etapas) > 0 && <p className="ficha-confirmacao-aviso">{podeCorrigir ? 'Confira cada etapa e confirme. O fluxograma só pode ser gerado a partir desta conversa quando todas as etapas estiverem confirmadas.' : 'O fluxograma só pode ser gerado a partir desta conversa quando a pessoa entrevistada ou um gestor confirmar todas as etapas.'}</p>}
+                    {/* A barra acompanha as confirmações (decisão 205); o número está no texto ao lado do título. */}
+                    <div className="ficha-progresso" aria-hidden="true"><span style={{ width: `${Math.round(((r.ficha.etapas.length - etapasAConfirmar(r.ficha.etapas)) / r.ficha.etapas.length) * 100)}%` }} /></div>
+                    {etapasAConfirmar(r.ficha.etapas) > 0 && <p className="ficha-confirmacao-aviso"><strong>Falta pouco para o fluxograma.</strong> {podeCorrigir ? 'Ele pode ser gerado a partir desta conversa quando todas as etapas estiverem confirmadas.' : 'Ele pode ser gerado a partir desta conversa quando a pessoa entrevistada ou um gestor confirmar todas as etapas.'}</p>}
                     {erroConfirmar && <p className="erro" role="alert">{erroConfirmar}</p>}
                     <ol className="ficha-etapas">
                       {r.ficha.etapas.map((et, i) => (
                         <li key={i}>
                           <span className="ficha-numero" aria-hidden="true">{i + 1}</span>
-                          <FichaEtapa etapa={et} />
-                          {podeCorrigir && (
+                          <FichaEtapa etapa={et} acoes={podeCorrigir && (
                             <div className="ficha-acoes">
-                              {!et.confirmada && <button type="button" className="btn ficha-editar ficha-confirmar" disabled={confirmando !== null} onClick={() => void confirmar(i)} aria-label={`Confirmar a etapa ${i + 1}: ${et.nome}`}><Icone nome="check" tamanho={15} />{confirmando === i ? 'Confirmando…' : 'Confirmar'}</button>}
+                              {!et.confirmada && <button type="button" className="btn ficha-editar ficha-confirmar" disabled={confirmando !== null} onClick={() => void confirmarEtapa(i)} aria-label={`Confirmar a etapa ${i + 1}: ${et.nome}`}><Icone nome="check" tamanho={15} />{confirmando === i ? 'Confirmando…' : 'Confirmar'}</button>}
                               <button type="button" className="btn ficha-editar" onClick={() => setCorrigindo(i)} aria-label={`Editar a etapa ${i + 1}: ${et.nome}`}><Icone nome="editar" tamanho={15} />Editar</button>
                             </div>
-                          )}
+                          )} />
                         </li>
                       ))}
                     </ol>
@@ -548,16 +588,38 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
                 {podeEscolher ? (
                   <>
                     <p className="lateral-texto">{minha
-                      ? 'Marque o que você quer responder e volte à ligação: a Maia pergunta só esses pontos e o resultado é refeito com a conversa inteira.'
-                      : `Marque o que ${primeiroNome} deve responder: quando abrir a entrevista, a Maia pergunta só esses pontos e o resultado é refeito.`}</p>
+                      ? `Escolha o que você ainda quer responder. Ao voltar à ligação, a Maia pergunta só esses pontos e atualiza ${regras ? 'o resultado' : 'a ficha'}.`
+                      : `Escolha o que ${primeiroNome} ainda precisa responder. Ao reabrir a entrevista, a Maia pergunta só esses pontos e atualiza ${regras ? 'o resultado' : 'a ficha'}.`} Se uma dúvida não fizer sentido, edite ou descarte.</p>
                     <ul className="ficha-lista lista-pendencias">
                       {r.pendencias.map((p, i) => (
-                        <li key={i}><label className={`check${escolhidas.includes(p) ? ' marcada' : ''}`}><input type="checkbox" checked={escolhidas.includes(p)} onChange={() => setEscolhidas((x) => (x.includes(p) ? x.filter((y) => y !== p) : [...x, p]))} />{p}</label></li>
+                        <li key={i} className="duvida">
+                          {editandoDuvida?.indice === i ? (
+                            <form className="duvida-edicao" onSubmit={(ev) => { ev.preventDefault(); void salvarDuvida(); }}>
+                              <label className="sr-only" htmlFor={`duvida-${i}`}>Texto da dúvida</label>
+                              <textarea id={`duvida-${i}`} rows={3} maxLength={500} value={editandoDuvida.texto} autoFocus disabled={ocupadaDuvida === i}
+                                onChange={(ev) => setEditandoDuvida({ indice: i, texto: ev.target.value })}
+                                onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setEditandoDuvida(null); setErroDuvida(''); } }} />
+                              <div className="duvida-edicao-acoes">
+                                <button type="button" className="btn btn-ghost" disabled={ocupadaDuvida === i} onClick={() => { setEditandoDuvida(null); setErroDuvida(''); }}>Cancelar</button>
+                                <button type="submit" className="btn btn-primary" disabled={ocupadaDuvida === i || editandoDuvida.texto.trim().length < 5}>{ocupadaDuvida === i ? 'Salvando…' : 'Salvar'}</button>
+                              </div>
+                            </form>
+                          ) : (
+                            <>
+                              <label className={`check${escolhidas.includes(p) ? ' marcada' : ''}`}><input type="checkbox" checked={escolhidas.includes(p)} disabled={ocupadaDuvida === i} onChange={() => setEscolhidas((x) => (x.includes(p) ? x.filter((y) => y !== p) : [...x, p]))} />{p}</label>
+                              <span className="duvida-acoes">
+                                <button type="button" className="btn btn-ghost btn-icon" disabled={ocupadaDuvida !== null || marcando} onClick={() => { setErroDuvida(''); setEditandoDuvida({ indice: i, texto: p }); }} aria-label={`Editar a dúvida: ${p}`} title="Editar a dúvida"><Icone nome="editar" tamanho={16} /></button>
+                                <button type="button" className="btn btn-ghost btn-icon btn-lixo" disabled={ocupadaDuvida !== null || marcando} onClick={() => void descartarDuvida(i)} aria-label={`Descartar a dúvida: ${p}`} title="Descartar a dúvida"><Icone nome="lixo" tamanho={16} /></button>
+                              </span>
+                            </>
+                          )}
+                        </li>
                       ))}
                     </ul>
+                    {erroDuvida && <div className="entrevista-erro" role="alert"><span>{erroDuvida}</span></div>}
                     {erroRetomar && <div className="entrevista-erro" role="alert"><span>{erroRetomar}</span></div>}
-                    <button className="btn btn-maia btn-largo" disabled={!escolhidas.length || marcando} onClick={() => void retomar()}>
-                      <Icone nome="microfone" tamanho={16} />{marcando ? 'Marcando…' : !escolhidas.length ? 'Marque ao menos uma dúvida' : minha ? 'Voltar à ligação para responder' : `Pedir para ${primeiroNome} responder`}
+                    <button className="btn btn-maia btn-largo" disabled={!escolhidas.length || marcando || editandoDuvida !== null} onClick={() => void retomar()}>
+                      <Icone nome="microfone" tamanho={16} />{marcando ? 'Marcando…' : !escolhidas.length ? 'Selecione ao menos uma dúvida' : minha ? 'Voltar à ligação para responder' : `Pedir para ${primeiroNome} responder`}
                     </button>
                   </>
                 ) : (
@@ -583,16 +645,6 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
               </section>
             )}
 
-            {(r.pendencias_outra_pessoa?.length ?? 0) > 0 && (
-              <section className="cartao cartao-lateral" id="para-outra-pessoa" aria-labelledby="titulo-outra-pessoa">
-                <h3 id="titulo-outra-pessoa">Para outra pessoa responder</h3>
-                <p className="lateral-texto">{minha ? 'Você disse que não sabe responder: quem sabe é de outra área.' : `${primeiroNome} não soube responder: quem sabe é de outra área.`}{gestor && e.processo && !arquivada ? (regras ? ' Convide alguém de lá para uma entrevista de regras, pela aba Regras de negócio do processo.' : ' Na página do processo dá para convidar alguém de lá, já com estas perguntas.') : ''}</p>
-                <ul className="ficha-lista lista-pendencias so-leitura">{r.pendencias_outra_pessoa!.map((x, i) => <li key={i}>{x.pergunta} <small>· quem sabe: {x.quem_sabe}</small></li>)}</ul>
-                {gestor && e.processo && !arquivada && !regras && (
-                  <Link className="btn btn-largo" href={`/app/processos/${e.processo.id}#perguntas-para-outros`}><Icone nome="mais" tamanho={16} />Convidar alguém para responder</Link>
-                )}
-              </section>
-            )}
           </aside>
         )}
       </div>
@@ -607,7 +659,7 @@ function Resultado({ e, aviso, erro, cabecalho, admin, minha, gestor, arquivada,
       )}
 
       <div className="fluxo-acoes">
-        <Link href={e.processo ? `/app/processos/${e.processo.id}` : '/app/entrevistas'} className="btn"><Icone nome="voltar" tamanho={16} />{e.processo ? 'Voltar ao processo' : 'Voltar às entrevistas'}</Link>
+        <Link href={voltar.href} className="btn"><Icone nome="voltar" tamanho={16} />{voltar.rotulo}</Link>
         {admin && <Link href={`/app/maia/${e.id}`} className="btn btn-ghost" title="Indicadores, custos e diagnóstico desta entrevista (só administradores)"><Icone nome="ia" tamanho={16} />Custos e métricas</Link>}
       </div>
     </div>
@@ -685,7 +737,7 @@ function GestaoDaEntrevista({ e, cabecalho, aviso, erro, arquivada, aoMudar, aoE
   );
 }
 
-function FichaEtapa({ etapa }: { etapa: Etapa }) {
+function FichaEtapa({ etapa, acoes }: { etapa: Etapa; acoes?: React.ReactNode }) {
   const lista = (v: string[]) => (v.length === 1 ? <p>{v[0]}</p> : <ul className="ficha-lista">{v.map((x, i) => <li key={i}>{x}</li>)}</ul>);
   // Texto corrido, em linhas simples (decisão 100): só o que foi dito na conversa, sem caixas de entrada e saída.
   const detalhes = ([['Precisa de', etapa.entradas], ['Resulta em', etapa.saidas], ['Usa', etapa.ferramentas]] as [string, string[]][]).filter(([, v]) => v.length > 0);
@@ -696,6 +748,8 @@ function FichaEtapa({ etapa }: { etapa: Etapa }) {
         {etapa.confirmada && !etapa.corrigida && <span className="chip-regra chip-corrigida" title="Conferida por uma pessoa depois da conversa"><Icone nome="check" tamanho={13} />Confirmada{etapa.confirmada.por ? ` por ${etapa.confirmada.por}` : ''} em {new Date(etapa.confirmada.em).toLocaleDateString('pt-BR')}</span>}
         {etapa.corrigida && <span className="chip-regra chip-corrigida" title="Corrigida depois da conversa: vale sobre o que a Maia escreveu"><Icone nome="check" tamanho={13} />Corrigida{etapa.corrigida.por ? ` por ${etapa.corrigida.por}` : ''} em {new Date(etapa.corrigida.em).toLocaleDateString('pt-BR')}</span>}
       </h4>
+      {/* Confirmar e Editar logo abaixo do nome da etapa (decisão 205). */}
+      {acoes}
       {etapa.descricao && <p>{etapa.descricao}</p>}
       {detalhes.length > 0 && (
         <dl className="ficha-detalhes">

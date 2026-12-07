@@ -270,7 +270,7 @@ function exigirAtiva(linha: Pick<Linha, 'arquivado_em'>) {
 }
 
 /**
- * Arquiva a entrevista: ela sai da lista do processo, do fluxograma e das perguntas para outras pessoas, e não pode
+ * Arquiva a entrevista: ela sai da lista do processo e do fluxograma, e não pode
  * ser continuada. Nada é apagado. Convite que não começou não se arquiva (cancela-se); durante a ligação ou com o
  * resultado sendo gerado, espera.
  */
@@ -365,6 +365,38 @@ export async function confirmarEtapas(id: string, c: z.infer<typeof ConfirmacaoD
   if ('todas' in c ? etapas.length !== c.total : etapas[c.indice]?.nome !== c.nome_atual) throw mudou;
   const marca = { por: pessoa?.nome ?? null, por_id: pessoa?.id ?? null, em: agora() };
   const resultado: ResultadoEntrevista = { ...linha.resultado, ficha: { ...linha.resultado.ficha, etapas: etapas.map((e, i) => (e.confirmada || !('todas' in c || i === c.indice) ? e : { ...e, confirmada: marca })) } };
+  await salvar(id, { resultado });
+  return { resultado };
+}
+
+// --- Editar ou descartar uma dúvida que ficou em aberto (decisão 205) ---
+
+export const DuvidaSchema = z.object({
+  indice: z.number().int().min(0).max(99),
+  texto_atual: z.string().max(1000), // a dúvida que a tela mostrava: se a lista mudou nesse meio-tempo, o pedido é recusado
+  texto: z.string().trim().min(5, 'Escreva a dúvida.').max(500).optional(), // sem texto: a dúvida é descartada
+});
+
+/**
+ * Reescreve ou descarta uma dúvida da Maia que ficou em aberto, sem voltar à ligação: a pessoa entrevistada, gestores
+ * e administradores. Descartada, ela sai da lista e fica guardada com quem descartou e quando.
+ */
+export async function alterarDuvida(id: string, c: z.infer<typeof DuvidaSchema>, pessoa?: Pessoa | null) {
+  const linha = await carregar(id);
+  exigirAtiva(linha);
+  if (!ehGestor(pessoa) && linha.entrevistado_id && linha.entrevistado_id !== pessoa?.id) throw new ErroApi(403, 'Só a pessoa entrevistada, gestores e administradores mudam as dúvidas.', 'outra_pessoa');
+  if (linha.status !== 'concluida' || !linha.resultado) throw new ErroApi(409, 'As dúvidas só podem ser alteradas com a entrevista concluída.');
+  const pendencias = linha.resultado.pendencias ?? [];
+  if (pendencias[c.indice] === undefined || pendencias[c.indice] !== c.texto_atual) throw new ErroApi(409, 'A lista de dúvidas mudou desde que você abriu a página. Atualize a página e tente de novo.', 'ficha_mudou');
+  let resultado: ResultadoEntrevista;
+  if (c.texto === undefined) {
+    const descartada = { pergunta: c.texto_atual, por: pessoa?.nome ?? null, por_id: pessoa?.id ?? null, em: agora() };
+    resultado = { ...linha.resultado, pendencias: pendencias.filter((_, i) => i !== c.indice), pendencias_descartadas: [...(linha.resultado.pendencias_descartadas ?? []), descartada].slice(-50) };
+  } else {
+    const texto = c.texto;
+    if (pendencias.some((p, i) => i !== c.indice && mesmoNome(p, texto))) throw new ErroApi(409, 'Já existe uma dúvida igual a essa na lista.');
+    resultado = { ...linha.resultado, pendencias: pendencias.map((p, i) => (i === c.indice ? texto : p)) };
+  }
   await salvar(id, { resultado });
   return { resultado };
 }
@@ -551,8 +583,6 @@ export async function listarDoProcesso(processoId: string, pessoa?: Pessoa | nul
       entrevistado_area: perfilDe(r)?.area || null,
       tem_resultado: !!r, pendencias: r?.pendencias?.length ?? 0,
       etapas_a_confirmar: etapasAConfirmar(r?.ficha?.etapas), // o fluxograma só sai da conversa com todas confirmadas (decisão 166)
-      // perguntas para outras pessoas (decisão 58); nada durante a ligação (decisão 69) nem da entrevista arquivada (decisão 72)
-      pendencias_outra_pessoa: em_ligacao || e.arquivado_em ? [] : r?.pendencias_outra_pessoa ?? [],
     };
   });
 }
@@ -1278,6 +1308,8 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
         pendencias: pendenciasConferidas(r).map((p) => p.trim()).filter(Boolean).slice(0, MAX_PENDENCIAS),
         pendencias_outra_pessoa: r.pendencias_outra_pessoa.map((x) => ({ pergunta: x.pergunta.trim(), quem_sabe: x.quem_sabe.trim() || 'Outra área' })).filter((x) => x.pergunta),
       });
+    // As dúvidas que alguém descartou (decisão 205) continuam guardadas quando o resultado é refeito.
+    const descartadas = anterior?.pendencias_descartadas?.length ? { pendencias_descartadas: anterior.pendencias_descartadas } : {};
     let resultado: ResultadoEntrevista;
     if (finalidadeDe(linha) === 'regras' && linha.processo_id) {
       // Entrevista de regras de negócio (decisão 89): a análise sugere as regras, com o trecho de cada uma, e
@@ -1286,7 +1318,7 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
       const r = await chamarEstruturado(AnaliseRegrasSchema, SISTEMA_REGRAS, montarPedidoRegras(linha, contexto, conhecido, antes), opcoes);
       const sugeridas = await guardarSugestoes({ id, processo_id: linha.processo_id, turnos: linha.turnos }, r, contexto);
       const perfil = perfilDe({ entrevistado: r.entrevistado }) ?? perfilDe(anterior) ?? conhecido;
-      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.resumo), ficha: { objetivo: '', gatilho: '', resultado: '', etapas: [], dificuldades: [] }, ...fecharPendencias(r), regras: { sugeridas } };
+      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.resumo), ficha: { objetivo: '', gatilho: '', resultado: '', etapas: [], dificuldades: [] }, ...fecharPendencias(r), ...descartadas, regras: { sugeridas } };
     } else {
       const pedido = montarPedidoAnalise(linha, conhecido, antes);
       const r = anterior ? await chamarEstruturado(ReanaliseSchema, SISTEMA_ANALISE, pedido, opcoes) : { ...(await chamarEstruturado(ResultadoSchema, SISTEMA_ANALISE, pedido, opcoes)), situacao_pendencias: [] };
@@ -1297,7 +1329,7 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
       const ficha = corrigidas.length
         ? { ...r.ficha, etapas: r.ficha.etapas.map((et) => { const c = corrigidas.find((x) => mesmoNome(x.nome, et.nome)); const igual = anterior?.ficha.etapas.find((x) => x.confirmada && conteudoDaEtapa(x) === conteudoDaEtapa(et)); return { ...et, ...(c ? { corrigida: c.corrigida } : {}), ...(igual ? { confirmada: igual.confirmada } : {}) }; }) }
         : r.ficha;
-      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.descricao), ficha, ...fecharPendencias(r) };
+      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.descricao), ficha, ...fecharPendencias(r), ...descartadas };
     }
     // O custo da análise entra nas métricas (relidas: o navegador pode ter salvado a versão final da conversa enquanto isso).
     const metricas = (await carregar(id)).metricas ?? {};

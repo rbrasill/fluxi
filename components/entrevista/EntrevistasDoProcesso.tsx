@@ -9,7 +9,7 @@ import { SeloSituacao } from '@/components/entrevista/SeloSituacao';
 import { ehGestor, podeIniciarSemConvite, souEu, useEu } from '@/lib/auth/eu';
 import { useAcompanharEntrevistas } from '@/lib/entrevista/acompanhar';
 import type { Finalidade } from '@/lib/entrevista/topicos';
-import { confirmacaoDeExclusao, excluirEntrevista, iniciarEntrevistaAgora, listarEntrevistasDoProcesso, notaParaOutraPessoa, pegarAvisoDeEntrevistas, perguntasParaOutrasPessoas, reenviarConvite, restaurarEntrevista, type EntrevistaDoProcesso, type ResultadoConvite } from '@/lib/entrevistas';
+import { confirmacaoDeExclusao, excluirEntrevista, iniciarEntrevistaAgora, listarEntrevistasDoProcesso, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, type EntrevistaDoProcesso, type ResultadoConvite } from '@/lib/entrevistas';
 
 // A seção "Entrevistas com a Maia" da página do processo (decisão 53): quem foi convidado, em que pé está cada
 // conversa e o atalho para o resultado. Gestores e administradores convidam, reenviam e cancelam convites; a pessoa
@@ -37,7 +37,7 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ger
   const gestor = gerencia ?? ehGestor(eu);
   const [iniciando, setIniciando] = useState(false);
   const [lista, setLista] = useState<EntrevistaDoProcesso[] | null>(null);
-  const [convidando, setConvidando] = useState<false | { nota?: string; dica?: string; finalidade?: Finalidade }>(false);
+  const [convidando, setConvidando] = useState<false | { finalidade?: Finalidade }>(false);
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState('');
   const [aba, setAba] = useState<'ativas' | 'arquivadas'>('ativas');
@@ -84,7 +84,7 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ger
   /** Entrevista imediata (decisão 74): abre a entrevista de quem está logado e leva direto para a tela de ligar. */
   async function iniciarAgora() {
     setIniciando(true);
-    try { const r = await iniciarEntrevistaAgora(processoId); router.push(`/app/entrevistas/${r.id}`); } catch (e) { setIniciando(false); void avisar('Não foi possível iniciar a entrevista.', msg(e)); }
+    try { const r = await iniciarEntrevistaAgora(processoId); router.push(`/app/entrevistas/${r.id}?de=processo`); } catch (e) { setIniciando(false); void avisar('Não foi possível iniciar a entrevista.', msg(e)); }
   }
 
   async function restaurar(x: EntrevistaDoProcesso) {
@@ -97,8 +97,6 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ger
   const arquivadas = gestor ? (lista ?? []).filter((x) => !!x.arquivado_em) : [];
   const abaAtual = arquivadas.length ? aba : 'ativas';
   const visiveis = abaAtual === 'arquivadas' ? arquivadas : ativas;
-  // As perguntas para outras pessoas das conversas de regras ficam na própria entrevista: o convite daqui é o de mapeamento.
-  const paraOutros = perguntasParaOutrasPessoas(ativas.filter((x) => x.status === 'concluida' && x.finalidade !== 'regras'));
   const abertas = ativas.filter((x) => (x.status === 'convidada' || x.status === 'em_andamento') && !!x.entrevistado_id).map((x) => ({ id: x.entrevistado_id!, finalidade: x.finalidade }));
 
   return (
@@ -147,7 +145,7 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ger
                   </div>
                   <SeloSituacao entrevista={x} />
                   {!arquivado && <button type="button" className="btn btn-ghost" disabled={ocupado === x.id} onClick={() => void restaurar(x)} title="Devolve a entrevista à lista de ativas do processo"><Icone nome="desfazer" tamanho={16} />Restaurar</button>}
-                  <Link className="btn" href={`/app/entrevistas/${x.id}`}>Abrir</Link>
+                  <Link className="btn" href={`/app/entrevistas/${x.id}?de=processo`}>Abrir</Link>
                 </article>
               );
             }
@@ -175,34 +173,15 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ger
                 {fechada
                   ? <span className="nota-ao-vivo">Abre quando a ligação terminar</span>
                   : aberta && minha
-                    ? <Link className="btn btn-primary" href={`/app/entrevistas/${x.id}`}><Icone nome="microfone" tamanho={16} />{x.falas > 0 ? 'Continuar' : 'Ligar para a Maia'}</Link>
-                    : <Link className={`btn ${x.tem_resultado ? 'btn-primary' : ''}`} href={`/app/entrevistas/${x.id}`}>{x.tem_resultado ? 'Ver resultado' : 'Abrir'}</Link>}
+                    ? <Link className="btn btn-primary" href={`/app/entrevistas/${x.id}?de=processo`}><Icone nome="microfone" tamanho={16} />{x.falas > 0 ? 'Continuar' : 'Ligar para a Maia'}</Link>
+                    : <Link className={`btn ${x.tem_resultado ? 'btn-primary' : ''}`} href={`/app/entrevistas/${x.id}?de=processo`}>{x.tem_resultado ? 'Ver resultado' : 'Abrir'}</Link>}
               </article>
             );
           })}
         </div>
       )}
-      {paraOutros.length > 0 && (
-        <div className="cartao perguntas-outros" id="perguntas-para-outros">
-          <h3 className="sem-margem">Perguntas para outras pessoas</h3>
-          <p className="notice">Quem foi entrevistado não soube responder: quem sabe é de outra área. Convide alguém de lá; a Maia já recebe as perguntas no pedido do convite.</p>
-          {paraOutros.map((g) => (
-            <div key={g.quem_sabe} className="perguntas-grupo">
-              <div className="perguntas-grupo-head">
-                <strong>{g.quem_sabe}</strong>
-                {gestor && !arquivado && (
-                  <button className="btn" onClick={() => setConvidando({ nota: notaParaOutraPessoa(g.quem_sabe, [...new Set(g.perguntas.map((x) => x.pergunta))]), dica: `Escolha alguém de ${g.quem_sabe}.` })}>
-                    <Icone nome="mais" tamanho={16} />Convidar alguém de {g.quem_sabe}
-                  </button>
-                )}
-              </div>
-              <ul className="ficha-lista">{g.perguntas.map((x, i) => <li key={i}>{x.pergunta}{x.de ? <small> · {x.de} não soube</small> : null}</li>)}</ul>
-            </div>
-          ))}
-        </div>
-      )}
       {convidando && (
-        <Convidar processoId={processoId} processoNome={processoNome} indisponiveis={abertas} finalidadeInicial={convidando.finalidade} regrasDisponiveis={regrasDisponiveis} notaInicial={convidando.nota} dica={convidando.dica} aoConvidar={convidou} aoFechar={() => setConvidando(false)} />
+        <Convidar processoId={processoId} processoNome={processoNome} indisponiveis={abertas} finalidadeInicial={convidando.finalidade} regrasDisponiveis={regrasDisponiveis} aoConvidar={convidou} aoFechar={() => setConvidando(false)} />
       )}
     </section>
   );

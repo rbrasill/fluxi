@@ -17,20 +17,18 @@ import { listarConvidaveis, type PessoaConvidavel } from '@/lib/pessoas';
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Tente de novo em instantes.');
 const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export function Convidar({ processoId, processoNome, indisponiveis, finalidadeInicial = 'processo', regrasDisponiveis = false, notaInicial = '', dica, aoConvidar, aoFechar }: {
+export function Convidar({ processoId, processoNome, indisponiveis, finalidadeInicial = 'processo', regrasDisponiveis = false, aoConvidar, aoFechar }: {
   processoId: string; processoNome: string;
   indisponiveis: { id: string; finalidade: Finalidade }[]; // quem já tem entrevista aberta neste processo, e de que finalidade
   finalidadeInicial?: Finalidade;
   regrasDisponiveis?: boolean; // o ambiente já tem a entrevista de regras de negócio: mostra a escolha da finalidade
-  notaInicial?: string; // o pedido já escrito (perguntas para outra pessoa, decisão 58)
-  dica?: string; // por exemplo, "Escolha alguém de Financeiro."
   aoConvidar: (r: ResultadoConvite) => void; aoFechar: () => void;
 }) {
   const admin = ehAdmin(useEu());
   const [pessoas, setPessoas] = useState<PessoaConvidavel[] | null>(null);
   const [busca, setBusca] = useState('');
   const [marcadas, setMarcadas] = useState<string[]>([]);
-  const [nota, setNota] = useState(notaInicial);
+  const [nota, setNota] = useState('');
   const [finalidade, setFinalidade] = useState<Finalidade>(regrasDisponiveis ? finalidadeInicial : 'processo');
   const regras = finalidade === 'regras';
   const abertas = indisponiveis.filter((x) => x.finalidade === finalidade).map((x) => x.id);
@@ -94,7 +92,6 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
             ))}
           </fieldset>
         )}
-        {dica && <p className="notice convite-dica">{dica}</p>}
         <label className="campo-busca">
           <span className="sr-only">Buscar pessoa</span>
           <Icone nome="busca" tamanho={18} />

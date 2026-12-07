@@ -66,6 +66,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'entrevistas/[id]/audio/partes': { POST: participar, DELETE: participar },
   'entrevistas/[id]/consulta': { POST: participar },
   'entrevistas/[id]/conversa': { PUT: participar },
+  'entrevistas/[id]/duvidas': { PATCH: participar },
   'entrevistas/[id]/encerrar': { POST: participar },
   'entrevistas/[id]/etapas': { PATCH: participar, POST: participar },
   'entrevistas/[id]/pulso': { POST: participar, DELETE: participar },

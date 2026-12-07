@@ -140,7 +140,7 @@ export async function minhasTarefas(pessoa: Pessoa | null, acesso: Acesso): Prom
     tarefas.push({
       tipo: 'conversa', id: c.id, titulo: c.processo?.nome ?? (c.tema || 'Conversa com a Maia'), processo: null,
       area: c.processo ? areas.get(c.processo.id) ?? null : null, atualizado: quandoConversas.get(c.id) ?? c.convidado_em ?? c.criado_em,
-      aguardando: false, href: `/app/entrevistas/${c.id}`,
+      aguardando: false, href: `/app/entrevistas/${c.id}?de=tarefas`,
     });
   }
   for (const r of comRegras) {

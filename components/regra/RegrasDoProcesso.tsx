@@ -138,7 +138,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
   }
   async function iniciarAgora() {
     setIniciando(true);
-    try { const r = await iniciarEntrevistaAgora(processoId, 'regras'); router.push(`/app/entrevistas/${r.id}`); } catch (e) { setIniciando(false); void avisar('Não foi possível iniciar a entrevista.', msg(e)); }
+    try { const r = await iniciarEntrevistaAgora(processoId, 'regras'); router.push(`/app/entrevistas/${r.id}?de=regras`); } catch (e) { setIniciando(false); void avisar('Não foi possível iniciar a entrevista.', msg(e)); }
   }
 
   const chipTipo = (tipo: TipoRegra) => (
@@ -180,7 +180,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
                     )}
                     <div>
                       <q>{r.trecho}</q>
-                      {r.entrevista && <Link href={`/app/entrevistas/${r.entrevista.id}`}>Entrevista com {r.entrevista.entrevistado ?? 'pessoa entrevistada'}{r.trecho_ms !== null ? ` · ${mmss(r.trecho_ms)}` : ''}</Link>}
+                      {r.entrevista && <Link href={`/app/entrevistas/${r.entrevista.id}?de=regras`}>Entrevista com {r.entrevista.entrevistado ?? 'pessoa entrevistada'}{r.trecho_ms !== null ? ` · ${mmss(r.trecho_ms)}` : ''}</Link>}
                     </div>
                   </div>
                 )}
@@ -279,7 +279,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
                     <p>{r.texto}</p>
                     <span className="regra-meta">
                       {r.origem === 'maia'
-                        ? (r.entrevista ? <span>Da <Link href={`/app/entrevistas/${r.entrevista.id}`}>entrevista com {r.entrevista.entrevistado ?? 'pessoa entrevistada'}</Link></span> : <span>Sugerida pela Maia</span>)
+                        ? (r.entrevista ? <span>Da <Link href={`/app/entrevistas/${r.entrevista.id}?de=regras`}>entrevista com {r.entrevista.entrevistado ?? 'pessoa entrevistada'}</Link></span> : <span>Sugerida pela Maia</span>)
                         : <span>Adicionada por {r.criado_por ?? 'alguém da equipe'}</span>}
                       {r.pop && <span>Aplica-se ao {r.pop.rotulo.startsWith('POP') ? r.pop.rotulo : `POP ${r.pop.rotulo}`}</span>}
                       <span className="regra-confirmada"><Icone nome="check" tamanho={14} />{r.origem === 'maia' && r.confirmada_por ? `Confirmada por ${r.confirmada_por}` : 'Confirmada'}{r.confirmada_em ? ` em ${data(r.confirmada_em)}` : ''}</span>
@@ -374,7 +374,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
                 <li key={f.id}>
                   <span className="lateral-icone icone-maia"><Icone nome="microfone" tamanho={18} /></span>
                   <div>
-                    <Link href={`/app/entrevistas/${f.id}`}>Entrevista com {f.entrevistado ?? 'pessoa convidada'}</Link>
+                    <Link href={`/app/entrevistas/${f.id}?de=regras`}>Entrevista com {f.entrevistado ?? 'pessoa convidada'}</Link>
                     <span>{f.status === 'concluida'
                       ? `${data(f.quando)}${f.duracao_s ? ` · ${duracao(f.duracao_s)}` : ''} · ${plural(f.sugestoes, 'sugestão', 'sugestões')}`
                       : f.status === 'convidada' ? 'Convite enviado · ainda não começou' : f.status === 'em_andamento' ? 'Conversa em aberto' : ROTULO_STATUS[f.status as StatusEntrevista]}</span>

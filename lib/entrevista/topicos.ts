@@ -150,6 +150,7 @@ export type ResultadoEntrevista = {
   ficha: { objetivo: string; gatilho: string; resultado: string; etapas: Etapa[]; dificuldades: string[] };
   pendencias: string[]; // o que a própria pessoa pode responder (dá para voltar à ligação; decisão 56)
   pendencias_outra_pessoa?: PendenciaOutraPessoa[]; // o que precisa de outra pessoa (resultados antigos não têm)
+  pendencias_descartadas?: { pergunta: string; por: string | null; por_id: string | null; em: string }[]; // dúvidas que alguém descartou (decisão 205)
   // Só na entrevista de regras de negócio (decisão 89): quantas regras a Maia sugeriu. A descrição traz o resumo
   // da conversa e a ficha vem vazia; as regras em si ficam na tabela `regras`, à espera de confirmação.
   regras?: { sugeridas: number };
