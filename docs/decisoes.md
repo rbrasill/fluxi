@@ -1813,6 +1813,8 @@ Pedido do Rafael: as regras de negócio contam onde estão os controles do proce
 
 **Testes:** 41 conferências no servidor (cada pessoa tentando ver, ouvir, baixar, editar e restringir), 21 na tela e os 207 testes de acesso que já existiam.
 
+Migração 0043 aplicada pelo Rafael e conferida no banco em 07/12 (coluna `restrita`, tabela `regra_acessos` com os índices e RLS ligado). Código em produção no mesmo dia. As 23 regras confirmadas começaram liberadas.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
