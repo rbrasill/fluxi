@@ -1847,6 +1847,14 @@ Pedido do Rafael: levar para o POP os ajustes das decisões 192 e 193.
 - **Abas:** sem os números (Gravações, Arquivos e Versões); o ícone de cada aba fica mais fino, igual ao do processo. Em Arquivos, o ponto laranja avisa de arquivo vencido ou perto de vencer.
 - **Celular:** as ações do cabeçalho quebram linha em vez de empurrar a página para o lado (vale também para o processo).
 
+## 195. Janela de publicar e trilha de navegação no padrão novo (07/12/2026)
+
+Pedido do Rafael, a partir de imagens de referência, para todas as telas.
+
+- **Publicar nova versão** (POP e processo): título, "Informe o que mudou antes de publicar." e a versão atual no topo; rodapé com "Nova versão 2.1.1 → 3.0.0", Cancelar e "Publicar versão". Topo e rodapé ficam fixos, só o meio rola. As opções ficam uma embaixo da outra, em primeira pessoa, com o que continua igual e um exemplo: "Corrigi um erro", "Adicionei um detalhe" e "Mudei o processo" (no POP, "Mudei o procedimento"). Na mudança aparece o aviso "Avise as pessoas envolvidas sobre a mudança." (no POP, "Avise quem executa o POP sobre a mudança."). No histórico, os nomes continuam Correção, Ajuste e Mudança. A primeira publicação usa a mesma janela, com a versão 1.0.0 no rodapé.
+- **Trilha de navegação:** um componente só (`components/Trilha.tsx`) em todas as telas que tinham caminho (organização, área, processo, POP, versões, gravação, entrevista, Painel da Maia, perfil e controle de acesso). Cada nível tem ícone, o tipo em letra pequena (Organização, Área, Processo, POP…) e o nome. Onde a pessoa está fica em índigo, com "Você está aqui", e não é link. Uma linha fina embaixo separa a trilha da página. No celular aparecem só o nível de cima e o atual; o botão de voltar (decisão 143) continua ao lado. A organização ganhou a trilha e o botão de voltar no lugar do link "Organizações".
+- **Termo:** a trilha diz "Organização", como o menu lateral, e não "Empresa" como na imagem, para não usar dois nomes para a mesma coisa.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

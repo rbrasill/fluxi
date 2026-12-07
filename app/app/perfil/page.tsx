@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { Trilha } from '@/components/Trilha';
 import { Icone } from '@/components/Icone';
 import { MelhorarComIa } from '@/components/pop/MelhorarComIa';
 import { corDoAvatar, iniciais, sigla } from '@/lib/iniciais';
@@ -79,7 +80,7 @@ export default function PerfilPage() {
 
   return (
     <div className="page pagina-perfil">
-      <nav className="trilha" aria-label="Caminho"><span>Conta</span><Icone nome="avancar" tamanho={14} /><span aria-current="page">Meu perfil</span></nav>
+      <Trilha niveis={[{ tipo: 'conta', nome: 'Meu perfil' }]} />
 
       <section className="cartao perfil-topo">
         <span className="perfil-avatar" aria-hidden="true">{iniciais(p.nome)}</span>

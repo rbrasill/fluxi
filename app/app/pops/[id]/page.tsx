@@ -1,4 +1,5 @@
 'use client';
+import { Trilha } from '@/components/Trilha';
 import { DialogoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
 import { useAcesso } from '@/lib/acessos';
 import dynamic from 'next/dynamic';
@@ -503,22 +504,19 @@ function EditorPop() {
       <div className="topo-voltar">
       <BotaoVoltar destino={pop.processo_id ? `/app/processos/${pop.processo_id}#pops` : '/app/pops'} rotulo={pop.processo_id ? 'o processo' : 'a lista de POPs'}
         antes={async () => { if (timer.current) clearTimeout(timer.current); await enviar(); salvarPosicao(); }} />
-      {onde ? (
-        <nav className="trilha" aria-label="Caminho">
-          {onde.area?.organizacao && <><Link href={`/app/organizacoes/${onde.area.organizacao.id}`}>{onde.area.organizacao.nome}</Link><Icone nome="avancar" tamanho={14} /></>}
-          {onde.area && <><Link href={`/app/areas/${onde.area.id}`}>{onde.area.nome}</Link><Icone nome="avancar" tamanho={14} /></>}
-          <Link href={`/app/processos/${onde.id}#pops`}>{onde.nome}</Link><Icone nome="avancar" tamanho={14} />
-          <span aria-current="page">POP{pop.identificacao ? ` ${pop.identificacao}` : ''}</span>
-        </nav>
-      ) : (
-        <div className="trilha migalha sem-processo">
-          <Link href="/app/pops">POPs</Link><Icone nome="avancar" tamanho={14} />
-          <select value="" onChange={(e) => vincularProcesso(e.target.value)} aria-label="Vincular a um processo" disabled={processos === null}>
-            <option value="">Sem processo · vincular a um processo…</option>
-            {(processos ?? []).map((pr) => <option key={pr.id} value={pr.id}>{[pr.area?.organizacao?.nome, pr.area?.nome, pr.nome].filter(Boolean).join(' · ')}</option>)}
-          </select>
-        </div>
-      )}
+      <Trilha niveis={[
+        ...(onde?.area?.organizacao ? [{ tipo: 'organizacao' as const, nome: onde.area.organizacao.nome, href: `/app/organizacoes/${onde.area.organizacao.id}` }] : []),
+        ...(onde?.area ? [{ tipo: 'area' as const, nome: onde.area.nome, href: `/app/areas/${onde.area.id}` }] : []),
+        onde
+          ? { tipo: 'processo' as const, nome: onde.nome, href: `/app/processos/${onde.id}#pops` }
+          : { tipo: 'processo' as const, nome: 'Sem processo', conteudo: (
+            <select value="" onChange={(e) => vincularProcesso(e.target.value)} aria-label="Vincular a um processo" disabled={processos === null}>
+              <option value="">Sem processo · vincular…</option>
+              {(processos ?? []).map((pr) => <option key={pr.id} value={pr.id}>{[pr.area?.organizacao?.nome, pr.area?.nome, pr.nome].filter(Boolean).join(' · ')}</option>)}
+            </select>
+          ) },
+        { tipo: 'pop', nome: pop.identificacao || pop.nome },
+      ]} />
       </div>
 
       <div className="page-head proc-cabecalho">

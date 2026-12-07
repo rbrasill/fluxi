@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { Trilha } from '@/components/Trilha';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { SoAdministradores } from '@/components/SoAdministradores';
@@ -55,7 +56,7 @@ function Controle() {
 
   return (
     <div className="page pagina-pessoas">
-      <nav className="trilha" aria-label="Caminho"><span>Conta</span><Icone nome="avancar" tamanho={14} /><span aria-current="page">{TITULO}</span></nav>
+      <Trilha niveis={[{ tipo: 'conta', nome: TITULO }]} />
       <div className="page-head">
         <div>
           <h1>{TITULO}</h1>

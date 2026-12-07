@@ -1,4 +1,6 @@
 'use client';
+import { Trilha } from '@/components/Trilha';
+import { BotaoVoltar } from '@/components/BotaoVoltar';
 import { BotaoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
 import { useAcesso } from '@/lib/acessos';
 import Link from 'next/link';
@@ -48,7 +50,10 @@ export default function OrganizacaoPage() {
 
   return (
     <div className="page pagina-organizacao">
-      <Link href="/app/organizacoes" className="voltar"><Icone nome="voltar" tamanho={16} />Organizações</Link>
+      <div className="topo-voltar">
+        <BotaoVoltar destino="/app/organizacoes" rotulo="as organizações" />
+        <Trilha niveis={[{ tipo: 'organizacao', nome: o.nome }]} />
+      </div>
       <div className="page-head proc-cabecalho">
         <span className="proc-avatar avatar-organizacao" aria-hidden="true">{sigla(o.nome)}</span>
         <div className="proc-titulo">

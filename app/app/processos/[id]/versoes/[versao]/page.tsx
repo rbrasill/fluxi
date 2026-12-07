@@ -1,6 +1,7 @@
 'use client';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Trilha } from '@/components/Trilha';
 import { Icone } from '@/components/Icone';
 import { RicoPublico } from '@/components/publico/Referencias';
 import { ICONE_DOC } from '@/components/SeloDocumento';
@@ -47,11 +48,11 @@ export default function VersaoDoProcessoPage() {
   ] as [string, string | null][]).filter((x): x is [string, string] => !!x[1]);
   return (
     <div className="page fundo-processo pagina-versao">
-      <nav className="trilha" aria-label="Caminho">
-        <a href={`/app/processos/${id}`}>{v.processo_nome}</a><Icone nome="avancar" tamanho={14} />
-        <a href={voltar}>Versões</a><Icone nome="avancar" tamanho={14} />
-        <span aria-current="page">Versão {doc.versao}</span>
-      </nav>
+      <Trilha niveis={[
+        { tipo: 'processo', nome: v.processo_nome, href: `/app/processos/${id}` },
+        { tipo: 'versoes', nome: 'Versões', href: voltar },
+        { tipo: 'versao', nome: doc.versao },
+      ]} />
       <div className={`aviso versao-aviso${atual ? ' atual' : ''}`} role="status">
         <Icone nome="versoes" tamanho={18} />
         <span>

@@ -9,18 +9,19 @@ export type TipoDeAlteracao = 'correcao' | 'ajuste' | 'mudanca';
 /** A primeira publicação não tem tamanho: é a versão 1.0.0. */
 export type TipoDeVersao = 'primeira' | TipoDeAlteracao;
 
-type Opcao = { id: TipoDeAlteracao; nome: string; resumo: string; exemplo: string };
-/** As opções da janela de publicar, com as palavras de cada documento. */
+type Opcao = { id: TipoDeAlteracao; nome: string; resumo: string; exemplo: string; aviso?: string };
+// As opções da janela de publicar (decisão 195): em primeira pessoa, com o que continua igual e um exemplo. O aviso
+// aparece só na mudança, a que pede para avisar as pessoas.
 export const TIPOS_POR_DOCUMENTO: Record<DocumentoVersionado, Opcao[]> = {
   pop: [
-    { id: 'correcao', nome: 'Correção', resumo: 'Não muda o que a pessoa faz.', exemplo: 'Erro de digitação, print trocado, texto mais claro.' },
-    { id: 'ajuste', nome: 'Ajuste', resumo: 'Muda um detalhe; o jeito de fazer continua o mesmo.', exemplo: 'Passo novo ou mais detalhado, envolvido novo, ordem dos passos.' },
-    { id: 'mudanca', nome: 'Mudança no procedimento', resumo: 'O jeito de fazer mudou.', exemplo: 'Quem executa precisa ser avisado da versão nova.' },
+    { id: 'correcao', nome: 'Corrigi um erro', resumo: 'O jeito de fazer continua igual.', exemplo: 'Ex.: corrigir um texto ou trocar um print.' },
+    { id: 'ajuste', nome: 'Adicionei um detalhe', resumo: 'Os passos e quem executa continuam iguais.', exemplo: 'Ex.: explicar melhor um passo ou incluir uma orientação.' },
+    { id: 'mudanca', nome: 'Mudei o procedimento', resumo: 'Um passo, a ordem ou quem executa mudou.', exemplo: 'Ex.: incluir um passo de conferência ou trocar quem executa.', aviso: 'Avise quem executa o POP sobre a mudança.' },
   ],
   processo: [
-    { id: 'correcao', nome: 'Correção', resumo: 'Não muda como o processo funciona.', exemplo: 'Erro de digitação, texto mais claro, aparência do fluxograma.' },
-    { id: 'ajuste', nome: 'Ajuste', resumo: 'Muda um detalhe; o caminho continua o mesmo.', exemplo: 'Etapa mais detalhada, anotação nova, descrição complementada.' },
-    { id: 'mudanca', nome: 'Mudança no processo', resumo: 'O caminho mudou.', exemplo: 'Etapas, decisões ou responsáveis diferentes. Quem participa precisa ser avisado.' },
+    { id: 'correcao', nome: 'Corrigi um erro', resumo: 'O processo continua igual.', exemplo: 'Ex.: corrigir um texto ou a aparência do fluxograma.' },
+    { id: 'ajuste', nome: 'Adicionei um detalhe', resumo: 'As etapas e os responsáveis continuam iguais.', exemplo: 'Ex.: explicar melhor uma etapa ou incluir uma orientação.' },
+    { id: 'mudanca', nome: 'Mudei o processo', resumo: 'Uma etapa, decisão ou responsável mudou.', exemplo: 'Ex.: incluir uma aprovação ou trocar quem executa uma etapa.', aviso: 'Avise as pessoas envolvidas sobre a mudança.' },
   ],
 };
 export const ROTULOS_POR_DOCUMENTO: Record<DocumentoVersionado, Record<TipoDeVersao, string>> = {

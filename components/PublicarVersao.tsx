@@ -1,15 +1,15 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icone } from '@/components/Icone';
 import { lerVersao, MAX_O_QUE_MUDOU, MIN_O_QUE_MUDOU, proximaVersao, textoDaVersao, TIPOS_POR_DOCUMENTO, type DocumentoVersionado, type PedidoDePublicacao, type TipoDeAlteracao } from '@/lib/versao';
 
-// Janela de publicar o POP ou o processo (decisões 138 e 139). Na primeira publicação só confirma: sai a versão
-// 1.0.0. Nas seguintes, a pessoa escolhe o tamanho da alteração (que define o número da versão) e escreve o que
-// mudou, com tamanho mínimo. As palavras das opções são as de cada documento.
+// Janela de publicar o POP ou o processo (decisões 138, 139 e 195). Na primeira publicação só confirma: sai a versão
+// 1.0.0. Nas seguintes, a pessoa diz que tipo de alteração fez (o que define o número da versão) e escreve o que
+// mudou, com tamanho mínimo. O topo e o rodapé ficam fixos; só o meio rola.
 
 const TEXTOS: Record<DocumentoVersionado, { o: string; titulo: string; exemplo: string; onde: string }> = {
-  pop: { o: 'o POP', titulo: 'Publicar o POP', exemplo: 'Ex.: Incluído o passo de conferir o telefone do cliente.', onde: 'Aparece na aba Versões, no PDF e na página pública.' },
-  processo: { o: 'o processo', titulo: 'Publicar o processo', exemplo: 'Ex.: Incluída a etapa de aprovação da diretoria no fluxograma.', onde: 'Aparece na aba Versões.' },
+  pop: { o: 'o POP', titulo: 'Publicar o POP', exemplo: 'Ex.: Incluí o passo de conferir o telefone do cliente.', onde: 'O resumo ficará no histórico de versões, no PDF e na página pública.' },
+  processo: { o: 'o processo', titulo: 'Publicar o processo', exemplo: 'Ex.: Incluí a aprovação da diretoria antes da admissão.', onde: 'O resumo ficará no histórico de versões.' },
 };
 
 export function PublicarVersao({ documento, atual, publicando, aoPublicar, aoFechar }: {
@@ -31,73 +31,85 @@ export function PublicarVersao({ documento, atual, publicando, aoPublicar, aoFec
     return () => document.removeEventListener('keydown', tecla);
   }, [aoFechar, publicando]);
 
-  const fechar = <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={aoFechar} disabled={publicando} title="Fechar" aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>;
+  const topo = (titulo: string, subtitulo: string) => (
+    <div className="versao-topo">
+      <div className="versao-topo-texto">
+        <h2 id="versao-titulo">{titulo}</h2>
+        <p>{subtitulo}</p>
+        {atual && numero && <p className="versao-atual">Versão atual <b className="mono">{atual}</b></p>}
+      </div>
+      <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={aoFechar} disabled={publicando} title="Fechar" aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>
+    </div>
+  );
+  const rodape = (de: string | null, para: string | null, botao: ReactNode) => (
+    <div className="versao-rodape">
+      <div className="versao-nova" role="status">
+        <small>Nova versão</small>
+        <span className="mono">{de && <>{de} <span aria-label="para">→</span> </>}<b>{para ?? '—'}</b></span>
+      </div>
+      <div className="dialog-actions">
+        <button type="button" className="btn" onClick={aoFechar} disabled={publicando}>Cancelar</button>
+        {botao}
+      </div>
+    </div>
+  );
 
   if (!numero) {
     return (
       <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="versao-titulo" onClick={() => !publicando && aoFechar()}>
         <div className="dialog versao-dialogo" onClick={(e) => e.stopPropagation()}>
-          <div className="dialogo-topo">
-            <div className="dialogo-topo-texto">
-              <h2 id="versao-titulo">{txt.titulo}</h2>
-              <p className="notice">Esta é a primeira publicação: {txt.o} sai como <b className="mono">versão 1.0.0</b>. Nas próximas, você escolhe o tamanho da alteração e diz o que mudou.</p>
-            </div>
-            {fechar}
-          </div>
-          <div className="dialog-actions">
-            <button type="button" className="btn" onClick={aoFechar} disabled={publicando}>Cancelar</button>
-            <button type="button" className="btn btn-primary" onClick={() => aoPublicar({})} disabled={publicando} autoFocus><Icone nome="check" tamanho={16} />{publicando ? 'Publicando…' : 'Publicar versão 1.0.0'}</button>
-          </div>
+          {topo(txt.titulo, `Esta é a primeira publicação. Nas próximas, você informa o que mudou.`)}
+          {rodape(null, '1.0.0', (
+            <button type="button" className="btn btn-primary" onClick={() => aoPublicar({})} disabled={publicando} autoFocus><Icone nome="check" tamanho={16} />{publicando ? 'Publicando…' : 'Publicar versão'}</button>
+          ))}
         </div>
       </div>
     );
   }
 
   const limpo = texto.replace(/\s+/g, ' ').trim();
-  const faltam = MIN_O_QUE_MUDOU - limpo.length;
+  const pronto = !!tipo && limpo.length >= MIN_O_QUE_MUDOU;
   const nova = tipo ? textoDaVersao(proximaVersao(numero, tipo)) : null;
-  const falta = !tipo ? 'Escolha o tamanho da alteração.' : faltam > 0 ? (limpo ? `Faltam ${faltam} ${faltam === 1 ? 'caractere' : 'caracteres'} em "O que mudou".` : 'Diga em uma frase o que mudou.') : '';
+  const opcoes = TIPOS_POR_DOCUMENTO[documento];
+  const aviso = opcoes.find((t) => t.id === tipo)?.aviso;
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="versao-titulo" onClick={() => !publicando && aoFechar()}>
       <div className="dialog dialog-lg versao-dialogo" onClick={(e) => e.stopPropagation()}>
-        <div className="dialogo-topo">
-          <div className="dialogo-topo-texto">
-            <h2 id="versao-titulo">Publicar nova versão</h2>
-            <p className="notice">A versão publicada hoje é a <b className="mono">{atual}</b>. Escolha o tamanho da alteração e diga o que mudou.</p>
-          </div>
-          {fechar}
-        </div>
-        <div className="versao-tipos" role="radiogroup" aria-label="Tamanho da alteração">
-          {TIPOS_POR_DOCUMENTO[documento].map((t) => (
-            <button key={t.id} type="button" className="versao-tipo" role="radio" aria-checked={tipo === t.id} disabled={publicando}
-              onClick={() => { setTipo(t.id); campo.current?.focus(); }}>
-              <span className="versao-tipo-topo">
-                <span className="versao-radio" aria-hidden="true" />
-                <strong>{t.nome}</strong>
-                <span className="versao-tipo-versao mono">{atual} → {textoDaVersao(proximaVersao(numero, t.id))}</span>
-              </span>
-              <span className="versao-tipo-texto">{t.resumo}</span>
-              <span className="versao-tipo-exemplo">{t.exemplo}</span>
-            </button>
-          ))}
-        </div>
-        <label className="field">O que mudou
-          <textarea ref={campo} rows={3} maxLength={MAX_O_QUE_MUDOU} value={texto} onChange={(e) => setTexto(e.target.value)} disabled={publicando}
-            placeholder={txt.exemplo} aria-describedby="versao-dica" />
-          <small className="versao-dica" id="versao-dica">
-            <span>Uma frase, com pelo menos {MIN_O_QUE_MUDOU} caracteres. {txt.onde}</span>
-            <span className="versao-conta">{limpo.length}/{MAX_O_QUE_MUDOU}</span>
-          </small>
-        </label>
-        <div className="versao-rodape">
-          <p className="versao-resumo" role="status">{falta || <>Vai ser publicada a <b>versão {nova}</b>.</>}</p>
-          <div className="dialog-actions">
-            <button type="button" className="btn" onClick={aoFechar} disabled={publicando}>Cancelar</button>
-            <button type="button" className="btn btn-primary" onClick={() => tipo && aoPublicar({ tipo, o_que_mudou: limpo })} disabled={publicando || !!falta}>
-              <Icone nome="check" tamanho={16} />{publicando ? 'Publicando…' : nova ? `Publicar versão ${nova}` : 'Publicar'}
-            </button>
+        {topo('Publicar nova versão', 'Informe o que mudou antes de publicar.')}
+        <div className="versao-miolo">
+          <fieldset className="versao-pergunta">
+            <legend id="versao-tipo-pergunta">1. Que tipo de alteração você fez?</legend>
+            <div className="versao-tipos" role="radiogroup" aria-labelledby="versao-tipo-pergunta">
+              {opcoes.map((t) => (
+                <button key={t.id} type="button" className="versao-tipo" role="radio" aria-checked={tipo === t.id} disabled={publicando}
+                  onClick={() => setTipo(t.id)}>
+                  <span className="versao-radio" aria-hidden="true" />
+                  <span className="versao-tipo-texto">
+                    <strong>{t.nome}</strong>
+                    <span>{t.resumo}</span>
+                    <small>{t.exemplo}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+            {aviso && <p className="versao-alerta" role="note"><Icone nome="info" tamanho={18} />{aviso}</p>}
+          </fieldset>
+          <div className="versao-pergunta">
+            <label htmlFor="versao-o-que-mudou" className="versao-pergunta-titulo">2. O que mudou?</label>
+            <textarea id="versao-o-que-mudou" ref={campo} rows={4} maxLength={MAX_O_QUE_MUDOU} value={texto} onChange={(e) => setTexto(e.target.value)} disabled={publicando}
+              placeholder={txt.exemplo} aria-describedby="versao-dica" />
+            <small className="versao-dica" id="versao-dica">
+              <span>Use pelo menos {MIN_O_QUE_MUDOU} caracteres. {txt.onde}</span>
+              <span className="versao-conta" aria-label={`${limpo.length} de ${MAX_O_QUE_MUDOU} caracteres`}>{limpo.length}/{MAX_O_QUE_MUDOU}</span>
+            </small>
           </div>
         </div>
+        {rodape(atual, nova, (
+          <button type="button" className="btn btn-primary" onClick={() => tipo && aoPublicar({ tipo, o_que_mudou: limpo })} disabled={publicando || !pronto}
+            title={pronto ? undefined : !tipo ? 'Escolha o tipo de alteração' : `Escreva o que mudou, com pelo menos ${MIN_O_QUE_MUDOU} caracteres`}>
+            <Icone nome="check" tamanho={16} />{publicando ? 'Publicando…' : 'Publicar versão'}
+          </button>
+        ))}
       </div>
     </div>
   );

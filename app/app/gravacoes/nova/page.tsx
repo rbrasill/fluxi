@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Trilha } from '@/components/Trilha';
 import { Icone } from '@/components/Icone';
 import { PainelGravacao } from '@/components/gravacao/PainelGravacao';
 import { abrirPip, suportaPip } from '@/components/gravacao/pip';
@@ -322,11 +323,12 @@ export default function NovaGravacaoPage() {
   const titulo = fase === 'encerrando' ? (continuarDepois.current ? 'Pausando a gravação…' : 'Finalizando a gravação…') : pausado ? 'Gravação pausada' : 'Gravando';
   return (
     <div className="page pagina-gravando">
-      <nav className="trilha" aria-label="Caminho">
-        {pop?.processo && <><span>{pop.processo.nome}</span><Icone nome="avancar" tamanho={14} /></>}
-        {pop && <><span>POP {pop.nome}</span><Icone nome="avancar" tamanho={14} /></>}
-        <span aria-current="page">{continuacao ? 'Continuar gravação' : 'Nova gravação'}</span>
-      </nav>
+      {/* Sem links: sair da página no meio da gravação perderia o que não foi enviado. */}
+      <Trilha niveis={[
+        ...(pop?.processo ? [{ tipo: 'processo' as const, nome: pop.processo.nome }] : []),
+        ...(pop ? [{ tipo: 'pop' as const, nome: pop.nome }] : []),
+        { tipo: 'gravacao', nome: continuacao ? 'Continuar gravação' : 'Nova gravação' },
+      ]} />
       <div className="page-head">
         <div>
           <h1 className="titulo-gravando">{titulo}{fase === 'gravando' && <span className={`selo-rec${pausado ? ' pausado' : ''}`}><span className="rec-dot" />{pausado ? 'PAUSADO' : 'REC'}</span>}</h1>

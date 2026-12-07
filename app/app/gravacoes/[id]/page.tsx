@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Trilha } from '@/components/Trilha';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
 import { Icone } from '@/components/Icone';
 import { avisar, confirmar } from '@/components/Dialogos';
@@ -150,12 +151,12 @@ function Detalhe() {
       {/* Voltar um nível (para o POP, na aba Gravações) e o caminho até a gravação. */}
       <div className="topo-voltar">
         <BotaoVoltar destino={g.pop ? `/app/pops/${g.pop.id}#gravacoes` : g.processo ? `/app/processos/${g.processo.id}` : '/app/tarefas'} rotulo={g.pop ? 'o POP' : g.processo ? 'o processo' : 'Minhas tarefas'} />
-        <nav className="trilha" aria-label="Caminho">
-          {g.processo && <><Link href={`/app/processos/${g.processo.id}`}>{g.processo.nome}</Link><Icone nome="avancar" tamanho={14} /></>}
-          {g.pop && <><Link href={`/app/pops/${g.pop.id}`}>POP {g.pop.nome}</Link><Icone nome="avancar" tamanho={14} /></>}
-          {!g.processo && !g.pop && <><Link href="/app/tarefas">Minhas tarefas</Link><Icone nome="avancar" tamanho={14} /></>}
-          <span aria-current="page">Gravação</span>
-        </nav>
+        <Trilha niveis={[
+          ...(g.processo ? [{ tipo: 'processo' as const, nome: g.processo.nome, href: `/app/processos/${g.processo.id}` }] : []),
+          ...(g.pop ? [{ tipo: 'pop' as const, nome: g.pop.nome, href: `/app/pops/${g.pop.id}` }] : []),
+          ...(!g.processo && !g.pop ? [{ tipo: 'tarefas' as const, nome: 'Minhas tarefas', href: '/app/tarefas' }] : []),
+          { tipo: 'gravacao', nome: g.nome || 'Gravação' },
+        ]} />
       </div>
       <div className="page-head proc-cabecalho">
         <span className="proc-avatar avatar-neutro" aria-hidden="true"><Icone nome="tela-video" tamanho={26} /></span>

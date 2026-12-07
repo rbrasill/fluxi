@@ -1,4 +1,5 @@
 'use client';
+import { Trilha } from '@/components/Trilha';
 import { BotaoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
 import { useAcesso } from '@/lib/acessos';
 import Link from 'next/link';
@@ -51,16 +52,16 @@ export default function AreaPage() {
 
   return (
     <div className="page">
+      {/* Voltar um nível (para a organização) e o caminho até a área. */}
+      <div className="topo-voltar">
+        <BotaoVoltar destino={a.organizacao ? `/app/organizacoes/${a.organizacao.id}` : '/app/organizacoes'} rotulo={a.organizacao ? 'a organização' : 'as organizações'} />
+        <Trilha niveis={[
+          ...(a.organizacao ? [{ tipo: 'organizacao' as const, nome: a.organizacao.nome, href: `/app/organizacoes/${a.organizacao.id}` }] : []),
+          { tipo: 'area', nome: a.nome },
+        ]} />
+      </div>
       <div className="page-head">
         <div>
-          {/* Voltar um nível (para a organização) e o caminho até a área. */}
-          <div className="topo-voltar topo-voltar-cabecalho">
-            <BotaoVoltar destino={a.organizacao ? `/app/organizacoes/${a.organizacao.id}` : '/app/organizacoes'} rotulo={a.organizacao ? 'a organização' : 'as organizações'} />
-            <nav className="migalha" aria-label="Caminho">
-              <Link href="/app/organizacoes">Organizações</Link><span>›</span>
-              {a.organizacao && <Link href={`/app/organizacoes/${a.organizacao.id}`}>{a.organizacao.nome}</Link>}
-            </nav>
-          </div>
           <input className="titulo-editavel" value={nome} onChange={(e) => setNome(e.target.value)} onBlur={renomear} aria-label="Nome da área" readOnly={!organiza} />
           <p className="page-meta">{ativos.length} {ativos.length === 1 ? 'processo' : 'processos'}{arquivados.length ? ` · ${arquivados.length} ${arquivados.length === 1 ? 'arquivado' : 'arquivados'}` : ''}</p>
         </div>

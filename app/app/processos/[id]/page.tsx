@@ -1,4 +1,5 @@
 'use client';
+import { Trilha } from '@/components/Trilha';
 import { DialogoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
 import { useAcesso } from '@/lib/acessos';
 import Link from 'next/link';
@@ -291,11 +292,11 @@ function ProcessoPage() {
       {/* Voltar um nível (para a área) e o caminho até o processo. */}
       <div className="topo-voltar">
         <BotaoVoltar destino={p.area ? `/app/areas/${p.area.id}` : '/app/areas'} rotulo={p.area ? 'a área' : 'as áreas'} />
-        <nav className="trilha" aria-label="Caminho">
-          {p.area?.organizacao && <><Link href={`/app/organizacoes/${p.area.organizacao.id}`}>{p.area.organizacao.nome}</Link><Icone nome="avancar" tamanho={14} /></>}
-          {p.area && <><Link href={`/app/areas/${p.area.id}`}>{p.area.nome}</Link><Icone nome="avancar" tamanho={14} /></>}
-          <span aria-current="page">{p.nome}</span>
-        </nav>
+        <Trilha niveis={[
+          ...(p.area?.organizacao ? [{ tipo: 'organizacao' as const, nome: p.area.organizacao.nome, href: `/app/organizacoes/${p.area.organizacao.id}` }] : []),
+          ...(p.area ? [{ tipo: 'area' as const, nome: p.area.nome, href: `/app/areas/${p.area.id}` }] : []),
+          { tipo: 'processo', nome: p.nome },
+        ]} />
       </div>
 
       <div className="page-head proc-cabecalho">

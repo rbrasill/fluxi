@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
+import { Trilha } from '@/components/Trilha';
 import { Icone } from '@/components/Icone';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Orbe, type Niveis } from '@/components/entrevista/Orbe';
@@ -224,11 +225,11 @@ function EntrevistaPage() {
   const podeArquivar = ehGestor(eu) && !arquivada && !e.conteudo_oculto && !e.em_ligacao && e.status !== 'convidada' && e.status !== 'processando' && (tela === 'inicio' || tela === 'resultado');
   const cabecalho = (
     <>
-    <nav className="trilha" aria-label="Caminho">
-      {e.processo && <><Link href={`/app/processos/${e.processo.id}#entrevistas`}>{e.processo.nome}</Link><Icone nome="avancar" tamanho={14} /></>}
-      <Link href="/app/entrevistas">Conversas com a Maia</Link><Icone nome="avancar" tamanho={14} />
-      <span aria-current="page">{e.tema || 'Entrevista'}</span>
-    </nav>
+    <Trilha niveis={[
+      ...(e.processo ? [{ tipo: 'processo' as const, nome: e.processo.nome, href: `/app/processos/${e.processo.id}#entrevistas` }] : []),
+      { tipo: 'conversas', nome: 'Conversas com a Maia', href: '/app/entrevistas' },
+      { tipo: 'entrevista', nome: e.tema || 'Entrevista' },
+    ]} />
     <div className="page-head proc-cabecalho entrevista-cabecalho">
       <span className="proc-avatar avatar-maia" aria-hidden="true"><span /></span>
       <div className="proc-titulo">

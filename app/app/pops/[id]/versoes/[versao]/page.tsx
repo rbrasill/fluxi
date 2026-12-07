@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Trilha } from '@/components/Trilha';
 import { Icone } from '@/components/Icone';
 import { DocumentoDoPop } from '@/components/publico/DocumentoDoPop';
 import { abrirArquivo } from '@/lib/anexos';
@@ -39,11 +40,11 @@ export default function VersaoDoPopPage() {
   const atual = doc.versao === v.versao_atual;
   return (
     <div className="page fundo-pop pagina-versao">
-      <nav className="trilha" aria-label="Caminho">
-        <Link href={`/app/pops/${id}`}>{v.pop_nome}</Link><Icone nome="avancar" tamanho={14} />
-        <Link href={voltar}>Versões</Link><Icone nome="avancar" tamanho={14} />
-        <span aria-current="page">Versão {doc.versao}</span>
-      </nav>
+      <Trilha niveis={[
+        { tipo: 'pop', nome: v.pop_nome, href: `/app/pops/${id}` },
+        { tipo: 'versoes', nome: 'Versões', href: voltar },
+        { tipo: 'versao', nome: doc.versao },
+      ]} />
       <div className={`aviso versao-aviso${atual ? ' atual' : ''}`} role="status">
         <Icone nome="versoes" tamanho={18} />
         <span>

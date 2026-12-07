@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Trilha } from '@/components/Trilha';
 import { Icone } from '@/components/Icone';
 import { ConversaEmLigacao } from '@/components/entrevista/ConversaEmLigacao';
 import { souEu, useEu } from '@/lib/auth/eu';
@@ -32,7 +33,7 @@ export default function MaiaEntrevistaPage() {
       <div className="page page-estreita">
         <div className="page-head">
           <div>
-            <nav className="migalha" aria-label="Caminho"><Link href="/app/maia">Painel da Maia</Link></nav>
+            <Trilha niveis={[{ tipo: 'painel', nome: 'Painel da Maia', href: '/app/maia' }, { tipo: 'entrevista', nome: e.tema || 'Entrevista' }]} />
             <h1>{e.tema || 'Entrevista'}</h1>
             <p className="page-meta">{e.entrevistado ? `Entrevistado: ${e.entrevistado} · ` : ''}{data(e.criado_em)} · Em andamento</p>
           </div>
@@ -48,7 +49,7 @@ export default function MaiaEntrevistaPage() {
     <div className="page page-estreita">
       <div className="page-head">
         <div>
-          <nav className="migalha" aria-label="Caminho"><Link href="/app/maia">Painel da Maia</Link></nav>
+          <Trilha niveis={[{ tipo: 'painel', nome: 'Painel da Maia', href: '/app/maia' }, { tipo: 'entrevista', nome: e.tema || 'Entrevista' }]} />
           <h1>{e.tema || 'Entrevista'}</h1>
           <p className="page-meta">{e.entrevistado ? `Entrevistado: ${e.entrevistado} · ` : ''}{data(e.criado_em)} · {situacao} · {e.turnos.length} {e.turnos.length === 1 ? 'fala' : 'falas'}</p>
         </div>
