@@ -1911,6 +1911,10 @@ As regras confirmadas, na entrevista de regras, vão nas instruções da sessão
 
 **Atenção:** o som sai pela caixa de som e o microfone pode captá-lo; o cancelamento de eco do navegador e o volume baixo devem bastar, mas vale conferir numa entrevista real se a Maia não reage ao barulho.
 
+## 203. Som da consulta mais alto: 70% (07/12/2026)
+
+A pedido do Rafael, o som de teclado da decisão 202 sobe de 16% para 70% do volume do arquivo. Continua de fundo (o arquivo já é baixo: no teste, o sinal ficou em cerca de um quarto do volume cheio), com o mesmo fade, repetição e limite de 15 s. Vale conferir numa entrevista real se o microfone não capta o som a ponto de a Maia reagir.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

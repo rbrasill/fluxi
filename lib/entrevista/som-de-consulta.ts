@@ -4,7 +4,7 @@
 // Nada aqui pode atrapalhar a entrevista: se o arquivo não carregar ou o navegador bloquear o áudio, fica em silêncio.
 
 export const SOM_DA_CONSULTA = '/sons/digitando.mp3';
-const VOLUME = 0.16; // de fundo: bem abaixo da voz da Maia
+const VOLUME = 0.7; // de fundo, abaixo da voz da Maia (decisão 203: 70%)
 const FADE_S = 0.2; // entrada e saída suaves
 const LIMITE_MS = 15_000; // segurança: para sozinho se a espera passar disso
 
