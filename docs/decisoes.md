@@ -1855,6 +1855,10 @@ Pedido do Rafael, a partir de imagens de referência, para todas as telas.
 - **Trilha de navegação:** um componente só (`components/Trilha.tsx`) em todas as telas que tinham caminho (organização, área, processo, POP, versões, gravação, entrevista, Painel da Maia, perfil e controle de acesso). Cada nível tem ícone, o tipo em letra pequena (Organização, Área, Processo, POP…) e o nome. Onde a pessoa está fica em índigo, com "Você está aqui", e não é link. Uma linha fina embaixo separa a trilha da página. No celular aparecem só o nível de cima e o atual; o botão de voltar (decisão 143) continua ao lado. A organização ganhou a trilha e o botão de voltar no lugar do link "Organizações".
 - **Termo:** a trilha diz "Organização", como o menu lateral, e não "Empresa" como na imagem, para não usar dois nomes para a mesma coisa.
 
+## 196. Trilha mais limpa (07/12/2026)
+
+Ajuste do Rafael na trilha da decisão 195: saem os ícones de cada nível e o "Você está aqui". Onde a pessoa está continua em destaque, agora com o nome em preto mais forte e em negrito (antes, índigo); os níveis de cima ficam em cinza. O leitor de tela segue sabendo qual é a página atual (aria-current).
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

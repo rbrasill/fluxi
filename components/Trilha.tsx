@@ -2,22 +2,22 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icone } from '@/components/Icone';
 
-// A trilha de navegação (decisão 195): cada nível com o ícone, o tipo em letra pequena e o nome. O último é onde a
-// pessoa está: em destaque, com "Você está aqui" e aria-current. A mesma em todas as telas.
+// A trilha de navegação (decisões 195 e 196): cada nível com o tipo em letra pequena e o nome. O último é onde a
+// pessoa está: o nome em preto mais forte, com aria-current. A mesma em todas as telas.
 
 const TIPOS = {
-  organizacao: { rotulo: 'Organização', icone: 'empresa' },
-  area: { rotulo: 'Área', icone: 'pasta' },
-  processo: { rotulo: 'Processo', icone: 'processos' },
-  pop: { rotulo: 'POP', icone: 'pop' },
-  versoes: { rotulo: 'Histórico', icone: 'versoes' },
-  versao: { rotulo: 'Versão', icone: 'versoes' },
-  gravacao: { rotulo: 'Gravação', icone: 'tela-video' },
-  conversas: { rotulo: 'Laboratório', icone: 'microfone' },
-  painel: { rotulo: 'Laboratório', icone: 'ia' },
-  entrevista: { rotulo: 'Entrevista', icone: 'conversa' },
-  tarefas: { rotulo: 'Início', icone: 'tarefas' },
-  conta: { rotulo: 'Conta', icone: 'pessoa' },
+  organizacao: 'Organização',
+  area: 'Área',
+  processo: 'Processo',
+  pop: 'POP',
+  versoes: 'Histórico',
+  versao: 'Versão',
+  gravacao: 'Gravação',
+  conversas: 'Laboratório',
+  painel: 'Laboratório',
+  entrevista: 'Entrevista',
+  tarefas: 'Início',
+  conta: 'Conta',
 } as const;
 
 export type NivelDaTrilha = {
@@ -36,15 +36,11 @@ export function Trilha({ niveis }: { niveis: NivelDaTrilha[] }) {
       <ol>
         {niveis.map((n, i) => {
           const atual = i === niveis.length - 1;
-          const t = TIPOS[n.tipo];
           const corpo = (
-            <>
-              <Icone nome={t.icone} tamanho={20} traco={1.6} />
-              <span className="trilha-texto">
-                <small>{t.rotulo}{atual && ' · Você está aqui'}</small>
-                {n.conteudo ?? <span className="trilha-nome">{n.nome}</span>}
-              </span>
-            </>
+            <span className="trilha-texto">
+              <small>{TIPOS[n.tipo]}</small>
+              {n.conteudo ?? <span className="trilha-nome">{n.nome}</span>}
+            </span>
           );
           return (
             <li key={`${n.tipo}-${i}`}>
