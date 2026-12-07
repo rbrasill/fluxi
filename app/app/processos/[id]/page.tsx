@@ -42,9 +42,9 @@ import { arquivarProcesso, atualizarProcesso, definirLinkPublicoProcesso, exclui
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 
 // As abas da página (redesign, decisão 77). A aba fica no endereço (#pops, #entrevistas) para o link levar direto a ela.
-// "Regras de negócio" (decisão 89) só aparece quando o banco já tem as regras (migração 0024).
+// "Regras do processo" (decisões 89 e 199) só aparece quando o banco já tem as regras (migração 0024).
 type Aba = 'visao' | 'pops' | 'arquivos' | 'entrevistas' | 'regras' | 'versoes';
-const ABAS: { id: Aba; rotulo: string }[] = [{ id: 'visao', rotulo: 'Visão geral' }, { id: 'pops', rotulo: 'POPs' }, { id: 'arquivos', rotulo: 'Arquivos' }, { id: 'entrevistas', rotulo: 'Entrevistas' }, { id: 'regras', rotulo: 'Regras de negócio' }, { id: 'versoes', rotulo: 'Versões' }];
+const ABAS: { id: Aba; rotulo: string }[] = [{ id: 'visao', rotulo: 'Visão geral' }, { id: 'pops', rotulo: 'POPs' }, { id: 'arquivos', rotulo: 'Arquivos' }, { id: 'entrevistas', rotulo: 'Entrevistas' }, { id: 'regras', rotulo: 'Regras do processo' }, { id: 'versoes', rotulo: 'Versões' }];
 const ICONE_DA_ABA: Record<Aba, string> = { visao: 'layout', pops: 'pop', arquivos: 'clipe', entrevistas: 'microfone', regras: 'balanca', versoes: 'versoes' };
 const abaDoEndereco = (): Aba => {
   const h = typeof location === 'undefined' ? '' : location.hash.slice(1);

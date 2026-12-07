@@ -1871,6 +1871,17 @@ A pedido do Rafael, a skill UX Writing (github.com/content-designer/ux-writing-s
 
 **Prioridade:** a skill é em inglês e genérica. Os textos do INCFlow continuam em português do Brasil, com os termos e o tom da diretriz de UX da plataforma (skill `diretriz-produto-ux`) e das decisões registradas aqui, que valem mais.
 
+## 199. Aba "Regras do processo" e o quadro das regras confirmadas (07/12/2026)
+
+Aprovado pelo Rafael a partir de um teste em HTML, só para este quadro (as outras telas, inclusive a janela "Quem vê esta regra", ficam como estão).
+
+- **Nome da aba:** "Regras de negócio" passa a "Regras do processo", o mesmo nome do quadro. "Regra de negócio" continua sendo um dos três tipos.
+- **Cabeçalho:** título e contagem à esquerda; à direita, "Nova regra" (ou "Propor regra") como botão principal, "Baixar PDF" no mesmo estilo de antes e o menu de três pontos. Os filtros por tipo ficam numa linha só, embaixo; o tipo sem regras aparece mais claro.
+- **Acesso de todas:** o botão "Acesso" sai; "Restringir todas" e "Liberar todas" vão para o menu de três pontos, sob "Acesso às regras".
+- **Cadeado uma vez só:** a regra restrita mostra o selo "Restrita", que abre "Quem vê esta regra" (é lá que se libera); a liberada mostra só o cadeado aberto, que restringe e abre a mesma janela. Sai o "Acesso restrito" repetido na linha de detalhes.
+- **Uma linha de detalhes:** sai o nome do tipo (está no código RN/RC/DF, com o nome completo ao passar o mouse e para o leitor de tela, e no filtro). Ficam de onde veio ("Da entrevista com…" ou "Adicionada por…"), "Aplica-se ao POP…" quando for o caso e a confirmação, em cinza, com o visto verde.
+- **Menu da regra** com ícones: Editar e, separado e em vermelho, Arquivar regra. Filtro sem regras: "Nenhuma regra de definição. Escolha outro tipo no filtro ou adicione uma regra."
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

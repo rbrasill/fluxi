@@ -14,7 +14,7 @@ import { listarConvidaveis, type PessoaConvidavel } from '@/lib/pessoas';
 import { agirNaRegra, audioDaRegra, criarRegra, definirAcessoDaRegra, definirAcessoDeTodasAsRegras, editarRegra, escolherConfirmador, listarRegras, obterAcessoDaRegra, pedirAjuste, type AcaoDaRegra, type AcessoDaRegra, type DadosDaRegra, type QuemVe, type Regra, type RegrasDoProcesso as Dados } from '@/lib/regras';
 import { atualizarRegrasPendentes } from '@/lib/regras-pendentes';
 
-// A aba "Regras de negócio" do processo (decisão 89). A Maia sugere as regras a partir das entrevistas de regras
+// A aba "Regras do processo" (decisões 89 e 199). A Maia sugere as regras a partir das entrevistas de regras
 // de negócio, cada uma com o trecho da fala de onde saiu (dá para ouvir). Nada entra no processo sem confirmação:
 // quem confirma é a pessoa escolhida para o processo (pode ser a própria pessoa entrevistada) e os administradores.
 // A regra confirmada ganha código (RN-01, RC-01). Quando a regra pode conflitar com outra já confirmada, a Maia
@@ -228,76 +228,84 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
           </section>
         )}
 
+        {/* As regras confirmadas (decisão 199): título e ações numa linha, filtros embaixo; o cadeado aparece uma vez só
+            (o selo "Restrita" ou o cadeado aberto) e cada regra tem uma linha de detalhes, sem repetir o tipo. */}
         <section className="cartao lista-pops-cartao regras-confirmadas" aria-labelledby="titulo-regras">
-          <div className="lista-pops-topo">
-            <h2 id="titulo-regras" className="titulo-com-conta">Regras do processo<small>{plural(confirmadas.length, 'confirmada', 'confirmadas')}</small></h2>
-            <div className="regras-topo-acoes">
-              {confirmadas.length > 0 && (
-                <div className="segmented filtro-pops" role="tablist" aria-label="Filtrar regras">
-                  <button type="button" role="tab" aria-selected={filtro === 'todas'} onClick={() => setFiltro('todas')}>Todas<span className="conta-aba">{confirmadas.length}</span></button>
-                  {TIPOS_REGRA.map((t) => (
-                    <button key={t.id} type="button" role="tab" aria-selected={filtro === t.id} onClick={() => setFiltro(t.id)}>{ROTULO_FILTRO[t.id]}<span className="conta-aba">{confirmadas.filter((r) => r.tipo === t.id).length}</span></button>
-                  ))}
-                </div>
-              )}
-              {confirmadas.length > 0 && <a className="btn" href={`/api/processos/${processoId}/regras/pdf`} title="Baixar as regras confirmadas em PDF"><Icone nome="baixar" tamanho={16} />Baixar PDF</a>}
-              {d.pode_restringir && confirmadas.length > 0 && (
-                <div className="menu">
-                  <button type="button" className="btn" aria-haspopup="true" aria-expanded={menu === 'acesso'} title="Restringir ou liberar todas as regras de uma vez"
-                    onClick={() => setMenu((m) => (m === 'acesso' ? '' : 'acesso'))} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(''); }}><Icone nome="cadeado" tamanho={16} />Acesso</button>
-                  {menu === 'acesso' && (
-                    <div className="menu-list" role="menu">
-                      <button type="button" role="menuitem" disabled={confirmadas.every((r) => r.restrita)} onClick={() => void cadeadoDeTodas(true)}><Icone nome="cadeado" tamanho={16} />Restringir todas</button>
-                      <button type="button" role="menuitem" disabled={confirmadas.every((r) => !r.restrita)} onClick={() => void cadeadoDeTodas(false)} onBlur={() => setMenu('')}><Icone nome="cadeado-aberto" tamanho={16} />Liberar todas</button>
-                    </div>
-                  )}
-                </div>
-              )}
-              {(pode || propoe) && <button type="button" className="btn" onClick={() => setEditando('nova')}><Icone nome="mais" tamanho={16} />{pode ? 'Nova regra' : 'Propor regra'}</button>}
+          <div className="regras-topo">
+            <div className="regras-topo-linha">
+              <h2 id="titulo-regras" className="titulo-com-conta">Regras do processo<small>{plural(confirmadas.length, 'confirmada', 'confirmadas')}</small></h2>
+              <div className="regras-topo-acoes">
+                {(pode || propoe) && <button type="button" className="btn btn-primary" onClick={() => setEditando('nova')}><Icone nome="mais" tamanho={16} />{pode ? 'Nova regra' : 'Propor regra'}</button>}
+                {confirmadas.length > 0 && <a className="btn" href={`/api/processos/${processoId}/regras/pdf`} title="Baixar as regras confirmadas em PDF"><Icone nome="baixar" tamanho={16} />Baixar PDF</a>}
+                {d.pode_restringir && confirmadas.length > 0 && (
+                  <div className="menu">
+                    <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={menu === 'acesso'}
+                      onClick={() => setMenu((m) => (m === 'acesso' ? '' : 'acesso'))} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(''); }}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
+                    {menu === 'acesso' && (
+                      <div className="menu-list menu-com-icones" role="menu" aria-label="Acesso às regras" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMenu(''); }}>
+                        <span className="menu-grupo" aria-hidden="true">Acesso às regras</span>
+                        <button type="button" role="menuitem" disabled={confirmadas.every((r) => r.restrita)} onClick={() => void cadeadoDeTodas(true)}><Icone nome="cadeado" tamanho={18} />Restringir todas</button>
+                        <button type="button" role="menuitem" disabled={confirmadas.every((r) => !r.restrita)} onClick={() => void cadeadoDeTodas(false)}><Icone nome="cadeado-aberto" tamanho={18} />Liberar todas</button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
+            {confirmadas.length > 0 && (
+              <div className="segmented filtro-pops regras-filtro" role="tablist" aria-label="Filtrar regras por tipo">
+                <button type="button" role="tab" aria-selected={filtro === 'todas'} onClick={() => setFiltro('todas')}>Todas<span className="conta-aba">{confirmadas.length}</span></button>
+                {TIPOS_REGRA.map((t) => {
+                  const n = confirmadas.filter((r) => r.tipo === t.id).length;
+                  return <button key={t.id} type="button" role="tab" aria-selected={filtro === t.id} className={n === 0 ? 'sem-itens' : undefined} onClick={() => setFiltro(t.id)}>{ROTULO_FILTRO[t.id]}<span className="conta-aba">{n}</span></button>;
+                })}
+              </div>
+            )}
           </div>
           {confirmadas.length === 0 && (
             <p className="notice regras-vazio">{sugeridas.length
               ? 'Nenhuma regra confirmada ainda. Revise as sugestões da Maia acima.'
               : 'Nenhuma regra ainda. Convide quem conhece o processo para uma entrevista de regras de negócio: a Maia sugere as regras e você confirma.'}</p>
           )}
-          {confirmadas.length > 0 && visiveis.length === 0 && <p className="notice regras-vazio">Nenhuma regra deste tipo.</p>}
+          {confirmadas.length > 0 && visiveis.length === 0 && filtro !== 'todas' && (
+            <p className="notice regras-vazio">Nenhuma regra de {ROTULO_FILTRO[filtro].toLowerCase()}. Escolha outro tipo no filtro{pode || propoe ? ' ou adicione uma regra' : ''}.</p>
+          )}
           {visiveis.length > 0 && (
             <ul className="pops-linhas regras-linhas">
               {visiveis.map((r) => (
                 <li key={r.id} className="pop-linha regra-linha" data-regra={r.id}>
-                  <span className={`regra-codigo codigo-${r.tipo}`}>{r.codigo}</span>
+                  <span className={`regra-codigo codigo-${r.tipo}`} title={rotuloDoTipo(r.tipo)} aria-label={`${r.codigo}, ${rotuloDoTipo(r.tipo)}`}>{r.codigo}</span>
                   <div className="regra-linha-texto">
                     <p>{r.texto}</p>
                     <span className="regra-meta">
-                      <span>{rotuloDoTipo(r.tipo)}</span>
-                      {r.pop && <span>{r.pop.rotulo}</span>}
                       {r.origem === 'maia'
-                        ? <span>Maia{r.entrevista ? <> · <Link href={`/app/entrevistas/${r.entrevista.id}`}>entrevista com {r.entrevista.entrevistado ?? 'pessoa entrevistada'}</Link></> : null}</span>
+                        ? (r.entrevista ? <span>Da <Link href={`/app/entrevistas/${r.entrevista.id}`}>entrevista com {r.entrevista.entrevistado ?? 'pessoa entrevistada'}</Link></span> : <span>Sugerida pela Maia</span>)
                         : <span>Adicionada por {r.criado_por ?? 'alguém da equipe'}</span>}
+                      {r.pop && <span>Aplica-se ao {r.pop.rotulo.startsWith('POP') ? r.pop.rotulo : `POP ${r.pop.rotulo}`}</span>}
                       <span className="regra-confirmada"><Icone nome="check" tamanho={14} />{r.origem === 'maia' && r.confirmada_por ? `Confirmada por ${r.confirmada_por}` : 'Confirmada'}{r.confirmada_em ? ` em ${data(r.confirmada_em)}` : ''}</span>
-                      {r.restrita && (d.pode_restringir
-                        ? <button type="button" className="regra-restrita" onClick={() => setQuemVe(r)} title="Escolher quem vê esta regra"><Icone nome="cadeado" tamanho={14} />Acesso restrito</button>
-                        : <span className="regra-restrita"><Icone nome="cadeado" tamanho={14} />Acesso restrito</span>)}
                     </span>
                   </div>
-                  {d.pode_restringir && (
-                    <button type="button" className={`btn btn-ghost btn-icon regra-cadeado${r.restrita ? ' fechado' : ''}`} disabled={ocupada === r.id} aria-pressed={!!r.restrita}
-                      aria-label={r.restrita ? `Liberar a regra ${r.codigo}` : `Restringir o acesso à regra ${r.codigo}`} title={r.restrita ? 'Acesso restrito. Clique para liberar.' : 'Liberada. Clique para restringir o acesso.'}
-                      onClick={() => void cadeado(r)}><Icone nome={r.restrita ? 'cadeado' : 'cadeado-aberto'} tamanho={18} /></button>
-                  )}
-                  {pode && (
-                    <div className="menu">
-                      <button type="button" className="btn btn-ghost btn-icon" aria-label={`Mais ações da regra ${r.codigo}`} title="Mais ações" aria-haspopup="true" aria-expanded={menu === r.id}
-                        onClick={() => setMenu((m) => (m === r.id ? '' : r.id))} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(''); }}><Icone nome="mais-acoes" /></button>
-                      {menu === r.id && (
-                        <div className="menu-list" role="menu">
-                          <button type="button" role="menuitem" onClick={() => { setMenu(''); setEditando(r); }}>Editar</button>
-                          <button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMenu(''); void agir(r, 'arquivar'); }} onBlur={() => setMenu('')}><Icone nome="arquivar" tamanho={16} />Arquivar regra</button>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <div className="regra-lado">
+                    {d.pode_restringir
+                      ? (r.restrita
+                        ? <button type="button" className="regra-selo-restrita" onClick={() => setQuemVe(r)} title="Escolher quem vê esta regra" aria-label={`Regra ${r.codigo} restrita. Escolher quem vê`}><Icone nome="cadeado" tamanho={14} traco={2} />Restrita</button>
+                        : <button type="button" className="btn btn-ghost btn-icon regra-cadeado" disabled={ocupada === r.id} title="Liberada. Clique para restringir o acesso." aria-label={`Restringir o acesso à regra ${r.codigo}`}
+                          onClick={() => void cadeado(r)}><Icone nome="cadeado-aberto" tamanho={18} /></button>)
+                      : r.restrita && <span className="regra-selo-restrita"><Icone nome="cadeado" tamanho={14} traco={2} />Restrita</span>}
+                    {pode && (
+                      <div className="menu">
+                        <button type="button" className="btn btn-ghost btn-icon" aria-label={`Mais ações da regra ${r.codigo}`} title="Mais ações" aria-haspopup="true" aria-expanded={menu === r.id}
+                          onClick={() => setMenu((m) => (m === r.id ? '' : r.id))} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(''); }}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
+                        {menu === r.id && (
+                          <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMenu(''); }}>
+                            <button type="button" role="menuitem" onClick={() => { setMenu(''); setEditando(r); }}><Icone nome="editar" tamanho={18} />Editar</button>
+                            <span className="menu-sep" role="separator" />
+                            <button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMenu(''); void agir(r, 'arquivar'); }}><Icone nome="arquivar" tamanho={18} />Arquivar regra</button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

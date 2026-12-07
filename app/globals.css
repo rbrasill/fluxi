@@ -2403,8 +2403,19 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .regra-acoes .btn-ia { background: var(--maia-100); color: var(--maia-800); } /* "Perguntar na próxima entrevista" é da Maia */
 .regra-acoes .btn-ia:hover:not(:disabled) { background: var(--maia-200); color: var(--maia-900); }
 .regra-acoes .btn-ia.marcado { background: var(--maia-200); color: var(--maia-800); }
-.regras-topo-acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.regras-confirmadas .lista-pops-topo { align-items: center; padding-bottom: 20px; border-bottom: 1px solid var(--neutro-borda); }
+.regras-topo-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+/* Regras do processo (decisão 199): título e ações numa linha, filtros embaixo. */
+.regras-topo { display: flex; flex-direction: column; gap: 16px; padding: 24px 24px 20px; border-bottom: 1px solid var(--neutro-borda); }
+.regras-topo-linha { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.regras-topo-linha h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.regras-filtro { align-self: flex-start; max-width: 100%; overflow-x: auto; }
+.regras-filtro button.sem-itens:not([aria-selected='true']) { color: var(--neutro-rotulo); opacity: .75; }
+.menu-grupo { padding: 6px 12px 2px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--neutro-rotulo); }
+.regra-lado { flex: none; display: flex; align-items: center; gap: 4px; }
+.regra-selo-restrita { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--indigo-300); border-radius: 999px; background: var(--indigo-50); color: var(--indigo-700); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; }
+button.regra-selo-restrita { cursor: pointer; }
+button.regra-selo-restrita:hover { background: var(--indigo-100); }
+button.regra-selo-restrita:focus-visible { outline: 2px solid var(--indigo-700); outline-offset: 2px; }
 .regras-vazio { margin: 0; padding: 22px 24px; }
 .regra-linha { align-items: flex-start; }
 .regra-linha:last-child { border-bottom: 0; }
@@ -2416,17 +2427,10 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .regra-meta > span + span::before { content: '·'; margin: 0 8px; color: var(--neutro-rotulo); }
 .regra-meta a { color: var(--indigo-700); text-decoration: none; }
 .regra-meta a:hover { text-decoration: underline; }
-.regra-confirmada { display: inline-flex; align-items: center; gap: 4px; color: var(--verde-700); }
+.regra-confirmada { display: inline-flex; align-items: center; gap: 4px; }
+.regra-confirmada svg { color: var(--verde-700); }
 /* O cadeado das regras (decisão 190) */
-.regra-restrita { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--indigo-700); }
-.regra-meta > span + .regra-restrita::before { content: '·'; margin: 0 4px 0 8px; font-weight: 400; color: var(--neutro-rotulo); }
-button.regra-restrita { cursor: pointer; border-radius: var(--canto-p); }
-button.regra-restrita:hover { text-decoration: underline; }
-button.regra-restrita:focus-visible { outline: 2px solid var(--indigo-700); outline-offset: 2px; }
 .regra-cadeado { flex: none; color: var(--neutro-rotulo); }
-.regra-cadeado.fechado { color: var(--indigo-700); }
-.regra-meta > .regra-confirmada::before { content: none; }
-.regra-meta > span + .regra-confirmada { margin-left: 14px; }
 .dicas-maia li::before { background: var(--maia-100); color: var(--maia-800); }
 .tipos-regra, .fontes-regras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .tipos-regra li, .fontes-regras li { display: flex; align-items: flex-start; gap: 12px; }
@@ -2455,6 +2459,13 @@ button.regra-restrita:focus-visible { outline: 2px solid var(--indigo-700); outl
   .regra-acoes { margin-left: 0; width: 100%; }
   .regra-acoes .btn { flex: 1 1 auto; }
   .regra-linha { flex-wrap: wrap; }
+  .regra-linha .regra-lado { margin-left: auto; }
+  .regra-linha .regra-linha-texto { order: 3; flex-basis: 100%; }
+  .regra-meta { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .regra-meta > span + span::before { content: none; }
+  .regras-topo { padding: 20px 16px 16px; }
+  .regras-topo-acoes { margin-left: 0; width: 100%; flex-wrap: nowrap; }
+  .regras-topo-acoes .btn-primary { flex: 1 1 auto; justify-content: center; min-width: 0; }
   .chip-finalidade { margin-left: 0; }
 }
 
