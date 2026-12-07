@@ -1385,13 +1385,9 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .lista-pops-secao .pop-linha-acoes .btn-icon { color: var(--neutro-texto-2); }
 .lista-pops-secao .pop-linha-acoes .btn-icon:hover { color: var(--neutro-texto); background: var(--neutro-fundo); }
 @media (max-width: 760px) { .lista-pops-secao .pop-linha-acoes .btn-icon { flex: none; } }
-/* O cabeçalho do processo (decisão 192): nome e selos à esquerda, ações à direita, no meio da altura do título. */
-.proc-cabecalho { align-items: center; flex-wrap: nowrap; }
-.proc-cabecalho .proc-acoes { flex: none; margin-left: auto; flex-wrap: nowrap; }
-@media (max-width: 900px) {
-  .proc-cabecalho { flex-wrap: wrap; }
-  .proc-cabecalho .proc-acoes { margin-left: 0; }
-}
+/* O cabeçalho do processo (decisão 192): as ações ficam na linha dos selos, à direita, alinhadas pelo meio com eles. */
+.proc-cabecalho .cab-linha { align-items: center; }
+.proc-cabecalho .proc-acoes { flex: none; flex-wrap: nowrap; }
 /* Menu de ações com ícones (decisão 192): o mesmo do "Mais ações" do processo. */
 .menu-com-icones { min-width: 220px; border-radius: var(--canto-g); border: 1px solid var(--neutro-borda); box-shadow: 0 12px 32px rgba(14, 21, 37, .12); }
 .menu-com-icones button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; font-size: 15px; font-weight: 500; }

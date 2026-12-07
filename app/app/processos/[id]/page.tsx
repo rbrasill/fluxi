@@ -309,6 +309,7 @@ function ProcessoPage() {
             <input className="titulo-editavel" value={nome} onChange={(e) => { setNome(e.target.value); setMudouDesdePublicar(true); }} aria-label="Nome do processo" readOnly={semEdicao}
               onBlur={() => nome.trim() && nome !== p.nome && salvar({ nome: nome.trim() })} />
           </div>
+          <div className="cab-linha">
           <div className="processo-meta">
             <SeloDocumento tipo="processo" />
             {!arquivado && <SeloStatus status={publicado ? 'publicado' : 'rascunho'} offline={publicado && !p.link_publico_ativo} />}
@@ -316,29 +317,30 @@ function ProcessoPage() {
             {versaoAtual && <button type="button" className="chip-versao" onClick={() => irPara('versoes')} title="Versão publicada do processo. Clique para ver todas as versões">v{versaoAtual}</button>}
             {naoPublicadas && !arquivado && <span className="chip-nao-publicado" title="A página pública mostra a versão publicada; publique de novo para atualizá-la">Alterações não publicadas</span>}
           </div>
-        </div>
-        {/* As ações do processo (decisão 192): a prévia e a publicação à vista; acessos, mover e arquivar no menu "Mais ações". */}
-        <div className="actions proc-acoes">
-          {!arquivado && <button className="btn" onClick={() => void verPrevia()} disabled={ocupado} title="Veja como o processo vai ficar ao ser publicado"><Icone nome="olho" tamanho={16} />Ver prévia</button>}
-          {!arquivado && acesso.pode('publicar') && (!publicado || naoPublicadas) && (
-            <button className="btn btn-primary" onClick={abrirPublicar} disabled={publicando || ocupado}
-              title={versaoAtual ? 'Publica uma versão nova do processo: você diz o tamanho da alteração e o que mudou' : 'Publica o processo como versão 1.0.0: a página pública passa a mostrar esta versão'}>
-              <Icone nome="enviar" tamanho={16} />{publicando ? 'Publicando…' : publicado ? 'Publicar alterações' : 'Publicar'}
-            </button>
-          )}
-          {(gereAcessos || (!arquivado && organiza)) && (
-            <div className="menu">
-              <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={maisAcoes}
-                onClick={() => setMaisAcoes((x) => !x)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
-              {maisAcoes && (
-                <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}>
-                  {gereAcessos && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setVendoAcessos(true); }}><Icone nome="escudo" tamanho={18} />Acessos</button>}
-                  {!arquivado && organiza && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setMovendo(true); }} disabled={ocupado}><Icone nome="copiar" tamanho={18} />Mover ou copiar</button>}
-                  {!arquivado && organiza && <><span className="menu-sep" role="separator" /><button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMaisAcoes(false); void arquivar(); }} disabled={ocupado}><Icone nome="arquivar" tamanho={18} />Arquivar</button></>}
+            {/* As ações do processo (decisão 192): na linha dos selos, à direita; o nome ocupa a largura toda em cima (decisão 149). */}
+            <div className="actions proc-acoes">
+              {!arquivado && <button className="btn" onClick={() => void verPrevia()} disabled={ocupado} title="Veja como o processo vai ficar ao ser publicado"><Icone nome="olho" tamanho={16} />Ver prévia</button>}
+              {!arquivado && acesso.pode('publicar') && (!publicado || naoPublicadas) && (
+                <button className="btn btn-primary" onClick={abrirPublicar} disabled={publicando || ocupado}
+                  title={versaoAtual ? 'Publica uma versão nova do processo: você diz o tamanho da alteração e o que mudou' : 'Publica o processo como versão 1.0.0: a página pública passa a mostrar esta versão'}>
+                  <Icone nome="enviar" tamanho={16} />{publicando ? 'Publicando…' : publicado ? 'Publicar alterações' : 'Publicar'}
+                </button>
+              )}
+              {(gereAcessos || (!arquivado && organiza)) && (
+                <div className="menu">
+                  <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={maisAcoes}
+                    onClick={() => setMaisAcoes((x) => !x)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
+                  {maisAcoes && (
+                    <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}>
+                      {gereAcessos && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setVendoAcessos(true); }}><Icone nome="escudo" tamanho={18} />Acessos</button>}
+                      {!arquivado && organiza && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setMovendo(true); }} disabled={ocupado}><Icone nome="copiar" tamanho={18} />Mover ou copiar</button>}
+                      {!arquivado && organiza && <><span className="menu-sep" role="separator" /><button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMaisAcoes(false); void arquivar(); }} disabled={ocupado}><Icone nome="arquivar" tamanho={18} />Arquivar</button></>}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
+          </div>
         </div>
       </div>
 

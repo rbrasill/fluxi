@@ -1829,7 +1829,7 @@ O Pipedream (o carteiro do código de login) ficou fora do ar e respondeu 503: n
 
 Ajuste de design pedido pelo Rafael, a partir de imagens de referência (prévia em HTML antes de aplicar).
 
-- **Cabeçalho:** as ações ficam à direita do nome, na altura do título. À vista, só "Ver prévia" e "Publicar" (botão principal, ícone de envio). Acessos, Mover ou copiar e Arquivar (em vermelho, separado) vão para o menu de três pontos ("Mais ações").
+- **Cabeçalho:** as ações ficam à direita, na linha dos selos e alinhadas pelo meio com eles (ajuste do Rafael no mesmo dia; o nome continua ocupando a largura toda em cima, decisão 149). À vista, só "Ver prévia" e "Publicar" (botão principal, ícone de envio). Acessos, Mover ou copiar e Arquivar (em vermelho, separado) vão para o menu de três pontos ("Mais ações").
 - **Botões:** cantos de 8 px em toda a plataforma (antes 6 px, decisão 181).
 - **Aba POPs:** título, Novo POP, filtros e busca sobre o fundo da página; a lista num cartão só dela. Em cada POP, o download vira só o ícone, "Abrir POP" vira "Abrir" e "Continuar edição" vira botão secundário com o lápis. O rodapé "Mostrando X de Y" só aparece quando a busca reduz a lista.
 
