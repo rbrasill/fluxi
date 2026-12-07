@@ -99,7 +99,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
   async function cadeadoDeTodas(restrita: boolean) {
     setMenu('');
     const ok = await confirmar(restrita
-      ? { titulo: 'Restringir todas as regras?', mensagem: 'As regras confirmadas deste processo passam a aparecer só para os administradores, para quem gerencia o processo, para quem confirma as regras e para as pessoas escolhidas em cada regra.', acao: 'Restringir todas' }
+      ? { titulo: 'Restringir todas as regras?', mensagem: 'Todas as regras confirmadas deste processo ficam com acesso restrito.', acao: 'Restringir todas' }
       : { titulo: 'Liberar todas as regras?', mensagem: 'As regras confirmadas voltam a aparecer para todas as pessoas que veem as regras deste processo.', acao: 'Liberar todas' });
     if (!ok) return;
     try { await definirAcessoDeTodasAsRegras(processoId, restrita); await carregar(); }

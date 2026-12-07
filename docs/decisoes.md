@@ -1886,6 +1886,10 @@ Aprovado pelo Rafael a partir de um teste em HTML, só para este quadro (as outr
 
 A pedido do Rafael, sai o aviso "Sempre veem: administradores, quem gerencia o processo e [quem confirma]… As pessoas escolhidas também precisam ter acesso a este processo." da janela do cadeado (decisão 190). O resto da janela fica como estava.
 
+## 201. Aviso de "Restringir todas" mais curto (07/12/2026)
+
+A pedido do Rafael, a confirmação de "Restringir todas as regras?" vira só um aviso, sem explicar quem continua vendo: "Todas as regras confirmadas deste processo ficam com acesso restrito."
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
