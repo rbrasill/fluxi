@@ -2686,7 +2686,7 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .pagina-entrevista { --canto: 12px; --canto-g: 10px; --canto-p: 8px; }
 .pagina-entrevista .cartao { border-radius: 18px; }
 .pagina-entrevista .ficha-destaque { border-radius: 14px; }
-.voltar-origem { margin-bottom: -6px; font-size: 14px; font-weight: 500; gap: 8px; color: var(--neutro-texto-2); border-radius: var(--canto-p); }
+.voltar-origem { width: fit-content; margin-bottom: 4px; }
 .voltar-origem:hover { color: var(--indigo-700); }
 .voltar-origem:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; }
 .ficha-progresso { height: 6px; border-radius: 999px; background: #EEF0F3; overflow: hidden; }

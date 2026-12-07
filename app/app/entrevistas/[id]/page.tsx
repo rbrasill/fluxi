@@ -23,7 +23,7 @@ import { alterarDuvidaDaEntrevista, aquecerSessaoDeVoz, arquivarEntrevista, conf
 // é uma ligação (decisão 52): a abertura (o que vai acontecer e o microfone), a conversa (a esfera vibrando com
 // a voz da Maia e o que ela está fazendo, sem texto da conversa; decisão 86) e o resultado (a descrição, a ficha
 // e a conversa). Custos e
-// indicadores ficam no Painel da Maia, só para administradores. O administrador tem acesso total a qualquer
+// indicadores ficam só no Painel da Maia (sem atalho nesta tela), só para administradores. O administrador tem acesso total a qualquer
 // entrevista (decisão 65): vê a conversa mesmo antes de terminar e gerencia; só não fala no lugar da pessoa.
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Tente de novo em instantes.');
@@ -231,7 +231,7 @@ function EntrevistaPage() {
       : { tipo: 'conversas' as const, href: '/app/entrevistas', rotulo: 'Voltar para as conversas' };
   const cabecalho = (
     <>
-    <Link className="voltar voltar-origem" href={origem.href}><Icone nome="seta-esquerda" tamanho={16} />{origem.rotulo}</Link>
+    <Link className="btn voltar-origem" href={origem.href}><Icone nome="voltar" tamanho={16} />{origem.rotulo}</Link>
     <Trilha niveis={[
       ...(origem.tipo === 'processo' && e.processo ? [
         ...(e.processo.area?.organizacao ? [{ tipo: 'organizacao' as const, nome: e.processo.area.organizacao.nome, href: `/app/organizacoes/${e.processo.area.organizacao.id}` }] : []),
@@ -270,7 +270,6 @@ function EntrevistaPage() {
         <div className="cartao" id="conversa-arquivada">
           <h3 className="sem-margem">Esta conversa foi arquivada</h3>
           <p className="notice">Ela saiu da lista do processo em {new Date(e.arquivado_em!).toLocaleDateString('pt-BR')} e não pode ser continuada. Se precisar dela, fale com quem cuida do processo.</p>
-          <div className="fluxo-acoes"><Link href="/app/entrevistas" className="btn"><Icone nome="voltar" tamanho={16} />Voltar</Link></div>
         </div>
       </div>
     );
@@ -308,10 +307,9 @@ function EntrevistaPage() {
             <p className="notice">{arquivada ? 'Arquivada, esta entrevista não pode ser continuada. ' : 'Só quem foi convidado conversa com a Maia nesta entrevista. '}{complemento ? `Está marcado para ${e.entrevistado ?? 'a pessoa'} responder ${complemento.pendencias.length === 1 ? 'um ponto que ficou' : `${complemento.pendencias.length} pontos que ficaram`} em aberto; quando voltar, a Maia pergunta só isso e o resultado é refeito.` : retomando ? `A conversa está pausada, com ${e.turnos.length} falas; quando ${e.entrevistado ?? 'a pessoa'} terminar, o resultado aparece aqui e no processo.` : 'Quando a pessoa fizer a entrevista, o resultado aparece aqui e no processo.'}</p>
             {complemento && <ul className="ficha-lista">{complemento.pendencias.map((x, i) => <li key={i}>{x}</li>)}</ul>}
             {erro && <div className="entrevista-erro" role="alert"><span>{erro.texto}</span></div>}
-            <div className="fluxo-acoes">
-              <Link href={e.processo ? `/app/processos/${e.processo.id}` : '/app/entrevistas'} className="btn"><Icone nome="voltar" tamanho={16} />{e.processo ? 'Voltar ao processo' : 'Voltar'}</Link>
-              {complemento && !arquivada && ehGestor(eu) && e.turnos.length === complemento.a_partir_do_turno && <button className="btn btn-ghost" onClick={() => void desistir()}>Deixar como está</button>}
-            </div>
+            {complemento && !arquivada && ehGestor(eu) && e.turnos.length === complemento.a_partir_do_turno && <div className="fluxo-acoes">
+              <button className="btn btn-ghost" onClick={() => void desistir()}>Deixar como está</button>
+            </div>}
           </div>
         </div>
       );
@@ -344,7 +342,6 @@ function EntrevistaPage() {
           {retomando && !complemento && <p className="notice">Esta entrevista está pausada, com {e.turnos.length} falas. Ao continuar, a Maia retoma de onde vocês pararam.</p>}
           {erro && <div className="entrevista-erro" role="alert"><span>{erro.texto}</span></div>}
           <div className="fluxo-acoes">
-            <Link href="/app/entrevistas" className="btn">Voltar</Link>
             {complemento && e.turnos.length === complemento.a_partir_do_turno && <button className="btn btn-ghost" onClick={() => void desistir()} title="Fica com o resultado que já existe">Deixar como está</button>}
             <button className="btn btn-primary" onClick={comecar} disabled={eu === null}><Icone nome="microfone" tamanho={16} />{complemento ? 'Voltar à ligação' : retomando ? 'Continuar a ligação' : 'Ligar para a Maia'}</button>
           </div>
@@ -404,12 +401,12 @@ function EntrevistaPage() {
     );
   }
 
-  return <Resultado e={e} aviso={aviso} erro={erro} cabecalho={cabecalho} voltar={origem} admin={ehAdmin(eu)} minha={souEu(eu, e.entrevistado_id)} gestor={ehGestor(eu)} arquivada={arquivada} aoReprocessar={reprocessar} aoRetomar={retomar}
+  return <Resultado e={e} aviso={aviso} erro={erro} cabecalho={cabecalho} minha={souEu(eu, e.entrevistado_id)} gestor={ehGestor(eu)} arquivada={arquivada} aoReprocessar={reprocessar} aoRetomar={retomar}
     aoCorrigir={(resultado) => setE((x) => x && { ...x, resultado })} />;
 }
 
-function Resultado({ e, aviso, erro, cabecalho, voltar, admin, minha, gestor, arquivada, aoReprocessar, aoRetomar, aoCorrigir }: {
-  e: Entrevista; aviso: string; erro: { texto: string; repetir?: () => void } | null; cabecalho: React.ReactNode; voltar: { href: string; rotulo: string }; admin: boolean; minha: boolean; gestor: boolean; arquivada: boolean;
+function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoReprocessar, aoRetomar, aoCorrigir }: {
+  e: Entrevista; aviso: string; erro: { texto: string; repetir?: () => void } | null; cabecalho: React.ReactNode; minha: boolean; gestor: boolean; arquivada: boolean;
   aoReprocessar: () => Promise<void>; aoRetomar: (pendencias: string[]) => Promise<void>; aoCorrigir: (r: ResultadoEntrevista) => void;
 }) {
   const r = e.resultado;
@@ -657,11 +654,6 @@ function Resultado({ e, aviso, erro, cabecalho, voltar, admin, minha, gestor, ar
             setCorrigindo(null);
           }} />
       )}
-
-      <div className="fluxo-acoes">
-        <Link href={voltar.href} className="btn"><Icone nome="voltar" tamanho={16} />{voltar.rotulo}</Link>
-        {admin && <Link href={`/app/maia/${e.id}`} className="btn btn-ghost" title="Indicadores, custos e diagnóstico desta entrevista (só administradores)"><Icone nome="ia" tamanho={16} />Custos e métricas</Link>}
-      </div>
     </div>
   );
 }
@@ -724,12 +716,10 @@ function GestaoDaEntrevista({ e, cabecalho, aviso, erro, arquivada, aoMudar, aoE
           ? 'Arquivada, esta entrevista fica só para consulta: não pode ser continuada nem encerrada. Restaure para voltar a usar.'
           : `Como administrador, você vê e gerencia esta entrevista. Só ${primeiroNome} fala com a Maia nela: a conversa fica registrada no nome de quem foi convidado.`}</p>
         <div className="fluxo-acoes">
-          <Link href={e.processo ? `/app/processos/${e.processo.id}` : '/app/entrevistas'} className="btn"><Icone nome="voltar" tamanho={16} />{e.processo ? 'Voltar ao processo' : 'Voltar'}</Link>
           {pendente && e.convidado_em && <button type="button" className="btn" disabled={ocupado} onClick={() => void reenviar()} title="Manda o e-mail do convite de novo"><Icone nome="refazer" tamanho={16} />Reenviar convite</button>}
           {complemento && !arquivada && e.turnos.length === complemento.a_partir_do_turno && <button type="button" className="btn btn-ghost" disabled={ocupado} onClick={() => void agir(aoDesistir, 'Não foi possível desfazer.')} title="Fica com o resultado que já existe">Deixar como está</button>}
           {pendente && <button type="button" className="btn btn-ghost btn-excluir" disabled={ocupado} onClick={() => void excluir()} title={e.convidado_em ? 'Cancela o convite' : 'Cancela a entrevista que ainda não começou'}><Icone nome="lixo" tamanho={16} />{e.convidado_em ? 'Cancelar convite' : 'Cancelar entrevista'}</button>}
           {!pendente && !arquivada && temFala && <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => void encerrar()} title="Termina a conversa como está e gera a descrição e a ficha"><Icone nome="ia" tamanho={16} />Encerrar e gerar o resultado</button>}
-          <Link href={`/app/maia/${e.id}`} className="btn btn-ghost" title="Indicadores, custos e diagnóstico desta entrevista (só administradores)"><Icone nome="ia" tamanho={16} />Custos e métricas</Link>
         </div>
       </div>
       <ConversaTranscrita e={e} minha={false} aberta titulo="Conversa até agora" />
