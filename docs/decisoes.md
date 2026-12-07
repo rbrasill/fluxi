@@ -1859,6 +1859,12 @@ Pedido do Rafael, a partir de imagens de referência, para todas as telas.
 
 Ajuste do Rafael na trilha da decisão 195: saem os ícones de cada nível e o "Você está aqui". Onde a pessoa está continua em destaque, agora com o nome em preto mais forte e em negrito (antes, índigo); os níveis de cima ficam em cinza. O leitor de tela segue sabendo qual é a página atual (aria-current).
 
+## 197. Skill "UI UX Pro Max" no projeto (07/12/2026)
+
+A pedido do Rafael, a skill UI UX Pro Max (github.com/nextlevelbuilder/ui-ux-pro-max-skill, licença MIT) fica em `.claude/skills/ui-ux-pro-max`, para o Claude usar nas sessões deste repositório. É uma busca local em planilhas de referência de UI/UX (estilos, cores, tipografia, acessibilidade, navegação, formulários), em Python sem dependências: não acessa a internet nem instala nada. O conteúdo foi lido antes de entrar; os testes da skill ficaram de fora. A origem e o commit estão em `ORIGEM.txt`.
+
+**Prioridade:** ela é uma referência genérica. A diretriz de UX da plataforma (skill `diretriz-produto-ux`), o design system do INCFlow e as decisões registradas aqui valem mais; a skill serve para consulta e para conferir acessibilidade e boas práticas.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar
