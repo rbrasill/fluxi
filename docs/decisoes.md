@@ -1973,7 +1973,23 @@ A pedido do Rafael, excluir o fluxograma que está na versão publicada do proce
 - **Rota:** `GET /api/fluxogramas/[id]` passa a dizer `publicado` (sim ou não).
 
 
+## 210. Comentários de ajuste nos passos do POP (08/12/2026)
+
+A pedido do Rafael, quem valida o POP comenta direto num passo para pedir um ajuste a quem cria o POP (corrigir a descrição, uma informação do sistema, um link). Não é um bate-papo: quem cria não responde.
+
+- **Quem comenta:** quem valida o POP. É a pessoa escolhida para validar ou, sem ninguém escolhido, quem pode validar pelo papel (o escolhido vence, decisão 180). Quem cria o POP não comenta o próprio POP. Vale com o POP em rascunho ou publicado.
+- **Janela do comentário:** em cada passo, o botão "Comentar" abre a janela com o texto (até 1.000 caracteres). O comentário aparece no passo com quem escreveu, a data e o texto. Sem três pontinhos: só o lápis, para quem escreveu editar (enquanto não foi entendido). Quem comentou pode comentar de novo no mesmo passo.
+- **"Entendi" (o like):** só quem cria o POP vê a mãozinha: a pessoa responsável pela criação ou, sem responsável, quem criou o POP. Num POP antigo, sem responsável e sem quem criou, quem pode editar o POP. Ninguém marca o próprio comentário. Ao clicar, o comentário sai do passo e fica um ícone discreto com o total; o ícone abre o que foi pedido, com quem entendeu e quando.
+- **Minhas tarefas:** cada comentário que espera o "entendi" aparece para quem cria o POP no grupo "Comentários nos seus POPs", com o passo e o começo do texto. Abrir leva ao POP, direto no comentário, em destaque.
+- **Quem só vê o POP:** continua sem editar. O bloqueio de edição passou do bloco inteiro para cada parte da tela, para a área de comentários do passo ficar livre para quem valida.
+- **Identidade do passo:** o passo comentado ganha um `id` dentro do conteúdo do POP, dado na hora do primeiro comentário, para o comentário acompanhar o passo se ele mudar de lugar. O `id` não faz parte do documento: fica fora da comparação com a versão publicada (comentar não cria "alteração não publicada") e não muda a data de atualização do POP. Se a tela de quem edita foi aberta antes do comentário e salva sem o `id`, o servidor o devolve ao passo da mesma posição. Se o passo é excluído, o comentário perde o passo: some da tela e das tarefas.
+- **Banco:** migração `0045_comentarios_do_pop.sql` (tabela `pop_comentarios`). Sem ela, o POP funciona como antes, sem os comentários.
+- **Rotas:** `GET` e `POST /api/pops/[id]/comentarios`; `PATCH /api/pops/[id]/comentarios/[comentarioId]` (editar o texto ou marcar "entendi"). Quem vê o POP lê; quem comenta e quem marca é conferido no servidor.
+- **Fora desta entrega:** aviso por e-mail, apagar comentário e comentar fora dos passos (objetivo, envolvidos, etapa). A imagem de referência citada pelo Rafael não chegou na mensagem; o visual seguiu a descrição.
+
+
 ## Em aberto
+- Migração `0045_comentarios_do_pop.sql` (decisão 210): o Rafael aplica no editor SQL do Supabase; até lá os comentários nos passos não aparecem
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
 - Modelo de cobrança (08/12/2026): estudo em `docs/precificacao.md`, com recomendação de faixas de usuários (só quem edita conta) e créditos da Maia à parte; valores são exemplos, a decidir com o Rafael

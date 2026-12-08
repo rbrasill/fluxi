@@ -7,7 +7,9 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
+import { ComentariosDoPasso } from '@/components/pop/ComentariosDoPasso';
 import { ResponsavelDoPop } from '@/components/pop/ResponsavelDoPop';
+import { comentarPasso, editarComentario, listarComentarios, marcarEntendido, type ComentarioDoPasso, type ComentariosDoPop } from '@/lib/comentarios';
 import { Icone } from '@/components/Icone';
 import { SeloDocumento } from '@/components/SeloDocumento';
 import { avisar, confirmar } from '@/components/Dialogos';
@@ -96,6 +98,26 @@ function EditorPop() {
   const posicaoSalva = useRef('');
   const timerPos = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restaurado = useRef(false);
+
+  // Comentários de ajuste nos passos (decisão 210). Sem resposta (ou sem a migração), o POP segue sem eles.
+  const [comentarios, setComentarios] = useState<ComentariosDoPop | null>(null);
+  useEffect(() => { listarComentarios(id).then(setComentarios).catch(() => setComentarios(null)); }, [id]);
+  // Aberto por "Minhas tarefas" (?comentario=<id>): vai até o comentário e destaca.
+  const comentarioPedido = parametros.get('comentario');
+  const [comentarioEmDestaque, setComentarioEmDestaque] = useState<string | null>(null);
+  const levouAoComentario = useRef(false);
+  useEffect(() => {
+    if (!comentarioPedido || !comentarios || !pop || levouAoComentario.current) return;
+    levouAoComentario.current = true;
+    const t = setTimeout(() => {
+      const el = document.getElementById(`comentario-${comentarioPedido}`);
+      if (!el) return;
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      setComentarioEmDestaque(comentarioPedido);
+      setTimeout(() => setComentarioEmDestaque((x) => (x === comentarioPedido ? null : x)), 4000);
+    }, 200);
+    return () => clearTimeout(t);
+  }, [comentarioPedido, comentarios, pop]);
 
   useEffect(() => {
     obterPop(id).then((d) => {
@@ -237,6 +259,17 @@ function EditorPop() {
   if (pop === null) return <div className="page fundo-pop"><div className="empty"><h2>POP não encontrado</h2><Link className="btn btn-primary" href="/app/pops">Voltar</Link></div></div>;
 
   const c = pop.conteudo;
+  // Os comentários de cada passo, pela identidade do passo (decisão 210).
+  const comentariosDoPasso = (passoId: string | undefined): ComentarioDoPasso[] => (passoId ? (comentarios?.comentarios ?? []).filter((x) => x.passo_id === passoId) : []);
+  const trocarComentario = (novo: ComentarioDoPasso) => setComentarios((atual) => atual && { ...atual, comentarios: atual.comentarios.some((x) => x.id === novo.id) ? atual.comentarios.map((x) => (x.id === novo.id ? novo : x)) : [...atual.comentarios, novo] });
+  async function comentarNoPasso(i: number, k: number, texto: string) {
+    const novo = await comentarPasso(id, { etapa: i, passo: k, passo_id: c.procedimentos[i]?.passos[k]?.id, texto });
+    // O passo ganhou a identidade no servidor: a tela passa a conhecê-la, sem contar como alteração do documento.
+    const comId = (conteudo: ConteudoPop): ConteudoPop => ({ ...conteudo, procedimentos: conteudo.procedimentos.map((p, j) => (j === i ? { ...p, passos: p.passos.map((s, x) => (x === k && !s.id ? { ...s, id: novo.passo_id } : s)) } : p)) });
+    setPop((p) => (p ? { ...p, conteudo: comId(p.conteudo) } : p));
+    if (pendente.current.conteudo) pendente.current = { ...pendente.current, conteudo: comId(pendente.current.conteudo) };
+    trocarComentario(novo);
+  }
   const setConteudo = (novo: Partial<ConteudoPop>) => alterar({ conteudo: { ...c, ...novo } });
   const setProc = (i: number, novo: Partial<ConteudoPop['procedimentos'][number]>) =>
     setConteudo({ procedimentos: c.procedimentos.map((p, j) => (j === i ? { ...p, ...novo } : p)) });
@@ -594,8 +627,9 @@ function EditorPop() {
 
       <div className="proc-grade pop-grade" role="tabpanel" id="painel-conteudo" aria-labelledby="aba-conteudo" hidden={aba !== 'conteudo'}>
       {/* Arquivado: tudo fica visível, mas nada responde (inert) nem é salvo. */}
-      <div inert={semEdicao} className={`pop-conteudo${arquivado ? ' bloqueado' : ''}`}>
-      <section className="cartao pop-sec" id="pos-cabecalho" data-pos="cabecalho" data-rotulo="Identificação">
+      {/* Quem só vê não edita: cada parte fica inerte, menos os comentários dos passos (decisão 210), que são de quem valida. */}
+      <div className={`pop-conteudo${arquivado ? ' bloqueado' : ''}`}>
+      <section inert={semEdicao} className="cartao pop-sec" id="pos-cabecalho" data-pos="cabecalho" data-rotulo="Identificação">
         <div className="sec-cabeca">
           <h2>Identificação</h2>
           <p>Dados de controle que vão no cabeçalho do PDF.</p>
@@ -615,7 +649,7 @@ function EditorPop() {
         </p>
       </section>
 
-      <section className={`cartao pop-sec ${destaque === 'objetivo' ? 'retomado' : ''}`} id="pos-objetivo" data-pos="objetivo" data-rotulo="Objetivo do POP">
+      <section inert={semEdicao} className={`cartao pop-sec ${destaque === 'objetivo' ? 'retomado' : ''}`} id="pos-objetivo" data-pos="objetivo" data-rotulo="Objetivo do POP">
         <div className="sec-titulo">
           <div className="sec-cabeca">
             <h2>Objetivo</h2>
@@ -627,7 +661,7 @@ function EditorPop() {
         <TextoRico valor={c.objetivo} aoMudar={(v) => setConteudo({ objetivo: v })} rotulo="Objetivo do POP" linhas={3} placeholder="Para que serve este procedimento e qual resultado ele garante." documento={documento} aoReferenciar={registrarReferencia} />
       </section>
 
-      <section className={`cartao pop-sec ${destaque === 'envolvidos' ? 'retomado' : ''}`} id="pos-envolvidos" data-pos="envolvidos" data-rotulo="Envolvidos">
+      <section inert={semEdicao} className={`cartao pop-sec ${destaque === 'envolvidos' ? 'retomado' : ''}`} id="pos-envolvidos" data-pos="envolvidos" data-rotulo="Envolvidos">
         <h2 className="titulo-com-conta">Envolvidos{c.envolvidos.length > 0 && <small>{c.envolvidos.length} {c.envolvidos.length === 1 ? 'área e cargo' : 'áreas e cargos'}</small>}</h2>
         {c.envolvidos.length > 0 && <div className="linha-par linha-par-cab" aria-hidden="true"><span /><span>Área</span><span>Cargo</span><span /></div>}
         {c.envolvidos.map((e, i) => (
@@ -652,7 +686,7 @@ function EditorPop() {
         {c.procedimentos.map((p, i) => (
           <div key={i} className={`etapa ${destaque === `proc-${i}` ? 'retomado' : ''}`} id={`pos-proc-${i}`} data-pos={`proc-${i}`} data-rotulo={`Etapa ${i + 1}${p.nome ? `: ${p.nome}` : ''}`}>
             {/* A etapa abre com uma faixa escura, como no documento publicado (decisão 140): não se confunde com os passos. */}
-            <div className="etapa-topo">
+            <div className="etapa-topo" inert={semEdicao}>
               <span className="etapa-rotulo">Etapa {i + 1}</span>
               <input className="proc-nome" value={p.nome} onChange={(e) => setProc(i, { nome: e.target.value })} placeholder="Nome da etapa" aria-label={`Nome da etapa ${i + 1}`} />
               <span className="etapa-conta">{p.passos.length} {p.passos.length === 1 ? 'passo' : 'passos'}</span>
@@ -660,13 +694,15 @@ function EditorPop() {
               <button className="btn btn-ghost btn-icon" aria-label="Descer etapa" title="Descer etapa" disabled={i === c.procedimentos.length - 1} onClick={() => setConteudo({ procedimentos: mover(c.procedimentos, i, i + 1) })}><Icone nome="seta-para-baixo" tamanho={16} /></button>
               <button className="btn btn-ghost btn-icon btn-lixo" aria-label="Excluir etapa" title="Excluir etapa" onClick={async () => (await confirmar({ titulo: 'Excluir esta etapa?', mensagem: 'Os passos dela também saem do POP.', acao: 'Excluir', perigo: true })) && setConteudo({ procedimentos: c.procedimentos.filter((_, j) => j !== i) })}><Icone nome="lixo" tamanho={16} /></button>
             </div>
+            <div className="so-conteudo" inert={semEdicao}>
             <ArquivosDaEtapa etapa={`Etapa ${i + 1}`} arquivos={pop.arquivos} ids={arquivosDaEtapa(i)} aoVer={(a) => setVendo(a.id)}
               aoMudar={(ids) => { const { arquivos: _a, ...resto } = p; setConteudo({ procedimentos: c.procedimentos.map((q, j) => (j === i ? (ids.length ? { ...resto, arquivos: ids } : resto) : q)) }); }}
               aoAnexarNovo={() => setJanelaArquivo({ etapas: [i] })} />
+            </div>
             <div className="etapa-corpo">
             {p.passos.map((s, k) => (
               <div key={k} className={`passo ${destaque === `passo-${i}-${k}` ? 'retomado' : ''}`} id={`pos-passo-${i}-${k}`} data-pos={`passo-${i}-${k}`} data-rotulo={`Passo ${i + 1}.${k + 1}`}>
-                <div className="passo-topo">
+                <div className="passo-topo" inert={semEdicao}>
                   <span className="passo-rotulo">Passo {i + 1}.<PosicaoPasso numero={k + 1} total={p.passos.length} aoMover={(n) => moverPassoParaPosicao(i, k, n - 1)} /></span>
                   <div className="passo-acoes">
                     <MelhorarComIa rotulo={`Passo ${i + 1}.${k + 1}`} vazio={!textoPuro(s.texto)} aoAplicar={(v) => setPasso(i, k, { texto: v })}
@@ -682,7 +718,7 @@ function EditorPop() {
                     <button className="btn btn-ghost btn-icon btn-lixo" aria-label="Excluir passo" title="Excluir passo" onClick={() => setProc(i, { passos: p.passos.filter((_, j) => j !== k) })}><Icone nome="lixo" tamanho={16} /></button>
                   </div>
                 </div>
-                <div className="passo-corpo">
+                <div className="passo-corpo" inert={semEdicao}>
                   <TextoRico valor={s.texto} aoMudar={(v) => setPasso(i, k, { texto: v })} rotulo={`Passo ${i + 1}.${k + 1}`} placeholder="Descreva o passo: o que fazer e onde clicar." documento={documento} aoReferenciar={registrarReferencia} />
                   {s.imagem_caminho ? (
                     <div className="passo-img">
@@ -703,18 +739,24 @@ function EditorPop() {
                     </span>
                   )}
                 </div>
+                {comentarios?.disponivel && !arquivado && (
+                  <ComentariosDoPasso rotulo={`Passo ${i + 1}.${k + 1}`} comentarios={comentariosDoPasso(s.id)} podeComentar={comentarios.pode_comentar} podeDarCiencia={comentarios.pode_dar_ciencia} destaque={comentarioEmDestaque}
+                    aoComentar={(texto) => comentarNoPasso(i, k, texto)}
+                    aoEditar={async (cid, texto) => trocarComentario(await editarComentario(id, cid, texto))}
+                    aoEntender={async (cid) => trocarComentario(await marcarEntendido(id, cid))} />
+                )}
               </div>
             ))}
             {/* Botão amarelo, em destaque (decisão 144). O print entra pelo "Anexar print" de cada passo. */}
-            <button type="button" className="btn btn-adicionar-passo" onClick={() => setProc(i, { passos: [...p.passos, { texto: '' }] })}><Icone nome="mais" tamanho={16} />Adicionar passo</button>
+            <button type="button" inert={semEdicao} className="btn btn-adicionar-passo" onClick={() => setProc(i, { passos: [...p.passos, { texto: '' }] })}><Icone nome="mais" tamanho={16} />Adicionar passo</button>
             </div>
           </div>
         ))}
-        <button className="btn btn-adicionar-proc" onClick={() => setConteudo({ procedimentos: [...c.procedimentos, { nome: '', passos: [{ texto: '' }] }] })}><Icone nome="mais" tamanho={16} />Adicionar etapa</button>
+        <button inert={semEdicao} className="btn btn-adicionar-proc" onClick={() => setConteudo({ procedimentos: [...c.procedimentos, { nome: '', passos: [{ texto: '' }] }] })}><Icone nome="mais" tamanho={16} />Adicionar etapa</button>
       </section>
 
       {pop.referenciado_em.length > 0 && (
-        <section className="cartao pop-sec" id="pos-referenciado" aria-labelledby="titulo-referenciado">
+        <section inert={semEdicao} className="cartao pop-sec" id="pos-referenciado" aria-labelledby="titulo-referenciado">
           <h2 id="titulo-referenciado">Referenciado em</h2>
           <ReferenciadoEm itens={pop.referenciado_em} href={(x) => x.url_app || null} aviso="Estes documentos citam este POP. Na página pública deles, a referência leva à página pública deste POP." />
         </section>

@@ -88,6 +88,9 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'pops/[id]/link-publico': { PUT: ['pop', 'publicar'] },
   'pops/[id]/responsavel': { GET: ['pop', 'ver'], PUT: ['pop', 'atribuir'] },
   'pops/[id]/validador': { PUT: ['pop', 'atribuir'], POST: ['pop', 'ver'] },
+  // Comentários nos passos (decisão 210): quem vê o POP lê; quem comenta e quem marca "entendi" é conferido na rota.
+  'pops/[id]/comentarios': { GET: ['pop', 'ver'], POST: ['pop', 'ver'] },
+  'pops/[id]/comentarios/[comentarioId]': { PATCH: ['pop', 'ver'] },
   'pops/[id]/versoes/[versao]': { GET: ['pop', 'ver'] },
   'pops/[id]/versoes/[versao]/pdf': { GET: ['pop', 'ver'] },
   'pops/[id]/arquivos': { POST: editarPop },

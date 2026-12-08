@@ -7,6 +7,7 @@ import { listarTarefas, type Tarefa, type TipoDeTarefa } from '@/lib/tarefas';
 // Minhas tarefas (decisão 187): a tela de entrada. O que espera a pessoa, agrupado por tipo, em lista (uma tabela por
 // tipo) ou em quadro (uma coluna por tipo). A ordem dos grupos põe primeiro o que outras pessoas aguardam.
 const GRUPOS: { tipo: TipoDeTarefa; titulo: string; icone: string; nome: 'POP' | 'Processo' }[] = [
+  { tipo: 'ajustar_pop', titulo: 'Comentários nos seus POPs', icone: 'conversa', nome: 'POP' },
   { tipo: 'validar_pop', titulo: 'Validar POPs', icone: 'check', nome: 'POP' },
   { tipo: 'regras', titulo: 'Confirmar regras de negócio', icone: 'balanca', nome: 'Processo' },
   { tipo: 'conversa', titulo: 'Conversas com a Maia', icone: 'microfone', nome: 'Processo' },
@@ -40,7 +41,7 @@ function Lista({ grupos }: { grupos: { g: (typeof GRUPOS)[number]; lista: Tarefa
                 {lista.map((t) => (
                   <li key={`${t.tipo}:${t.id}`}>
                     <Link href={t.href} className={`linha-tarefa${t.aguardando ? ' aguardando' : ''}`}>
-                      <span className="tarefa-nome"><strong>{t.titulo}</strong>{t.aguardando && <Aguardando />}</span>
+                      <span className="tarefa-nome"><strong>{t.titulo}</strong>{t.detalhe && <span className="tarefa-detalhe">{t.detalhe}</span>}{t.aguardando && <Aguardando />}</span>
                       {comProcesso && <span className="col-processo"><span className="sr-only">Processo: </span>{t.processo ?? '—'}</span>}
                       <span className="tarefa-area"><span className="sr-only">Área: </span>{t.area ?? '—'}</span>
                       <span className="tarefa-data"><span className="sr-only">Atualizado em </span>{data(t.atualizado)}</span>
@@ -68,6 +69,7 @@ function Quadro({ grupos }: { grupos: { g: (typeof GRUPOS)[number]; lista: Taref
               <li key={`${t.tipo}:${t.id}`}>
                 <Link href={t.href} className={`cartao-tarefa${t.aguardando ? ' aguardando' : ''}`}>
                   <strong>{t.titulo}</strong>
+                  {t.detalhe && <span className="tarefa-detalhe">{t.detalhe}</span>}
                   <span className="tarefa-area"><span className="sr-only">Área: </span>{[t.area, t.processo].filter(Boolean).join(' › ') || '—'}</span>
                   {t.aguardando && <Aguardando />}
                   <span className="cartao-tarefa-rodape">

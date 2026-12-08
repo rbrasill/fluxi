@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Acesso } from './acesso';
+import { pendentesDe as comentariosPendentes } from './comentarios';
 import { semColunaDoCriador } from './criador';
 import { listar as listarConversas } from './entrevistas';
 import type { Pessoa } from './login';
@@ -11,7 +12,7 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // soltos no Início (criar e validar POP, conversas com a Maia, regras para confirmar) com os POPs dela que ficaram
 // em rascunho ou com alterações sem publicar. Só entra o que a pessoa vê; cada item leva aonde a tarefa se faz.
 
-export type TipoDeTarefa = 'validar_pop' | 'regras' | 'conversa' | 'criar_pop' | 'rascunho' | 'alteracoes';
+export type TipoDeTarefa = 'ajustar_pop' | 'validar_pop' | 'regras' | 'conversa' | 'criar_pop' | 'rascunho' | 'alteracoes';
 
 export type Tarefa = {
   tipo: TipoDeTarefa;
@@ -26,6 +27,8 @@ export type Tarefa = {
   /** Ainda não dá para fazer: depende de outra pessoa (validar antes de a criação terminar). */
   aguardando: boolean;
   href: string;
+  /** Nos comentários de ajuste (decisão 210): o passo e o começo do comentário. */
+  detalhe?: string;
 };
 
 type Onde = { nome: string; arquivado_em: string | null; area: { nome: string } | null } | null;
@@ -92,13 +95,19 @@ async function maisRecente(tabela: 'regras' | 'entrevistas', chave: 'processo_id
 export async function minhasTarefas(pessoa: Pessoa | null, acesso: Acesso): Promise<Tarefa[]> {
   if (!pessoa) return [];
   const eu = pessoa.id;
-  const [pops, regras, conversas] = await Promise.all([
+  const [pops, regras, conversas, comentarios] = await Promise.all([
     popsDaPessoa(eu),
     paraRevisar(pessoa),
     // Só as conversas da própria pessoa, mesmo para quem gerencia as dos outros.
     listarConversas({ ...pessoa, nivel: 'comum' }),
+    comentariosPendentes(eu),
   ]);
   const tarefas: Tarefa[] = [];
+  // Comentários de ajuste nos passos dos POPs que a pessoa cria (decisão 210): um por comentário, até ela marcar que entendeu.
+  for (const x of comentarios) {
+    if (!acesso.visivel('pop', x.pop_id)) continue;
+    tarefas.push({ tipo: 'ajustar_pop', id: x.id, titulo: x.pop_nome, processo: x.processo, area: x.area, atualizado: x.criado_em, aguardando: false, href: `/app/pops/${x.pop_id}?comentario=${x.id}`, detalhe: `${x.rotulo}: ${x.trecho}` });
+  }
   const doPop = (p: LinhaDoPop, tipo: TipoDeTarefa, href: string, aguardando = false): Tarefa => ({
     tipo, id: p.id, titulo: p.nome, processo: p.processo?.nome ?? null, area: p.processo?.area?.nome ?? null, atualizado: p.atualizado_em, aguardando, href,
   });

@@ -10,6 +10,7 @@ import { historicoDasVersoes } from '@/lib/pop/versao';
 import * as anexos from './anexos';
 import { armazenamento } from './armazenamento';
 import { ErroApi } from './http';
+import * as comentarios from './comentarios';
 import { semColunaDoCriador } from './criador';
 import { doProcesso as fluxogramaDoProcesso } from './fluxogramas';
 import { excluir as excluirGravacao } from './gravacoes';
@@ -91,8 +92,12 @@ export const pastaPublicacao = (id: string) => `tenants/${TENANT_PADRAO}/publica
  * Impressão digital do que o POP mostra (com a imagem final de cada passo, então marcar uma tela
  * também conta). Se for diferente da versão publicada, há alterações não publicadas.
  */
+/** O conteúdo sem a identidade dos passos (decisão 210): comentar um passo não é uma alteração no documento. */
+export const semIdsDosPassos = (c: ConteudoPop): ConteudoPop =>
+  ({ ...c, procedimentos: c.procedimentos.map((p) => ({ ...p, passos: p.passos.map(({ id: _id, ...s }) => s) })) });
+
 export function hashDaVersao(p: { nome: string; identificacao: string }, conteudoFinal: ConteudoPop, arquivos: ArquivoDaVersao[] = []) {
-  const partes: unknown[] = ['v2', p.nome, p.identificacao, conteudoFinal];
+  const partes: unknown[] = ['v2', p.nome, p.identificacao, semIdsDosPassos(conteudoFinal)];
   // Os arquivos anexados também contam (decisão 141): anexar, excluir ou mudar a descrição é uma alteração a publicar.
   // A validade não entra: vale na hora. POP sem arquivo tem a mesma impressão digital de antes.
   if (arquivos.length) partes.push([...arquivos].sort((x, y) => x.id.localeCompare(y.id)).map((x) => [x.id, x.descricao]));
@@ -106,7 +111,7 @@ export const VERSAO_DO_HASH = 2;
 // "Elaborado por". Para as publicações daquela época, a conta é refeita do mesmo jeito, com a versão e o histórico que
 // ficaram guardados nelas (hoje ninguém os edita mais).
 const hashAntigo = (p: { nome: string; identificacao: string; versao: string; autor: string; historico: Historico[] }, conteudoFinal: ConteudoPop) =>
-  createHash('sha256').update(JSON.stringify([p.nome, p.identificacao, p.versao, p.autor, p.historico, conteudoFinal])).digest('hex');
+  createHash('sha256').update(JSON.stringify([p.nome, p.identificacao, p.versao, p.autor, p.historico, semIdsDosPassos(conteudoFinal)])).digest('hex');
 
 type ComPublicacao = { nome: string; identificacao: string; autor: string; status: string; publicacao_hash: string | null; publicacao_v: string | null; publicacao_versao: string | null; publicacao_historico: Historico[] | null };
 /** Publicado, mas o que está no editor não é o que foi publicado por último. */
@@ -269,6 +274,8 @@ export async function atualizar(id: string, dados: Partial<{ nome: string; ident
   // Mudou de processo: o código do processo no documento acompanha.
   const codigo = dados.processo_id ? { codigo: (await garantirProcesso(dados.processo_id)).codigo } : {};
   const agora = new Date().toISOString();
+  // Os passos comentados guardam a sua identidade mesmo que a tela de quem salva ainda não a conheça (decisão 210).
+  if (dados.conteudo) dados = { ...dados, conteudo: await comentarios.manterPassosComentados(id, dados.conteudo) };
   const editou = editorId && (dados.nome !== undefined || dados.identificacao !== undefined || dados.conteudo !== undefined);
   const gravar = (comEditor: boolean) => supabase().from('pops').update({ ...dados, ...codigo, atualizado_em: agora, ...(comEditor ? { editado_por_id: editorId, editado_em: agora } : {}) })
     .eq('tenant_id', TENANT_PADRAO).eq('id', id).select('id, atualizado_em').maybeSingle();

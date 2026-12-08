@@ -1491,6 +1491,38 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .etapa-corpo { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
 .pagina-pop .passo { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); background: #fff; scroll-margin-top: 20px; }
 .passo-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+/* Comentários de ajuste nos passos (decisão 210): a janela do comentário fica no passo até quem cria o POP marcar que
+   entendeu; depois sobra um ícone discreto, que abre o que já foi pedido. */
+.so-conteudo { display: contents; }
+.passo-comentarios { display: flex; flex-direction: column; gap: 8px; }
+.passo-comentarios:empty { display: none; }
+.comentario { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid #FDE68A; border-radius: var(--canto); background: #FFFBEB; scroll-margin: 90px 0; }
+.comentario-topo { display: flex; align-items: center; gap: 10px; }
+.comentario-avatar { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--indigo-100); color: var(--indigo-700); font-size: 12px; font-weight: 700; }
+.comentario-quem { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.comentario-quem strong { font-size: 14px; font-weight: 600; color: var(--neutro-texto); overflow-wrap: anywhere; }
+.comentario-quando { font-size: 12px; color: var(--neutro-texto-2); }
+.comentario-acoes { flex: none; display: flex; gap: 2px; }
+.comentario-acoes .btn-icon { color: var(--neutro-texto-2); }
+.comentario-acoes .btn-icon:hover:not(:disabled) { color: var(--neutro-texto); background: #FEF3C7; }
+.comentario-acoes .comentario-entendi:hover:not(:disabled) { color: var(--verde-700); background: var(--verde-100); }
+.comentario-texto { margin: 0; font-size: 14px; line-height: 1.5; color: var(--neutro-texto); white-space: pre-wrap; overflow-wrap: anywhere; }
+.comentario-destaque { box-shadow: 0 0 0 3px var(--indigo-300); }
+.comentario-novo { border-style: dashed; }
+.comentario-janela { display: flex; flex-direction: column; gap: 8px; }
+.comentario-janela textarea { width: 100%; min-height: 72px; padding: 10px 12px; border: 1px solid var(--neutro-borda); border-radius: var(--canto-p, 8px); background: #fff; font: inherit; font-size: 14px; line-height: 1.5; color: var(--neutro-texto); resize: vertical; }
+.comentario-janela textarea:focus { outline: 2px solid var(--indigo-500); outline-offset: 1px; border-color: var(--indigo-500); }
+.comentario-janela-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+.comentario-janela-acoes .btn { height: 34px; padding: 0 12px; font-size: 14px; }
+.comentario-erro { margin: 0; font-size: 13px; color: var(--vermelho-600); }
+.passo-comentarios-barra { display: flex; align-items: center; gap: 8px; }
+.btn-comentar { height: 32px; padding: 0 10px; font-size: 13px; color: var(--neutro-texto-2); }
+.comentarios-antigos { display: inline-flex; align-items: center; gap: 4px; height: 26px; margin-left: auto; padding: 0 8px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--neutro-rotulo); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.comentarios-antigos:hover, .comentarios-antigos[aria-expanded="true"] { border-color: var(--neutro-borda); background: var(--neutro-fundo); color: var(--neutro-texto-2); }
+.comentarios-antigos:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; }
+.comentario-entendido { border-color: var(--neutro-borda); background: var(--neutro-fundo); }
+.comentario-entendido .comentario-texto { color: var(--neutro-texto-2); }
+.comentario-ciente { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--verde-700); }
 .passo-rotulo { display: inline-flex; align-items: center; font-size: 13px; font-weight: 700; color: var(--neutro-texto); }
 .pagina-pop .passo-num { width: 26px; height: 26px; margin: 0 0 0 1px; line-height: 24px; font-size: 13px; color: var(--neutro-texto); text-align: left; padding-left: 2px; }
 .pagina-pop span.passo-num { display: inline-block; width: auto; padding: 0; border: 0; }
@@ -2941,7 +2973,10 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .modo-tarefas button { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; }
 .modo-tarefas button[aria-pressed='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(11,31,36,.1); }
 .tarefa-icone { flex: none; width: 28px; height: 28px; border-radius: var(--canto); display: grid; place-items: center; }
+.tarefa-ajustar_pop { background: #FEF3C7; color: #92400E; }
 .tarefa-validar_pop { background: var(--verde-100); color: var(--verde-700); }
+.tarefa-detalhe { flex-basis: 100%; font-size: 13px; font-weight: 400; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
+.cartao-tarefa .tarefa-detalhe { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tarefa-regras { background: #E0F7F4; color: #0F4C5C; }
 .tarefa-conversa { background: var(--maia-100); color: var(--maia-600); }
 .tarefa-criar_pop { background: #fef4ea; color: #b45309; }

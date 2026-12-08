@@ -4,6 +4,9 @@ import { z } from 'zod';
 // identificação, versão, datas, histórico) vem do sistema; o resto a IA sugere
 // e a pessoa revisa.
 export const PassoSchema = z.object({
+  // Identidade do passo, dada quando ele recebe o primeiro comentário (decisão 210): o comentário acompanha o passo
+  // mesmo que ele mude de lugar. Não faz parte do documento nem da comparação com a versão publicada.
+  id: z.string().max(40).optional(),
   texto: z.string(),
   // Tela marcada na gravação (opcional).
   imagem_caminho: z.string().optional(),

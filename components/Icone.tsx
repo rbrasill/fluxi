@@ -2,6 +2,8 @@ import { TRACO_DOS_ICONES } from '@/lib/icones';
 
 const caminhos: Record<string, string> = {
   voltar: 'M15 6l-6 6 6 6',
+  // O "entendi" dos comentários nos passos (decisão 210).
+  curtir: 'M7 10v11M7 10l4-7a2.5 2.5 0 0 1 2.5 2.9L13 10h5.2a2 2 0 0 1 2 2.4l-1.3 6.9a2 2 0 0 1-2 1.7H7M7 21H4.5A1.5 1.5 0 0 1 3 19.5v-8A1.5 1.5 0 0 1 4.5 10H7',
   'seta-esquerda': 'M19 12H5M12 19l-7-7 7-7', // botão de voltar à página anterior
   mais: 'M12 5v14M5 12h14',
   busca: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5',
