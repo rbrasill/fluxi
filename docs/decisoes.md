@@ -2048,6 +2048,7 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - O PDF mantém a linha no rodapé (decisão 216), útil quando as páginas são impressas soltas. Na tela, a linha do rodapé saiu: repetiria o que já está no topo.
 
 ## Em aberto
+- Tempo e frequência do POP (decisões 212 a 217): somar o tempo dos POPs e mostrar na tela do processo; total por mês (tempo × frequência, com a regra de "a cada N dias" e "vezes por período"); para relatórios entre vários processos ou áreas, uma coluna própria com migração (decisão 214)
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
 - Modelo de cobrança (08/12/2026): estudo em `docs/precificacao.md`, com recomendação de faixas de usuários (só quem edita conta) e créditos da Maia à parte; valores são exemplos, a decidir com o Rafael
