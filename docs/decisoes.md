@@ -2009,6 +2009,15 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - **Não entrou (sugestões):** o total estimado por mês (tempo × frequência), a soma por processo ou por área e mostrar os dois campos no PDF e na página pública.
 
 
+## 213. Tempo do POP em dias, horas e minutos (08/12/2026)
+
+- O tempo de execução deixa de aceitar número com vírgula (ex.: 1,5 hora), que confundia quem preenche.
+- Agora são três campos inteiros, com o nome embaixo: Dias, Horas e Minutos. Preenche só o que precisar.
+- Abaixo dos campos aparece o tempo por extenso (ex.: "1 hora e 50 minutos"), para a pessoa conferir.
+- Só aceita dígitos. Minutos acima de 59 viram horas sozinhos (90 minutos vira 1 hora e 30 minutos).
+- O formato guardado passa a ser `{ dias, horas, minutos }`. O formato antigo (`valor` + `unidade`) é convertido na leitura, sem migração.
+- A frequência não mudou.
+
 ## Em aberto
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`

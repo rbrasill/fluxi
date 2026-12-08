@@ -2867,6 +2867,10 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .tempo-frequencia .tempo-numero { flex: none; width: 84px; }
 .tempo-frequencia input:focus, .tempo-frequencia select:focus { outline: 2px solid var(--indigo-500); outline-offset: 1px; border-color: var(--indigo-500); }
 .tempo-frequencia input[aria-invalid="true"] { border-color: var(--vermelho-600); }
+.tempo-partes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tempo-parte { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; color: var(--neutro-texto-2); }
+.tempo-frequencia .tempo-parte input { width: 100%; height: 48px; padding: 0 6px; text-align: center; font-size: 18px; font-weight: 600; }
+.tempo-resumo { margin: 0; font-size: 13px; color: var(--neutro-texto-2); }
 .tempo-erro { margin: 0; font-size: 13px; color: var(--vermelho-600); }
 .tempo-frequencia-leitura { display: flex; flex-direction: column; gap: 10px; margin: 0; }
 .tempo-frequencia-leitura div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }

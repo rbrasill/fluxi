@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { FREQUENCIAS_COMUNS, UNIDADES_DE_FREQUENCIA, UNIDADES_DE_TEMPO, frequenciaComum, nomeDaUnidade, textoDaFrequencia, textoDoTempo, type Frequencia, type Tempo, type UnidadeDeFrequencia, type UnidadeDeTempo } from '@/lib/pop/tempo';
+import { FREQUENCIAS_COMUNS, UNIDADES_DE_FREQUENCIA, frequenciaComum, nomeDaUnidade, textoDaFrequencia, textoDoTempo, type Frequencia, type Tempo, type UnidadeDeFrequencia } from '@/lib/pop/tempo';
 
 // Tempo e frequência do POP (decisão 212), na coluna lateral: quanto tempo a atividade leva e de quanto em quanto
 // tempo ela acontece, na percepção de quem executa. Quem edita o POP informa; quem só vê, lê.
@@ -16,9 +16,6 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
   /** `undefined` tira a informação do POP. */
   aoMudar: (novo: { tempo?: Tempo | undefined; frequencia?: Frequencia | undefined }) => void;
 }) {
-  // O que a pessoa digitou no tempo, mesmo que ainda não seja um número válido (ex.: campo vazio enquanto troca o valor).
-  const [valorDigitado, setValorDigitado] = useState<string | null>(null);
-  const [unidadeDoTempo, setUnidadeDoTempo] = useState<UnidadeDeTempo>(tempo?.unidade ?? 'minuto');
   // "Outra": a pessoa escolheu informar "a cada N …", mesmo que o valor coincida com uma das frequências comuns.
   const [outra, setOutra] = useState(false);
   const [cadaDigitado, setCadaDigitado] = useState<string | null>(null);
@@ -36,15 +33,16 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
     );
   }
 
-  const valor = valorDigitado ?? (tempo ? String(tempo.valor).replace('.', ',') : '');
-  const unidade = tempo?.unidade ?? unidadeDoTempo;
-  const tempoInvalido = valor.trim() !== '' && !((numero(valor) ?? 0) > 0 && (numero(valor) ?? 0) <= 9999);
-  function mudarTempo(texto: string, u: UnidadeDeTempo) {
-    setValorDigitado(texto); setUnidadeDoTempo(u);
-    const n = numero(texto);
-    if (!texto.trim()) aoMudar({ tempo: undefined });
-    else if (n !== null && n > 0 && n <= 9999) aoMudar({ tempo: { valor: Math.round(n * 100) / 100, unidade: u } });
+  // Três números inteiros, cada um com o seu nome: ninguém precisa converter nem usar vírgula (decisão 213).
+  const atual = tempo ?? { dias: 0, horas: 0, minutos: 0 };
+  function mudarTempo(campo: 'dias' | 'horas' | 'minutos', texto: string) {
+    const n = Math.min(999, Number(texto.replace(/\D/g, '').slice(0, 3)) || 0);
+    let novo = { ...atual, [campo]: n };
+    // 90 minutos viram 1 hora e 30 minutos.
+    if (novo.minutos > 59) novo = { ...novo, horas: Math.min(999, novo.horas + Math.floor(novo.minutos / 60)), minutos: novo.minutos % 60 };
+    aoMudar({ tempo: novo.dias + novo.horas + novo.minutos > 0 ? novo : undefined });
   }
+  const CAMPOS = [['dias', 'Dias'], ['horas', 'Horas'], ['minutos', 'Minutos']] as const;
 
   const comum = frequenciaComum(frequencia);
   const sobDemanda = !!frequencia && 'sob_demanda' in frequencia;
@@ -76,14 +74,16 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
 
       <div className="tempo-campo" role="group" aria-labelledby="rotulo-tempo">
         <span className="tempo-rotulo" id="rotulo-tempo">Tempo de execução</span>
-        <div className="tempo-linha">
-          <input type="text" inputMode="decimal" className="tempo-numero" value={valor} placeholder="Ex.: 30" aria-label="Quanto tempo leva" aria-invalid={tempoInvalido} aria-describedby={tempoInvalido ? 'erro-tempo' : undefined}
-            onChange={(e) => mudarTempo(e.target.value, unidade)} onBlur={() => !tempoInvalido && setValorDigitado(null)} />
-          <select value={unidade} aria-label="Unidade do tempo" onChange={(e) => mudarTempo(valor, e.target.value as UnidadeDeTempo)}>
-            {UNIDADES_DE_TEMPO.map((u) => <option key={u} value={u}>{nomeDaUnidade(u, 2)}</option>)}
-          </select>
+        <div className="tempo-partes">
+          {CAMPOS.map(([campo, nome]) => (
+            <label key={campo} className="tempo-parte">
+              <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="0" value={atual[campo] ? String(atual[campo]) : ''}
+                onChange={(e) => mudarTempo(campo, e.target.value)} onFocus={(e) => e.target.select()} />
+              <span>{nome}</span>
+            </label>
+          ))}
         </div>
-        {tempoInvalido && <p className="tempo-erro" id="erro-tempo" role="alert">Informe um número maior que zero.</p>}
+        <p className="tempo-resumo" aria-live="polite">{tempo ? textoDoTempo(tempo) : 'Preencha só o que precisar. Ex.: 1 hora e 50 minutos.'}</p>
       </div>
 
       <div className="tempo-campo" role="group" aria-labelledby="rotulo-frequencia">

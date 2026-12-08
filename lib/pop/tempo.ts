@@ -9,8 +9,21 @@ export const UNIDADES_DE_FREQUENCIA = ['hora', 'dia', 'semana', 'mes', 'ano'] as
 export type UnidadeDeTempo = (typeof UNIDADES_DE_TEMPO)[number];
 export type UnidadeDeFrequencia = (typeof UNIDADES_DE_FREQUENCIA)[number];
 
-/** "30 minutos", "1,5 hora", "2 dias". */
-export const TempoSchema = z.object({ valor: z.number().positive().max(9999), unidade: z.enum(UNIDADES_DE_TEMPO) });
+/**
+ * O tempo em três números inteiros: dias, horas e minutos ("1 hora e 50 minutos"). Sem decimal, para ninguém ter de
+ * converter (decisão 213). O formato antigo, de um número com unidade ("1,5 hora"), é aceito e convertido.
+ */
+const inteiro = (max: number) => z.number().int().min(0).max(max);
+const TempoNovo = z.object({ dias: inteiro(999), horas: inteiro(999), minutos: inteiro(59) }).refine((t) => t.dias + t.horas + t.minutos > 0, 'Informe o tempo.');
+export function doFormatoAntigo(t: { valor: number; unidade: UnidadeDeTempo }) {
+  const minutos = Math.round(t.valor * (t.unidade === 'minuto' ? 1 : 60 * (t.unidade === 'hora' ? 1 : 24)));
+  if (t.unidade === 'dia') return { dias: Math.floor(minutos / 1440), horas: Math.floor((minutos % 1440) / 60), minutos: minutos % 60 };
+  return { dias: 0, horas: Math.floor(minutos / 60), minutos: minutos % 60 };
+}
+export const TempoSchema = z.preprocess((t) => {
+  const a = z.object({ valor: z.number().positive().max(9999), unidade: z.enum(UNIDADES_DE_TEMPO) }).safeParse(t);
+  return a.success ? doFormatoAntigo(a.data) : t;
+}, TempoNovo);
 /** A cada quanto tempo: "a cada 1 dia" (diariamente), "a cada 3 meses". Sob demanda: sem frequência fixa. */
 export const FrequenciaSchema = z.union([
   z.object({ cada: z.number().int().min(1).max(999), unidade: z.enum(UNIDADES_DE_FREQUENCIA) }),
@@ -26,7 +39,12 @@ const NOMES: Record<UnidadeDeTempo | UnidadeDeFrequencia, [string, string]> = {
 export const nomeDaUnidade = (u: UnidadeDeTempo | UnidadeDeFrequencia, n: number) => NOMES[u][n >= 2 ? 1 : 0];
 const numero = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
-export const textoDoTempo = (t: Tempo | null | undefined) => (t ? `${numero(t.valor)} ${nomeDaUnidade(t.unidade, t.valor)}` : '');
+/** "2 dias, 1 hora e 50 minutos"; só o que foi informado. */
+export function textoDoTempo(t: Tempo | null | undefined) {
+  if (!t) return '';
+  const partes = ([['dia', t.dias], ['hora', t.horas], ['minuto', t.minutos]] as const).filter(([, n]) => n > 0).map(([u, n]) => `${numero(n)} ${nomeDaUnidade(u, n)}`);
+  return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}` : partes[0] ?? '';
+}
 
 /** As frequências mais comuns, com o nome que as pessoas usam. O que não está aqui vira "A cada N …". */
 export const FREQUENCIAS_COMUNS: { cada: number; unidade: UnidadeDeFrequencia; nome: string }[] = [
