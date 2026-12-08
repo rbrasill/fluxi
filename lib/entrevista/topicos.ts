@@ -103,6 +103,7 @@ export type Metricas = {
   // A análise no fim (Claude). Tokens e custo somam todas as vezes em que o resultado foi gerado (completar a
   // entrevista refaz o resultado; decisão 57); `vezes` conta quantas foram; modelo e demora são os da última.
   analise?: { modelo: string; entrada_tokens: number; saida_tokens: number; cache_tokens?: number; custo_usd: number; demora_ms?: number; vezes?: number };
+  lembretes?: number; // vezes em que o resultado da consulta chegou e ela só contou depois de um lembrete (decisão 206)
   consultas?: Consulta[]; // o que a IA foi verificar durante a conversa (Claude), com demora e custo
   sessoes?: number;
   // Onde cada sessão de voz começa na linha do tempo da conversa (uma por sessão, na ordem): serve para achar,

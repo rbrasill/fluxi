@@ -1097,6 +1097,7 @@ export const ConversaSchema = z.object({
     }).optional(),
     apoios_por_sinal: z.record(z.string().max(40), z.number()).optional(),
     pausas: z.number().min(0).optional(),
+    lembretes: z.number().min(0).optional(),
     consultas: z.array(z.object({
       pergunta: z.string().max(300),
       resposta: z.string().max(1500),

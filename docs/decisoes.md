@@ -1931,6 +1931,10 @@ Também no visual: cantos mais arredondados nesta tela, barra de progresso das e
 
 Ajuste no mesmo dia, a pedido do Rafael: o voltar fica só em cima, com estilo de botão; saem os botões de voltar do fim da página (resultado, gestão do administrador, abertura e conversa arquivada) e o atalho "Custos e métricas", que se acessa só pelo Painel da Maia. Na ficha, a pílula de quem faz a etapa passa para baixo do nome, logo acima de Confirmar e Editar.
 
+## 206. Lembrete quando a Maia recebe o resultado da consulta e fica calada (08/12/2026)
+
+Na entrevista de 08/12 às 00:26 a Maia ficou muda duas vezes (17 s e 31 s). Nas duas, o Rafael pediu uma pesquisa por cima da fala dela, ela disse só "Claro!", a consulta voltou em cerca de 3 s e foi entregue, mas ela não começou a falar até ser chamada. A consulta não falhou: quem não iniciou a fala foi o modelo de voz, e o registro não guarda o horário de cada evento para provar a causa exata. Agora, se o resultado (ou o aviso de que a consulta não deu certo) foi entregue e ninguém falou em 5 s, o app manda um lembrete para ela contar o essencial e seguir. Um lembrete por consulta; não sai se alguém já falou, se há outra consulta andando ou se a ligação acabou. A quantidade de lembretes fica guardada nas métricas da entrevista (`lembretes`). O modelo de voz em uso, `gpt-live-1.1` (na API desde 19/11/2026), é o mais recente; não há versão mais nova para trocar.
+
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

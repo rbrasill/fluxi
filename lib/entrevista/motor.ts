@@ -30,6 +30,8 @@ const LIMITE_MS = LIMITES_ENTREVISTA.sessao_min * 60_000; // teto de uma sessão
 const INATIVIDADE_MS = LIMITES_ENTREVISTA.inatividade_min * 60_000; // ninguém falou nesse tempo: pausa sozinha (a sessão parada também é cobrada)
 const NIVEL_VOZ = 0.02; // volume (RMS) a partir do qual alguém está falando
 const MAX_CONSULTAS = LIMITES_ENTREVISTA.max_consultas; // por sessão (custo)
+// O resultado da consulta chegou e ninguém falou nesse tempo: um lembrete faz ela contar (decisão 206).
+const COBRAR_RESULTADO_MS = 5000;
 const SOM_SEM_CORTE_MS = 2500; // o som da consulta não sai com o que ela diz logo no começo dela (decisão 204)
 const CONHECIDOS = new Set(['session.started', 'session.input_transcript.delta', 'session.output_transcript.delta', 'session.usage.updated', 'session.closed', 'session.delegation.created', 'session.thinking.appended', 'session.commentary.appended', 'session.instructions.appended', 'session.updated', 'error']);
 
@@ -68,11 +70,14 @@ export class MotorEntrevista {
   private conexaoEtapas: NonNullable<Metricas['conexao_etapas']> = {};
   private aberturaMs: number | undefined; // da sessão começar até a IA falar
   private ultimaFala = 0; // performance.now() do último pedaço de transcrição (de qualquer lado)
+  // Os testes encurtam a espera do lembrete (window.__entrevistaCobrarResultadoMs).
+  private cobrarMs = (globalThis as { __entrevistaCobrarResultadoMs?: number }).__entrevistaCobrarResultadoMs ?? COBRAR_RESULTADO_MS;
   private consultando = 0; // consultas em andamento (a espera não conta como inatividade)
   // O som de teclado enquanto ela consulta (decisão 202): liga quando a consulta começa e some quando a resposta
   // chega ou ela volta a falar. Duas consultas juntas mantêm o mesmo som.
   private som = new SomDeConsulta(() => this.ctx);
   private esperandoConsulta = 0;
+  private lembretes = 0; // vezes em que foi preciso lembrar a Maia de contar o resultado (decisão 206)
   private somLigouEm = 0; // performance.now() de quando a última consulta ligou o som
   private fimFalaIa = -Infinity; // fim do último pedaço da fala dela, no tempo da sessão (ms)
   private pausou = false;
@@ -423,7 +428,22 @@ export class MotorEntrevista {
     } finally {
       this.consultando--;
       this.ultimaFala = performance.now();
+      this.cobrarResultado();
     }
+  }
+
+  /**
+   * O resultado chegou e ela ficou calada (decisão 206; aconteceu quando a pessoa pediu a pesquisa por cima da fala
+   * dela): se ninguém falar em alguns segundos, um lembrete faz ela contar o que descobriu. Uma vez por consulta.
+   */
+  private cobrarResultado() {
+    const entregue = this.ultimaFala;
+    setTimeout(() => {
+      if (!this.ativo || this.fimPedido || this.consultando || this.ultimaFala > entregue) return; // a conversa seguiu
+      this.lembretes++;
+      this.enviar({ type: 'session.commentary.append', delegation_id: null, content: 'O resultado da consulta já chegou e você ainda não contou à pessoa. Conte agora o essencial em uma ou duas frases e siga a entrevista.' });
+      this.ultimaFala = performance.now();
+    }, this.cobrarMs);
   }
 
   /**
@@ -498,6 +518,7 @@ export class MotorEntrevista {
       conexao_etapas: this.conexaoMs !== undefined ? this.conexaoEtapas : this.metricasAnteriores.conexao_etapas,
       abertura_ms: this.aberturaMs ?? this.metricasAnteriores.abertura_ms,
       pausas: (this.metricasAnteriores.pausas ?? 0) + (this.pausou ? 1 : 0),
+      lembretes: (this.metricasAnteriores.lembretes ?? 0) + this.lembretes,
     };
   }
 
