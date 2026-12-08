@@ -2221,7 +2221,7 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .ficha-numero { flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; background: var(--indigo-700); color: #fff; font-size: 14px; font-weight: 700; }
 .pagina-entrevista .ficha-etapa { flex: 1; min-width: 0; gap: 10px; padding: 3px 0 0; border: 0; border-radius: 0; }
 .pagina-entrevista .ficha-etapa h4 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 16px; font-weight: 600; }
-.pagina-entrevista .ficha-resp { padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: var(--neutro-texto-2); font-size: 12px; font-weight: 500; }
+.pagina-entrevista .ficha-resp { display: inline-block; width: fit-content; margin-top: -4px; padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: var(--neutro-texto-2); font-size: 12px; font-weight: 500; }
 .pagina-entrevista .ficha-etapa > p { font-size: 14px; line-height: 1.6; color: var(--neutro-texto-2); }
 .ficha-detalhes { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.55; }
 .ficha-detalhes > div { margin: 0; }

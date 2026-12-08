@@ -734,11 +734,12 @@ function FichaEtapa({ etapa, acoes }: { etapa: Etapa; acoes?: React.ReactNode })
   return (
     <div className="ficha-etapa">
       <h4>
-        {etapa.nome}{etapa.responsavel && <span className="ficha-resp">{etapa.responsavel}</span>}
+        {etapa.nome}
         {etapa.confirmada && !etapa.corrigida && <span className="chip-regra chip-corrigida" title="Conferida por uma pessoa depois da conversa"><Icone nome="check" tamanho={13} />Confirmada{etapa.confirmada.por ? ` por ${etapa.confirmada.por}` : ''} em {new Date(etapa.confirmada.em).toLocaleDateString('pt-BR')}</span>}
         {etapa.corrigida && <span className="chip-regra chip-corrigida" title="Corrigida depois da conversa: vale sobre o que a Maia escreveu"><Icone nome="check" tamanho={13} />Corrigida{etapa.corrigida.por ? ` por ${etapa.corrigida.por}` : ''} em {new Date(etapa.corrigida.em).toLocaleDateString('pt-BR')}</span>}
       </h4>
-      {/* Confirmar e Editar logo abaixo do nome da etapa (decisão 205). */}
+      {/* Quem faz, Confirmar e Editar logo abaixo do nome da etapa (decisão 205). */}
+      {etapa.responsavel && <span className="ficha-resp">{etapa.responsavel}</span>}
       {acoes}
       {etapa.descricao && <p>{etapa.descricao}</p>}
       {detalhes.length > 0 && (

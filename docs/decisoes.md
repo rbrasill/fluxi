@@ -1929,7 +1929,7 @@ A pedido do Rafael, com imagens de referência, a tela do resultado da entrevist
 
 Também no visual: cantos mais arredondados nesta tela, barra de progresso das etapas confirmadas, botões Confirmar e Editar logo abaixo do nome da etapa e o botão "Arquivar entrevista" com o nome completo. Textos que ficaram diferentes da referência, de propósito: "convite de" (sem gênero) no lugar de "convidado por", e "Ele pode ser gerado a partir desta conversa quando todas as etapas estiverem confirmadas" no lugar de "é gerado assim que", porque o fluxograma não é gerado sozinho.
 
-Ajuste no mesmo dia, a pedido do Rafael: o voltar fica só em cima, com estilo de botão; saem os botões de voltar do fim da página (resultado, gestão do administrador, abertura e conversa arquivada) e o atalho "Custos e métricas", que se acessa só pelo Painel da Maia.
+Ajuste no mesmo dia, a pedido do Rafael: o voltar fica só em cima, com estilo de botão; saem os botões de voltar do fim da página (resultado, gestão do administrador, abertura e conversa arquivada) e o atalho "Custos e métricas", que se acessa só pelo Painel da Maia. Na ficha, a pílula de quem faz a etapa passa para baixo do nome, logo acima de Confirmar e Editar.
 
 ## Em aberto
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
