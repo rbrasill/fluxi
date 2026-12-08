@@ -88,12 +88,13 @@ export async function criar(dados: { nome: string; xml?: string; origem?: Origem
       await atualizar(atual.id, { nome: dados.nome, xml: dados.xml ?? '', origem: dados.origem ?? 'manual', schema: dados.schema ?? null, miniatura: null, svg: null });
       return { ...atual, nome: dados.nome, origem: dados.origem ?? 'manual', tem_svg: false };
     }
-    // O código do fluxograma é o do processo: é "o fluxograma do processo X".
-    return inserir({ ...dados, tipo, codigo: processo.codigo });
+    // O código do As Is é o do processo: é "o fluxograma do processo X". O To Be tem código próprio, porque o
+    // código não se repete entre fluxogramas e o do processo já é do As Is.
+    if (tipo === 'as_is') return inserir({ ...dados, tipo, codigo: processo.codigo });
   }
   // Tenta de novo em caso raro de código repetido.
   for (let i = 0; i < 3; i++) {
-    try { return await inserir({ ...dados, codigo: gerarCodigo() }); } catch (e) { if ((e as { code?: string }).code !== '23505') throw e; }
+    try { return await inserir({ ...dados, tipo, codigo: gerarCodigo() }); } catch (e) { if ((e as { code?: string }).code !== '23505') throw e; }
   }
   throw new ErroApi(500, 'Não foi possível gerar um código único');
 }
@@ -130,8 +131,12 @@ export async function tornarAsIs(processoId: string) {
   const { as_is, to_be } = await osDoProcesso(processoId);
   if (!to_be) throw new ErroApi(409, 'Este processo não tem o fluxograma To Be.');
   if (!as_is) {
-    // Sem As Is, o próprio To Be muda de tipo.
-    const { error } = await supabase().from('fluxogramas').update({ tipo: 'as_is', atualizado_em: new Date().toISOString() }).eq('tenant_id', TENANT_PADRAO).eq('id', to_be.id);
+    // Sem As Is, o próprio To Be muda de tipo e passa a ter o código do processo, como todo As Is (se o código
+    // estiver em uso por um fluxograma antigo, fica com o dele).
+    const processo = await garantirProcesso(processoId);
+    const mudar = (campos: Record<string, unknown>) => supabase().from('fluxogramas').update({ tipo: 'as_is', atualizado_em: new Date().toISOString(), ...campos }).eq('tenant_id', TENANT_PADRAO).eq('id', to_be.id);
+    let { error } = await mudar({ codigo: processo.codigo });
+    if ((error as { code?: string } | null)?.code === '23505') ({ error } = await mudar({}));
     if (error) throw error;
     await tocar(processoId);
     return { id: to_be.id };
