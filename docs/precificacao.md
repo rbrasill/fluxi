@@ -153,6 +153,45 @@ Fórmula para recalcular: **preço do crédito = custo por crédito ÷ (1 − ma
 - **Anual:** 2 meses de desconto (paga 10, usa 12).
 - **Teste grátis:** 14 dias com o plano Equipe e 30 créditos, sem cartão.
 
+## Custo real de cada entrevista (08/12/2026)
+
+Das 19 entrevistas do banco (de 10/11 a 07/12), o custo total foi de **US$ 11,48**, cerca de R$ 65 com o dólar a R$ 5,69. As 12 conversas reais de 6 a 30 minutos custaram de US$ 0,36 a US$ 1,85 cada (a maior foi Renegociação, 30 min). As 7 conversas de teste, de 1 a 4 minutos, custaram de US$ 0,08 a US$ 0,32.
+
+Custos de uma entrevista e quem os executa hoje:
+
+| Custo | Quem faz | Quando | Registrado? |
+|---|---|---|---|
+| Ligação | GPT-Live 1.1 (OpenAI), US$ 0,05 por minuto | Durante a conversa | Não: calculado pela duração |
+| Análise (ficha, descrição, dúvidas) | Claude Opus 4.8 | Uma vez ao final, e de novo a cada reanálise | Sim |
+| Consultas ("deixa eu ver aqui") | Claude Sonnet 5.5 | A cada consulta | Sim |
+| Conferência das anotações | Claude Opus 4.8 | Antes do resumo final, só no mapeamento | Sim (soma nas consultas) |
+
+Fica de fora do registro: gerar fluxograma e POP, transcrição da gravação e armazenamento.
+
+A análise custa em média **US$ 0,144** (8.634 tokens de entrada e 4.051 de saída, média de 19 análises), contando as reanálises: seis entrevistas foram analisadas mais de uma vez, e a de Férias foi 7 vezes. A ligação é cerca de 80% do custo de uma entrevista e não tem alternativa mais barata.
+
+## Trocar o modelo da análise (estudo, sem mudança)
+
+Pesquisa de 08/12/2026 sobre modelos da OpenAI que pudessem substituir o Opus 4.8 na análise. **Decisão do Rafael: não trocar por enquanto.** A análise continua no Claude Opus 4.8.
+
+Preços por 1M tokens (entrada / saída), conferidos pelo Rafael com a tabela da OpenAI; custo por análise com a média medida acima:
+
+| Modelo | Entrada | Cache | Saída | Custo por análise | Comparado ao Opus |
+|---|---|---|---|---|---|
+| Claude Opus 4.8 (atual) | US$ 5 | | US$ 25 | US$ 0,144 | 100% |
+| GPT-6.2 Astra | US$ 8,00 | US$ 0,40 | US$ 40,00 | US$ 0,231 | 160% |
+| GPT-6 Astra | US$ 10,00 | US$ 1,00 | US$ 50,00 | US$ 0,289 | 200% |
+| **GPT-6.2 Sol** | US$ 2,00 | US$ 0,10 | US$ 10,00 | **US$ 0,058** | **40%** |
+| GPT-6.1 Sol | US$ 2,00 | US$ 0,10 | US$ 10,00 | US$ 0,058 | 40% |
+| **GPT-6.1 Terra** | US$ 1,00 | US$ 0,05 | US$ 5,00 | **US$ 0,029** | **20%** |
+| GPT-6 Luna | US$ 0,10 | US$ 0,01 | US$ 0,50 | US$ 0,003 | 2% |
+
+- **Candidatas do Rafael:** a **GPT-6.2 Sol**, por qualidade, e o **GPT-6.1 Terra** (US$ 1 de entrada e US$ 5 de saída), pelo custo-benefício. O Sol economiza cerca de US$ 0,086 por análise (R$ 0,49) e o Terra cerca de US$ 0,115 (R$ 0,65).
+- **Descartados:** GPT-6 Luna (modelo para tarefas simples, perde para o Opus em 14 de 15 testes públicos), GPT-5.6 Terra e GPT-5.4 (gerações anteriores), e os Astra (mais caros que o Opus).
+- **Batch (metade do preço) não serve:** a resposta é assíncrona e a pessoa espera a ficha logo depois da entrevista.
+- **Falta, antes de qualquer troca:** um teste de qualidade nas mesmas entrevistas já analisadas pelo Opus (5 ou 6, incluindo a de 30 minutos e uma de regras), comparando as fichas lado a lado: etapas, responsáveis, regras, dúvidas e se o modelo inventa algo que a pessoa não disse. As comparações públicas não cobrem a nossa tarefa (conversa falada em português virando ficha estruturada).
+- **Mesmo com a troca:** a conferência das anotações não entraria junto, porque foi ajustada para o Claude.
+
 ## O que já existe no sistema
 
 - **Créditos no banco (decisão 20):** `tenants.creditos_ia`, a tabela `uso_ia` e a função `debitar_creditos` continuam lá, sem uso pelo app, à espera do plano comercial.
