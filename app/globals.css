@@ -176,6 +176,13 @@ body:has(.fundo-pop) { background: var(--fundo-pop); }
 .dialogo-curto h2 { font-size: 18px; line-height: 1.3; }
 .dialogo-curto p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); white-space: pre-line; }
 .dialogo-curto .dialog-actions { margin-top: 8px; }
+/* Aviso crítico (decisão 209): faixa vermelha no topo, ícone de alerta e o "ciente" antes de liberar a ação. */
+.dialogo-critico { border-top: 6px solid #DC2626; }
+.dialogo-critico-icone { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: #FEE2E2; color: #B91C1C; }
+.dialogo-critico h2 { color: #991B1B; }
+.dialogo-critico #dialogo-mensagem { color: var(--ink); }
+.dialogo-ciente { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid #FECACA; border-radius: var(--canto-p, 8px); background: #FEF2F2; color: #7F1D1D; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.dialogo-ciente input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: #DC2626; }
 .btn-perigo { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn-perigo:hover { background: var(--vermelho-700); }
 /* Excluir discreto (texto ou ícone vermelho, sem fundo): ação destrutiva que confirma antes. */

@@ -43,6 +43,18 @@ export async function obter(id: string) {
   return marcar(data as unknown as Resumo & { xml: string | null; schema: unknown })!;
 }
 
+/**
+ * Este fluxograma é o que está na versão publicada do processo (decisão 209): a publicação guarda o link dele. Serve
+ * para o aviso crítico antes de excluir.
+ */
+export async function estaPublicado(f: { processo_id: string | null; link_publico: string }) {
+  if (!f.processo_id) return false;
+  const { data, error } = await supabase().from('processos').select('publicado_em, publicacao').eq('tenant_id', TENANT_PADRAO).eq('id', f.processo_id).maybeSingle();
+  if (error) throw error;
+  const p = data as { publicado_em: string | null; publicacao: { fluxograma?: { link_publico?: string } | null } | null } | null;
+  return !!p?.publicado_em && p.publicacao?.fluxograma?.link_publico === f.link_publico;
+}
+
 /** As imagens geradas pelo editor (miniatura e SVG publicado), para a cópia de processo (decisão 36). */
 export async function imagensDe(id: string) {
   const { data, error } = await supabase().from('fluxogramas').select('miniatura, svg').eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle();

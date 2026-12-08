@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icone } from '@/components/Icone';
-import { avisar, confirmar } from '@/components/Dialogos';
+import { avisar, confirmar, confirmarCritico } from '@/components/Dialogos';
 import { useAcesso } from '@/lib/acessos';
 import { DRAWIO_ORIGIN, DRAWIO_URL, configuracao, type MensagemDrawio } from '@/lib/drawio';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
@@ -184,7 +184,15 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
     setMenu(null);
     const toBe = fluxo?.tipo === 'to_be';
     const qual = fluxo?.processo_id ? ` ${TIPOS_DE_FLUXOGRAMA[fluxo.tipo ?? 'as_is'].rotulo}` : '';
-    if (!(await confirmar({
+    // Publicado (decisão 209): aviso crítico, com o "ciente" antes de liberar a exclusão.
+    if (fluxo?.publicado) {
+      if (!(await confirmarCritico({
+        titulo: 'Este fluxograma está publicado',
+        mensagem: 'Ele é o fluxograma da versão publicada do processo. Se você excluir:\n• o desenho é apagado e não pode ser recuperado;\n• o processo fica sem fluxograma aqui no sistema;\n• a página pública continua mostrando a versão publicada até alguém publicar o processo de novo. Nessa próxima publicação, ela fica sem fluxograma, a menos que um novo seja criado.',
+        ciente: 'Entendo que este fluxograma está publicado e que a exclusão não pode ser desfeita.',
+        acao: 'Excluir fluxograma publicado',
+      }))) return;
+    } else if (!(await confirmar({
       titulo: `Excluir o fluxograma${qual}?`,
       mensagem: toBe || !fluxo?.processo_id
         ? 'O desenho é apagado e não pode ser recuperado.'

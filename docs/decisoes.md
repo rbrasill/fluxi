@@ -1961,6 +1961,17 @@ A pedido do Rafael, o fluxograma (As Is ou To Be) pode ser excluído. Antes não
 - **Sem arquivamento:** a exclusão é definitiva, como pedido. O desenho As Is só continua guardado nas versões já publicadas do processo.
 
 
+## 209. Aviso crítico antes de excluir um fluxograma publicado (08/12/2026)
+
+A pedido do Rafael, excluir o fluxograma que está na versão publicada do processo pede um aviso crítico, mais forte que a confirmação da decisão 208.
+
+- **Quando aparece:** o fluxograma é o da publicação do processo (a publicação guarda o link dele). Na prática, o As Is de um processo publicado. O To Be e o As Is de um processo nunca publicado (ou criado depois da última publicação) seguem com a confirmação simples.
+- **Como é:** faixa vermelha no topo, ícone de alerta, título "Este fluxograma está publicado" e a lista do que acontece: o desenho é apagado e não pode ser recuperado; o processo fica sem fluxograma no sistema; a página pública continua com a versão publicada até alguém publicar de novo e, nessa próxima publicação, fica sem fluxograma se nenhum novo for criado.
+- **Para excluir:** a pessoa marca "Entendo que este fluxograma está publicado e que a exclusão não pode ser desfeita." e só então o botão "Excluir fluxograma publicado" libera. O foco começa em "Cancelar", então Enter não exclui por engano. Reabrir o aviso desmarca o "ciente".
+- **Reuso:** o aviso crítico virou `confirmarCritico` em `components/Dialogos.tsx`, para outras exclusões de coisas publicadas, se o Rafael quiser.
+- **Rota:** `GET /api/fluxogramas/[id]` passa a dizer `publicado` (sim ou não).
+
+
 ## Em aberto
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
 - Modelo de cobrança (08/12/2026): estudo em `docs/precificacao.md`, com recomendação de faixas de usuários (só quem edita conta) e créditos da Maia à parte; valores são exemplos, a decidir com o Rafael

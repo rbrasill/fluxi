@@ -1,7 +1,7 @@
 import { exigirEm } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { responder } from '@/lib/server/http';
-import { atualizar, excluir, obter } from '@/lib/server/fluxogramas';
+import { atualizar, estaPublicado, excluir, obter } from '@/lib/server/fluxogramas';
 
 type Ctx = { params: Promise<{ id: string }> };
 const Patch = z.object({
@@ -13,7 +13,7 @@ const Patch = z.object({
   processo_id: z.string().uuid().nullable().optional(),
 });
 
-export const GET = (_: Request, { params }: Ctx) => responder(async () => obter((await params).id));
+export const GET = (_: Request, { params }: Ctx) => responder(async () => { const f = await obter((await params).id); return { ...f, publicado: await estaPublicado(f) }; });
 export const PATCH = (req: Request, { params }: Ctx) => responder(async () => {
   const d = Patch.parse(await req.json());
   if (d.processo_id !== undefined) await exigirEm('processo', d.processo_id, 'editar'); // levar para outro processo

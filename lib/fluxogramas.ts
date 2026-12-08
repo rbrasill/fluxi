@@ -22,7 +22,7 @@ export const TIPOS_DE_FLUXOGRAMA: Record<TipoDeFluxograma, { sigla: string; nome
   to_be: { sigla: 'To Be', nome: 'Processo Desejado', rotulo: 'To Be (Processo Desejado)' },
 };
 /** `schema`: a estrutura que a IA devolveu (só nos fluxogramas gerados por IA). */
-export type Fluxograma = FluxogramaResumo & { xml: string; schema?: Fluxo | null };
+export type Fluxograma = FluxogramaResumo & { xml: string; schema?: Fluxo | null; publicado?: boolean }; // publicado: é o da versão publicada do processo (decisão 209)
 
 export class ErroCliente extends Error {
   constructor(message: string, public status: number, public codigo?: string) {
