@@ -100,6 +100,53 @@ Custo dos créditos incluídos em cada plano (a R$ 0,36 por crédito, se o clien
 
 Fora da IA ainda saem impostos (no Simples, de 6% a 15%, conforme o anexo e o faturamento), taxa do meio de pagamento (3% a 5%) e infraestrutura.
 
+### Margem no crédito
+
+O cliente compra crédito em reais e a margem está embutida no preço do crédito: ele nunca paga o custo da IA, e sim um valor acima dele.
+
+**Custo real de 1 crédito (1 minuto de entrevista):**
+
+| Item | Valor |
+|---|---|
+| Custo da IA por minuto (médio, entrevistas reais) | US$ 0,065 |
+| Dólar de referência | R$ 5,80 (suposição) |
+| IOF e spread do cartão internacional (pagamento à OpenAI e à Anthropic) | +5,5% |
+| Folga para entrevistas refeitas, análise refeita e gravações guardadas | +10% |
+| **Custo por crédito** | **R$ 0,44** |
+
+**Quanto sobra em cada preço de crédito** (descontando 10% de impostos e 4% da taxa de pagamento; a entrevista média gasta 14 créditos):
+
+| Preço do crédito | Sobra por crédito | Margem | Vezes o custo | Preço da entrevista média | Sobra por entrevista |
+|---|---|---|---|---|---|
+| R$ 0,79 | R$ 0,24 | 31% | 1,8x | R$ 11,06 | R$ 3,39 |
+| R$ 0,99 | R$ 0,41 | 42% | 2,3x | R$ 13,86 | R$ 5,79 |
+| R$ 1,19 | R$ 0,59 | 49% | 2,7x | R$ 16,66 | R$ 8,20 |
+| R$ 1,29 | R$ 0,67 | 52% | 2,9x | R$ 18,06 | R$ 9,41 |
+| R$ 1,49 | R$ 0,84 | 57% | 3,4x | R$ 20,86 | R$ 11,81 |
+| R$ 1,99 | R$ 1,27 | 64% | 4,5x | R$ 27,86 | R$ 17,83 |
+
+Fórmula para recalcular: **preço do crédito = custo por crédito ÷ (1 − impostos − taxa de pagamento − margem desejada)**. Exemplo: R$ 0,44 ÷ (1 − 0,10 − 0,04 − 0,50) = R$ 1,22.
+
+**Pacotes avulsos com desconto por volume** (o cliente que compra mais paga menos por crédito, e a margem continua saudável):
+
+| Pacote | Preço | Por crédito | Margem | Sobra no pacote |
+|---|---|---|---|---|
+| 100 créditos | R$ 149 | R$ 1,49 | 57% | R$ 84 |
+| 300 créditos | R$ 399 | R$ 1,33 | 53% | R$ 212 |
+| 1.000 créditos | R$ 1.190 | R$ 1,19 | 49% | R$ 586 |
+| 3.000 créditos | R$ 2.990 | R$ 1,00 | 42% | R$ 1.259 |
+
+**Proteção contra o dólar:** o crédito é vendido em reais e a IA é paga em dólar, então a alta do dólar come a margem. Com o crédito a R$ 1,29, a margem cai de 52% (dólar a R$ 5,80) para 45% (R$ 7,00) e 42% (R$ 7,50). Rever a tabela quando o dólar subir mais de 10% e nunca vender abaixo de cerca de R$ 1,00 por crédito.
+
+**Outros ganhos na conversão:**
+
+- **Arredondar para o minuto de cima:** uma entrevista de 13,6 minutos gasta 14 créditos. É prática comum em ligações e rende cerca de 3%.
+- **Taxa fixa por entrevista:** a análise ao final custa o mesmo numa conversa de 4 ou de 30 minutos, então a entrevista curta sai mais cara por minuto (US$ 0,075 em 4 min contra US$ 0,056 em 30 min). Cobrar, por exemplo, 2 créditos de análise por entrevista mais 1 por minuto cobre esse custo fixo.
+- **Créditos do plano que não são usados:** renovam todo mês sem acumular, então a parte não usada é receita sem custo.
+- **Créditos avulsos com validade:** 12 meses. O que vence sem uso também é receita sem custo.
+
+**Comparação para a venda:** uma entrevista de 14 minutos a R$ 20,86 substitui uma reunião de levantamento de processo com consultor, que costuma custar bem mais por hora. O argumento comercial é o preço por entrevista, não o preço por minuto.
+
 ### Regras de uso
 
 - **Aviso aos 80%** dos créditos do mês para o administrador.
