@@ -9,6 +9,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
 import { ComentariosDoPasso } from '@/components/pop/ComentariosDoPasso';
 import { ResponsavelDoPop } from '@/components/pop/ResponsavelDoPop';
+import { TempoEFrequencia } from '@/components/pop/TempoEFrequencia';
 import { comentarPasso, editarComentario, listarComentarios, marcarEntendido, type ComentarioDoPasso, type ComentariosDoPop } from '@/lib/comentarios';
 import { Icone } from '@/components/Icone';
 import { SeloDocumento } from '@/components/SeloDocumento';
@@ -766,6 +767,8 @@ function EditorPop() {
 
       <aside className="proc-coluna pop-lateral" aria-label="Responsável, página pública e índice">
         <ResponsavelDoPop popId={pop.id} publicadoEm={pop.publicado_em} arquivado={arquivado} />
+        {/* Tempo e frequência (decisão 212): a estimativa de quem executa. Salva com o POP, mas fica fora do documento publicado. */}
+        <TempoEFrequencia tempo={c.tempo} frequencia={c.frequencia} bloqueado={semEdicao} aoMudar={(novo) => setConteudo(novo)} />
         <PaginaPublica
           variante="cartao"
           estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : pop.link_publico_ativo ? 'online' : 'offline'}

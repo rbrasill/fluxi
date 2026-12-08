@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FrequenciaSchema, TempoSchema } from './tempo';
 
 // Conteúdo do POP (o documento está em docs/modelo-pop.md). Controle (código,
 // identificação, versão, datas, histórico) vem do sistema; o resto a IA sugere
@@ -34,6 +35,10 @@ export const ConteudoPopSchema = z.object({
   objetivo: z.string(),
   envolvidos: z.array(z.object({ area: z.string(), cargo: z.string() })),
   procedimentos: z.array(ProcedimentoSchema),
+  // Tempo e frequência da atividade, na percepção de quem executa (decisão 212). Não fazem parte do documento
+  // publicado nem da comparação com a versão publicada.
+  tempo: TempoSchema.optional(),
+  frequencia: FrequenciaSchema.optional(),
 });
 
 export type Passo = z.infer<typeof PassoSchema>;

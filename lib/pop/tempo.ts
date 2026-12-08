@@ -1,0 +1,48 @@
+import { z } from 'zod';
+
+// Tempo e frequência do POP (decisão 212): quanto tempo a atividade leva e de quanto em quanto tempo ela acontece,
+// na percepção de quem executa. É uma estimativa, sem ferramenta de monitoramento. Não faz parte do documento
+// publicado: fica na tela do POP, para quem vê o POP.
+
+export const UNIDADES_DE_TEMPO = ['minuto', 'hora', 'dia'] as const;
+export const UNIDADES_DE_FREQUENCIA = ['hora', 'dia', 'semana', 'mes', 'ano'] as const;
+export type UnidadeDeTempo = (typeof UNIDADES_DE_TEMPO)[number];
+export type UnidadeDeFrequencia = (typeof UNIDADES_DE_FREQUENCIA)[number];
+
+/** "30 minutos", "1,5 hora", "2 dias". */
+export const TempoSchema = z.object({ valor: z.number().positive().max(9999), unidade: z.enum(UNIDADES_DE_TEMPO) });
+/** A cada quanto tempo: "a cada 1 dia" (diariamente), "a cada 3 meses". Sob demanda: sem frequência fixa. */
+export const FrequenciaSchema = z.union([
+  z.object({ cada: z.number().int().min(1).max(999), unidade: z.enum(UNIDADES_DE_FREQUENCIA) }),
+  z.object({ sob_demanda: z.literal(true) }),
+]);
+export type Tempo = z.infer<typeof TempoSchema>;
+export type Frequencia = z.infer<typeof FrequenciaSchema>;
+
+const NOMES: Record<UnidadeDeTempo | UnidadeDeFrequencia, [string, string]> = {
+  minuto: ['minuto', 'minutos'], hora: ['hora', 'horas'], dia: ['dia', 'dias'], semana: ['semana', 'semanas'], mes: ['mês', 'meses'], ano: ['ano', 'anos'],
+};
+/** O nome da unidade: no plural a partir de 2 ("1,5 hora", "2 horas"), como pede a norma. */
+export const nomeDaUnidade = (u: UnidadeDeTempo | UnidadeDeFrequencia, n: number) => NOMES[u][n >= 2 ? 1 : 0];
+const numero = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+export const textoDoTempo = (t: Tempo | null | undefined) => (t ? `${numero(t.valor)} ${nomeDaUnidade(t.unidade, t.valor)}` : '');
+
+/** As frequências mais comuns, com o nome que as pessoas usam. O que não está aqui vira "A cada N …". */
+export const FREQUENCIAS_COMUNS: { cada: number; unidade: UnidadeDeFrequencia; nome: string }[] = [
+  { cada: 1, unidade: 'hora', nome: 'De hora em hora' },
+  { cada: 1, unidade: 'dia', nome: 'Diariamente' },
+  { cada: 1, unidade: 'semana', nome: 'Semanalmente' },
+  { cada: 2, unidade: 'semana', nome: 'Quinzenalmente' },
+  { cada: 1, unidade: 'mes', nome: 'Mensalmente' },
+  { cada: 3, unidade: 'mes', nome: 'Trimestralmente' },
+  { cada: 6, unidade: 'mes', nome: 'Semestralmente' },
+  { cada: 1, unidade: 'ano', nome: 'Anualmente' },
+];
+export const frequenciaComum = (f: Frequencia | null | undefined) => (f && 'cada' in f ? FREQUENCIAS_COMUNS.find((x) => x.cada === f.cada && x.unidade === f.unidade) ?? null : null);
+
+export function textoDaFrequencia(f: Frequencia | null | undefined) {
+  if (!f) return '';
+  if ('sob_demanda' in f) return 'Sob demanda';
+  return frequenciaComum(f)?.nome ?? `A cada ${f.cada} ${nomeDaUnidade(f.unidade, f.cada)}`;
+}

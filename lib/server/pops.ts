@@ -92,8 +92,11 @@ export const pastaPublicacao = (id: string) => `tenants/${TENANT_PADRAO}/publica
  * Impressão digital do que o POP mostra (com a imagem final de cada passo, então marcar uma tela
  * também conta). Se for diferente da versão publicada, há alterações não publicadas.
  */
-/** O conteúdo sem a identidade dos passos (decisão 210): comentar um passo não é uma alteração no documento. */
-export const semIdsDosPassos = (c: ConteudoPop): ConteudoPop =>
+/**
+ * O conteúdo só com o que é do documento: sem a identidade dos passos (decisão 210: comentar um passo não é uma
+ * alteração) e sem o tempo e a frequência (decisão 212: são uma estimativa da tela do POP, não do documento).
+ */
+export const semIdsDosPassos = ({ tempo: _t, frequencia: _f, ...c }: ConteudoPop): ConteudoPop =>
   ({ ...c, procedimentos: c.procedimentos.map((p) => ({ ...p, passos: p.passos.map(({ id: _id, ...s }) => s) })) });
 
 export function hashDaVersao(p: { nome: string; identificacao: string }, conteudoFinal: ConteudoPop, arquivos: ArquivoDaVersao[] = []) {
@@ -479,7 +482,8 @@ export async function temAlteracoesNaoPublicadas(id: string) {
   return temAlteracoes(pop, finalDoConteudo(pop.conteudo, marcs, arquivos), arquivos);
 }
 
-const finalDoConteudo = (conteudo: ConteudoPop, marcs: Map<string, MarcacaoDoPop>, arquivos: { id: string }[]) =>
+// O tempo e a frequência (decisão 212) ficam fora: não vão para a versão publicada nem para a página pública.
+const finalDoConteudo = ({ tempo: _t, frequencia: _f, ...conteudo }: ConteudoPop, marcs: Map<string, MarcacaoDoPop>, arquivos: { id: string }[]) =>
   anexos.soArquivosExistentes(comImagensFinais(conteudo, marcs), new Set(arquivos.map((a) => a.id)));
 
 /** O estado do POP para comparar com a versão publicada e para publicar: o conteúdo final e os arquivos anexados. */

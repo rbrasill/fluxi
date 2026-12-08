@@ -1997,6 +1997,18 @@ A pedido do Rafael, ajuste na decisão 210. Antes, num POP com alguém escolhido
 - **Como é conferido:** pela capacidade de escolher responsáveis ("atribuir"), que só o Gestor e o Administrador têm.
 
 
+## 212. Tempo e frequência no POP (08/12/2026)
+
+A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em quanto tempo ela acontece, na percepção de quem executa. É uma estimativa, sem ferramenta de monitoramento.
+
+- **Onde:** um cartão "Tempo e frequência" na coluna lateral do POP, depois dos responsáveis pela criação e pela validação (o lugar indicado pelo Rafael na imagem).
+- **Tempo de execução:** um número e a unidade (minutos, horas ou dias). Aceita vírgula ("1,5 hora"), maior que zero e até 9.999.
+- **Frequência:** uma lista com as mais comuns (de hora em hora, diariamente, semanalmente, quinzenalmente, mensalmente, trimestralmente, semestralmente, anualmente), "Outra (a cada…)", que abre "A cada N" com a unidade (horas, dias, semanas, meses ou anos, de 1 a 999), e "Sob demanda", para o que não tem frequência fixa. No banco, toda frequência com intervalo é guardada como "a cada N unidades", para dar para somar depois.
+- **Quem informa:** quem edita o POP; salva junto com o POP, pelo salvamento automático. Quem só vê lê os valores; se nada foi informado, o cartão não aparece para quem só vê.
+- **Fora do documento publicado:** tempo e frequência não entram no PDF, na página pública nem nas versões, e mudar esses campos não gera "alteração não publicada". São dados de gestão da tela do POP, não do documento. Ficam dentro do conteúdo do POP (`conteudo.tempo` e `conteudo.frequencia`), sem migração no banco.
+- **Não entrou (sugestões):** o total estimado por mês (tempo × frequência), a soma por processo ou por área e mostrar os dois campos no PDF e na página pública.
+
+
 ## Em aberto
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
