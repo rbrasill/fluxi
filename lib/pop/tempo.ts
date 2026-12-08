@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 // Tempo e frequência do POP (decisão 212): quanto tempo a atividade leva e de quanto em quanto tempo ela acontece,
-// na percepção de quem executa. É uma estimativa, sem ferramenta de monitoramento. Não faz parte do documento
-// publicado: fica na tela do POP, para quem vê o POP.
+// na percepção de quem executa. É uma estimativa, sem ferramenta de monitoramento. Vai junto na versão publicada e
+// sai no rodapé do documento (decisão 216).
 
 export const UNIDADES_DE_TEMPO = ['minuto', 'hora', 'dia'] as const;
 export const UNIDADES_DE_FREQUENCIA = ['hora', 'dia', 'semana', 'mes', 'ano'] as const;
@@ -42,8 +42,11 @@ export const nomeDaUnidade = (u: UnidadeDeTempo | UnidadeDeFrequencia, n: number
 const numero = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 /** "2 dias, 1 hora e 50 minutos"; só o que foi informado. */
-export function textoDoTempo(t: Tempo | null | undefined) {
-  if (!t) return '';
+export function textoDoTempo(valor: Tempo | null | undefined) {
+  // Aceita o formato antigo (decisão 213) e ignora o que não for um tempo válido.
+  const lido = valor ? TempoSchema.safeParse(valor) : null;
+  if (!lido?.success) return '';
+  const t = lido.data;
   const partes = ([['dia', t.dias], ['hora', t.horas], ['minuto', t.minutos]] as const).filter(([, n]) => n > 0).map(([u, n]) => `${numero(n)} ${nomeDaUnidade(u, n)}`);
   return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}` : partes[0] ?? '';
 }
@@ -61,9 +64,20 @@ export const FREQUENCIAS_COMUNS: { cada: number; unidade: UnidadeDeFrequencia; n
 ];
 export const frequenciaComum = (f: Frequencia | null | undefined) => (f && 'cada' in f ? FREQUENCIAS_COMUNS.find((x) => x.cada === f.cada && x.unidade === f.unidade) ?? null : null);
 
-export function textoDaFrequencia(f: Frequencia | null | undefined) {
-  if (!f) return '';
+export function textoDaFrequencia(valor: Frequencia | null | undefined) {
+  const lido = valor ? FrequenciaSchema.safeParse(valor) : null;
+  if (!lido?.success) return '';
+  const f = lido.data;
   if ('sob_demanda' in f) return 'Sob demanda';
   if ('vezes' in f) return `${f.vezes} ${f.vezes >= 2 ? 'vezes' : 'vez'} por ${nomeDaUnidade(f.por, 1)}`;
   return frequenciaComum(f)?.nome ?? `A cada ${f.cada} ${nomeDaUnidade(f.unidade, f.cada)}`;
+}
+
+/** "Tempo de execução: 2 horas · Frequência: 3 vezes por semana", só com o que foi informado; vazio se nada foi. */
+export function linhaDeTempoEFrequencia(c: { tempo?: Tempo; frequencia?: Frequencia }) {
+  const partes = [];
+  const t = textoDoTempo(c.tempo), f = textoDaFrequencia(c.frequencia);
+  if (t) partes.push(`Tempo de execução: ${t}`);
+  if (f) partes.push(`Frequência: ${f}`);
+  return partes.join(' · ');
 }

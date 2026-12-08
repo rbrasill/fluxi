@@ -7,6 +7,7 @@ import { gerarPdf } from '@/lib/pop/pdf';
 import type { Anotacoes } from '@/lib/marcacao/anotacoes';
 import { conteudoVazio, type ConteudoPop, type Historico, type Passo, type Posicao } from '@/lib/pop/schema';
 import { historicoDasVersoes } from '@/lib/pop/versao';
+import { FrequenciaSchema, TempoSchema } from '@/lib/pop/tempo';
 import * as anexos from './anexos';
 import { armazenamento } from './armazenamento';
 import { ErroApi } from './http';
@@ -93,18 +94,28 @@ export const pastaPublicacao = (id: string) => `tenants/${TENANT_PADRAO}/publica
  * também conta). Se for diferente da versão publicada, há alterações não publicadas.
  */
 /**
- * O conteúdo só com o que é do documento: sem a identidade dos passos (decisão 210: comentar um passo não é uma
- * alteração) e sem o tempo e a frequência (decisão 212: são uma estimativa da tela do POP, não do documento).
+ * O conteúdo sem a identidade dos passos (decisão 210: comentar um passo não é uma alteração). O tempo e a frequência
+ * saem daqui e entram à parte na impressão digital (`tempoDaVersao`), só quando foram informados.
  */
 export const semIdsDosPassos = ({ tempo: _t, frequencia: _f, ...c }: ConteudoPop): ConteudoPop =>
   ({ ...c, procedimentos: c.procedimentos.map((p) => ({ ...p, passos: p.passos.map(({ id: _id, ...s }) => s) })) });
 
 export function hashDaVersao(p: { nome: string; identificacao: string }, conteudoFinal: ConteudoPop, arquivos: ArquivoDaVersao[] = []) {
   const partes: unknown[] = ['v2', p.nome, p.identificacao, semIdsDosPassos(conteudoFinal)];
+  // O tempo e a frequência fazem parte da versão (decisão 216). POP sem eles tem a mesma impressão digital de antes.
+  const tempo = tempoDaVersao(conteudoFinal);
   // Os arquivos anexados também contam (decisão 141): anexar, excluir ou mudar a descrição é uma alteração a publicar.
   // A validade não entra: vale na hora. POP sem arquivo tem a mesma impressão digital de antes.
   if (arquivos.length) partes.push([...arquivos].sort((x, y) => x.id.localeCompare(y.id)).map((x) => [x.id, x.descricao]));
+  if (tempo) partes.push(tempo);
   return createHash('sha256').update(JSON.stringify(partes)).digest('hex');
+}
+/** O tempo e a frequência como entram na impressão digital, já no formato atual; nulo se nenhum foi informado. */
+export function tempoDaVersao(c: ConteudoPop) {
+  const tempo = c.tempo ? TempoSchema.safeParse(c.tempo) : null;
+  const frequencia = c.frequencia ? FrequenciaSchema.safeParse(c.frequencia) : null;
+  const t = tempo?.success ? tempo.data : null, f = frequencia?.success ? frequencia.data : null;
+  return t || f ? ['tempo', t, f] : null;
 }
 /** O que a versão publicada guarda de cada arquivo: o nome e a descrição daquele dia. */
 export type ArquivoDaVersao = { id: string; nome: string; descricao: string };
@@ -121,7 +132,7 @@ type ComPublicacao = { nome: string; identificacao: string; autor: string; statu
 export function temAlteracoes(pop: ComPublicacao, conteudoFinal: ConteudoPop, arquivos: ArquivoDaVersao[] = []) {
   if (pop.status !== 'publicado') return false;
   // Publicado antes do versionamento: não havia arquivos, então ter algum agora já é uma alteração.
-  if (pop.publicacao_v !== String(VERSAO_DO_HASH) && arquivos.length) return true;
+  if (pop.publicacao_v !== String(VERSAO_DO_HASH) && (arquivos.length || tempoDaVersao(conteudoFinal))) return true;
   const atual = pop.publicacao_v === String(VERSAO_DO_HASH)
     ? hashDaVersao(pop, conteudoFinal, arquivos)
     : hashAntigo({ nome: pop.nome, identificacao: pop.identificacao, versao: pop.publicacao_versao ?? '', autor: pop.autor, historico: pop.publicacao_historico ?? [] }, conteudoFinal);
@@ -482,8 +493,8 @@ export async function temAlteracoesNaoPublicadas(id: string) {
   return temAlteracoes(pop, finalDoConteudo(pop.conteudo, marcs, arquivos), arquivos);
 }
 
-// O tempo e a frequência (decisão 212) ficam fora: não vão para a versão publicada nem para a página pública.
-const finalDoConteudo = ({ tempo: _t, frequencia: _f, ...conteudo }: ConteudoPop, marcs: Map<string, MarcacaoDoPop>, arquivos: { id: string }[]) =>
+// O tempo e a frequência vão junto para a versão publicada (decisão 216): saem no rodapé do documento.
+const finalDoConteudo = (conteudo: ConteudoPop, marcs: Map<string, MarcacaoDoPop>, arquivos: { id: string }[]) =>
   anexos.soArquivosExistentes(comImagensFinais(conteudo, marcs), new Set(arquivos.map((a) => a.id)));
 
 /** O estado do POP para comparar com a versão publicada e para publicar: o conteúdo final e os arquivos anexados. */

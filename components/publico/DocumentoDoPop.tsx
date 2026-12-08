@@ -8,6 +8,7 @@ import { VisualizadorImagens, type ImagemAmpliavel } from '@/components/publico/
 import { dataBr as diaBr, formatoDe, tamanhoLegivel, type Abertura, type ArquivoPublico } from '@/lib/anexos';
 import { MESES, arquivosGerais, etapasDoDocumento } from '@/lib/pop/documento';
 import { textoPuro } from '@/lib/pop/texto-rico';
+import { linhaDeTempoEFrequencia } from '@/lib/pop/tempo';
 import { comOrigem } from '@/lib/referencias';
 import { dataBr, urlSvg, type PopPublico } from '@/lib/publico';
 
@@ -70,6 +71,7 @@ export function DocumentoDoPop({ pop, origem, pdf, abrirArquivo, arquivoInicial 
   const Rico = ({ valor }: { valor: string }) => <RicoPublico valor={valor} refs={pop.referencias} de={origem} />;
   const envolvidos = c.envolvidos.filter((e) => e.area || e.cargo);
   const criado = new Date(pop.criado_em);
+  const tempoEFrequencia = linhaDeTempoEFrequencia(c); // decisão 216
 
   // As etapas com pelo menos um passo escrito ou com print, com os passos numerados do início ao fim do POP, como no
   // PDF. Todos os prints, nessa ordem, vão para o visualizador, que passa de um para o outro.
@@ -202,6 +204,7 @@ export function DocumentoDoPop({ pop, origem, pdf, abrirArquivo, arquivoInicial 
       <footer className="docpop-rodape">
         <span>POP {pop.identificacao ? `${pop.identificacao} · ` : ''}Código {pop.codigo}</span>
         <span>{pop.onde.organizacao ?? ''}</span>
+        {tempoEFrequencia && <span className="docpop-rodape-tempo">{tempoEFrequencia}</span>}
       </footer>
       {ampliada !== null && prints[ampliada] && <VisualizadorImagens imagens={prints} inicial={ampliada} aoFechar={() => setAmpliada(null)} />}
       {vendo && <VisualizadorDeArquivo arquivos={arquivos} inicial={vendo} abrir={abrirArquivo} aoFechar={() => setVendo(null)} />}

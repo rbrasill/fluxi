@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import pdfmake from 'pdfmake';
 import { DESCRICAO_FLUXOGRAMA, arquivosGerais, cabecalho, etapasDoDocumento, tamanhoImagemPt, type ArquivoDoDocumento, type DadosPop, type PassoDoDocumento } from './documento';
+import { linhaDeTempoEFrequencia } from './tempo';
 import { colunas, lerTextoParaDocumento, linhasDeCabecalho, textoPuro, type Bloco as BlocoTexto, type Trecho } from './texto-rico';
 
 const PASTA = () => path.join(process.cwd(), 'templates/pop');
@@ -445,6 +446,7 @@ export async function gerarPdf(dados: DadosPop, imagens: Map<string, Uint8Array>
 
   const larguraPilula = 80;
   const alturaDoObjetivo = linhasDoTexto(lerTextoParaDocumento(dados.objetivo, dados.referencias), 76) * TEXTO_DO_OBJETIVO.fontSize * ALTURA_DA_LINHA * TEXTO_DO_OBJETIVO.lineHeight;
+  const tempoEFrequencia = linhaDeTempoEFrequencia(dados);
   const rodape = `POP ${dados.identificacao ? `${dados.identificacao} · ` : ''}Código ${dados.codigo}`;
   const definicao = {
     pageSize: 'A4',
@@ -463,6 +465,8 @@ export async function gerarPdf(dados: DadosPop, imagens: Map<string, Uint8Array>
           ],
           columnGap: 12, fontSize: 8, color: TINTA_2, margin: [0, 7, 0, 0],
         },
+        // Tempo e frequência (decisão 216), quando informados.
+        ...(tempoEFrequencia ? [{ text: tempoEFrequencia, fontSize: 8, color: TINTA_2, margin: [0, 3, 0, 0] }] : []),
       ],
     }),
     content: [

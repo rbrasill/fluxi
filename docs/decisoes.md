@@ -2030,6 +2030,15 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Antes só havia "a cada N" (a cada 3 dias), que não expressa "2 vezes por semana" e distorceria uma soma mensal futura.
 - Formato guardado: `{ vezes, por }`, ao lado de `{ cada, unidade }` e `{ sob_demanda }`. Sem migração; os valores já salvos continuam valendo.
 
+## 216. Tempo e frequência entram na versão do POP e no rodapé (08/12/2026)
+
+- Revê a parte da decisão 212 que deixava o tempo e a frequência fora do documento.
+- Rodapé do PDF: uma linha a mais, só com o que foi informado. Ex.: "Tempo de execução: 2 horas e 30 minutos · Frequência: 3 vezes por semana". O mesmo no rodapé do documento na tela (leitura da versão, prévia e página pública, que usam o mesmo desenho, decisão 140).
+- Versões: o tempo e a frequência vão junto na versão publicada. No "Ver" de cada versão e no PDF dela aparecem os valores daquele dia.
+- Mudar o tempo ou a frequência agora é uma alteração a publicar ("alterações ainda não publicadas"), como qualquer mudança no documento. A publicação continua sempre feita pelo usuário.
+- POP sem tempo e sem frequência mantém a mesma impressão digital de antes: nada muda para quem não preencheu. POP publicado que já tinha tempo ou frequência passa a mostrar alterações a publicar, porque a versão publicada não os tem.
+- O formato antigo do tempo (`valor` + `unidade`) é lido e convertido também no documento e na comparação.
+
 ## Em aberto
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
