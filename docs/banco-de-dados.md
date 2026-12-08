@@ -53,6 +53,16 @@ Funções do login (decisão 50, migração 0018; só o `service_role` executa):
 
 Função: `debitar_creditos(tenant, qtd, tipo, detalhes)` debita de forma atômica e registra em `uso_ia`; devolve `null` se não há saldo. O app não usa créditos no momento (decisão 20); a função e as tabelas ficam para quando a cobrança voltar.
 
+## Característica: relacional com conteúdo em JSON (decisão 214)
+
+O banco é relacional (Postgres, no Supabase), mas o corpo dos documentos fica em colunas `jsonb`.
+
+- **Colunas normais:** o que se filtra, ordena e relaciona (`id`, `tenant_id`, `codigo`, `nome`, `status`, datas, `processo_id`, `criado_por_id`).
+- **JSON:** o que tem forma de árvore e muda com o produto. No POP, o `conteudo` (objetivo, envolvidos, etapas e passos, tempo e frequência) e o `historico`. A versão publicada também é JSON (`publicacao`).
+- **Por quê:** a estrutura evolui só no código, sem migração a cada campo novo. O código lê pelo schema (Zod), que também converte formatos antigos na leitura.
+- **Custo:** somar, filtrar e relatar em cima do JSON dá mais trabalho. Quando um relatório entre vários POPs ou processos for prioridade (ex.: somar o tempo), o dado vai para uma coluna própria, preenchida a partir do JSON, com migração.
+- **O que fica fora do JSON:** tudo o que tem vida própria e precisa de consulta: comentários (`pop_comentarios`), arquivos (`pop_arquivos`), versões (`pop_versoes`, `processo_versoes`), referências.
+
 ## Próximos passos (com o login)
 - O login da decisão 50 usa `pessoas`; a API ainda usa a conta fixa (todas as pessoas são da conta INC). Com mais de uma conta, a conta vem da pessoa logada.
 - RLS por membro: `tenant_id in (select tenant_id from membros where usuario_id = auth.uid())`, e para membro comum ainda filtrar `organizacao_id` por `membro_organizacoes`.

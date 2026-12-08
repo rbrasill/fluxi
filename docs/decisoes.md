@@ -2018,6 +2018,12 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - O formato guardado passa a ser `{ dias, horas, minutos }`. O formato antigo (`valor` + `unidade`) é convertido na leitura, sem migração.
 - A frequência não mudou.
 
+## 214. Característica da plataforma: relacional com conteúdo em JSON (08/12/2026)
+
+- O banco é relacional, e o corpo do POP (`conteudo`, `historico`, `publicacao`) é `jsonb`. Campos novos do POP, como tempo e frequência, entram no JSON sem migração.
+- Dado que precisa de relatório entre vários POPs ou processos (ex.: somar o tempo) ganha coluna própria, preenchida a partir do JSON, com migração, quando esse relatório for prioridade.
+- Detalhes em `docs/banco-de-dados.md`.
+
 ## Em aberto
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
