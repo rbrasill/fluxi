@@ -21,7 +21,7 @@ const semTabela = (e: { code?: string; message?: string } | null) => !!e && (e.c
 const FALTA_MIGRACAO = 'Os comentários nos passos ainda não estão disponíveis: falta aplicar a migração 0045 no banco.';
 
 /** Quem está olhando: `valida_pelo_papel` e `edita` vêm do papel dela no POP. */
-export type EuNoPop = { id: string; valida_pelo_papel: boolean; edita: boolean } | null;
+export type EuNoPop = { id: string; valida_pelo_papel: boolean; edita: boolean; gerencia?: boolean } | null;
 
 type LinhaPop = { id: string; nome: string; arquivado_em: string | null; conteudo: ConteudoPop; responsavel_id: string | null; criado_por_id: string | null; validador_id: string | null };
 type Linha = { id: string; pop_id: string; passo_id: string; texto: string; autor_id: string | null; criado_em: string; editado_em: string | null; ciente_em: string | null; ciente_por_id: string | null };
@@ -40,10 +40,12 @@ const autorDoPop = (pop: { responsavel_id: string | null; criado_por_id: string 
 
 /**
  * Comenta quem valida o POP: a pessoa escolhida para validar ou, sem ninguém escolhido, quem pode validar pelo papel
- * (o escolhido vence, decisão 180). Quem escreve o POP não comenta o próprio POP.
+ * (o escolhido vence, decisão 180). Administradores e Gestores do POP comentam sempre, mesmo com outra pessoa escolhida
+ * para validar (decisão 211). Quem escreve o POP não comenta o próprio POP.
  */
 function podeComentar(pop: LinhaPop, eu: EuNoPop) {
   if (!eu || pop.arquivado_em || autorDoPop(pop) === eu.id) return false;
+  if (eu.gerencia) return true;
   return pop.validador_id ? pop.validador_id === eu.id : eu.valida_pelo_papel;
 }
 
@@ -93,7 +95,7 @@ export async function comentar(popId: string, c: z.infer<typeof NovoComentarioSc
   const pop = await popDosComentarios(popId);
   if (!quem || !eu) throw new ErroApi(403, 'Entre no INCFlow para comentar.');
   if (pop.arquivado_em) throw new ErroApi(409, 'O POP está arquivado.');
-  if (!podeComentar(pop, eu)) throw new ErroApi(403, autorDoPop(pop) === eu.id ? 'Quem cria o POP não comenta o próprio POP.' : 'Só quem valida este POP pode comentar os passos.');
+  if (!podeComentar(pop, eu)) throw new ErroApi(403, autorDoPop(pop) === eu.id ? 'Quem cria o POP não comenta o próprio POP.' : 'Só quem valida este POP, gestores e administradores comentam os passos.');
   const etapas = pop.conteudo?.procedimentos ?? [];
   // Com identidade, vale ela (o passo pode ter mudado de lugar); se ela não existe mais, o passo saiu do POP.
   const passo = c.passo_id ? etapas.flatMap((e) => e.passos).find((s) => s.id === c.passo_id) : etapas[c.etapa]?.passos[c.passo];

@@ -1988,8 +1988,16 @@ A pedido do Rafael, quem valida o POP comenta direto num passo para pedir um aju
 - **Fora desta entrega:** aviso por e-mail, apagar comentário e comentar fora dos passos (objetivo, envolvidos, etapa). A imagem de referência citada pelo Rafael não chegou na mensagem; o visual seguiu a descrição.
 
 
+## 211. Gestor e Administrador comentam os passos de qualquer POP (08/12/2026)
+
+A pedido do Rafael, ajuste na decisão 210. Antes, num POP com alguém escolhido para validar, só essa pessoa comentava (a regra "o escolhido vence" da validação); Gestor e Administrador ficavam de fora em 27 dos 80 POPs ativos.
+
+- **Agora comentam:** a pessoa escolhida para validar; sem ninguém escolhido, quem pode validar pelo papel (Colaborador e Editor); e, sempre, o Gestor do POP (pelo papel na organização, área, processo ou POP) e o Administrador.
+- **Continua igual:** quem cria o POP não comenta o próprio POP, mesmo sendo Gestor ou Administrador; só quem cria marca "entendi"; cada um edita só o próprio comentário. A validação do POP não muda: o escolhido continua sendo o único que valida.
+- **Como é conferido:** pela capacidade de escolher responsáveis ("atribuir"), que só o Gestor e o Administrador têm.
+
+
 ## Em aberto
-- Migração `0045_comentarios_do_pop.sql` (decisão 210): o Rafael aplica no editor SQL do Supabase; até lá os comentários nos passos não aparecem
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
 - Modelo de cobrança (08/12/2026): estudo em `docs/precificacao.md`, com recomendação de faixas de usuários (só quem edita conta) e créditos da Maia à parte; valores são exemplos, a decidir com o Rafael

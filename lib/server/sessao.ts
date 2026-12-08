@@ -87,7 +87,8 @@ export async function pessoaNasRegras(recurso: 'processo' | 'regra', id: string)
 }
 
 /** A pessoa logada, para a validação do POP (decisão 180): se o papel dela no POP permite validar. */
-export async function euNoPop(popId: string): Promise<{ id: string; valida_pelo_papel: boolean; edita: boolean } | null> {
+export async function euNoPop(popId: string): Promise<{ id: string; valida_pelo_papel: boolean; edita: boolean; gerencia: boolean } | null> {
   const a = await meuAcesso();
-  return a.pessoa && { id: a.pessoa.id, valida_pelo_papel: a.ativo && a.pode('pop', popId, 'validar'), edita: a.pode('pop', popId, 'editar') };
+  // `gerencia`: Administrador ou Gestor do POP (a capacidade de escolher responsáveis), para comentar os passos (decisão 211).
+  return a.pessoa && { id: a.pessoa.id, valida_pelo_papel: a.ativo && a.pode('pop', popId, 'validar'), edita: a.pode('pop', popId, 'editar'), gerencia: a.pode('pop', popId, 'atribuir') };
 }
