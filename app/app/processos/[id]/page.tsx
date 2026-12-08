@@ -91,8 +91,8 @@ function ProcessoPage() {
   const [p, setP] = useState<Processo | null | undefined>(undefined);
   const acesso = useAcesso('processo', id);
   const [nome, setNome] = useState('');
-  const [fluxoDialogo, setFluxoDialogo] = useState<'desenhar' | 'ia' | 'substituir' | null>(null);
-  const [tipoFluxo, setTipoFluxo] = useState<TipoDeFluxograma>('as_is'); // qual dos dois fluxogramas o cartão mostra (decisão 207)
+  // O diálogo de criar ou gerar de novo, e para qual dos dois fluxogramas (decisão 207).
+  const [fluxoDialogo, setFluxoDialogo] = useState<{ modo: 'desenhar' | 'ia' | 'substituir'; tipo: TipoDeFluxograma } | null>(null);
   const [criandoPop, setCriandoPop] = useState(false); // diálogo "Novo POP" aberto
   const [ocupado, setOcupado] = useState(false);
   const [descricao, setDescricao] = useState('');
@@ -171,7 +171,7 @@ function ProcessoPage() {
     const temAsIs = !!p!.fluxograma;
     if (!(await confirmar({ titulo: 'Tornar o To Be o processo atual?', mensagem: `${temAsIs ? 'O desenho do To Be entra no lugar do As Is, e o As Is de hoje é substituído.' : 'O To Be passa a ser o As Is.'} A página pública só muda quando você publicar o processo.`, acao: 'Tornar o As Is' }))) return;
     setOcupado(true);
-    try { await tornarAsIs(p!.id); await carregar(); setTipoFluxo('as_is'); }
+    try { await tornarAsIs(p!.id); await carregar(); }
     catch (e) { void avisar('Não foi possível tornar o To Be o As Is.', e instanceof Error ? e.message : 'Tente de novo em instantes.'); }
     finally { setOcupado(false); }
   }
@@ -299,8 +299,6 @@ function ProcessoPage() {
   const popsArquivados = p.pops.filter((o) => o.arquivado_em);
   const fluxo = p.fluxograma;
   const fluxoToBe = p.fluxograma_to_be ?? null;
-  const ehToBe = tipoFluxo === 'to_be';
-  const fluxoVisto = ehToBe ? fluxoToBe : fluxo;
 
   const contagemPops: Record<FiltroPop, number> = {
     todos: pops.length, rascunhos: pops.filter((o) => o.status === 'rascunho').length,
@@ -414,59 +412,57 @@ function ProcessoPage() {
             </div>
           </section>
 
-          {/* Os dois fluxogramas do processo (decisão 207): o As Is é o processo atual, o que é publicado; o To Be é o
-              processo desejado, a proposta de melhoria. As etiquetas coloridas trocam de um para o outro. */}
-          <section className={`cartao proc-fluxo fluxo-${tipoFluxo === 'to_be' ? 'to-be' : 'as-is'}`} aria-label="Fluxograma do processo">
-            <div className="fluxo-tipos" role="tablist" aria-label="Fluxograma do processo">
-              {(['as_is', 'to_be'] as const).map((t) => (
-                <button key={t} type="button" role="tab" id={`aba-fluxo-${t}`} aria-selected={tipoFluxo === t} aria-controls="painel-fluxo" className={`fluxo-tipo ${t === 'to_be' ? 'tipo-to-be' : 'tipo-as-is'}`} onClick={() => setTipoFluxo(t)}>
-                  <span className="fluxo-tipo-sigla">{TIPOS_DE_FLUXOGRAMA[t].sigla}</span>
-                  <span className="fluxo-tipo-nome">{TIPOS_DE_FLUXOGRAMA[t].nome}</span>
-                  {!(t === 'as_is' ? fluxo : fluxoToBe) && <span className="fluxo-tipo-falta">a fazer</span>}
-                </button>
-              ))}
-            </div>
-            <div id="painel-fluxo" role="tabpanel" aria-labelledby={`aba-fluxo-${tipoFluxo}`}>
-            {fluxoVisto ? (
-              <>
-                <Link href={`/app/fluxogramas/${fluxoVisto.id}`} className="fluxo-palco" aria-label={semEdicao ? 'Ver fluxograma' : 'Abrir fluxograma'} title={semEdicao ? 'Ver fluxograma' : 'Abrir fluxograma'}>
-                  <PreviaDoFluxo key={fluxoVisto.id} fluxo={fluxoVisto} />
-                </Link>
-                <div className="proc-fluxo-corpo">
-                  <div>
-                    <h3>{fluxoVisto.nome}</h3>
-                    <p className="proc-fluxo-meta">{fluxoVisto.origem === 'ia' ? 'Gerado com IA' : 'Desenhado à mão'} · atualizado em {data(fluxoVisto.atualizado_em)}{ehToBe ? ' · não é publicado' : ''}</p>
-                  </div>
-                  <div className="proc-fluxo-acoes">
-                    <Link href={`/app/fluxogramas/${fluxoVisto.id}`} className="btn btn-primary" title={semEdicao ? undefined : 'Abre o editor: mude o desenho, os textos e as setas; salva sozinho'}><Icone nome={semEdicao ? 'fluxo' : 'marcar'} tamanho={16} />{semEdicao ? 'Ver fluxograma' : 'Abrir fluxograma'}</Link>
-                    {!semEdicao && <button className="btn btn-ia" onClick={() => setFluxoDialogo('substituir')} title="A IA gera outro desenho no lugar do atual"><Icone nome="ia" tamanho={16} />Gerar de novo com IA</button>}
-                    {!semEdicao && ehToBe && <button className="btn" disabled={ocupado} onClick={() => void tornarOToBeAsIs()} title="A melhoria foi implantada: o To Be passa a ser o processo atual"><Icone nome="check" tamanho={16} />Tornar o As Is</button>}
-                    {!ehToBe && fluxoVisto.tem_svg && !arquivado && publicado && p.link_publico_ativo && <a className="link-acao" href={`/f/${fluxoVisto.link_publico}`} target="_blank" rel="noopener" title="Página pública só do fluxograma (o link do PDF)">Ver na página pública<Icone nome="externo" tamanho={15} /></a>}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="fluxo-palco vazio">
-                  <span className="fluxo-etiqueta sem-fluxo"><Icone nome="alerta" tamanho={14} />{ehToBe ? 'Sem fluxograma To Be' : 'Processo sem fluxograma'}</span>
-                  <FluxoIlustrado />
-                </div>
-                {(ehToBe || !semEdicao) && (
-                  <div className="proc-fluxo-corpo">
-                    {ehToBe && <p className="proc-fluxo-meta sem-margem">O To Be mostra como o processo deve funcionar. Ele não é publicado: a página pública segue com o As Is.</p>}
-                    {!semEdicao && (
+          {/* Os dois fluxogramas do processo (decisão 207), cada um no seu cartão, com a sua etiqueta colorida: o As Is é
+              o processo atual, o que é publicado; o To Be é o processo desejado, a proposta de melhoria. */}
+          {(['as_is', 'to_be'] as const).map((tipo) => {
+            const ehToBe = tipo === 'to_be';
+            const f = ehToBe ? fluxoToBe : fluxo;
+            const etiqueta = <span className={`fluxo-etiqueta ${ehToBe ? 'etiqueta-to-be' : 'etiqueta-as-is'}`}><strong>{TIPOS_DE_FLUXOGRAMA[tipo].sigla}</strong> {TIPOS_DE_FLUXOGRAMA[tipo].nome}</span>;
+            return (
+              <section key={tipo} className={`cartao proc-fluxo ${ehToBe ? 'fluxo-to-be' : 'fluxo-as-is'}`} aria-label={`Fluxograma ${TIPOS_DE_FLUXOGRAMA[tipo].rotulo}`}>
+                {f ? (
+                  <>
+                    <Link href={`/app/fluxogramas/${f.id}`} className="fluxo-palco" aria-label={semEdicao ? 'Ver fluxograma' : 'Abrir fluxograma'} title={semEdicao ? 'Ver fluxograma' : 'Abrir fluxograma'}>
+                      {etiqueta}
+                      <PreviaDoFluxo key={f.id} fluxo={f} />
+                    </Link>
+                    <div className="proc-fluxo-corpo">
+                      <div>
+                        <h3>{f.nome}</h3>
+                        <p className="proc-fluxo-meta">{f.origem === 'ia' ? 'Gerado com IA' : 'Desenhado à mão'} · atualizado em {data(f.atualizado_em)}{ehToBe ? ' · não é publicado' : ''}</p>
+                      </div>
                       <div className="proc-fluxo-acoes">
-                        {ehToBe && fluxo && <button className="btn btn-primary" disabled={ocupado} onClick={() => void copiarDoAsIs()} title="Começa com o mesmo desenho do As Is, para mudar só o que melhora"><Icone nome="copiar" tamanho={16} />Copiar do As Is</button>}
-                        <button className={`btn${ehToBe && fluxo ? '' : ' btn-primary'}`} onClick={() => setFluxoDialogo('desenhar')}><Icone nome="marcar" tamanho={16} />Desenhar</button>
-                        <button className="btn btn-ia" onClick={() => setFluxoDialogo('ia')}><Icone nome="ia" tamanho={16} />Gerar com IA</button>
+                        <Link href={`/app/fluxogramas/${f.id}`} className="btn btn-primary" title={semEdicao ? undefined : 'Abre o editor: mude o desenho, os textos e as setas; salva sozinho'}><Icone nome={semEdicao ? 'fluxo' : 'marcar'} tamanho={16} />{semEdicao ? 'Ver fluxograma' : 'Abrir fluxograma'}</Link>
+                        {!semEdicao && <button className="btn btn-ia" onClick={() => setFluxoDialogo({ modo: 'substituir', tipo })} title="A IA gera outro desenho no lugar do atual"><Icone nome="ia" tamanho={16} />Gerar de novo com IA</button>}
+                        {!semEdicao && ehToBe && <button className="btn" disabled={ocupado} onClick={() => void tornarOToBeAsIs()} title="A melhoria foi implantada: o To Be passa a ser o processo atual"><Icone nome="check" tamanho={16} />Tornar o As Is</button>}
+                        {!ehToBe && f.tem_svg && !arquivado && publicado && p.link_publico_ativo && <a className="link-acao" href={`/f/${f.link_publico}`} target="_blank" rel="noopener" title="Página pública só do fluxograma (o link do PDF)">Ver na página pública<Icone nome="externo" tamanho={15} /></a>}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="fluxo-palco vazio">
+                      {etiqueta}
+                      {!ehToBe && <span className="fluxo-etiqueta sem-fluxo"><Icone nome="alerta" tamanho={14} />Processo sem fluxograma</span>}
+                      <FluxoIlustrado />
+                    </div>
+                    {(ehToBe || !semEdicao) && (
+                      <div className="proc-fluxo-corpo">
+                        {ehToBe && <p className="proc-fluxo-meta sem-margem">O To Be (Como Deveria Ser) mostra como o processo deve funcionar. Ele não é publicado. A página pública continua mostrando como é o processo atual.</p>}
+                        {!semEdicao && (
+                          <div className="proc-fluxo-acoes">
+                            {ehToBe && fluxo && <button className="btn btn-primary" disabled={ocupado} onClick={() => void copiarDoAsIs()} title="Começa com o mesmo desenho do As Is, para mudar só o que melhora"><Icone nome="copiar" tamanho={16} />Copiar do As Is</button>}
+                            <button className={`btn${ehToBe && fluxo ? '' : ' btn-primary'}`} onClick={() => setFluxoDialogo({ modo: 'desenhar', tipo })}><Icone nome="marcar" tamanho={16} />Desenhar</button>
+                            <button className="btn btn-ia" onClick={() => setFluxoDialogo({ modo: 'ia', tipo })}><Icone nome="ia" tamanho={16} />Gerar com IA</button>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
+                  </>
                 )}
-              </>
-            )}
-            </div>
-          </section>
+              </section>
+            );
+          })}
 
           {p.referenciado_em.length > 0 && (
             <section className="cartao" aria-labelledby="titulo-referenciado">
@@ -601,9 +597,9 @@ function ProcessoPage() {
       {fluxoDialogo && (
         <NovoFluxograma
           processoId={p.id}
-          substituir={fluxoDialogo === 'substituir'}
-          tipo={tipoFluxo}
-          modoInicial={fluxoDialogo === 'desenhar' ? 'manual' : 'ia'}
+          substituir={fluxoDialogo.modo === 'substituir'}
+          tipo={fluxoDialogo.tipo}
+          modoInicial={fluxoDialogo.modo === 'desenhar' ? 'manual' : 'ia'}
           nomeSugerido={p.nome}
           aoFechar={() => setFluxoDialogo(null)}
           aoCriar={(fid) => router.push(`/app/fluxogramas/${fid}`)}
