@@ -6,7 +6,7 @@ Estudo de 08/12/2026, pedido pelo Rafael para quando o INCFlow for vendido a vá
 
 - **Recomendado: faixas de usuários (modelo 2)**, contando só quem edita ou gerencia, com leitores sem custo dentro de um limite alto e um pacote de créditos da Maia já incluído em cada plano.
 - **A IA é cobrada à parte, em créditos**, em todos os modelos: é o único custo que cresce de verdade com o uso.
-- Mensalidade fixa (modelo 1) e cobrança por usuário (modelo 2) ficam registradas abaixo como alternativas, com os casos em que valeriam mais.
+- Mensalidade fixa (modelo 1) e cobrança por usuário (modelo 3) ficam registradas abaixo como alternativas, com os casos em que valeriam mais.
 
 ## De onde vem o custo
 
