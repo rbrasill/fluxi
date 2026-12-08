@@ -1954,6 +1954,7 @@ A pedido do Rafael, o processo passa a ter dois fluxogramas: o **As Is (Processo
 A pedido do Rafael, o fluxograma (As Is ou To Be) pode ser excluído. Antes não havia como: a rota existia, mas nenhuma tela a usava.
 
 - **Onde:** no próprio fluxograma, no editor, em "Mais ações" (⋯) > "Excluir fluxograma". Só aparece para quem pode editar o processo (a rota também exige isso).
+- **Quem pode:** quem tem a capacidade de editar o processo (a mesma de editar o desenho): Administrador (em qualquer processo), Gestor e Editor. Colaborador e Leitor não excluem; quem não tem acesso ao processo nem vê o fluxograma. O papel pode vir da organização, da área ou do próprio processo, direto ou por grupo. O servidor confere mesmo que a rota seja chamada direto (`DELETE /api/fluxogramas/[id]`, regra `['fluxograma', 'editar']`), e a opção some da tela para quem não pode. A regra é a mesma para As Is e To Be, publicado ou não: o publicado só ganha o aviso crítico (decisão 209).
 - **Confirmação:** diz qual fluxograma é ("Excluir o fluxograma As Is (Processo Atual)?") e que o desenho não pode ser recuperado. No As Is, também avisa que a página pública continua com a versão já publicada até alguém publicar o processo de novo.
 - **Depois:** o editor para de salvar e a pessoa volta para a tela do processo (ou para onde tinha vindo, como o POP). O processo fica marcado como alterado; se ele estava publicado, aparece a alteração não publicada.
 - **"Processo sem fluxograma":** a pílula amarela mostra o estado real, não a exclusão. Ela aparece em cada cartão (As Is e To Be) sempre que aquele fluxograma não existe, tenha sido excluído ou nunca criado, ao lado da etiqueta colorida do cartão.
@@ -1973,6 +1974,7 @@ A pedido do Rafael, excluir o fluxograma que está na versão publicada do proce
 
 
 ## Em aberto
+- Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
 - Modelo de cobrança (08/12/2026): estudo em `docs/precificacao.md`, com recomendação de faixas de usuários (só quem edita conta) e créditos da Maia à parte; valores são exemplos, a decidir com o Rafael
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
