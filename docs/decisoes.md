@@ -2047,6 +2047,24 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Só aparece o que foi preenchido. POP sem tempo e sem frequência fica como antes, só com o executor.
 - O PDF mantém a linha no rodapé (decisão 216), útil quando as páginas são impressas soltas. Na tela, a linha do rodapé saiu: repetiria o que já está no topo.
 
+## 218. Perguntas extras no convite da entrevista e popup novo (08/12/2026)
+
+- Quem convida pode marcar perguntas prontas para a Maia fazer além do roteiro dela. São sete, só no mapeamento do processo ("Como o processo funciona"), nenhuma marcada por padrão:
+  1. O que volta para você corrigir, e com que frequência?
+  2. Onde você espera alguém? Quanto tempo, na última vez?
+  3. Que planilha, anotação ou atalho você usa que não está em nenhum manual?
+  4. O que acontece quando você falta ou está de férias?
+  5. Quanto tempo leva o seu trabalho em um item, sem contar as esperas?
+  6. Quantos itens estão parados com você agora?
+  7. Se você pudesse mudar uma coisa neste processo, qual seria?
+- Ficaram de fora da lista, por já estarem no roteiro da Maia: o que faz o processo começar, o que a pessoa recebe e de quem, o que faz primeiro e depois, para quem entrega e as decisões.
+- Como a Maia faz: cada pergunta quando a conversa chega na parte do processo a que ela se liga, ou antes da conferência das anotações; com as palavras do processo, trocando "item" pelo nome que a pessoa dá à unidade de trabalho (o pedido, o contrato, a nota); pede o número ancorado em algo recente ("das últimas dez", "na última vez"), uma vez só; antes das perguntas sobre o trabalho da própria pessoa (tempo, parados, ausência), diz que não é avaliação dela. Não refaz as perguntas quando a pessoa volta só para fechar pontos em aberto.
+- A conferência das anotações (decisão 168) cobra a pergunta marcada que não foi feita; a análise transforma em ponto em aberto a que ficou sem ser feita.
+- Resultado da entrevista: dois blocos novos na ficha. "Números relatados" (retrabalho, espera, tempo de trabalho, parados agora, outro), com o valor como a pessoa disse e a que se refere, sem cálculo nem estimativa. "Melhorias sugeridas pela pessoa". Itens parados e esperas relatados como problema entram também em "Dificuldades relatadas". Planilhas e atalhos próprios vão para as ferramentas da etapa, com "(controle próprio)"; o que acontece na ausência da pessoa vai para as exceções da etapa.
+- Onde fica guardado: numa linha do contexto da entrevista ("Perguntas extras de quem convidou: [id] pergunta…"), sem migração (decisão 214). Os números e as melhorias ficam dentro da ficha do resultado; resultados antigos não têm e a tela não mostra os blocos.
+- Popup do convite refeito, conforme o desenho do Rafael: topo e rodapé fixos, passos numerados ("O que a Maia deve descobrir?", "Quem você quer entrevistar?", "Perguntas que a Maia deve fazer", "Algo que a Maia não pode esquecer?"), as perguntas num bloco que abre e fecha, com "Marcar todas". As finalidades aparecem no convite como "Como o processo funciona" e "Regras do processo". O campo livre continua, com até 500 caracteres.
+- Na tela da entrevista ainda não atendida, as perguntas marcadas aparecem junto de "Pontos a abordar".
+
 ## Em aberto
 - Tempo e frequência do POP (decisões 212 a 217): somar o tempo dos POPs e mostrar na tela do processo; total por mês (tempo × frequência, com a regra de "a cada N dias" e "vezes por período"); para relatórios entre vários processos ou áreas, uma coluna própria com migração (decisão 214)
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor

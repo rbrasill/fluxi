@@ -16,11 +16,16 @@ A Maia é a entrevistadora por voz do INCFlow: conversa ao vivo com quem executa
 - **Ela mesma desliga a chamada.** "Vamos concluir por aqui" encerra e gera o resultado; "a gente continua depois" desliga e deixa a entrevista aberta. Ao continuar, ela retoma mostrando que lembra ("que bom que você voltou", onde pararam, o que faltava); se for outra pessoa, apresenta-se e pergunta o nome.
 - **Troca de pessoa no meio:** no teste da compra de terrenos, a pessoa foi chamar o Ronaldo; ela esperou em silêncio, cumprimentou o Ronaldo pelo nome e retomou a pergunta.
 
+## Perguntas extras do convite (decisão 218)
+
+No convite de mapeamento do processo, quem convida pode marcar até sete perguntas prontas, além do campo livre: retrabalho, espera, planilhas e atalhos próprios, ausência da pessoa, tempo de trabalho por item, itens parados e a melhoria que a pessoa faria. O que está no roteiro (início, o que chega, etapas, entrega e decisões) não entra na lista. A Maia faz cada uma no momento em que a conversa chega no assunto, troca "item" pelo nome que a pessoa usa e pede os números ancorados em algo recente. A lista fica em `PERGUNTAS_EXTRAS` (`lib/entrevista/topicos.ts`), e as marcadas são guardadas numa linha do contexto da entrevista.
+
 ## O que sai no fim
 
 O Claude Opus 4.8 (esforço médio; decisão 164) lê a conversa inteira e escreve:
 - **Descrição** do processo (dois a cinco parágrafos, tom de documento).
 - **Ficha:** objetivo, gatilho, resultado e as etapas na ordem, cada uma com responsável, descrição, ferramentas, entradas, saídas, regras e exceções; dificuldades relatadas.
+- **Números relatados e melhorias (decisão 218):** os números que a pessoa disse sobre o próprio trabalho (retrabalho, espera, tempo, itens parados), como ela disse, e o que ela mudaria no processo.
 - **Pendências:** o que ficou sem resposta, escrito como perguntas para a próxima conversa.
 
 Regras da análise: corrige nomes pela transcrição sem inventar; falas ditas por cima da IA valem como correção; o que a Maia explicou depois de pesquisar não vira fato do processo; o nome da empresa sai escrito **INC**.

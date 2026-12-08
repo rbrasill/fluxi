@@ -1334,12 +1334,9 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .dialogo-topo { display: flex; align-items: flex-start; gap: 14px; }
 .dialogo-topo-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .dialogo-topo-texto .notice { margin: 0; font-size: 14px; line-height: 1.55; }
-.dialogo-convite { gap: 18px; }
-.dialogo-convite .dialog-fechar { margin: -6px -8px 0 0; }
 .campo-busca { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--canto); background: var(--neutro-superficie); color: var(--neutro-rotulo); }
 .campo-busca input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--neutro-texto); }
 .campo-busca:focus-within { border-color: var(--indigo-500); box-shadow: 0 0 0 3px var(--indigo-300); }
-.dialogo-convite .lista-pessoas { gap: 2px; max-height: 264px; padding: 6px; border-color: var(--neutro-borda); border-radius: var(--canto); }
 .dialogo-convite .lista-pessoas > .notice { margin: 0; padding: 14px 10px; font-size: 14px; }
 .dialogo-convite .pessoa-opcao { gap: 12px; padding: 9px 10px; border-radius: var(--canto); }
 .dialogo-convite .pessoa-opcao:hover { background: var(--neutro-fundo); }
@@ -1348,10 +1345,7 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .dialogo-convite .pessoa-opcao-nome small { font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
 .dialogo-convite .pessoa-opcao input { width: 20px; height: 20px; accent-color: var(--maia-600); }
 .dialogo-convite .pessoa-opcao-aviso { margin-left: 0; padding: 3px 9px; border-radius: 999px; background: #FFEDD5; color: #9A3412; font-size: 12px; font-weight: 600; }
-.dialogo-convite .field textarea { border-radius: var(--canto); padding: 12px 14px; line-height: 1.5; }
-.dialogo-convite .dialog-actions { align-items: center; padding-top: 16px; border-top: 1px solid var(--neutro-borda); }
-.dialogo-convite .convite-contagem b { color: var(--neutro-texto); }
-@media (max-width: 560px) { .dialog { padding: 20px; border-radius: var(--canto); } .dialogo-convite .convite-contagem { flex-basis: 100%; } }
+@media (max-width: 560px) { .dialog { padding: 20px; border-radius: var(--canto); } }
 /* Resumo do processo: rótulo à esquerda, valor à direita. */
 .resumo-processo { margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .resumo-processo div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
@@ -2282,6 +2276,16 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .fc-regra .ficha-rotulo { color: var(--maia-700); }
 .fc-excecao { border-color: #FED7AA; background: #FFF7EE; }
 .fc-excecao .ficha-rotulo { color: #9A3412; }
+/* Números relatados e melhorias (decisão 218): o valor em destaque, com o rótulo em cima e o contexto embaixo. */
+.ficha-numeros { margin: 2px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.ficha-numeros > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--neutro-borda); border-radius: var(--canto-p); background: var(--neutro-fundo); }
+.ficha-numeros dt { font-size: 13px; color: var(--neutro-texto-2); }
+.ficha-numeros dd { margin: 2px 0 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.ficha-numeros dd strong { font-size: 18px; font-weight: 600; line-height: 1.25; color: var(--neutro-texto); }
+.ficha-numeros dd span { font-size: 14px; line-height: 1.45; color: var(--neutro-texto-2); }
+.fc-melhoria { border-color: #BBF7D0; background: #F0FDF4; }
+.fc-melhoria .ficha-rotulo { color: #166534; }
+.extras-do-convite { margin: 0; padding-left: 18px; }
 .pagina-entrevista .descricao-sugerida { font-size: 15px; line-height: 1.75; color: var(--neutro-texto); }
 .pagina-entrevista .descricao-sugerida p { margin-bottom: 14px; }
 /* Ficou em aberto */
@@ -2539,12 +2543,63 @@ button.regra-selo-restrita:focus-visible { outline: 2px solid var(--indigo-700);
 
 /* Convite para entrevista: com a escolha da finalidade, o diálogo ficou alto. As opções ficam mais compactas e,
    em telas baixas, a lista de pessoas encolhe um pouco (sem sumir) e o diálogo rola. */
-.dialogo-convite .opcoes-finalidade { gap: 10px; }
-.dialogo-convite .opcoes-finalidade legend { margin-bottom: 8px; }
-.dialogo-convite .opcoes-finalidade .opcao-acesso { padding: 12px 14px; }
-.dialogo-convite .opcoes-finalidade .opcao-acesso small { font-size: 13px; line-height: 1.45; }
-.dialogo-convite .lista-pessoas { min-height: 132px; }
-@media (max-height: 860px) { .dialogo-convite { gap: 16px; padding: 24px; } .dialogo-convite .lista-pessoas { max-height: 196px; } .dialogo-convite .field textarea { min-height: 0; } }
+/* Convite para entrevista (decisão 218): topo e rodapé fixos, o meio rola. Passos numerados. */
+.dialog.dialogo-convite { padding: 0; gap: 0; overflow: hidden; }
+.convite-topo { display: flex; align-items: flex-start; gap: 14px; padding: 24px 28px 20px; border-bottom: 1px solid var(--neutro-borda); }
+.convite-topo .dialog-fechar { margin: -6px -8px 0 0; }
+.dialog > .convite-corpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 28px; padding: 24px 28px; }
+.convite-secao { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; }
+.convite-secao > legend, .convite-rotulo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; font-size: 16px; font-weight: 600; color: var(--neutro-texto); }
+.convite-secao > legend .opcional, .convite-rotulo .opcional { font-weight: 400; }
+.convite-passo { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--neutro-texto); color: #fff; font-size: 13px; font-weight: 700; }
+.convite-conta { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--neutro-texto-2); }
+.convite-ajuda { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--neutro-texto-2); }
+.convite-secao > legend + .convite-ajuda { margin: 4px 0 0 34px; }
+.convite-finalidades { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.convite-finalidade { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); cursor: pointer; color: var(--neutro-texto-2); }
+.convite-finalidade:hover { border-color: var(--maia-300); }
+.convite-finalidade > svg { flex: none; margin-top: 2px; }
+.convite-finalidade > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.convite-finalidade strong { font-size: 16px; font-weight: 600; color: var(--neutro-texto); }
+.convite-finalidade small { font-size: 14px; line-height: 1.45; color: var(--neutro-texto-2); }
+.convite-finalidade.marcada { border-color: var(--maia-600); background: var(--maia-50); box-shadow: inset 0 0 0 1px var(--maia-600); }
+.convite-finalidade.marcada > svg, .convite-finalidade-check { color: var(--maia-600); }
+.convite-finalidade-check { margin-left: auto; flex: none; display: grid; }
+.convite-finalidade:has(input:focus-visible) { outline: 3px solid var(--maia-300); outline-offset: 2px; }
+.convite-pessoas { margin-top: 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); overflow: hidden; }
+.convite-pessoas .campo-busca { border: 0; border-bottom: 1px solid var(--neutro-borda); border-radius: 0; background: var(--surface); }
+.convite-pessoas .campo-busca:focus-within { box-shadow: inset 0 0 0 2px var(--maia-300); }
+.convite-pessoas .lista-pessoas { gap: 2px; min-height: 132px; max-height: 232px; padding: 6px; border: 0; border-radius: 0; }
+.convite-perguntas { margin-top: 14px; border: 1px solid var(--maia-200); border-radius: var(--canto); overflow: hidden; }
+.convite-perguntas-topo { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; background: var(--maia-50); color: var(--neutro-texto); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.convite-perguntas-topo > svg { flex: none; color: var(--maia-600); }
+.convite-perguntas-topo:focus-visible { outline: 3px solid var(--maia-300); outline-offset: -3px; }
+.convite-perguntas-resumo { flex: 1 1 150px; min-width: 0; }
+.convite-perguntas-resumo b { font-weight: 600; }
+.convite-perguntas-resumo span { color: var(--neutro-texto-2); }
+.convite-perguntas-acao { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--maia-700); }
+.convite-perguntas.aberta .convite-perguntas-topo { border-bottom: 1px solid var(--maia-200); }
+.convite-perguntas.aberta .convite-perguntas-acao svg { transform: rotate(180deg); }
+.convite-perguntas-lista { display: flex; flex-direction: column; padding-top: 6px; }
+.convite-pergunta { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 11px 16px; font-size: 15px; line-height: 1.4; cursor: pointer; }
+.convite-pergunta:hover { background: var(--neutro-fundo); }
+.convite-pergunta input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--maia-600); }
+.convite-perguntas-rodape { display: flex; justify-content: flex-end; margin-top: 6px; padding: 6px 8px; border-top: 1px solid var(--neutro-borda); }
+.convite-link { min-height: 36px; padding: 0 8px; border: 0; border-radius: var(--canto-p); background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--maia-700); cursor: pointer; }
+.convite-link:hover { text-decoration: underline; }
+.convite-link:focus-visible { outline: 3px solid var(--maia-300); }
+.convite-secao textarea { margin-top: 14px; width: 100%; min-height: 104px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--canto); font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; }
+.convite-secao textarea:focus { outline: 0; border-color: var(--maia-600); box-shadow: 0 0 0 3px var(--maia-200); }
+.convite-rodape { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 16px 28px; border-top: 1px solid var(--neutro-borda); background: var(--neutro-fundo); }
+.convite-rodape .convite-contagem { margin-right: auto; }
+@media (max-width: 560px) {
+  .convite-topo { padding: 20px 20px 16px; }
+  .dialog > .convite-corpo { padding: 20px; gap: 24px; }
+  .convite-rodape { padding: 14px 20px; }
+  .convite-rodape .convite-contagem { flex-basis: 100%; }
+  .convite-finalidades { grid-template-columns: 1fr; }
+}
+@media (max-height: 760px) { .convite-pessoas .lista-pessoas { max-height: 176px; } }
 
 /* Regras esperando a pessoa (decisão 108): selo no menu, aviso flutuante e pedido de ajuste. */
 .nav-selo { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--indigo-700); color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }

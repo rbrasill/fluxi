@@ -58,7 +58,7 @@ export const restaurarEntrevista = (id: string) => api<{ ok: true }>(`/api/entre
 /** As entrevistas de um processo. */
 export const listarEntrevistasDoProcesso = (processoId: string) => api<EntrevistaDoProcesso[]>(`/api/processos/${processoId}/entrevistas`);
 /** Convida até três pessoas para entrevistas sobre o processo (gestores e administradores). */
-export const convidarParaEntrevista = (processoId: string, dados: { pessoas: string[]; nota?: string; finalidade?: Finalidade }) =>
+export const convidarParaEntrevista = (processoId: string, dados: { pessoas: string[]; nota?: string; finalidade?: Finalidade; /** Perguntas extras marcadas (decisão 218): só no mapeamento do processo. */ perguntas?: string[] }) =>
   api<ResultadoConvite>(`/api/processos/${processoId}/entrevistas`, { method: 'POST', body: JSON.stringify(dados) });
 /** Entrevista imediata (decisão 74): abre na hora a entrevista de quem está logado sobre o processo, sem convite (só quem pode). */
 export const iniciarEntrevistaAgora = (processoId: string, finalidade: Finalidade = 'processo') =>

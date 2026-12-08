@@ -9,7 +9,7 @@ import { Icone } from '@/components/Icone';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Orbe, type Niveis } from '@/components/entrevista/Orbe';
 import { ehAdmin, ehGestor, souEu, useEu } from '@/lib/auth/eu';
-import { ROTULO_STATUS, etapasAConfirmar, type Etapa, type ResultadoEntrevista } from '@/lib/entrevista/topicos';
+import { ROTULO_DO_NUMERO, ROTULO_STATUS, etapasAConfirmar, perguntasExtrasDoContexto, type Etapa, type ResultadoEntrevista } from '@/lib/entrevista/topicos';
 import { MotorEntrevista, RESTRICOES_MICROFONE, type Evento, type Fase } from '@/lib/entrevista/motor';
 import { SeloSituacao } from '@/components/entrevista/SeloSituacao';
 import { FaixaArquivado } from '@/components/FaixaArquivado';
@@ -554,8 +554,22 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
                     </ol>
                   </>
                 )}
+                {/* Números que a pessoa relatou sobre o próprio trabalho (decisão 218): o valor como ela disse e a que se refere. */}
+                {(r.ficha.numeros?.length ?? 0) > 0 && (
+                  <div className="ficha-caixa fc-numeros">
+                    <span className="ficha-rotulo">Números relatados</span>
+                    <dl className="ficha-numeros">
+                      {r.ficha.numeros!.map((x, i) => (
+                        <div key={i}><dt>{ROTULO_DO_NUMERO[x.tipo] ?? ROTULO_DO_NUMERO.outro}</dt><dd><strong>{x.valor}</strong>{x.sobre && <span>{x.sobre}</span>}</dd></div>
+                      ))}
+                    </dl>
+                  </div>
+                )}
                 {r.ficha.dificuldades.length > 0 && (
                   <div className="ficha-caixa fc-excecao"><span className="ficha-rotulo">Dificuldades relatadas</span><ul className="ficha-lista">{r.ficha.dificuldades.map((d, i) => <li key={i}>{d}</li>)}</ul></div>
+                )}
+                {(r.ficha.melhorias?.length ?? 0) > 0 && (
+                  <div className="ficha-caixa fc-melhoria"><span className="ficha-rotulo">Melhorias sugeridas pela pessoa</span><ul className="ficha-lista">{r.ficha.melhorias!.map((d, i) => <li key={i}>{d}</li>)}</ul></div>
                 )}
               </section>
 
@@ -707,6 +721,7 @@ function GestaoDaEntrevista({ e, cabecalho, aviso, erro, arquivada, aoMudar, aoE
           {!e.convidado_em && <><dt>Convite</dt><dd>Não houve: {primeiroNome} abriu esta entrevista por conta própria em {dataHora(e.criado_em)}.</dd></>}
           {e.convidado_em && <><dt>Convite</dt><dd>{dataHora(e.convidado_em)}{e.convidador ? `, por ${e.convidador}` : ''}{e.convite_enviado_em ? ` · e-mail enviado em ${dataHora(e.convite_enviado_em)}` : ' · o e-mail não foi enviado'}</dd></>}
           {e.nota_convite && <><dt>Pontos a abordar</dt><dd>“{e.nota_convite}”</dd></>}
+          {perguntasExtrasDoContexto(e.contexto).length > 0 && <><dt>Perguntas extras</dt><dd><ul className="ficha-lista extras-do-convite">{perguntasExtrasDoContexto(e.contexto).map((x) => <li key={x.id}>{x.pergunta}</li>)}</ul></dd></>}
           <dt>Conversa</dt>
           <dd>{pendente ? `${primeiroNome} ainda não ligou para a Maia.` : `${e.iniciada_em ? `Começou em ${dataHora(e.iniciada_em)}` : 'Começou'}${falas ? ` · ${falas} falas` : ''}${duracao_s ? ` · ${duracao_s >= 60 ? `${Math.round(duracao_s / 60)} min` : `${Math.round(duracao_s)} s`}` : ''} · pausada, ainda sem resultado.`}</dd>
           {complemento && <><dt>Completar</dt><dd>Está marcado para {primeiroNome} responder {complemento.pendencias.length === 1 ? 'um ponto que ficou' : `${complemento.pendencias.length} pontos que ficaram`} em aberto.</dd></>}

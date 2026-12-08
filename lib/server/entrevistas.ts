@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, etapasAConfirmar, limparMarcasDeSom, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
+import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, EXTRAS_SOBRE_A_PESSOA, IDS_DAS_PERGUNTAS_EXTRAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, etapasAConfirmar, limparMarcasDeSom, linhaDasPerguntasExtras, perguntasExtrasDoContexto, semPerguntasExtras, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { armazenamento, conferirTamanho } from './armazenamento';
 import { contextoDoProcesso } from './contexto-do-processo';
@@ -76,6 +76,8 @@ export const ConviteSchema = z.object({
   pessoas: z.array(z.string().regex(UUID, 'Pessoa inválida.')).min(1, 'Escolha ao menos uma pessoa.').max(MAX_CONVITES, `Convide até ${MAX_CONVITES} pessoas por vez.`),
   nota: z.string().trim().max(500, 'A nota pode ter até 500 caracteres.').optional(),
   finalidade: z.enum(['processo', 'regras']).optional(), // sem o campo, mapeamento de processo
+  // Perguntas extras marcadas por quem convida (decisão 218): só valem no mapeamento do processo.
+  perguntas: z.array(z.enum(IDS_DAS_PERGUNTAS_EXTRAS)).max(IDS_DAS_PERGUNTAS_EXTRAS.length).optional(),
 });
 export const IniciarSchema = z.object({ finalidade: z.enum(['processo', 'regras']).optional() });
 const MSG_SEM_REGRAS = 'A entrevista de regras de negócio ainda não está ligada neste ambiente (falta aplicar a migração 0024 no banco).';
@@ -95,12 +97,15 @@ async function processoDoConvite(id: string) {
  * O contexto que a Maia lê antes de falar: organização e área, a descrição do processo e as observações de quem
  * convidou. As observações ficam guardadas com o rótulo "Pedido de quem convidou", o mesmo das entrevistas antigas.
  */
-export function contextoDoConvite(p: ProcessoDoConvite, nota: string) {
+export function contextoDoConvite(p: ProcessoDoConvite, nota: string, perguntas: readonly string[] = []) {
   const partes: string[] = [];
   const onde = [p.area?.organizacao?.nome, p.area?.nome].filter(Boolean).join(', área ');
   if (onde) partes.push(`Organização e área: ${onde}.`);
   const descricao = textoPuro(p.descricao ?? '').replace(/\s+/g, ' ').trim();
   if (descricao) partes.push(`Descrição do processo no cadastro: ${descricao.slice(0, 1500)}`);
+  // As perguntas extras (decisão 218) vão antes do pedido, que é o último por poder ter mais de uma linha.
+  const extras = linhaDasPerguntasExtras(perguntas);
+  if (extras) partes.push(extras);
   if (nota.trim()) partes.push(`Pedido de quem convidou: ${nota.trim()}`);
   return partes.join('\n');
 }
@@ -108,7 +113,7 @@ export function contextoDoConvite(p: ProcessoDoConvite, nota: string) {
 /** As partes do contexto montado por `contextoDoConvite`: onde fica o processo, a descrição do cadastro e as observações de quem convidou (`pedido`). */
 export function partesDoContexto(contexto: string) {
   const pedido = /(?:^|\n)Pedido de quem convidou: ([\s\S]*)$/.exec(contexto);
-  const semPedido = pedido ? contexto.slice(0, pedido.index) : contexto;
+  const semPedido = semPerguntasExtras(pedido ? contexto.slice(0, pedido.index) : contexto);
   const descricao = /(?:^|\n)Descrição do processo no cadastro: ([\s\S]*)$/.exec(semPedido);
   const resto = (descricao ? semPedido.slice(0, descricao.index) : semPedido).trim();
   const onde = /^Organização e área: /.test(resto) ? resto.replace(/^Organização e área: /, '') : '';
@@ -192,7 +197,7 @@ export async function convidar(processoId: string, d: z.infer<typeof ConviteSche
   if (e2) throw e2;
   const jaTem = new Set(((abertas ?? []) as { entrevistado_id: string }[]).map((x) => x.entrevistado_id));
   const nota = (d.nota ?? '').trim();
-  const contexto = contextoDoConvite(processo, nota);
+  const contexto = contextoDoConvite(processo, nota, finalidade === 'processo' ? d.perguntas ?? [] : []);
   const convidadoPor = quem?.nome ?? NOME_EQUIPE;
   // Sem o carteiro dos convites em produção, os convites nascem sem e-mail (a tela avisa; dá para reenviar depois).
   const carteiro = carteiroConfigurado('convite') || !emProducao();
@@ -547,6 +552,8 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
       f.resultado && `Resultado: ${f.resultado}`,
       f.etapas?.length && `Etapas:\n${f.etapas.map((e, k) => `${k + 1}. ${e.corrigida ? '[corrigida por uma pessoa depois da conversa] ' : ''}${e.nome}${e.responsavel ? ` (quem faz: ${e.responsavel})` : ''}${e.descricao ? `: ${e.descricao}` : ''}${lista('ferramentas', e.ferramentas)}${lista('entradas', e.entradas)}${lista('saídas', e.saidas)}${lista('regras', e.regras)}${lista('exceções', e.excecoes)}`).join('\n')}`,
       f.dificuldades?.length && `Dificuldades relatadas: ${f.dificuldades.join('; ')}`,
+      f.numeros?.length && `Números relatados pela pessoa: ${f.numeros.map((n) => `${n.valor}${n.sobre ? ` (${n.sobre})` : ''}`).join('; ')}`,
+      f.melhorias?.length && `O que a pessoa mudaria no processo: ${f.melhorias.join('; ')}`,
       r?.pendencias?.length && `Ficou em aberto (perguntas ainda sem resposta):\n${r.pendencias.map((p) => `- ${p}`).join('\n')}`,
       r?.pendencias_outra_pessoa?.length && `Para outra pessoa responder (a pessoa disse não saber):\n${r.pendencias_outra_pessoa.map((x) => `- ${x.pergunta} (quem sabe: ${x.quem_sabe})`).join('\n')}`,
     ].filter(Boolean).join('\n');
@@ -832,6 +839,19 @@ export function instrucoesDaSessao(l: Pick<Linha, 'tema' | 'contexto' | 'finalid
   const ola = primeiro ? `Oi, ${primeiro}, ${saud}!` : `Oi, ${saud}!`;
   // As observações de quem convidou também são perguntadas e confirmadas no mapeamento (decisão 113).
   const temObs = !complemento && !!partesDoContexto(l.contexto).pedido;
+  // As perguntas extras marcadas no convite (decisão 218): um acréscimo ao levantamento, feito no momento certo.
+  const extras = complemento ? [] : perguntasExtrasDoContexto(l.contexto);
+  const secaoDasExtras = extras.length ? `# Perguntas extras de quem convidou
+Quem convidou marcou as perguntas abaixo para você fazer além do levantamento do processo. São um acréscimo: o assunto da conversa continua sendo o processo de ponta a ponta.
+- Quando: faça cada uma quando a conversa chegar na parte do processo a que ela se liga. As que não tiverem aparecido, faça depois de percorrer as etapas e antes da conferência das anotações. Nenhuma fica de fora: o assunto ter aparecido de passagem não conta.
+- Como: uma por vez, com as suas palavras e as situações deste processo; não leia a pergunta como está escrita. Onde ela diz "item", diga o nome que a pessoa usa para a unidade de trabalho dela (o pedido, o contrato, a nota, o chamado). Se a pessoa já respondeu ao longo da conversa, não pergunte de novo: diga em uma frase o que você entendeu e peça confirmação.
+- Números: quando a pergunta pedir um número, peça ancorado em algo recente e concreto ("das últimas dez", "na última vez"). Aceite uma estimativa, peça o número uma vez só e não insista: "não sei" é uma resposta.${extras.some((x) => EXTRAS_SOBRE_A_PESSOA.includes(x.id)) ? `
+- Antes da primeira pergunta sobre o trabalho da própria pessoa (o tempo dela, o que está parado com ela, o que acontece quando ela falta), lembre em uma frase que não é avaliação dela: é para entender o processo.` : ''}
+- Se uma pergunta não couber neste processo (nada volta, não há fila), pergunte uma vez do jeito que couber e siga.
+Perguntas marcadas:
+${extras.map((x, i) => `${i + 1}. ${x.pergunta} O que levantar: ${x.para_a_maia}.`).join('\n')}
+
+` : '';
   // Quem é a pessoa (decisão 67): a Maia pergunta a área e o que ela faz antes de entrar no processo; se a
   // pessoa já contou em outra conversa, a Maia já sabe e não pergunta de novo.
   const sobreAPessoa = perfil
@@ -881,13 +901,13 @@ ${TOPICOS_TEXTO}
 - Enquanto a pessoa explica, não a interrompa; interrompa só para evitar um mal-entendido grande.
 - Se a pessoa pedir um instante, espere em silêncio até ela voltar.
 
-# Ritmo e encerramento
+${secaoDasExtras}# Ritmo e encerramento
 - A entrevista termina quando os tópicos estiverem cobertos, não pelo tempo. Antes de resumir, repasse os tópicos e explore o que ainda estiver em aberto, uma pergunta por vez. Confira em especial: o que acontece quando uma aprovação ou decisão é negada ou algo dá errado; prazos; quem participa de cada etapa; com que frequência o processo acontece; o que costuma dar problema. Se a pessoa não souber responder, pergunte em uma frase quem saberia (a área ou o cargo e, se ela souber, o nome) e siga para o próximo ponto (vira pergunta para essa outra pessoa).
 - Lista de conferência, obrigatória antes de se despedir: você só pode dizer a despedida depois de ter perguntado, de forma direta, (1) quem faz cada etapa, com cargo e quantas pessoas; (2) prazos e tempos de cada etapa; (3) o que acontece quando algo dá errado ou não é resolvido (por exemplo, um item reprovado que não volta corrigido, uma aprovação negada); (4) o que costuma dar problema, demorar ou gerar retrabalho. Faça cada pergunta com as palavras e as situações deste processo, não com as destas instruções. O que a pessoa já respondeu com clareza ao longo da conversa conta como perguntado, e o ponto que de fato não couber neste processo pode ser pulado. Entender o caminho feliz não basta: mesmo que a pessoa pareça ter concluído e o resumo esteja confirmado, passe pela lista antes de encerrar.
 - Se a pessoa perguntar "alguma dúvida?", "mais alguma coisa?" ou "é isso?", é um convite para perguntar: faça as perguntas da lista que ainda faltam, uma por vez, em vez de responder que ficou claro.
 - "Acho que é isso" ou "tá bom" depois de um resumo não é pedido para encerrar: se ainda houver lacuna, pergunte.
 - O fim da conversa tem sempre esta ordem, sem pular nem inverter passos (decisão 174):
-  1. Os tópicos e a lista de conferência cobertos${temObs ? ', e as observações de quem convidou perguntadas e confirmadas' : ''}.${complemento ? '' : `
+  1. Os tópicos e a lista de conferência cobertos${temObs ? ', e as observações de quem convidou perguntadas e confirmadas' : ''}${extras.length ? ', e as perguntas extras de quem convidou feitas' : ''}.${complemento ? '' : `
   2. A conferência das anotações, uma vez só por conversa: quando achar que já perguntou tudo, e antes de começar qualquer resumo, diga exatamente "Só um instante, deixa eu ${FRASE_CONFERENCIA}." e espere, sem falar mais nada. Em alguns segundos chega o resultado, com o que ainda falta perguntar. Faça cada pergunta que vier, uma por vez, adaptando às palavras da pessoa e pulando o que ela já tiver respondido; se ela não souber, pergunte quem saberia e siga. Se o resultado disser que não faltou nada, ou se ele não chegar, siga para o resumo.`}
   ${complemento ? '2' : '3'}. O resumo: curto, só com o que a pessoa disse (sem completar com o que parece lógico), terminando com a pergunta "é isso mesmo?". Espere a resposta; se ela corrigir algo, confirme só o ponto corrigido.
   ${complemento ? '3' : '4'}. A despedida, em uma ou duas frases, como numa conversa de verdade, dizendo "${FRASE_FINAL.toLowerCase()}". Por exemplo: "Olha, acho que deu para entender bem o processo. Então ${FRASE_FINAL.toLowerCase()}. Muito obrigada pela conversa!"
@@ -1030,6 +1050,7 @@ O que é lacuna:
 - Falas que se contradizem, sem que a mais recente tenha esclarecido.
 - Começo ou fim do processo que não ficou claro: o que dispara e como termina.
 - Ponto das observações de quem convidou que não foi perguntado de forma direta.
+- Pergunta extra de quem convidou (vem no bloco <processo>, em "Perguntas extras de quem convidou") que não foi feita de forma direta, mesmo quando é sobre melhoria. Na pergunta que você devolver, troque "item" pelo nome que a pessoa usa para a unidade de trabalho dela.
 
 O que não é lacuna: o que a pessoa já respondeu, mesmo com outras palavras ou em outro momento; o que ela disse não saber (fica para outra pessoa); siglas e nomes de sistemas; detalhes que não mudam as etapas, quem faz, as decisões ou os prazos; opiniões e ideias de melhoria.
 
@@ -1176,6 +1197,12 @@ const ResultadoSchema = z.object({
       excecoes: z.array(z.string()),
     })).describe('Na ordem em que acontecem'),
     dificuldades: z.array(z.string()),
+    numeros: z.array(z.object({
+      tipo: z.enum(['retrabalho', 'espera', 'tempo', 'parados', 'outro']).describe('retrabalho: quanto volta para corrigir; espera: quanto tempo fica esperando alguém; tempo: quanto tempo de trabalho leva um item, sem as esperas; parados: quantos itens estão parados com a pessoa; outro: outro número sobre o trabalho dela (volume, por exemplo)'),
+      valor: z.string().describe('O número como a pessoa disse, curto: "3 de cada 10", "2 dias", "20 minutos por pedido", "12 pedidos"'),
+      sobre: z.string().describe('A que o número se refere, em uma frase curta: o que volta e por quê, quem ela espera, em que etapa, o que segura os itens'),
+    })).describe('Só os números que a pessoa disse sobre o próprio trabalho; vazio se ela não disse nenhum'),
+    melhorias: z.array(z.string()).describe('O que a pessoa disse que mudaria no processo, uma frase por ideia; vazio se ela não disse'),
   }),
   conferencia_pendencias: ConferenciaDePendenciasSchema,
   pendencias: z.array(z.string()).describe(`As perguntas de "conferencia_pendencias" com "falta" preenchido: só o que faz falta para descrever o processo, no máximo ${MAX_PENDENCIAS}`),
@@ -1208,7 +1235,8 @@ Produza, em português do Brasil:
    - ${INSTRUCAO_CONFERENCIA}
    "pendencias_outra_pessoa": o que a pessoa disse não saber, não ter acesso ou ser de outra área ("isso é com o financeiro", "não sei como eles fazem"): a pergunta e "quem_sabe", a área ou o cargo que saberia responder (o que ela indicou ou o que fica claro na conversa); se ela citou o nome de quem cuida disso, ponha o nome junto, entre parênteses ("Suprimentos (Ana)"). Não adivinhe: se a conversa não mostra quem saberia, escreva "A definir". O que vai para uma lista não vai para a outra.
 4. Fidelidade ao que foi dito: "dificuldades" só traz o que a pessoa relatou como problema, demora, retrabalho, dependência que a incomoda ou reclamação, nas palavras dela; volume de trabalho, picos e dependências descritos de forma neutra não são dificuldades. Se ela não relatou nenhuma, a lista fica vazia; a pergunta ("o que costuma dar problema?") só vai para as pendências se o entrevistador não chegou a fazê-la (se ele perguntou e ela disse que não costuma dar problema, está respondida). "responsavel" só com o cargo ou a área que a pessoa disse. O bloco <processo> (organização, área, descrição do cadastro e as observações de quem convidou, que vêm como "Pedido de quem convidou") serve para entender a conversa, não é fato relatado: não o use para preencher responsáveis, dificuldades ou etapas.
-5. "entrevistado": a área ou o setor da pessoa e o que ela faz (cargo e atividades), só com o que ela contou sobre si na conversa ou com o que vier no bloco <pessoa> (dito por ela em outra conversa). Não deduza do processo nem do bloco <processo>; o que ela não disse fica vazio, e isso não vira pendência.
+5. Números e melhorias, dentro de "ficha": "numeros" traz só os números que a pessoa disse sobre o próprio trabalho (quanto volta para corrigir, quanto tempo espera alguém, quanto tempo de trabalho leva um item sem as esperas, quantos itens estão parados com ela, volumes), cada um com o valor como ela disse e a que se refere; não calcule, não converta e não estime: sem número dito, não há entrada. Itens parados e esperas que ela relatou como problema entram também em "dificuldades". "melhorias" traz o que ela disse que mudaria no processo, uma frase por ideia, nas palavras dela. Planilhas, anotações e atalhos próprios entram nas "ferramentas" da etapa em que são usados, com "(controle próprio)" depois do nome. O que acontece quando a pessoa falta ou sai de férias entra nas "excecoes" da etapa correspondente; se ninguém assume e o trabalho para, entra também em "dificuldades". As perguntas extras de quem convidou vêm no bloco <processo>, em "Perguntas extras de quem convidou": a que o entrevistador não chegou a fazer vira pendência, com "item" trocado pelo nome que a pessoa usa para a unidade de trabalho dela; a que ele fez e ela respondeu, mesmo com "não sei" ou "nada", está respondida.
+6. "entrevistado": a área ou o setor da pessoa e o que ela faz (cargo e atividades), só com o que ela contou sobre si na conversa ou com o que vier no bloco <pessoa> (dito por ela em outra conversa). Não deduza do processo nem do bloco <processo>; o que ela não disse fica vazio, e isso não vira pendência.
 Ruído: a transcrição pode trazer falas soltas que não respondem à pergunta e não têm ligação com o processo (outra conversa perto do microfone, a pessoa falando com alguém ao lado, frase cortada). Ignore essas falas: não viram etapa, regra, dificuldade nem pendência.
 A conversa pode ter uma continuação, em que a pessoa voltou para responder pontos que ficaram em aberto: integre essas respostas ao processo como as demais (elas valem mais que o que foi dito antes sobre o mesmo ponto). Nesse caso vem o bloco <pendencias_anteriores>: preencha "situacao_pendencias" com a situação de cada uma e não crie pendências novas; a lista de pendências sai dessa situação.
 Ignore saudações, desvios de assunto e o que não descreve o processo. O nome da empresa se escreve INC (na transcrição pode aparecer "Ínqui", que é como se fala): escreva sempre INC. O que o entrevistador explicou por conta própria (por exemplo, o que é um sistema, depois de verificar) é conhecimento geral: use para entender a conversa, mas registre como fato do processo só o que a pessoa disse ou confirmou.`;

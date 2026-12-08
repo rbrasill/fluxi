@@ -14,6 +14,41 @@ export const TOPICOS = [
 ] as const;
 
 /**
+ * Perguntas extras do convite (decisão 218): quem convida marca as que a Maia deve fazer além do roteiro dela, só no
+ * mapeamento do processo. O início, o que chega, as etapas, a entrega e as decisões não estão aqui: a Maia já pergunta
+ * sempre. `pergunta` é o texto que quem convida lê; `para_a_maia` diz o que levantar e como perguntar; a Maia troca
+ * "item" pelo nome que a pessoa dá à unidade de trabalho dela (o pedido, o contrato, a nota).
+ */
+export const PERGUNTAS_EXTRAS = [
+  { id: 'retrabalho', pergunta: 'O que volta para você corrigir, e com que frequência?', para_a_maia: 'o que costuma voltar para a pessoa corrigir e por quê; depois peça o número, ancorado no que é recente: das últimas dez vezes, quantas voltaram' },
+  { id: 'espera', pergunta: 'Onde você espera alguém? Quanto tempo, na última vez?', para_a_maia: 'em que ponto ela fica esperando alguém (uma resposta, uma aprovação, um documento), quem ela espera e quanto tempo esperou na última vez' },
+  { id: 'atalhos', pergunta: 'Que planilha, anotação ou atalho você usa que não está em nenhum manual?', para_a_maia: 'que planilha, anotação ou atalho próprio ela usa e que não está em nenhum manual nem sistema oficial, e para que serve; pergunte com curiosidade, como quem quer aprender o jeito dela de trabalhar, nunca como fiscalização' },
+  { id: 'ausencia', pergunta: 'O que acontece quando você falta ou está de férias?', para_a_maia: 'o que acontece com o trabalho quando ela falta ou sai de férias: quem assume e o que fica parado' },
+  { id: 'tempo', pergunta: 'Quanto tempo leva o seu trabalho em um item, sem contar as esperas?', para_a_maia: 'quanto tempo ela trabalha de fato em um item, sem contar o tempo parado esperando; se variar muito, peça o caso mais comum' },
+  { id: 'parados', pergunta: 'Quantos itens estão parados com você agora?', para_a_maia: 'quantos itens estão parados com ela neste momento e o que os segura' },
+  { id: 'melhoria', pergunta: 'Se você pudesse mudar uma coisa neste processo, qual seria?', para_a_maia: 'qual é a coisa que ela mudaria neste processo, se pudesse mudar uma só, e por quê; só ouça, sem opinar nem prometer mudança; faça perto do fim' },
+] as const;
+export type PerguntaExtra = (typeof PERGUNTAS_EXTRAS)[number]['id'];
+export const IDS_DAS_PERGUNTAS_EXTRAS = PERGUNTAS_EXTRAS.map((p) => p.id) as [PerguntaExtra, ...PerguntaExtra[]];
+/** As perguntas extras que tratam do trabalho da própria pessoa: antes delas, a Maia diz que não é avaliação. */
+export const EXTRAS_SOBRE_A_PESSOA: PerguntaExtra[] = ['ausencia', 'tempo', 'parados'];
+const ROTULO_DAS_EXTRAS = 'Perguntas extras de quem convidou: ';
+/** A linha do contexto da entrevista com as perguntas marcadas, legível para quem lê e com o id de cada uma. */
+export function linhaDasPerguntasExtras(ids: readonly string[]) {
+  const marcadas = PERGUNTAS_EXTRAS.filter((p) => ids.includes(p.id));
+  return marcadas.length ? `${ROTULO_DAS_EXTRAS}${marcadas.map((p) => `[${p.id}] ${p.pergunta}`).join(' ')}` : '';
+}
+/** As perguntas extras marcadas no convite, lidas do contexto da entrevista (na ordem da lista). */
+export function perguntasExtrasDoContexto(contexto: string | null | undefined) {
+  const linha = (contexto ?? '').split('\n').find((l) => l.startsWith(ROTULO_DAS_EXTRAS));
+  if (!linha) return [];
+  const ids = new Set([...linha.matchAll(/\[([a-z_]+)\]/g)].map((m) => m[1]));
+  return PERGUNTAS_EXTRAS.filter((p) => ids.has(p.id));
+}
+/** O contexto sem a linha das perguntas extras. */
+export const semPerguntasExtras = (contexto: string) => contexto.split('\n').filter((l) => !l.startsWith(ROTULO_DAS_EXTRAS)).join('\n');
+
+/**
  * Para que serve a entrevista (decisão 89): 'processo' mapeia o processo (etapas, responsáveis, ferramentas);
  * 'regras' levanta as regras de negócio e de comportamento. Cada finalidade tem a sua condução, a sua análise e
  * o seu convite.
@@ -145,10 +180,21 @@ export type PerfilEntrevistado = { area: string; funcao: string };
 /** No máximo quantos pontos em aberto a análise deixa (decisão 66): os que fazem falta para descrever o processo. */
 export const MAX_PENDENCIAS = 5;
 
+/** Um número relatado na conversa (decisão 218): de que tipo, o valor como a pessoa disse e a que se refere. */
+export type TipoDeNumero = 'retrabalho' | 'espera' | 'tempo' | 'parados' | 'outro';
+export type NumeroRelatado = { tipo: TipoDeNumero; valor: string; sobre: string };
+export const ROTULO_DO_NUMERO: Record<TipoDeNumero, string> = { retrabalho: 'Retrabalho', espera: 'Espera', tempo: 'Tempo de trabalho', parados: 'Parados agora', outro: 'Outro número' };
+
 export type ResultadoEntrevista = {
   entrevistado?: PerfilEntrevistado; // resultados antigos não têm
   descricao: string; // HTML simples (p, ul, ol, li, strong, em)
-  ficha: { objetivo: string; gatilho: string; resultado: string; etapas: Etapa[]; dificuldades: string[] };
+  ficha: {
+    objetivo: string; gatilho: string; resultado: string; etapas: Etapa[]; dificuldades: string[];
+    /** Números que a pessoa relatou sobre o próprio trabalho (decisão 218); resultados antigos não têm. */
+    numeros?: NumeroRelatado[];
+    /** O que a pessoa mudaria no processo (decisão 218); resultados antigos não têm. */
+    melhorias?: string[];
+  };
   pendencias: string[]; // o que a própria pessoa pode responder (dá para voltar à ligação; decisão 56)
   pendencias_outra_pessoa?: PendenciaOutraPessoa[]; // o que precisa de outra pessoa (resultados antigos não têm)
   pendencias_descartadas?: { pergunta: string; por: string | null; por_id: string | null; em: string }[]; // dúvidas que alguém descartou (decisão 205)
