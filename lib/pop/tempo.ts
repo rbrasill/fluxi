@@ -27,6 +27,8 @@ export const TempoSchema = z.preprocess((t) => {
 /** A cada quanto tempo: "a cada 1 dia" (diariamente), "a cada 3 meses". Sob demanda: sem frequência fixa. */
 export const FrequenciaSchema = z.union([
   z.object({ cada: z.number().int().min(1).max(999), unidade: z.enum(UNIDADES_DE_FREQUENCIA) }),
+  /** Quantas vezes dentro de um período: "2 vezes por semana" (decisão 215). */
+  z.object({ vezes: z.number().int().min(1).max(999), por: z.enum(UNIDADES_DE_FREQUENCIA) }),
   z.object({ sob_demanda: z.literal(true) }),
 ]);
 export type Tempo = z.infer<typeof TempoSchema>;
@@ -62,5 +64,6 @@ export const frequenciaComum = (f: Frequencia | null | undefined) => (f && 'cada
 export function textoDaFrequencia(f: Frequencia | null | undefined) {
   if (!f) return '';
   if ('sob_demanda' in f) return 'Sob demanda';
+  if ('vezes' in f) return `${f.vezes} ${f.vezes >= 2 ? 'vezes' : 'vez'} por ${nomeDaUnidade(f.por, 1)}`;
   return frequenciaComum(f)?.nome ?? `A cada ${f.cada} ${nomeDaUnidade(f.unidade, f.cada)}`;
 }

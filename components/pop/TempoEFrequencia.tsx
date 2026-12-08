@@ -46,14 +46,19 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
 
   const comum = frequenciaComum(frequencia);
   const sobDemanda = !!frequencia && 'sob_demanda' in frequencia;
+  const vezes = !!frequencia && 'vezes' in frequencia;
   const personalizada = !!frequencia && 'cada' in frequencia && (outra || !comum);
-  const escolha = !frequencia ? '' : sobDemanda ? 'sob_demanda' : personalizada ? 'outra' : chave(comum!);
+  const escolha = !frequencia ? '' : sobDemanda ? 'sob_demanda' : vezes ? 'vezes' : personalizada ? 'outra' : chave(comum!);
+  const qtd = frequencia && 'vezes' in frequencia ? frequencia : { vezes: 2, por: 'semana' as UnidadeDeFrequencia };
+  const vezesDigitado = cadaDigitado ?? String(qtd.vezes);
+  const vezesInvalido = vezes && !(Number.isInteger(numero(vezesDigitado)) && numero(vezesDigitado)! >= 1 && numero(vezesDigitado)! <= 999);
   const acada = frequencia && 'cada' in frequencia ? frequencia : { cada: 2, unidade: 'dia' as UnidadeDeFrequencia };
   const cada = cadaDigitado ?? String(acada.cada);
   const cadaInvalido = personalizada && !(Number.isInteger(numero(cada)) && numero(cada)! >= 1 && numero(cada)! <= 999);
   function escolher(v: string) {
     setCadaDigitado(null);
     setOutra(v === 'outra');
+    if (v === 'vezes') return aoMudar({ frequencia: { vezes: qtd.vezes, por: qtd.por } });
     if (v === '') return aoMudar({ frequencia: undefined });
     if (v === 'sob_demanda') return aoMudar({ frequencia: { sob_demanda: true } });
     if (v === 'outra') return aoMudar({ frequencia: { cada: acada.cada, unidade: acada.unidade } });
@@ -65,6 +70,13 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
     const n = numero(texto);
     if (n !== null && Number.isInteger(n) && n >= 1 && n <= 999) aoMudar({ frequencia: { cada: n, unidade: u } });
     else if (u !== acada.unidade) aoMudar({ frequencia: { cada: acada.cada, unidade: u } });
+  }
+
+  function mudarVezes(texto: string, u: UnidadeDeFrequencia) {
+    setCadaDigitado(texto);
+    const n = numero(texto);
+    if (n !== null && Number.isInteger(n) && n >= 1 && n <= 999) aoMudar({ frequencia: { vezes: n, por: u } });
+    else if (u !== qtd.por) aoMudar({ frequencia: { vezes: qtd.vezes, por: u } });
   }
 
   return (
@@ -91,6 +103,7 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
         <select value={escolha} aria-label="Com que frequência acontece" onChange={(e) => escolher(e.target.value)}>
           <option value="">Não informada</option>
           {FREQUENCIAS_COMUNS.map((f) => <option key={chave(f)} value={chave(f)}>{f.nome}</option>)}
+          <option value="vezes">Vezes por semana, mês…</option>
           <option value="outra">Outra (a cada…)</option>
           <option value="sob_demanda">Sob demanda</option>
         </select>
@@ -104,6 +117,17 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
             </select>
           </div>
         )}
+        {vezes && (
+          <div className="tempo-linha tempo-a-cada">
+            <input type="text" inputMode="numeric" className="tempo-numero" value={vezesDigitado} aria-label="Quantas vezes" aria-invalid={vezesInvalido} aria-describedby={vezesInvalido ? 'erro-frequencia' : undefined}
+              onChange={(e) => mudarVezes(e.target.value, qtd.por)} onBlur={() => !vezesInvalido && setCadaDigitado(null)} />
+            <span>{qtd.vezes >= 2 ? 'vezes' : 'vez'} por</span>
+            <select value={qtd.por} aria-label="Período" onChange={(e) => mudarVezes(vezesDigitado, e.target.value as UnidadeDeFrequencia)}>
+              {UNIDADES_DE_FREQUENCIA.map((u) => <option key={u} value={u}>{nomeDaUnidade(u, 1)}</option>)}
+            </select>
+          </div>
+        )}
+        {vezesInvalido && <p className="tempo-erro" id="erro-frequencia" role="alert">Informe um número inteiro, de 1 a 999.</p>}
         {cadaInvalido && <p className="tempo-erro" id="erro-frequencia" role="alert">Informe um número inteiro, de 1 a 999.</p>}
       </div>
     </section>

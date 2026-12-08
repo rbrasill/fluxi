@@ -2024,6 +2024,12 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Dado que precisa de relatório entre vários POPs ou processos (ex.: somar o tempo) ganha coluna própria, preenchida a partir do JSON, com migração, quando esse relatório for prioridade.
 - Detalhes em `docs/banco-de-dados.md`.
 
+## 215. Frequência em "vezes por período" (08/12/2026)
+
+- A frequência ganha a opção "Vezes por semana, mês…": um número e um período (hora, dia, semana, mês ou ano). Ex.: "2 vezes por semana", "1 vez por mês".
+- Antes só havia "a cada N" (a cada 3 dias), que não expressa "2 vezes por semana" e distorceria uma soma mensal futura.
+- Formato guardado: `{ vezes, por }`, ao lado de `{ cada, unidade }` e `{ sob_demanda }`. Sem migração; os valores já salvos continuam valendo.
+
 ## Em aberto
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
