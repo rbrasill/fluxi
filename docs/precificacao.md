@@ -25,7 +25,7 @@ Composição do custo de uma entrevista:
 - **Análise ao final (Claude):** US$ 0,05 a 0,15 por entrevista.
 - **Consultas durante a conversa:** cerca de US$ 0,004 cada.
 
-Com tudo somado, o **minuto de entrevista custa cerca de US$ 0,06**, cerca de **R$ 0,39** com o dólar a R$ 5,69 (cotação de 08/12/2026), já com IOF e spread do cartão.
+Com tudo somado, o **minuto de entrevista custa cerca de US$ 0,06**, cerca de **R$ 0,35** com o dólar a R$ 5,69 (cotação de 08/12/2026). Uma entrevista média de mapeamento custa US$ 0,85, cerca de R$ 4,82. Os valores deste estudo são o custo bruto da IA: IOF, spread do cartão, impostos e taxa de pagamento ficam de fora, a pedido do Rafael.
 
 **Ainda não medido:** o custo das outras funções de IA (gerar POP e fluxograma a partir da gravação, transcrição no AssemblyAI, IA de texto) e da infraestrutura por cliente (Vercel, Supabase, Backblaze). Precisa ser medido antes de fechar os preços.
 
@@ -88,15 +88,15 @@ Comparação com a cobrança por usuário: no plano Equipe, 20 editores e 300 le
 - **Carteira da empresa, não do usuário.** O administrador pode limitar o gasto por organização. Crédito individual vira burocracia de reembolso.
 - **Créditos do plano** renovam todo mês e não acumulam.
 - **Créditos avulsos** (exemplo: 100 créditos por R$ 149) valem por 12 meses e são usados depois dos do plano.
-- **Margem:** o crédito custa cerca de R$ 0,43 e sai a R$ 1,49 no avulso, cerca de 3,5 vezes (detalhes em "Margem no crédito").
+- **Margem:** o crédito custa cerca de R$ 0,35 e sai a R$ 1,49 no avulso, cerca de 4 vezes (detalhes em "Margem no crédito").
 
-Custo dos créditos incluídos em cada plano (a R$ 0,43 por crédito, se o cliente usar tudo):
+Custo dos créditos incluídos em cada plano (a R$ 0,35 por crédito, se o cliente usar tudo):
 
 | Plano | Mensalidade | Créditos incluídos | Custo de IA | Fatia da mensalidade |
 |---|---|---|---|---|
-| Essencial | R$ 390 | 120 | ~R$ 52 | ~13% |
-| Equipe | R$ 990 | 400 | ~R$ 172 | ~17% |
-| Empresa | R$ 2.490 | 1.200 | ~R$ 515 | ~21% |
+| Essencial | R$ 390 | 120 | ~R$ 43 | ~11% |
+| Equipe | R$ 990 | 400 | ~R$ 142 | ~14% |
+| Empresa | R$ 2.490 | 1.200 | ~R$ 425 | ~17% |
 
 Fora da IA ainda sai a infraestrutura. Impostos e taxa do meio de pagamento ficam fora destas contas, a pedido do Rafael.
 
@@ -108,35 +108,33 @@ O cliente compra crédito em reais e a margem está embutida no preço do crédi
 
 | Item | Valor |
 |---|---|
-| Custo da IA por minuto (médio, entrevistas reais) | US$ 0,065 |
+| Custo da IA por minuto (US$ 0,85 ÷ 13,6 min, entrevistas reais de mapeamento) | US$ 0,062 |
 | Dólar | R$ 5,69 (cotação de 08/12/2026) |
-| IOF e spread do cartão internacional (pagamento à OpenAI e à Anthropic) | +5,5% |
-| Folga para entrevistas refeitas, análise refeita e gravações guardadas | +10% |
-| **Custo por crédito** | **R$ 0,43** |
+| **Custo bruto por crédito** | **R$ 0,35** |
 
 **Quanto sobra em cada preço de crédito** (sem impostos nem taxa de pagamento; a entrevista média gasta 14 créditos):
 
 | Preço do crédito | Sobra por crédito | Margem | Vezes o custo | Preço da entrevista média | Sobra por entrevista |
 |---|---|---|---|---|---|
-| R$ 0,79 | R$ 0,36 | 46% | 1,8x | R$ 11,06 | R$ 5,05 |
-| R$ 0,99 | R$ 0,56 | 57% | 2,3x | R$ 13,86 | R$ 7,85 |
-| R$ 1,19 | R$ 0,76 | 64% | 2,8x | R$ 16,66 | R$ 10,65 |
-| R$ 1,29 | R$ 0,86 | 67% | 3,0x | R$ 18,06 | R$ 12,05 |
-| R$ 1,49 | R$ 1,06 | 71% | 3,5x | R$ 20,86 | R$ 14,85 |
-| R$ 1,99 | R$ 1,56 | 78% | 4,6x | R$ 27,86 | R$ 21,85 |
+| R$ 0,79 | R$ 0,44 | 55% | 2,2x | R$ 11,06 | R$ 6,10 |
+| R$ 0,99 | R$ 0,64 | 64% | 2,8x | R$ 13,86 | R$ 8,90 |
+| R$ 1,19 | R$ 0,84 | 70% | 3,4x | R$ 16,66 | R$ 11,70 |
+| R$ 1,29 | R$ 0,94 | 73% | 3,6x | R$ 18,06 | R$ 13,10 |
+| R$ 1,49 | R$ 1,14 | 76% | 4,2x | R$ 20,86 | R$ 15,90 |
+| R$ 1,99 | R$ 1,64 | 82% | 5,6x | R$ 27,86 | R$ 22,90 |
 
-Fórmula para recalcular: **preço do crédito = custo por crédito ÷ (1 − margem desejada)**. Exemplo para 50%: R$ 0,43 ÷ (1 − 0,50) = R$ 0,86. Se impostos e taxa entrarem depois, eles se somam à margem dentro dos parênteses.
+Fórmula para recalcular: **preço do crédito = custo por crédito ÷ (1 − margem desejada)**. Exemplo para 50%: R$ 0,35 ÷ (1 − 0,50) = R$ 0,71. Se IOF, impostos ou taxa entrarem depois, eles se somam à margem dentro dos parênteses.
 
 **Pacotes avulsos com desconto por volume** (o cliente que compra mais paga menos por crédito, e a margem continua saudável):
 
 | Pacote | Preço | Por crédito | Margem | Sobra no pacote |
 |---|---|---|---|---|
-| 100 créditos | R$ 149 | R$ 1,49 | 71% | R$ 106 |
-| 300 créditos | R$ 399 | R$ 1,33 | 68% | R$ 270 |
-| 1.000 créditos | R$ 1.190 | R$ 1,19 | 64% | R$ 761 |
-| 3.000 créditos | R$ 2.990 | R$ 1,00 | 57% | R$ 1.702 |
+| 100 créditos | R$ 149 | R$ 1,49 | 76% | R$ 114 |
+| 300 créditos | R$ 399 | R$ 1,33 | 73% | R$ 293 |
+| 1.000 créditos | R$ 1.190 | R$ 1,19 | 70% | R$ 836 |
+| 3.000 créditos | R$ 2.990 | R$ 1,00 | 64% | R$ 1.927 |
 
-**Proteção contra o dólar:** o crédito é vendido em reais e a IA é paga em dólar, então a alta do dólar come a margem. Com o crédito a R$ 1,29, a margem cai de 67% (dólar a R$ 5,69) para 59% (R$ 7,00) e 56% (R$ 7,50). Rever a tabela quando o dólar subir mais de 10%.
+**Proteção contra o dólar:** o crédito é vendido em reais e a IA é paga em dólar, então a alta do dólar come a margem. Com o crédito a R$ 1,29, a margem cai de 73% (dólar a R$ 5,69) para 66% (R$ 7,00) e 64% (R$ 7,50). Rever a tabela quando o dólar subir mais de 10%.
 
 **Outros ganhos na conversão:**
 
