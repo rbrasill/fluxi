@@ -2,6 +2,7 @@ import 'server-only';
 import { historicoDasVersoes } from '@/lib/pop/versao';
 import * as anexos from './anexos';
 import * as conexoes from './conexoes';
+import * as fluxogramas from './fluxogramas';
 import { coresDoProcesso, type IconeDoProcesso } from '@/lib/icones';
 import { ErroApi } from './http';
 import * as pops from './pops';
@@ -65,19 +66,19 @@ export async function previaDoProcesso(id: string) {
   const db = supabase();
   const [p, f, o, lista] = await Promise.all([
     db.from('processos').select('id, nome, codigo, descricao, icone, publicado_em, atualizado_em, publicacao_hash:publicacao->>versao_hash, area:areas(nome, organizacao:organizacoes(nome))').eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle(),
-    db.from('fluxogramas').select('id, nome, xml, tem_svg').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).maybeSingle(),
+    fluxogramas.doProcesso<{ id: string; nome: string; xml: string | null; tem_svg: boolean | null }>(id, 'as_is', 'id, nome, xml, tem_svg'), // só o As Is é publicado (decisão 207)
     // Como na página pública: só os POPs publicados e no ar (cada POP tem a sua prévia).
     db.from('pops').select('nome, identificacao, codigo, versao, link_publico, publicado_em').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id)
       .eq('status', 'publicado').eq('link_publico_ativo', true).is('arquivado_em', null).order('identificacao').order('nome'),
     versoes.doProcesso.listar(id),
   ]);
-  for (const r of [p, f, o]) if (r.error) throw r.error;
+  for (const r of [p, o]) if (r.error) throw r.error;
   if (!p.data) throw new ErroApi(404, 'Processo não encontrado');
   const processo = p.data as unknown as { nome: string; codigo: string; descricao: string | null; icone: IconeDoProcesso | null; publicado_em: string | null; atualizado_em: string; publicacao_hash: string | null; area: Area };
   // O Mapa de conexões como sairia publicado agora (decisão 160).
   const ligados = conexoes.paraPublicacao(await conexoes.doProcesso(id));
   const mapa = await conexoes.mapaPublico(ligados);
-  const fluxo = f.data as { id: string; nome: string; xml: string | null; tem_svg: boolean | null } | null;
+  const fluxo = f;
   const descricao = processo.descricao ?? '';
   const publicada = lista[0]?.versao ?? null;
   const pendente = !processo.publicado_em || processo.publicacao_hash !== processos.hashDoProcesso({ nome: processo.nome, descricao }, fluxo ? { nome: fluxo.nome, xml: fluxo.xml ?? '' } : null, conexoes.paraHash(ligados));

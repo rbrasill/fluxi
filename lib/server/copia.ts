@@ -29,6 +29,14 @@ export async function copiarProcesso(id: string, p: { area_id: string; nome?: st
     if (imagens.miniatura || imagens.svg) await fluxogramas.atualizar(nf.id as string, imagens);
     fluxograma = true;
   }
+  // O To Be vai junto na cópia (decisão 207).
+  const toBe = (origem as { fluxograma_to_be?: { id: string } | null }).fluxograma_to_be;
+  if (toBe) {
+    const f = await fluxogramas.obter(toBe.id);
+    const nf = await fluxogramas.criar({ nome: f.nome, xml: f.xml ?? '', origem: f.origem, schema: f.schema, processo_id: novo.id as string, tipo: 'to_be' });
+    const imagens = await fluxogramas.imagensDe(f.id);
+    if (imagens.miniatura || imagens.svg) await fluxogramas.atualizar(nf.id, imagens);
+  }
 
   const ativos = origem.pops.filter((o) => !o.arquivado_em && vePop(o.id as string));
   for (const o of ativos) await pops.copiar(o.id as string, { processo_id: novo.id as string, nome: o.nome as string }, '', pessoa?.id ?? null);

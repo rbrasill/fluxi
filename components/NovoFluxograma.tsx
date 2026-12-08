@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Icone } from '@/components/Icone';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
-import { criar, gerarComIa, transcreverAudio } from '@/lib/fluxogramas';
+import { TIPOS_DE_FLUXOGRAMA, criar, gerarComIa, transcreverAudio, type TipoDeFluxograma } from '@/lib/fluxogramas';
 
 // Cria o fluxograma do processo (um por processo, decisão 31): desenhado à mão ou gerado com IA a
 // partir de uma descrição, da transcrição ou do áudio de uma reunião, ou das conversas com a Maia sobre
@@ -23,9 +23,10 @@ const duracao = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${Math.
 
 const EXTENSOES_TEXTO = ['.txt', '.vtt', '.srt', '.md'];
 
-export function NovoFluxograma({ processoId, substituir = false, modoInicial = 'manual', nomeSugerido = '', aoFechar, aoCriar }: {
+export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is', modoInicial = 'manual', nomeSugerido = '', aoFechar, aoCriar }: {
   processoId: string;
   substituir?: boolean;
+  tipo?: TipoDeFluxograma; // As Is (o padrão) ou To Be (decisão 207)
   modoInicial?: Modo;
   nomeSugerido?: string;
   aoFechar: () => void;
@@ -63,12 +64,12 @@ export function NovoFluxograma({ processoId, substituir = false, modoInicial = '
     try {
       if (modo === 'manual') {
         setEtapa('Criando…');
-        const f = await criar(nome.trim() || 'Fluxograma do processo', '', 'manual', processoId);
+        const f = await criar(nome.trim() || 'Fluxograma do processo', '', 'manual', processoId, tipo);
         return aoCriar(f.id);
       }
       if (fonte === 'maia') {
         setEtapa(`A IA está lendo ${marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando o fluxograma… (pode levar até 1 minuto)`);
-        const f = await gerarComIa({ entrevistas: marcadas, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir });
+        const f = await gerarComIa({ entrevistas: marcadas, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo });
         return aoCriar(f.id);
       }
       let conteudo = texto;
@@ -77,7 +78,7 @@ export function NovoFluxograma({ processoId, substituir = false, modoInicial = '
         conteudo = await transcreverAudio(audio, setEtapa);
       }
       setEtapa('A IA está montando o fluxograma… (pode levar até 1 minuto)');
-      const f = await gerarComIa({ texto: conteudo, origem: fonte === 'descricao' ? 'descricao' : 'transcricao', nome: nome.trim() || undefined, processo_id: processoId, substituir });
+      const f = await gerarComIa({ texto: conteudo, origem: fonte === 'descricao' ? 'descricao' : 'transcricao', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo });
       aoCriar(f.id);
     } catch (e) {
       setEtapa('');
@@ -90,7 +91,7 @@ export function NovoFluxograma({ processoId, substituir = false, modoInicial = '
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="novo-titulo" onClick={() => !ocupado && aoFechar()}>
       <form className="dialog dialog-lg" onClick={(e) => e.stopPropagation()} onSubmit={confirmar}>
-        <h2 id="novo-titulo">{substituir ? 'Gerar o fluxograma de novo com IA' : 'Fluxograma do processo'}</h2>
+        <h2 id="novo-titulo">{substituir ? 'Gerar o fluxograma de novo com IA' : 'Fluxograma do processo'}<span className={`fluxo-etiqueta etiqueta-no-titulo ${tipo === 'to_be' ? 'etiqueta-to-be' : 'etiqueta-as-is'}`}>{TIPOS_DE_FLUXOGRAMA[tipo].rotulo}</span></h2>
         {substituir && <p className="aviso">O desenho atual será substituído pelo que a IA gerar. Se quiser só ajustar, abra o fluxograma e edite.</p>}
         <label className="field">
           Nome {modo === 'ia' && <span className="opcional">· opcional, a IA sugere</span>}

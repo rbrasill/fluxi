@@ -5,6 +5,7 @@ import type { PedidoDePublicacao } from '@/lib/versao';
 import * as anexos from './anexos';
 import { armazenamento } from './armazenamento';
 import * as conexoes from './conexoes';
+import * as fluxogramas from './fluxogramas';
 import { ErroApi } from './http';
 import * as pops from './pops';
 import * as processos from './processos';
@@ -355,8 +356,8 @@ export async function publicarProcesso(id: string, pedido: PedidoDePublicacao = 
   if (error) throw error;
   if (!p) throw new ErroApi(404, 'Processo não encontrado');
   if (p.arquivado_em) throw new ErroApi(409, 'O processo está arquivado: restaure-o antes de publicar.');
-  const { data: f, error: e2 } = await db.from('fluxogramas').select('nome, xml, svg, link_publico, atualizado_em').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).maybeSingle();
-  if (e2) throw e2;
+  // Só o As Is é publicado (decisão 207): o To Be é a proposta e fica dentro do app.
+  const f = await fluxogramas.doProcesso<{ nome: string; xml: string | null; svg: string | null; link_publico: string; atualizado_em: string }>(id, 'as_is', 'nome, xml, svg, link_publico, atualizado_em');
   if (f && !f.svg) throw new ErroApi(409, 'O fluxograma ainda não tem a imagem para a página pública. Abra o fluxograma uma vez (a imagem é gerada ao abrir) e publique de novo.');
   const descricao = (p.descricao as string | null) ?? '';
   const ligados = conexoes.paraPublicacao(await conexoes.doProcesso(id));

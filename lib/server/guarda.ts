@@ -35,6 +35,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'processos/[id]/restaurar': { POST: ['processo', 'organizar'] },
   'processos/[id]/copiar': { POST: ['processo', 'ver'] },
   'processos/[id]/icone': { PUT: ['processo', 'editar'] },
+  'processos/[id]/fluxograma/tornar-as-is': { POST: ['processo', 'editar'] }, // o To Be vira o As Is (decisão 207)
   'processos/[id]/arquivos': { GET: ['processo', 'navegar'] },
   'processos/[id]/conexoes': { GET: 'livre', POST: ['processo', 'editar'], PATCH: ['processo', 'editar'], DELETE: ['processo', 'editar'] },
   'processos/[id]/previa': { GET: ['processo', 'ver'] },

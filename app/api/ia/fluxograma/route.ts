@@ -4,7 +4,7 @@ import { gerarXml } from '@/lib/fluxo/gerar-xml';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
 import { textoParaFluxograma } from '@/lib/server/entrevistas';
 import { contextoDoProcesso } from '@/lib/server/contexto-do-processo';
-import { criar } from '@/lib/server/fluxogramas';
+import { TIPOS, criar } from '@/lib/server/fluxogramas';
 import { ErroApi, responder } from '@/lib/server/http';
 import { extrairFluxo } from '@/lib/server/ia';
 
@@ -19,6 +19,7 @@ const Pedido = z.object({
   origem: z.enum(['descricao', 'transcricao', 'entrevista']),
   processo_id: z.string().uuid().optional(),
   substituir: z.boolean().optional(), // o processo já tem fluxograma: troca o desenho
+  tipo: z.enum(TIPOS).optional(), // As Is (o padrão) ou To Be (decisão 207)
 });
 
 export const POST = (req: Request) =>
@@ -37,5 +38,5 @@ export const POST = (req: Request) =>
       if (p.processo_id) contexto = await contextoDoProcesso(p.processo_id);
     }
     const fluxo = await extrairFluxo(texto, p.origem, contexto);
-    return criar({ nome: p.nome || fluxo.titulo, xml: gerarXml(fluxo), origem: 'ia', schema: fluxo, processo_id: p.processo_id, substituir: p.substituir });
+    return criar({ nome: p.nome || fluxo.titulo, xml: gerarXml(fluxo), origem: 'ia', schema: fluxo, processo_id: p.processo_id, substituir: p.substituir, tipo: p.tipo });
   });

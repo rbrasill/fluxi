@@ -5,7 +5,7 @@ import { Icone } from '@/components/Icone';
 import { confirmar } from '@/components/Dialogos';
 import { DRAWIO_ORIGIN, DRAWIO_URL, configuracao, type MensagemDrawio } from '@/lib/drawio';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
-import { obter, salvar, type Fluxograma } from '@/lib/fluxogramas';
+import { TIPOS_DE_FLUXOGRAMA, obter, salvar, type Fluxograma } from '@/lib/fluxogramas';
 
 type Status = 'carregando' | 'salvo' | 'salvando' | 'erro';
 // 'publicacao': o SVG que a página pública mostra (decisão 32), gerado ao abrir e a cada salvamento.
@@ -239,6 +239,8 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           aria-label="Nome do fluxograma"
         />
+        {/* Qual dos dois fluxogramas do processo é este (decisão 207). */}
+        {fluxo?.processo_id && <span className={`fluxo-etiqueta etiqueta-no-titulo ${fluxo.tipo === 'to_be' ? 'etiqueta-to-be' : 'etiqueta-as-is'}`} title={fluxo.tipo === 'to_be' ? 'O processo desejado: não é publicado' : 'O processo atual: é o do processo publicado'}>{TIPOS_DE_FLUXOGRAMA[fluxo.tipo ?? 'as_is'].rotulo}</span>}
         {fluxo && <span className="code hide-sm">{fluxo.codigo}</span>}
         <span className="status" role="status">
           <span className={`dot ${status === 'salvando' || status === 'carregando' ? 'saving' : status === 'erro' ? 'error' : ''}`} />

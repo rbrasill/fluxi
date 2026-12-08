@@ -1,6 +1,7 @@
 import 'server-only';
 import { esquecerAcessos } from './acesso';
 import * as conexoes from './conexoes';
+import * as fluxogramas from './fluxogramas';
 import { semColunaDoCriador } from './criador';
 import { createHash } from 'node:crypto';
 import { gerarCodigo } from '@/lib/codigo';
@@ -76,14 +77,16 @@ export async function criar(d: { nome: string; area_id: string; descricao?: stri
 /** Tudo o que está dentro do processo. */
 export async function obter(id: string) {
   const db = supabase();
-  const [p, f, g, o] = await Promise.all([
+  type Fluxo = { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string; xml: string | null };
+  const [p, fluxos, g, o] = await Promise.all([
     db.from('processos').select(`${CAMPOS}, publicacao_hash:publicacao->>versao_hash`).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle(),
-    db.from('fluxogramas').select('id, codigo, nome, origem, miniatura, link_publico, tem_svg, atualizado_em, xml').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).maybeSingle(),
+    // Os dois fluxogramas (decisão 207): o As Is é o do processo publicado; o To Be é a proposta.
+    fluxogramas.osDoProcesso<Fluxo>(id, 'id, codigo, nome, origem, miniatura, link_publico, tem_svg, atualizado_em, xml'),
     db.from('gravacoes').select('id, nome, status, duracao_ms, processamento, criado_em, pop_id, pop:pops!pop_id(nome), marcacoes:gravacao_marcacoes(count)')
       .eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).order('criado_em', { ascending: false }),
     db.from('pops').select('id, nome, codigo, identificacao, versao, status, link_publico_ativo, arquivado_em, atualizado_em').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).order('atualizado_em', { ascending: false }),
   ]);
-  for (const r of [p, f, g, o]) if (r.error) throw r.error;
+  for (const r of [p, g, o]) if (r.error) throw r.error;
   if (!p.data) throw new ErroApi(404, 'Processo não encontrado');
   const [refs, referenciado_em, lista, ligados] = await Promise.all([
     referencias.resolverDosTextos([p.data.descricao as string]),
@@ -93,16 +96,19 @@ export async function obter(id: string) {
   ]);
   // Publicado e diferente do que está na página pública (decisão 129). O XML do fluxograma só entra na conta.
   const { publicacao_hash, ...processo } = p.data as typeof p.data & { publicacao_hash: string | null };
-  const { xml, ...fluxograma } = (f.data ?? {}) as { xml?: string | null } & Record<string, unknown>;
+  // Só o As Is entra na conta: o To Be não é publicado.
+  const semXml = (f: (Fluxo & { tipo: fluxogramas.Tipo }) | null) => { if (!f) return null; const { xml: _xml, ...resto } = f; return resto; };
+  const asIs = fluxos.as_is;
   const alteracoes_nao_publicadas = !!processo.publicado_em
-    && publicacao_hash !== hashDoProcesso(processo as { nome: string; descricao: string | null }, f.data ? { nome: f.data.nome as string, xml: xml ?? '' } : null, conexoes.paraHash(ligados));
+    && publicacao_hash !== hashDoProcesso(processo as { nome: string; descricao: string | null }, asIs ? { nome: asIs.nome, xml: asIs.xml ?? '' } : null, conexoes.paraHash(ligados));
   return {
     ...processo,
     alteracoes_nao_publicadas,
     referencias: refs, referenciado_em, // decisão 35
     versoes: lista, // as versões publicadas, da mais nova para a mais antiga (decisão 139)
     conexoes: ligados, // processos anteriores e posteriores (decisão 160); nulo: falta a migração 0035
-    fluxograma: f.data ? fluxograma : null, // um por processo (decisão 31)
+    fluxograma: semXml(asIs), // o As Is: um de cada tipo por processo (decisões 31 e 207)
+    fluxograma_to_be: semXml(fluxos.to_be),
     gravacoes: (g.data ?? []).map(({ marcacoes, pop, ...x }) => (
       { ...x, pop_nome: (pop as unknown as { nome: string } | null)?.nome ?? null, total_marcacoes: (marcacoes as { count: number }[])[0]?.count ?? 0 }
     )),

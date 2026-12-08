@@ -22,7 +22,8 @@ export type Processo = Omit<ProcessoResumo, 'total'> & {
   versoes: VersaoPublicada[]; // as versões publicadas, da mais nova para a mais antiga (decisão 139)
   referencias: Record<string, ReferenciaResolvida>; referenciado_em: ReferenciadoEm[];
   conexoes: ConexoesDoProcesso | null; // nulo: o banco ainda sem a tabela (migração 0035)
-  fluxograma: { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string } | null; // um por processo
+  fluxograma: { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string; tipo?: 'as_is' | 'to_be' } | null; // o As Is: é o do processo publicado
+  fluxograma_to_be?: { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string; tipo?: 'as_is' | 'to_be' } | null; // o processo desejado (decisão 207)
   gravacoes: { id: string; nome: string; status: string; duracao_ms: number | null; processamento: string; criado_em: string; pop_nome: string | null; total_marcacoes: number }[];
   pops: { id: string; nome: string; codigo: string; identificacao: string; versao: string; status: string; link_publico_ativo: boolean; arquivado_em: string | null; atualizado_em: string }[];
 };

@@ -1935,7 +1935,21 @@ Ajuste no mesmo dia, a pedido do Rafael: o voltar fica só em cima, com estilo d
 
 Na entrevista de 08/12 às 00:26 a Maia ficou muda duas vezes (17 s e 31 s). Nas duas, o Rafael pediu uma pesquisa por cima da fala dela, ela disse só "Claro!", a consulta voltou em cerca de 3 s e foi entregue, mas ela não começou a falar até ser chamada. A consulta não falhou: quem não iniciou a fala foi o modelo de voz, e o registro não guarda o horário de cada evento para provar a causa exata. Agora, se o resultado (ou o aviso de que a consulta não deu certo) foi entregue e ninguém falou em 5 s, o app manda um lembrete para ela contar o essencial e seguir. Um lembrete por consulta; não sai se alguém já falou, se há outra consulta andando ou se a ligação acabou. A quantidade de lembretes fica guardada nas métricas da entrevista (`lembretes`). O modelo de voz em uso, `gpt-live-1.1` (na API desde 19/11/2026), é o mais recente; não há versão mais nova para trocar.
 
+## 207. Fluxograma As Is e To Be (08/12/2026)
+
+A pedido do Rafael, o processo passa a ter dois fluxogramas: o **As Is (Processo Atual)**, que mostra como o processo funciona hoje, e o **To Be (Processo Desejado)**, que mostra como ele deve funcionar. Antes havia um só por processo (decisão 31), e ele era sempre o As Is.
+
+- **Na tela do processo:** o cartão do fluxograma ganha duas etiquetas coloridas no topo, que trocam o desenho mostrado: índigo para o As Is e verde para o To Be. A etiqueta do que ainda não existe mostra "a fazer". A mesma etiqueta aparece no editor e no diálogo de criar, para a pessoa saber em qual dos dois está mexendo.
+- **Publicação:** só o As Is é publicado. A página pública, o PDF, as versões do processo e o link do fluxograma nos POPs continuam com o As Is; o To Be fica dentro do app, para quem tem acesso ao processo.
+- **Criar o To Be:** "Copiar do As Is" (nasce com o mesmo desenho, para mudar só o que melhora), "Desenhar" ou "Gerar com IA". As duas formas ficam no próprio cartão, sem diálogo intermediário.
+- **Tornar o As Is:** quando a melhoria for implantada, quem edita o processo usa "Tornar o As Is" no To Be. Com confirmação, o desenho do To Be entra no lugar do As Is (mesmo id, código e link, para o que já aponta para ele continuar valendo) e o To Be deixa de existir. O As Is anterior só fica guardado nas versões já publicadas do processo. Nada é publicado por essa ação: a página pública só muda quando alguém publicar o processo (a publicação nunca é automática).
+- **Cópia do processo:** leva os dois fluxogramas.
+- **Banco:** migração `0044_as_is_e_to_be.sql` (coluna `tipo` em `fluxogramas`, com `as_is` como padrão, e um fluxograma de cada tipo por processo). Enquanto ela não for aplicada, tudo segue como antes, com o As Is, e criar o To Be avisa que falta a migração. Depois de aplicada, o app percebe em até um minuto.
+- **Limites conhecidos:** nas listas de processos, o aviso "sem fluxograma" some também quando o processo só tem o To Be. Ainda não há botão para descartar o To Be sem torná-lo o As Is.
+- **Rotas:** `POST /api/fluxogramas` aceita `tipo` e `copiar_as_is`; `POST /api/ia/fluxograma` aceita `tipo`; nova `POST /api/processos/[id]/fluxograma/tornar-as-is` (quem edita o processo).
+
 ## Em aberto
+- Migração `0044_as_is_e_to_be.sql` (decisão 207): o Rafael aplica no editor SQL do Supabase; até lá o To Be não pode ser criado
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
 - Modelo de cobrança (08/12/2026): estudo em `docs/precificacao.md`, com recomendação de faixas de usuários (só quem edita conta) e créditos da Maia à parte; valores são exemplos, a decidir com o Rafael
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
