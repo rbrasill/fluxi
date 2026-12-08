@@ -8,7 +8,7 @@ import { VisualizadorImagens, type ImagemAmpliavel } from '@/components/publico/
 import { dataBr as diaBr, formatoDe, tamanhoLegivel, type Abertura, type ArquivoPublico } from '@/lib/anexos';
 import { MESES, arquivosGerais, etapasDoDocumento } from '@/lib/pop/documento';
 import { textoPuro } from '@/lib/pop/texto-rico';
-import { linhaDeTempoEFrequencia } from '@/lib/pop/tempo';
+import { textoDaFrequencia, textoDoTempo } from '@/lib/pop/tempo';
 import { comOrigem } from '@/lib/referencias';
 import { dataBr, urlSvg, type PopPublico } from '@/lib/publico';
 
@@ -52,6 +52,16 @@ function ArquivoNaLeitura({ arquivo, aoAbrir }: { arquivo: ArquivoPublico; aoAbr
   );
 }
 
+/** Um item da linha do executor: o ícone num círculo, o rótulo e o valor. */
+function ItemDeExecucao({ rotulo, valor, children }: { rotulo: string; valor: string; children: ReactNode }) {
+  return (
+    <div className="docpop-executor-item">
+      <span className="docpop-executor-icone"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="#f57c00" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg></span>
+      <div><dt>{rotulo}</dt><dd>{valor}</dd></div>
+    </div>
+  );
+}
+
 export function DocumentoDoPop({ pop, origem, pdf, abrirArquivo, arquivoInicial }: {
   pop: PopPublico;
   /** A página pública de onde as referências saem (para o "Voltar para…" do destino); nula dentro do app. */
@@ -71,7 +81,7 @@ export function DocumentoDoPop({ pop, origem, pdf, abrirArquivo, arquivoInicial 
   const Rico = ({ valor }: { valor: string }) => <RicoPublico valor={valor} refs={pop.referencias} de={origem} />;
   const envolvidos = c.envolvidos.filter((e) => e.area || e.cargo);
   const criado = new Date(pop.criado_em);
-  const tempoEFrequencia = linhaDeTempoEFrequencia(c); // decisão 216
+  const tempo = textoDoTempo(c.tempo), frequencia = textoDaFrequencia(c.frequencia); // decisões 216 e 217
 
   // As etapas com pelo menos um passo escrito ou com print, com os passos numerados do início ao fim do POP, como no
   // PDF. Todos os prints, nessa ordem, vão para o visualizador, que passa de um para o outro.
@@ -113,9 +123,11 @@ export function DocumentoDoPop({ pop, origem, pdf, abrirArquivo, arquivoInicial 
           <div className="docpop-campo"><dt>Data de criação</dt><dd>{dataBr(pop.criado_em)}</dd></div>
           <div className="docpop-campo"><dt>Código do procedimento</dt><dd>{pop.codigo}</dd></div>
           <div className="docpop-campo"><dt>Identificação do POP</dt><dd>{pop.identificacao || '—'}</dd></div>
+          {/* Executor, tempo de execução e frequência (decisão 217): a mesma linha, cada um com o seu ícone. */}
           <div className="docpop-executor">
-            <span className="docpop-executor-icone"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="#f57c00" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></svg></span>
-            <div><dt>Executor do processo</dt><dd>{c.executor || '—'}</dd></div>
+            <ItemDeExecucao rotulo="Executor do processo" valor={c.executor || '—'}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></ItemDeExecucao>
+            {tempo && <ItemDeExecucao rotulo="Tempo de execução" valor={tempo}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></ItemDeExecucao>}
+            {frequencia && <ItemDeExecucao rotulo="Frequência" valor={frequencia}><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></ItemDeExecucao>}
           </div>
         </dl>
       </Secao>
@@ -204,7 +216,6 @@ export function DocumentoDoPop({ pop, origem, pdf, abrirArquivo, arquivoInicial 
       <footer className="docpop-rodape">
         <span>POP {pop.identificacao ? `${pop.identificacao} · ` : ''}Código {pop.codigo}</span>
         <span>{pop.onde.organizacao ?? ''}</span>
-        {tempoEFrequencia && <span className="docpop-rodape-tempo">{tempoEFrequencia}</span>}
       </footer>
       {ampliada !== null && prints[ampliada] && <VisualizadorImagens imagens={prints} inicial={ampliada} aoFechar={() => setAmpliada(null)} />}
       {vendo && <VisualizadorDeArquivo arquivos={arquivos} inicial={vendo} abrir={abrirArquivo} aoFechar={() => setVendo(null)} />}

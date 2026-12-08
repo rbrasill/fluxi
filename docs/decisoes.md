@@ -2039,6 +2039,14 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - POP sem tempo e sem frequência mantém a mesma impressão digital de antes: nada muda para quem não preencheu. POP publicado que já tinha tempo ou frequência passa a mostrar alterações a publicar, porque a versão publicada não os tem.
 - O formato antigo do tempo (`valor` + `unidade`) é lido e convertido também no documento e na comparação.
 
+## 217. Tempo e frequência em destaque no documento do POP (08/12/2026)
+
+- Na linha do rodapé, o tempo e a frequência ficavam discretos demais para uma informação importante.
+- Agora aparecem no topo do documento, na seção "Procedimento", na mesma linha do "Executor do processo": três colunas alinhadas com a ficha de cima, cada uma com o seu ícone no círculo laranja (pessoa, relógio, setas de repetição), o rótulo e o valor no mesmo tamanho do executor.
+- Vale para o PDF e para o documento na tela (leitura da versão, prévia e página pública), no mesmo desenho (decisão 140). No celular, os três itens ficam um embaixo do outro.
+- Só aparece o que foi preenchido. POP sem tempo e sem frequência fica como antes, só com o executor.
+- O PDF mantém a linha no rodapé (decisão 216), útil quando as páginas são impressas soltas. Na tela, a linha do rodapé saiu: repetiria o que já está no topo.
+
 ## Em aberto
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`

@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import pdfmake from 'pdfmake';
 import { DESCRICAO_FLUXOGRAMA, arquivosGerais, cabecalho, etapasDoDocumento, tamanhoImagemPt, type ArquivoDoDocumento, type DadosPop, type PassoDoDocumento } from './documento';
-import { linhaDeTempoEFrequencia } from './tempo';
+import { linhaDeTempoEFrequencia, textoDaFrequencia, textoDoTempo } from './tempo';
 import { colunas, lerTextoParaDocumento, linhasDeCabecalho, textoPuro, type Bloco as BlocoTexto, type Trecho } from './texto-rico';
 
 const PASTA = () => path.join(process.cwd(), 'templates/pop');
@@ -82,6 +82,8 @@ const ICONES = {
 };
 const ICONE_AREA = svgRedondo('<path d="M3 21h18"/><rect x="5" y="3" width="10" height="18" rx="1.2"/><path d="M15 9h3a1 1 0 0 1 1 1v11"/><path d="M8.5 7h3M8.5 11h3M8.5 15h3"/>');
 const ICONE_EXECUTOR = svgRedondo('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>');
+const ICONE_TEMPO = svgRedondo('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
+const ICONE_FREQUENCIA = svgRedondo('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>');
 
 /** Imagem para o pdfmake. O tipo é lido dos primeiros bytes: os prints podem ser PNG ou JPEG. */
 const dataUrl = (bytes: Buffer | Uint8Array) => `data:image/${bytes[0] === 0xff && bytes[1] === 0xd8 ? 'jpeg' : 'png'};base64,${Buffer.from(bytes).toString('base64')}`;
@@ -447,6 +449,12 @@ export async function gerarPdf(dados: DadosPop, imagens: Map<string, Uint8Array>
   const larguraPilula = 80;
   const alturaDoObjetivo = linhasDoTexto(lerTextoParaDocumento(dados.objetivo, dados.referencias), 76) * TEXTO_DO_OBJETIVO.fontSize * ALTURA_DA_LINHA * TEXTO_DO_OBJETIVO.lineHeight;
   const tempoEFrequencia = linhaDeTempoEFrequencia(dados);
+  const tempo = textoDoTempo(dados.tempo), frequencia = textoDaFrequencia(dados.frequencia);
+  const fichaDeExecucao: [string, string, string][] = [
+    [ICONE_EXECUTOR, 'Executor do processo', dados.executor],
+    ...(tempo ? [[ICONE_TEMPO, 'Tempo de execução', tempo] as [string, string, string]] : []),
+    ...(frequencia ? [[ICONE_FREQUENCIA, 'Frequência', frequencia] as [string, string, string]] : []),
+  ];
   const rodape = `POP ${dados.identificacao ? `${dados.identificacao} · ` : ''}Código ${dados.codigo}`;
   const definicao = {
     pageSize: 'A4',
@@ -504,12 +512,16 @@ export async function gerarPdf(dados: DadosPop, imagens: Map<string, Uint8Array>
           layout: semBordas({ cima: 9, baixo: 9, direita: 10 }),
         },
         linha(0.6),
+        // Executor, tempo de execução e frequência (decisão 217): a mesma linha, cada um com o seu ícone.
         {
-          columns: [
-            { svg: ICONE_EXECUTOR, width: 26 },
-            { width: '*', stack: [{ text: 'Executor do processo', fontSize: 8, color: TINTA_2 }, { text: dados.executor || '—', fontSize: 11, color: TINTA }], margin: [0, 1.5, 0, 0] },
-          ],
-          columnGap: 9, margin: [0, 8, 0, 8],
+          table: { widths: fichaDeExecucao.map(() => '*'), body: [fichaDeExecucao.map(([icone, rotulo, valor]) => ({
+            columns: [
+              { svg: icone, width: 26 },
+              { width: '*', stack: [{ text: rotulo, fontSize: 8, color: TINTA_2 }, { text: valor || '—', fontSize: 11, color: TINTA }], margin: [0, 1.5, 0, 0] },
+            ],
+            columnGap: 9,
+          }))] },
+          layout: semBordas({ cima: 8, baixo: 8, direita: 12 }),
         },
         linha(1.2),
       ]),

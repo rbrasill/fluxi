@@ -1735,7 +1735,8 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .docpop-ficha-titulo { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto auto; gap: 24px; padding: 12px 0 14px; border-bottom: 2px solid var(--dp-linha); align-items: baseline; color: var(--dp-ink-2); }
 .docpop-nome { font-size: 19px; color: var(--dp-ink); overflow-wrap: anywhere; }
 .docpop-campo { padding: 16px 0; min-width: 0; overflow-wrap: anywhere; }
-.docpop-executor { grid-column: 1 / -1; border-top: 1px solid var(--dp-linha); border-bottom: 2px solid var(--dp-linha); display: flex; align-items: center; gap: 14px; padding: 14px 0; }
+.docpop-executor { grid-column: 1 / -1; border-top: 1px solid var(--dp-linha); border-bottom: 2px solid var(--dp-linha); display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 24px; padding: 14px 0; }
+.docpop-executor-item { display: flex; align-items: center; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
 .docpop-executor-icone { width: 44px; height: 44px; border-radius: 50%; background: var(--dp-nota); display: grid; place-items: center; flex: none; }
 .docpop-executor dt { font-weight: 400; color: var(--dp-ink-2); font-size: 13px; line-height: 1.2; }
 .docpop-executor dd { margin: 0; color: var(--dp-ink); font-weight: 500; font-size: 17px; }
@@ -1791,7 +1792,6 @@ button.docpop-pilula:focus-visible { outline: 3px solid var(--dp-laranja); outli
 .docpop-tabela td:first-child { white-space: nowrap; }
 .docpop-tabela tr:last-child td { border-bottom: 0; }
 .docpop-rodape { margin: 56px 0 0; padding: 18px 0 8px; border-top: 1px solid var(--dp-linha); color: var(--dp-ink-2); font-size: 13px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.docpop-rodape-tempo { flex-basis: 100%; }
 @media (max-width: 680px) {
   .docpop, .docpop-pagina > .pub-rodape { padding-left: 16px; padding-right: 16px; }
   .docpop-pagina > .pub-voltar { margin-left: 16px; margin-right: 16px; }

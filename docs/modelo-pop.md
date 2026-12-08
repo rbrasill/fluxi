@@ -12,13 +12,13 @@ O documento padrão de Procedimento Operacional Padrão da plataforma: a página
 | Cabeçalho | Logo sobre o padrão, "POP - Procedimento Operacional Padrão", área (título) | Tenant / sistema (a área é a do processo, decisão 137) |
 | Procedimento | Nome, mês/ano, versão | Usuário (nome) / sistema |
 | Identificação | Data de criação, código do procedimento (ex.: `A7K2-9QXM`), identificação do POP (ex.: `COME-001`) | Sistema / usuário (identificação) |
-| Executor do processo | Cargo do executor | Usuário |
+| Executor do processo | Cargo do executor; ao lado, tempo de execução e frequência, quando informados (decisão 217) | Usuário |
 | Objetivo do processo | Texto (a seção não aparece se estiver vazio) | Usuário |
 | Envolvidos | Pares área ↔ cargo (a seção não aparece se não houver nenhum) | Usuário |
 | Recursos do processo | Fluxograma + "Abrir diagrama" (na página, também a imagem do fluxograma) e os arquivos gerais do POP (decisão 141) | Sistema / usuário (arquivos) |
 | Procedimentos | Uma faixa escura por etapa ("Etapa N" e o nome), com os arquivos da etapa logo abaixo dela (decisão 141). Os passos são numerados do início ao fim do POP: o número num selo, o print (se houver) e o texto logo abaixo, no mesmo cartão | Usuário |
 | Histórico de revisões | Data, elaborado por (quem publicou a versão), revisão (versão X.Y.Z, tamanho da alteração e o que mudou) | Sistema (decisão 138) |
-| Rodapé | Identificação e código; organização (no PDF, também "Página X de Y", em todas as páginas); tempo de execução e frequência, quando informados (decisão 216) | Sistema / usuário (tempo e frequência) |
+| Rodapé | Identificação e código; organização (no PDF, também "Página X de Y", em todas as páginas); no PDF, tempo de execução e frequência, quando informados (decisão 216) | Sistema / usuário (tempo e frequência) |
 
 ## Schema de extração (IA)
 
