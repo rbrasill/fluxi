@@ -161,8 +161,13 @@ export async function atualizar(id: string, dados: { nome?: string; xml?: string
   return data;
 }
 
+/**
+ * Exclui o fluxograma (decisão 208). O processo fica sem ele, e a tela mostra "Processo sem fluxograma". A página
+ * pública não muda: ela mostra a versão publicada até alguém publicar o processo de novo.
+ */
 export async function excluir(id: string) {
-  const { error } = await supabase().from('fluxogramas').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id);
+  const { data, error } = await supabase().from('fluxogramas').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id).select('processo_id');
   if (error) throw error;
+  await tocar((data?.[0]?.processo_id as string | null) ?? null);
   return { ok: true };
 }

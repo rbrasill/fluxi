@@ -317,27 +317,40 @@ async function processoDoFluxoPublicado(link: string, processo: ProcessoDoFluxo 
   return { processo, f };
 }
 
+/**
+ * O processo dono do fluxograma publicado com este link. O fluxograma pode ter sido excluído depois de publicado
+ * (decisão 208): a página pública continua com a versão publicada até alguém publicar de novo, então, sem a linha do
+ * fluxograma, o processo é achado pela publicação.
+ */
+async function processoPeloLink(link: string, campos: string) {
+  const selecao: string = `codigo, processo:processos(${campos})`;
+  const { data, error } = await supabase().from('fluxogramas').select(selecao).eq('link_publico', link).maybeSingle();
+  if (error) throw error;
+  const linha = data as unknown as { codigo: string | null; processo: ProcessoDoFluxo | null } | null;
+  if (linha) return { codigo: linha.codigo ?? null, processo: linha.processo ?? null };
+  const r = await supabase().from('processos').select(campos).eq('publicacao->fluxograma->>link_publico', link).limit(1).maybeSingle();
+  if (r.error) throw r.error;
+  const processo = (r.data as unknown as (ProcessoDoFluxo & { codigo?: string }) | null) ?? null;
+  return { codigo: processo?.codigo ?? null, processo };
+}
+
 /** A página pública "só o fluxograma" (o link do "Abrir diagrama" no PDF). */
 export async function fluxogramaPublico(link: string) {
-  const { data, error } = await supabase().from('fluxogramas')
-    .select('codigo, processo:processos(id, nome, arquivado_em, link_publico_ativo, publicacao, area:areas(nome, organizacao:organizacoes(nome)))')
-    .eq('link_publico', link).maybeSingle();
-  if (error) throw error;
-  const achado = await processoDoFluxoPublicado(link, (data?.processo as unknown as ProcessoDoFluxo | null) ?? null);
-  if (!data || !achado) throw new ErroApi(404, 'Este fluxograma não está disponível.');
+  const { codigo, processo: dono } = await processoPeloLink(link, 'id, nome, codigo, arquivado_em, link_publico_ativo, publicacao, area:areas(nome, organizacao:organizacoes(nome))');
+  const achado = await processoDoFluxoPublicado(link, dono);
+  if (!achado) throw new ErroApi(404, 'Este fluxograma não está disponível.');
   const { processo, f } = achado;
   const nomeProcesso = processo.publicacao?.nome ?? processo.nome;
   return {
-    nome: f.nome, codigo: data.codigo as string, tem_svg: true, atualizado_em: f.atualizado_em,
+    nome: f.nome, codigo: codigo ?? '', tem_svg: true, atualizado_em: f.atualizado_em,
     onde: { organizacao: processo.area?.organizacao?.nome ?? null, area: processo.area?.nome ?? null, processo: nomeProcesso },
   };
 }
 
 /** O SVG do fluxograma publicado (servido como imagem, com política que impede qualquer código de rodar). */
 export async function svgPublico(link: string) {
-  const { data, error } = await supabase().from('fluxogramas').select('processo:processos(id, nome, arquivado_em, link_publico_ativo, publicacao, publicacao_svg, area:areas(nome))').eq('link_publico', link).maybeSingle();
-  if (error) throw error;
-  const achado = await processoDoFluxoPublicado(link, (data?.processo as unknown as ProcessoDoFluxo | null) ?? null);
+  const { processo: dono } = await processoPeloLink(link, 'id, nome, arquivado_em, link_publico_ativo, publicacao, publicacao_svg, area:areas(nome)');
+  const achado = await processoDoFluxoPublicado(link, dono);
   if (!achado?.processo.publicacao_svg) throw new ErroApi(404, 'Fluxograma não disponível.');
   return achado.processo.publicacao_svg;
 }

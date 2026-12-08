@@ -1,11 +1,13 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Icone } from '@/components/Icone';
-import { confirmar } from '@/components/Dialogos';
+import { avisar, confirmar } from '@/components/Dialogos';
+import { useAcesso } from '@/lib/acessos';
 import { DRAWIO_ORIGIN, DRAWIO_URL, configuracao, type MensagemDrawio } from '@/lib/drawio';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
-import { TIPOS_DE_FLUXOGRAMA, obter, salvar, type Fluxograma } from '@/lib/fluxogramas';
+import { TIPOS_DE_FLUXOGRAMA, excluir, obter, salvar, type Fluxograma } from '@/lib/fluxogramas';
 
 type Status = 'carregando' | 'salvo' | 'salvando' | 'erro';
 // 'publicacao': o SVG que a página pública mostra (decisão 32), gerado ao abrir e a cada salvamento.
@@ -40,7 +42,11 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
   const [fluxo, setFluxo] = useState<Fluxograma | null | undefined>(undefined);
   const [nome, setNome] = useState('');
   const [status, setStatus] = useState<Status>('carregando');
-  const [menu, setMenu] = useState<'exportar' | 'layout' | null>(null);
+  const [menu, setMenu] = useState<'exportar' | 'layout' | 'mais' | null>(null);
+  const router = useRouter();
+  const acesso = useAcesso('fluxograma', id);
+  const [excluindo, setExcluindo] = useState(false);
+  const excluido = useRef(false); // depois de excluir, nada mais é salvo
   const xmlAtual = useRef('');
   const pendente = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Pedidos de exportação em andamento, na ordem (o draw.io responde na mesma ordem).
@@ -156,6 +162,7 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
   // Garante que nada se perde ao sair da página.
   useEffect(() => {
     const flush = () => {
+      if (excluido.current) return;
       if (pendente.current) {
         clearTimeout(pendente.current);
         pendente.current = null;
@@ -171,6 +178,32 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
       flush();
     };
   }, [id]);
+
+  /** Exclui o fluxograma e volta ao processo (decisão 208), que passa a mostrar "Processo sem fluxograma". */
+  async function excluirFluxograma() {
+    setMenu(null);
+    const toBe = fluxo?.tipo === 'to_be';
+    const qual = fluxo?.processo_id ? ` ${TIPOS_DE_FLUXOGRAMA[fluxo.tipo ?? 'as_is'].rotulo}` : '';
+    if (!(await confirmar({
+      titulo: `Excluir o fluxograma${qual}?`,
+      mensagem: toBe || !fluxo?.processo_id
+        ? 'O desenho é apagado e não pode ser recuperado.'
+        : 'O desenho é apagado e não pode ser recuperado. A página pública continua com a versão já publicada até você publicar o processo de novo.',
+      acao: 'Excluir', perigo: true,
+    }))) return;
+    setExcluindo(true);
+    // O que estava para ser salvo não vale mais.
+    if (pendente.current) { clearTimeout(pendente.current); pendente.current = null; }
+    excluido.current = true;
+    try {
+      await excluir(id);
+      router.push(voltar ?? (fluxo?.processo_id ? `/app/processos/${fluxo.processo_id}` : '/app/tarefas'));
+    } catch (e) {
+      excluido.current = false;
+      setExcluindo(false);
+      void avisar('Não foi possível excluir o fluxograma.', e instanceof Error ? e.message : 'Tente de novo em instantes.');
+    }
+  }
 
   function exportarArquivo(tipo: 'png' | 'svg' | 'drawio') {
     setMenu(null);
@@ -277,6 +310,18 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
               </div>
             )}
           </div>
+          {/* Excluir fica no próprio fluxograma, para quem pode editar (decisão 208). */}
+          {fluxo && acesso.pode('editar') && (
+            <div className="menu">
+              <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={menu === 'mais'} disabled={excluindo}
+                onClick={() => setMenu(menu === 'mais' ? null : 'mais')}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
+              {menu === 'mais' && (
+                <div className="menu-list menu-com-icones menu-direita" role="menu">
+                  <button type="button" role="menuitem" className="menu-perigo" onClick={() => void excluirFluxograma()}><Icone nome="lixo" tamanho={18} />Excluir fluxograma</button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </header>
       <div className="frame-wrap">

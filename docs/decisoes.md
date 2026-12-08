@@ -1949,6 +1949,18 @@ A pedido do Rafael, o processo passa a ter dois fluxogramas: o **As Is (Processo
 - **Limites conhecidos:** nas listas de processos, o aviso "sem fluxograma" some também quando o processo só tem o To Be. Ainda não há botão para descartar o To Be sem torná-lo o As Is.
 - **Rotas:** `POST /api/fluxogramas` aceita `tipo` e `copiar_as_is`; `POST /api/ia/fluxograma` aceita `tipo`; nova `POST /api/processos/[id]/fluxograma/tornar-as-is` (quem edita o processo).
 
+## 208. Excluir o fluxograma no próprio fluxograma (08/12/2026)
+
+A pedido do Rafael, o fluxograma (As Is ou To Be) pode ser excluído. Antes não havia como: a rota existia, mas nenhuma tela a usava.
+
+- **Onde:** no próprio fluxograma, no editor, em "Mais ações" (⋯) > "Excluir fluxograma". Só aparece para quem pode editar o processo (a rota também exige isso).
+- **Confirmação:** diz qual fluxograma é ("Excluir o fluxograma As Is (Processo Atual)?") e que o desenho não pode ser recuperado. No As Is, também avisa que a página pública continua com a versão já publicada até alguém publicar o processo de novo.
+- **Depois:** o editor para de salvar e a pessoa volta para a tela do processo (ou para onde tinha vindo, como o POP). O processo fica marcado como alterado; se ele estava publicado, aparece a alteração não publicada.
+- **"Processo sem fluxograma":** a pílula amarela mostra o estado real, não a exclusão. Ela aparece em cada cartão (As Is e To Be) sempre que aquele fluxograma não existe, tenha sido excluído ou nunca criado, ao lado da etiqueta colorida do cartão.
+- **Página pública:** a publicação nunca muda sozinha. Excluir o As Is não tira o fluxograma da página publicada: a imagem e a página "só o fluxograma" passam a ser achadas pela própria publicação do processo, sem depender da linha do fluxograma. Elas só mudam quando alguém publicar o processo de novo (aí sem fluxograma, se nenhum novo for criado).
+- **Sem arquivamento:** a exclusão é definitiva, como pedido. O desenho As Is só continua guardado nas versões já publicadas do processo.
+
+
 ## Em aberto
 - Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
 - Modelo de cobrança (08/12/2026): estudo em `docs/precificacao.md`, com recomendação de faixas de usuários (só quem edita conta) e créditos da Maia à parte; valores são exemplos, a decidir com o Rafael

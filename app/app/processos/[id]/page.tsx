@@ -442,8 +442,8 @@ function ProcessoPage() {
                 ) : (
                   <>
                     <div className="fluxo-palco vazio">
-                      {etiqueta}
-                      {!ehToBe && <span className="fluxo-etiqueta sem-fluxo"><Icone nome="alerta" tamanho={14} />Processo sem fluxograma</span>}
+                      {/* O estado real (decisão 208): sem o fluxograma, a pílula aparece, tenha ele sido excluído ou nunca criado. */}
+                      <span className="fluxo-etiquetas">{etiqueta}<span className="fluxo-etiqueta sem-fluxo"><Icone nome="alerta" tamanho={14} />Processo sem fluxograma</span></span>
                       <FluxoIlustrado />
                     </div>
                     {(ehToBe || !semEdicao) && (
