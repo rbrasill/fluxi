@@ -2065,6 +2065,24 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Popup do convite refeito, conforme o desenho do Rafael: topo e rodapé fixos, passos numerados ("O que a Maia deve descobrir?", "Quem você quer entrevistar?", "Perguntas que a Maia deve fazer", "Algo que a Maia não pode esquecer?"), as perguntas num bloco que abre e fecha, com "Marcar todas". As finalidades aparecem no convite como "Como o processo funciona" e "Regras do processo". O campo livre continua, com até 500 caracteres.
 - Na tela da entrevista ainda não atendida, as perguntas marcadas aparecem junto de "Pontos a abordar".
 
+## 219. Perguntas extras revistas e dificuldades sempre com a etapa (08/12/2026)
+
+- A lista de perguntas extras do convite (decisão 218) passa a ter dez, com o texto do Rafael:
+  1. Quais tarefas ou entregas costumam voltar para correção? Com que frequência isso acontece?
+  2. Em quais etapas do processo você precisa esperar por outras pessoas? Quanto tempo levou a última espera?
+  3. Você usa alguma planilha, anotação ou atalho que não está documentado? Qual?
+  4. Como as atividades são realizadas quando você está ausente, de férias ou indisponível?
+  5. Quanto tempo você leva para concluir uma tarefa, desconsiderando o tempo de espera?
+  6. Quantas tarefas estão aguardando sua execução ou conclusão neste momento?
+  7. Se pudesse melhorar uma coisa neste processo, o que você mudaria?
+  8. Existe alguma atividade que você considera desnecessária ou que poderia ser simplificada?
+  9. Quais informações ou recursos costumam faltar para você realizar seu trabalho?
+  10. Existe alguma etapa do processo que depende de uma única pessoa ou área para avançar? Qual?
+- A Maia troca "tarefa" pelo nome que a pessoa dá à unidade de trabalho dela (o pedido, o contrato, a nota) ou, sem unidade clara, pela tarefa de que ela estiver contando. Substitui a regra do "item" da decisão 218.
+- "Quais são as principais dificuldades ou obstáculos? Em quais etapas acontecem?" não é pergunta marcável: entra no roteiro. Em toda entrevista de mapeamento a Maia pergunta as dificuldades e, para cada uma, em que etapa acontece; a lista de conferência antes da despedida e a conferência das anotações cobram a etapa. Na análise, cada dificuldade começa pela etapa, quando a conversa mostra.
+- Resultado: o número da pergunta 6 aparece como "Aguardando agora" (antes, "Parados agora"). As respostas das perguntas 7 e 8 vão para "Melhorias sugeridas pela pessoa"; as das perguntas 9 e 10, para "Dificuldades relatadas", quando a pessoa apontou algo.
+- Convites já enviados com as perguntas antigas continuam valendo: a Maia lê a pergunta pelo identificador, com o texto novo.
+
 ## Em aberto
 - Perguntas extras do convite (decisão 218): validar numa entrevista real como a Maia faz as perguntas marcadas e o que a análise devolve em "Números relatados" e "Melhorias"; depois, se fizer sentido, somar os números por processo no Painel da Maia
 - Teste antigo da gravação em pedaços (`partes`, decisão 173): falha em 4 pontos de um ambiente de teste, já antes da decisão 218; investigar quando houver tempo

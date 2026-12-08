@@ -16,17 +16,21 @@ export const TOPICOS = [
 /**
  * Perguntas extras do convite (decisão 218): quem convida marca as que a Maia deve fazer além do roteiro dela, só no
  * mapeamento do processo. O início, o que chega, as etapas, a entrega e as decisões não estão aqui: a Maia já pergunta
- * sempre. `pergunta` é o texto que quem convida lê; `para_a_maia` diz o que levantar e como perguntar; a Maia troca
- * "item" pelo nome que a pessoa dá à unidade de trabalho dela (o pedido, o contrato, a nota).
+ * sempre, assim como as dificuldades e a etapa em que acontecem (decisão 219). `pergunta` é o texto que quem
+ * convida lê; `para_a_maia` diz o que levantar e como perguntar; a Maia troca "tarefa" pelo nome que a pessoa dá à
+ * unidade de trabalho dela (o pedido, o contrato, a nota), ou pela tarefa de que ela estiver falando.
  */
 export const PERGUNTAS_EXTRAS = [
-  { id: 'retrabalho', pergunta: 'O que volta para você corrigir, e com que frequência?', para_a_maia: 'o que costuma voltar para a pessoa corrigir e por quê; depois peça o número, ancorado no que é recente: das últimas dez vezes, quantas voltaram' },
-  { id: 'espera', pergunta: 'Onde você espera alguém? Quanto tempo, na última vez?', para_a_maia: 'em que ponto ela fica esperando alguém (uma resposta, uma aprovação, um documento), quem ela espera e quanto tempo esperou na última vez' },
-  { id: 'atalhos', pergunta: 'Que planilha, anotação ou atalho você usa que não está em nenhum manual?', para_a_maia: 'que planilha, anotação ou atalho próprio ela usa e que não está em nenhum manual nem sistema oficial, e para que serve; pergunte com curiosidade, como quem quer aprender o jeito dela de trabalhar, nunca como fiscalização' },
-  { id: 'ausencia', pergunta: 'O que acontece quando você falta ou está de férias?', para_a_maia: 'o que acontece com o trabalho quando ela falta ou sai de férias: quem assume e o que fica parado' },
-  { id: 'tempo', pergunta: 'Quanto tempo leva o seu trabalho em um item, sem contar as esperas?', para_a_maia: 'quanto tempo ela trabalha de fato em um item, sem contar o tempo parado esperando; se variar muito, peça o caso mais comum' },
-  { id: 'parados', pergunta: 'Quantos itens estão parados com você agora?', para_a_maia: 'quantos itens estão parados com ela neste momento e o que os segura' },
-  { id: 'melhoria', pergunta: 'Se você pudesse mudar uma coisa neste processo, qual seria?', para_a_maia: 'qual é a coisa que ela mudaria neste processo, se pudesse mudar uma só, e por quê; só ouça, sem opinar nem prometer mudança; faça perto do fim' },
+  { id: 'retrabalho', pergunta: 'Quais tarefas ou entregas costumam voltar para correção? Com que frequência isso acontece?', para_a_maia: 'o que costuma voltar para a pessoa corrigir e por quê; depois peça o número, ancorado no que é recente: das últimas dez vezes, quantas voltaram' },
+  { id: 'espera', pergunta: 'Em quais etapas do processo você precisa esperar por outras pessoas? Quanto tempo levou a última espera?', para_a_maia: 'em que etapas ela fica esperando alguém (uma resposta, uma aprovação, um documento), quem ela espera e quanto tempo esperou na última vez' },
+  { id: 'atalhos', pergunta: 'Você usa alguma planilha, anotação ou atalho que não está documentado? Qual?', para_a_maia: 'que planilha, anotação ou atalho próprio ela usa e que não está em nenhum manual nem sistema oficial, e para que serve; pergunte com curiosidade, como quem quer aprender o jeito dela de trabalhar, nunca como fiscalização' },
+  { id: 'ausencia', pergunta: 'Como as atividades são realizadas quando você está ausente, de férias ou indisponível?', para_a_maia: 'o que acontece com o trabalho quando ela está ausente, de férias ou indisponível: quem assume e o que fica parado' },
+  { id: 'tempo', pergunta: 'Quanto tempo você leva para concluir uma tarefa, desconsiderando o tempo de espera?', para_a_maia: 'quanto tempo ela trabalha de fato em uma tarefa, sem contar o tempo parado esperando; se variar muito, peça o caso mais comum' },
+  { id: 'parados', pergunta: 'Quantas tarefas estão aguardando sua execução ou conclusão neste momento?', para_a_maia: 'quantas tarefas estão com ela neste momento, esperando para ser feitas ou concluídas, e o que as segura' },
+  { id: 'melhoria', pergunta: 'Se pudesse melhorar uma coisa neste processo, o que você mudaria?', para_a_maia: 'qual é a coisa que ela mudaria neste processo, se pudesse mudar uma só, e por quê; só ouça, sem opinar nem prometer mudança; faça perto do fim' },
+  { id: 'simplificar', pergunta: 'Existe alguma atividade que você considera desnecessária ou que poderia ser simplificada?', para_a_maia: 'que atividade ela acha desnecessária ou que poderia ser mais simples, e por quê; só ouça, sem opinar; faça perto do fim, junto da pergunta sobre o que ela mudaria, se as duas estiverem marcadas' },
+  { id: 'faltas', pergunta: 'Quais informações ou recursos costumam faltar para você realizar seu trabalho?', para_a_maia: 'que informações ou recursos (um dado, um documento, um acesso, uma ferramenta) costumam faltar para ela trabalhar, em que etapa fazem falta e o que ela faz quando faltam' },
+  { id: 'dependencia', pergunta: 'Existe alguma etapa do processo que depende de uma única pessoa ou área para avançar? Qual?', para_a_maia: 'se alguma etapa só anda quando uma única pessoa ou área age, qual é e o que acontece quando essa pessoa ou área não está disponível; se ela não souber de outras partes do processo, vale só a parte que ela conhece' },
 ] as const;
 export type PerguntaExtra = (typeof PERGUNTAS_EXTRAS)[number]['id'];
 export const IDS_DAS_PERGUNTAS_EXTRAS = PERGUNTAS_EXTRAS.map((p) => p.id) as [PerguntaExtra, ...PerguntaExtra[]];
@@ -183,7 +187,7 @@ export const MAX_PENDENCIAS = 5;
 /** Um número relatado na conversa (decisão 218): de que tipo, o valor como a pessoa disse e a que se refere. */
 export type TipoDeNumero = 'retrabalho' | 'espera' | 'tempo' | 'parados' | 'outro';
 export type NumeroRelatado = { tipo: TipoDeNumero; valor: string; sobre: string };
-export const ROTULO_DO_NUMERO: Record<TipoDeNumero, string> = { retrabalho: 'Retrabalho', espera: 'Espera', tempo: 'Tempo de trabalho', parados: 'Parados agora', outro: 'Outro número' };
+export const ROTULO_DO_NUMERO: Record<TipoDeNumero, string> = { retrabalho: 'Retrabalho', espera: 'Espera', tempo: 'Tempo de trabalho', parados: 'Aguardando agora', outro: 'Outro número' };
 
 export type ResultadoEntrevista = {
   entrevistado?: PerfilEntrevistado; // resultados antigos não têm

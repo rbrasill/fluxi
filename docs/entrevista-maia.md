@@ -16,9 +16,9 @@ A Maia é a entrevistadora por voz do INCFlow: conversa ao vivo com quem executa
 - **Ela mesma desliga a chamada.** "Vamos concluir por aqui" encerra e gera o resultado; "a gente continua depois" desliga e deixa a entrevista aberta. Ao continuar, ela retoma mostrando que lembra ("que bom que você voltou", onde pararam, o que faltava); se for outra pessoa, apresenta-se e pergunta o nome.
 - **Troca de pessoa no meio:** no teste da compra de terrenos, a pessoa foi chamar o Ronaldo; ela esperou em silêncio, cumprimentou o Ronaldo pelo nome e retomou a pergunta.
 
-## Perguntas extras do convite (decisão 218)
+## Perguntas extras do convite (decisões 218 e 219)
 
-No convite de mapeamento do processo, quem convida pode marcar até sete perguntas prontas, além do campo livre: retrabalho, espera, planilhas e atalhos próprios, ausência da pessoa, tempo de trabalho por item, itens parados e a melhoria que a pessoa faria. O que está no roteiro (início, o que chega, etapas, entrega e decisões) não entra na lista. A Maia faz cada uma no momento em que a conversa chega no assunto, troca "item" pelo nome que a pessoa usa e pede os números ancorados em algo recente. A lista fica em `PERGUNTAS_EXTRAS` (`lib/entrevista/topicos.ts`), e as marcadas são guardadas numa linha do contexto da entrevista.
+No convite de mapeamento do processo, quem convida pode marcar até dez perguntas prontas, além do campo livre: retrabalho, espera, planilhas e atalhos próprios, ausência da pessoa, tempo por tarefa, tarefas aguardando, a melhoria que a pessoa faria, atividades desnecessárias, o que costuma faltar e a dependência de uma única pessoa ou área. O que está no roteiro (início, o que chega, etapas, entrega, decisões e as dificuldades com a etapa em que acontecem) não entra na lista. A Maia faz cada uma no momento em que a conversa chega no assunto, troca "tarefa" pelo nome que a pessoa usa para a unidade de trabalho dela e pede os números ancorados em algo recente. A lista fica em `PERGUNTAS_EXTRAS` (`lib/entrevista/topicos.ts`), e as marcadas são guardadas numa linha do contexto da entrevista.
 
 ## O que sai no fim
 
