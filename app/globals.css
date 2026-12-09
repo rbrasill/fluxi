@@ -3121,3 +3121,9 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .opcao-biblioteca strong { font-size: 14px; }
 .opcao-biblioteca small { font-size: 12px; line-height: 1.45; color: var(--muted); }
 .opcao-biblioteca:has(input:focus-visible) { border-color: var(--indigo-500); box-shadow: 0 0 0 3px var(--indigo-300); }
+.menu-biblioteca { min-width: 280px; }
+.menu-biblioteca button { display: flex; align-items: flex-start; gap: 8px; text-align: left; }
+.menu-marca { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--primary); }
+.menu-biblioteca-texto { display: flex; flex-direction: column; gap: 1px; }
+.menu-biblioteca-texto strong { font-size: 13px; font-weight: 600; }
+.menu-biblioteca-texto small { font-size: 12px; color: var(--muted); }

@@ -42,7 +42,7 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
   const [fluxo, setFluxo] = useState<Fluxograma | null | undefined>(undefined);
   const [nome, setNome] = useState('');
   const [status, setStatus] = useState<Status>('carregando');
-  const [menu, setMenu] = useState<'exportar' | 'layout' | 'mais' | null>(null);
+  const [menu, setMenu] = useState<'exportar' | 'layout' | 'biblioteca' | 'mais' | null>(null);
   const router = useRouter();
   const acesso = useAcesso('fluxograma', id);
   const [excluindo, setExcluindo] = useState(false);
@@ -249,13 +249,12 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
 
   // Trocar a biblioteca de formas deste fluxograma (decisão 223). O desenho não muda: muda o painel de formas e o
   // estilo do que for desenhado daqui em diante. O editor recarrega para abrir com a outra configuração.
-  async function trocarBiblioteca() {
+  async function trocarBiblioteca(nova: 'inc' | 'nenhuma') {
     setMenu(null);
-    if (!fluxo) return;
-    const nova = fluxo.biblioteca === 'nenhuma' ? 'inc' : 'nenhuma';
+    if (!fluxo || (fluxo.biblioteca ?? 'inc') === nova) return;
     const ok = await confirmar(nova === 'inc'
       ? { titulo: 'Usar a biblioteca do INCFlow?', mensagem: 'O painel de formas passa a abrir com a Biblioteca de Processos, e as formas novas saem nas cores e na fonte do padrão INC. O desenho atual não muda.', acao: 'Usar a biblioteca' }
-      : { titulo: 'Não usar a biblioteca do INCFlow?', mensagem: 'O painel de formas passa a mostrar só as formas padrão do draw.io, sem as cores e a fonte do INCFlow. O desenho atual não muda.', acao: 'Não usar' });
+      : { titulo: 'Usar a biblioteca padrão do draw.io?', mensagem: 'O painel de formas passa a mostrar só as formas padrão do draw.io, sem as cores e a fonte do INCFlow. O desenho atual não muda.', acao: 'Usar a biblioteca padrão' });
     if (!ok) return;
     try {
       if (pendente.current) { clearTimeout(pendente.current); pendente.current = null; }
@@ -328,6 +327,27 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
               </div>
             )}
           </div>
+          {/* A biblioteca de formas deste fluxograma (decisão 223), à vista na barra para quem pode editar. */}
+          {fluxo && acesso.pode('editar') && (
+            <div className="menu hide-sm">
+              <button className="btn" aria-haspopup="true" aria-expanded={menu === 'biblioteca'} onClick={() => setMenu(menu === 'biblioteca' ? null : 'biblioteca')} title="Biblioteca de formas deste fluxograma">
+                <Icone nome="livro" />Biblioteca
+              </button>
+              {menu === 'biblioteca' && (
+                <div className="menu-list menu-biblioteca" role="menu" aria-label="Biblioteca de formas">
+                  {([['inc', 'Biblioteca do INCFlow', 'Formas, cores e fonte do padrão INC'], ['nenhuma', 'Biblioteca padrão do draw.io', 'Formas do draw.io, sem o padrão INC']] as const).map(([valor, rotulo, ajuda]) => {
+                    const atual = (fluxo.biblioteca ?? 'inc') === valor;
+                    return (
+                      <button key={valor} type="button" role="menuitemradio" aria-checked={atual} onClick={() => void trocarBiblioteca(valor)}>
+                        <span className="menu-marca" aria-hidden="true">{atual ? <Icone nome="check" tamanho={16} /> : null}</span>
+                        <span className="menu-biblioteca-texto"><strong>{rotulo}</strong><small>{ajuda}</small></span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
           <button className="btn btn-icon" onClick={telaCheia} aria-label="Tela cheia" title="Tela cheia"><Icone nome="expandir" /></button>
           <span className="bar-sep" />
           <div className="menu">
@@ -349,7 +369,6 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
                 onClick={() => setMenu(menu === 'mais' ? null : 'mais')}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
               {menu === 'mais' && (
                 <div className="menu-list menu-com-icones menu-direita" role="menu">
-                  <button type="button" role="menuitem" onClick={() => void trocarBiblioteca()}><Icone nome="layout" tamanho={18} />{fluxo.biblioteca === 'nenhuma' ? 'Usar a biblioteca do INCFlow' : 'Não usar a biblioteca do INCFlow'}</button>
                   <button type="button" role="menuitem" className="menu-perigo" onClick={() => void excluirFluxograma()}><Icone nome="lixo" tamanho={18} />Excluir fluxograma</button>
                 </div>
               )}
