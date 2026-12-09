@@ -4,7 +4,7 @@
 import { DRAWIO_ORIGIN } from '@/lib/drawio';
 
 const ENDERECO = `${DRAWIO_ORIGIN}/?${new URLSearchParams({ embed: '1', proto: 'json', spin: '0', noExitBtn: '1', noSaveBtn: '1' })}`;
-const ESPERA_MS = 90_000; // o draw.io baixa o leitor de Visio na primeira vez; arquivo com erro não avisa, só não responde
+const ESPERA_MS = 60_000; // o draw.io baixa o leitor de Visio na primeira vez; arquivo corrompido não avisa, só não responde
 const FALHOU = 'O draw.io não conseguiu abrir este arquivo do Visio. Abra no Visio, salve de novo como .vsdx e tente outra vez.';
 
 export function desenharVisio(dados: string): Promise<string> {

@@ -274,6 +274,8 @@ const vsdxMin = zipSync({ 'visio/document.xml': enc('<x/>'), 'visio/pages/page1.
 const r2 = await importar(vsdxMin, 'x.vsdx', { desenharVisio: fake });
 confere('Visio: .vsdx segue direto, sem aviso de conversão', r2.origem === 'Microsoft Visio (.vsdx)' && r2.avisos.length === 0);
 await recusa('estencil.vsdx', zipSync({ 'visio/document.xml': enc('<x/>'), '[Content_Types].xml': enc('<x/>') }), /não tem páginas de desenho/);
+await recusa('cortado.vsdx', enc('PK\x03\x04 isto foi cortado'), /Visio está corrompido|corrompido/);
+await recusa('lixo.vsd', enc('qualquer coisa que não é Visio'), /Visio está corrompido ou incompleto/);
 await recusa('word.doc', cfb(false), /Microsoft Office, mas não é um desenho do Visio/);
 await recusa('x.vdx sem editor', enc(VDX), /precisa do editor de desenho/);
 await recusa('vdx-quebrado.vdx', enc('<VisioDocument><Pages></VisioDocument>'), /Visio/);
