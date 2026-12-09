@@ -41,14 +41,14 @@ type Conversa = {
 
 type LinhaDoPop = {
   id: string; nome: string; status: string; publicado_em: string | null; atualizado_em: string; criado_em: string;
-  posicao: { rotulo?: string } | null; responsavel_id?: string | null; responsavel_por_id?: string | null; responsavel_em?: string | null;
+  responsavel_id?: string | null; responsavel_por_id?: string | null; responsavel_em?: string | null;
   validador_id?: string | null; validado_em?: string | null; validador_em?: string | null; criado_por_id?: string | null;
   editado_por_id?: string | null; editado_em?: string | null; processo: Onde;
 };
 
 /** Os POPs ligados à pessoa: responsável, quem valida, quem criou ou quem alterou por último. */
 async function popsDaPessoa(pessoaId: string): Promise<LinhaDoPop[]> {
-  const base = `id, nome, status, publicado_em, atualizado_em, criado_em, posicao, ${ONDE}`;
+  const base = `id, nome, status, publicado_em, atualizado_em, criado_em, ${ONDE}`;
   const consulta = async (coluna: string, campos: string) => {
     const { data, error } = await supabase().from('pops').select(`${base}, ${campos}`).eq('tenant_id', TENANT_PADRAO).eq(coluna, pessoaId).is('arquivado_em', null);
     if (error) {
@@ -122,12 +122,12 @@ export async function minhasTarefas(pessoa: Pessoa | null, acesso: Acesso): Prom
       continue;
     }
     if (p.responsavel_id === eu && !publicado) {
-      tarefas.push(doPop(p, 'criar_pop', `/app/pops/${p.id}?retomar=1`));
+      tarefas.push(doPop(p, 'criar_pop', `/app/pops/${p.id}`));
       continue;
     }
     // Rascunho que a própria pessoa começou, sem ninguém escolhido para criar.
     if (p.criado_por_id === eu && !p.responsavel_id && !publicado && acesso.pode('pop', p.id, 'editar')) {
-      tarefas.push(doPop(p, 'rascunho', `/app/pops/${p.id}?retomar=1`));
+      tarefas.push(doPop(p, 'rascunho', `/app/pops/${p.id}`));
       continue;
     }
     // Publicado e alterado depois: lembra quem alterou por último e quem cuida do POP (responsável ou quem criou).

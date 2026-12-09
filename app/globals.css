@@ -664,8 +664,6 @@ button.link-sec { background: none; border: 0; padding: 0; font: inherit; cursor
 .aviso .aviso-acoes .btn { margin-left: 0; }
 .tela-no-pop { position: absolute; top: 8px; right: 10px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #e7f7f1; color: #0b6b50; }
 .tag-status.st-pausada { background: #fff1dc; color: #8a4306; }
-.chip-retomar { border: 1px solid #c3d9f5; background: #eef5ff; color: #0f3b66; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-.chip-retomar:hover { background: #dcebfd; }
 /* Voltar ao topo: discreto no canto; aparece depois de rolar uma tela. Abaixo dos modais (z-index 50). */
 /* Atalhos de rolagem (decisão 234): topo em cima, fim embaixo, sempre no mesmo lugar para não pularem. */
 .rolagem-atalhos { position: fixed; right: 20px; bottom: 20px; z-index: 40; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }

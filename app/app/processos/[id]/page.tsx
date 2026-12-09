@@ -554,7 +554,7 @@ function ProcessoPage() {
                       <>
                         <a className="btn btn-ghost btn-icon" href={`/api/pops/${o.id}/pdf`} title="Baixar o POP em PDF" aria-label={`Baixar o POP ${o.nome} em PDF`}><Icone nome="baixar" tamanho={18} /></a>
                         {rascunho && !semEdicao
-                          ? <Link className="btn" href={`/app/pops/${o.id}?retomar=1`} title="Abre o POP no ponto em que você parou"><Icone nome="editar" tamanho={16} />Continuar edição</Link>
+                          ? <Link className="btn" href={`/app/pops/${o.id}`} title="Abre o POP para continuar a edição"><Icone nome="editar" tamanho={16} />Continuar edição</Link>
                           : <Link className="btn" href={`/app/pops/${o.id}`}>Abrir<Icone nome="avancar" tamanho={16} /></Link>}
                       </>
                     )}

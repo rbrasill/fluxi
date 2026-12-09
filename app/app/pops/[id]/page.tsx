@@ -33,7 +33,7 @@ import { VersoesPublicadas } from '@/components/VersoesPublicadas';
 import type { PedidoDePublicacao } from '@/lib/versao';
 import { TextoRico } from '@/components/pop/TextoRico';
 import { abrirArquivo, comArquivoNasEtapas, etapasDoArquivo, excluirArquivo, semArquivo, type Arquivo } from '@/lib/anexos';
-import type { ConteudoPop, Passo, Posicao } from '@/lib/pop/schema';
+import type { ConteudoPop, Passo } from '@/lib/pop/schema';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { imagemColada, imagemParaPng, type Print } from '@/lib/gravacao/captura';
 import { salvarMarcacaoDesenhada, type DonoTela } from '@/lib/gravacoes';
@@ -63,9 +63,7 @@ function mover<T>(lista: T[], de: number, para: number) {
 function EditorPop() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  // ?retomar=1 (links "Continuar"): vai direto para onde a pessoa parou.
   const parametros = useSearchParams();
-  const retomar = !!parametros.get('retomar');
   const abaPedida = parametros.get('aba'); // quem chega de outra tela pedindo uma aba (a leitura de uma versão volta para "versoes")
   const [pop, setPop] = useState<Pop | null | undefined>(undefined);
   const [status, setStatus] = useState<Status>('salvo');
@@ -74,9 +72,8 @@ function EditorPop() {
   const [marcando, setMarcando] = useState<{ marcacaoId: string; caminho: string; titulo: string } | null>(null);
   // Passo recebendo um print (capturado, colado ou de arquivo).
   const [anexando, setAnexando] = useState<{ i: number; k: number } | null>(null);
-  const [destaque, setDestaque] = useState<string | null>(null); // campo em que a pessoa parou, ao retomar, ou passo recém-movido
+  const [destaque, setDestaque] = useState<string | null>(null); // passo recém-movido, destacado por alguns segundos
   const [etapaAtual, setEtapaAtual] = useState<number | null>(null); // a etapa que está na tela, marcada no índice
-  const [chipOculto, setChipOculto] = useState(false);
   const [movendo, setMovendo] = useState(false);
   const [tentouPublicar, setTentouPublicar] = useState(false); // tentou publicar com campo obrigatório vazio
   const [maisAcoes, setMaisAcoes] = useState(false); // o menu "Mais ações" do cabeçalho (decisão 194)
@@ -97,11 +94,8 @@ function EditorPop() {
   const podeEditar = acesso.pode('editar');
   const pendente = useRef<Partial<Pop>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Onde a pessoa está editando; vai para o banco para retomar depois, sem passar pelo autosave do conteúdo.
-  const posicao = useRef<Posicao | null>(null);
-  const posicaoSalva = useRef('');
-  const timerPos = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const restaurado = useRef(false);
+  // O campo em foco (data-pos): Ctrl+V com uma imagem num passo anexa o print a ele. Fica só na tela.
+  const campoEmFoco = useRef<string | null>(null);
 
   // Comentários de ajuste nos passos (decisão 210). Sem resposta (ou sem a migração), o POP segue sem eles.
   const [comentarios, setComentarios] = useState<ComentariosDoPop | null>(null);
@@ -126,35 +120,16 @@ function EditorPop() {
   useEffect(() => {
     obterPop(id).then((d) => {
       setPop(d);
-      posicaoSalva.current = JSON.stringify(d.posicao);
       // POP sem processo: carrega a lista para poder vinculá-lo.
       if (!d.processo_id) listarProcessos().then(setProcessos).catch(() => setProcessos([]));
     }).catch(() => setPop(null));
   }, [id]);
 
-  const salvarPosicao = useCallback((keepalive = false) => {
-    const p = posicao.current;
-    if (!p) return;
-    const j = JSON.stringify(p);
-    if (j === posicaoSalva.current) return;
-    posicaoSalva.current = j;
-    salvarPop(id, { posicao: p }, keepalive).catch(() => { posicaoSalva.current = ''; });
-  }, [id]);
-
   // Cada campo fica dentro de um elemento com data-pos; o foco diz onde a pessoa está.
   function aoFocar(e: React.FocusEvent) {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-pos]');
-    if (!el?.dataset.pos) return;
-    posicao.current = { chave: el.dataset.pos, rotulo: (el.dataset.rotulo ?? '').slice(0, 120) };
-    if (timerPos.current) clearTimeout(timerPos.current);
-    timerPos.current = setTimeout(() => salvarPosicao(), 2000);
+    if (el?.dataset.pos) campoEmFoco.current = el.dataset.pos;
   }
-
-  useEffect(() => {
-    const aoSair = () => salvarPosicao(true);
-    window.addEventListener('pagehide', aoSair);
-    return () => { window.removeEventListener('pagehide', aoSair); salvarPosicao(true); };
-  }, [salvarPosicao]);
 
   const irParaAba = useCallback((a: Aba) => {
     setAba(a);
@@ -194,22 +169,6 @@ function EditorPop() {
     return () => { window.removeEventListener('scroll', pedir); window.removeEventListener('resize', pedir); if (quadro) cancelAnimationFrame(quadro); };
   }, [aba, totalDeEtapas]);
 
-  const irParaPosicao = useCallback((p: Posicao) => {
-    // O histórico de revisões virou a aba Versões (decisão 138): quem tinha parado nele vai para ela.
-    const chave = p.chave === 'historico' ? 'versoes' : p.chave;
-    const el = document.getElementById(`pos-${chave}`);
-    if (!el) return;
-    // As gravações e as versões têm aba própria; todo o resto fica na aba Conteúdo. A aba certa vem para a frente antes de rolar.
-    const destino: Aba = chave === 'gravacoes' || chave === 'versoes' ? chave : 'conteudo';
-    setAba(destino);
-    if (el.closest('[hidden]')) { setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); }
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    (el.querySelector('[contenteditable="true"], textarea, input:not([readonly])') as HTMLElement | null)?.focus({ preventScroll: true });
-    setDestaque(p.chave);
-    setChipOculto(true);
-    setTimeout(() => setDestaque(null), 3000);
-  }, []);
-
   // "Definir" na lista de POPs do processo (decisão 78) traz para cá com #identificacao: vai direto ao campo.
   const foiParaIdentificacao = useRef(false);
   useEffect(() => {
@@ -218,13 +177,6 @@ function EditorPop() {
     const t = setTimeout(() => { const el = document.getElementById('identificacao'); el?.scrollIntoView({ block: 'center' }); el?.focus(); }, 150);
     return () => clearTimeout(t);
   }, [pop]);
-
-  useEffect(() => {
-    if (!pop?.posicao || !retomar || restaurado.current) return;
-    restaurado.current = true;
-    const t = setTimeout(() => irParaPosicao(pop.posicao!), 150);
-    return () => clearTimeout(t);
-  }, [pop, retomar, irParaPosicao]);
 
   const enviar = useCallback(async () => {
     const dados = pendente.current;
@@ -313,16 +265,7 @@ function EditorPop() {
   async function verPrevia() {
     if (timer.current) clearTimeout(timer.current);
     await enviar();
-    salvarPosicao();
     router.push(`/app/pops/${id}/previa`);
-  }
-
-  /** Salva tudo, guarda onde parou e volta ao processo. Retomar = "Continuar" no processo ou no Início. */
-  async function pausarESair() {
-    if (timer.current) clearTimeout(timer.current);
-    await enviar();
-    salvarPosicao();
-    router.push(pop!.processo_id ? `/app/processos/${pop!.processo_id}` : '/app/pops');
   }
 
   /** Antes de mover ou copiar: salva o que estiver pendente (o servidor regrava o campo "Área" ao mover e copia o conteúdo salvo). */
@@ -387,7 +330,7 @@ function EditorPop() {
   // Ctrl+V com uma imagem copiada, estando num passo: o print entra nele.
   async function aoColar(e: React.ClipboardEvent) {
     const f = imagemColada(e.nativeEvent);
-    const m = posicao.current?.chave.match(/^passo-(\d+)-(\d+)$/);
+    const m = campoEmFoco.current?.match(/^passo-(\d+)-(\d+)$/);
     if (!f || !m) return;
     const [i, k] = [Number(m[1]), Number(m[2])];
     const s = c.procedimentos[i]?.passos[k];
@@ -524,7 +467,6 @@ function EditorPop() {
 
   const textoStatus = { salvo: 'Tudo salvo', alterado: 'Alterações não salvas', salvando: 'Salvando…', erro: 'Erro ao salvar. Tentando de novo ao editar.' }[status];
 
-  const chipRetomar = pop.posicao && !chipOculto && !retomar && pop.status === 'rascunho';
   const arquivado = popArquivado(pop);
   const semEdicao = arquivado || !podeEditar; // decisão 178: quem só vê não edita (o servidor também recusa)
   const publicado = pop.status === 'publicado';
@@ -552,7 +494,7 @@ function EditorPop() {
       {/* Voltar um nível (para o processo, na aba POPs) e o caminho até o POP. */}
       <div className="topo-voltar">
       <BotaoVoltar destino={pop.processo_id ? `/app/processos/${pop.processo_id}#pops` : '/app/pops'} rotulo={pop.processo_id ? 'o processo' : 'a lista de POPs'}
-        antes={async () => { if (timer.current) clearTimeout(timer.current); await enviar(); salvarPosicao(); }} />
+        antes={async () => { if (timer.current) clearTimeout(timer.current); await enviar(); }} />
       <Trilha niveis={[
         ...(onde?.area?.organizacao ? [{ tipo: 'organizacao' as const, nome: onde.area.organizacao.nome, href: `/app/organizacoes/${onde.area.organizacao.id}` }] : []),
         ...(onde?.area ? [{ tipo: 'area' as const, nome: onde.area.nome, href: `/app/areas/${onde.area.id}` }] : []),
@@ -584,16 +526,10 @@ function EditorPop() {
                 {status === 'salvo' && <Icone nome="check" tamanho={15} />}{textoStatus}
               </span>
             )}
-            {chipRetomar && (
-              <button type="button" className="chip-retomar" onClick={() => irParaPosicao(pop.posicao!)} title="Ir para o ponto em que você parou">
-                Você parou em: {pop.posicao!.rotulo} · Ir para lá
-              </button>
-            )}
           </p>
             {/* As ações do POP (decisão 194, o mesmo da tela do processo, decisão 192): na linha dos selos, à direita. À vista,
-                Pausar e sair (rascunho), Ver prévia, Publicar e o PDF; Acessos, Mover ou copiar e Arquivar no menu de três pontos. */}
+                Ver prévia, Publicar e o PDF; Acessos, Mover ou copiar e Arquivar no menu de três pontos. */}
             <div className="actions proc-acoes">
-              {!semEdicao && !publicado && <button className="btn" onClick={pausarESair} title="Salva tudo e guarda onde você parou, para continuar depois"><Icone nome="pausa" tamanho={16} />Pausar e sair</button>}
               {!arquivado && <button className="btn" onClick={() => void verPrevia()} title="Veja como o POP vai ficar ao ser publicado"><Icone nome="olho" tamanho={16} />Ver prévia</button>}
               {!arquivado && acesso.pode('publicar') && (!publicado || naoPublicadas) && (
                 <button className="btn btn-primary" onClick={abrirPublicar} disabled={publicando}
@@ -645,7 +581,7 @@ function EditorPop() {
       {/* Arquivado: tudo fica visível, mas nada responde (inert) nem é salvo. */}
       {/* Quem só vê não edita: cada parte fica inerte, menos os comentários dos passos (decisão 210), que são de quem valida. */}
       <div className={`pop-conteudo${arquivado ? ' bloqueado' : ''}`}>
-      <section inert={semEdicao} className="cartao pop-sec" id="pos-cabecalho" data-pos="cabecalho" data-rotulo="Identificação">
+      <section inert={semEdicao} className="cartao pop-sec" id="pos-cabecalho" data-pos="cabecalho">
         <div className="sec-cabeca">
           <h2>Identificação</h2>
           <p>Dados de controle que vão no cabeçalho do PDF. Os campos com <span className="obrigatorio">*</span> são obrigatórios para publicar.</p>
@@ -676,7 +612,7 @@ function EditorPop() {
         </div>
       </section>
 
-      <section inert={semEdicao} className={`cartao pop-sec ${destaque === 'objetivo' ? 'retomado' : ''}`} id="pos-objetivo" data-pos="objetivo" data-rotulo="Objetivo do POP">
+      <section inert={semEdicao} className="cartao pop-sec" id="pos-objetivo" data-pos="objetivo">
         <div className="sec-titulo">
           <div className="sec-cabeca">
             <h2>Objetivo</h2>
@@ -688,7 +624,7 @@ function EditorPop() {
         <TextoRico valor={c.objetivo} aoMudar={(v) => setConteudo({ objetivo: v })} rotulo="Objetivo do POP" linhas={3} placeholder="Para que serve este procedimento e qual resultado ele garante." documento={documento} aoReferenciar={registrarReferencia} />
       </section>
 
-      <section inert={semEdicao} className={`cartao pop-sec ${destaque === 'envolvidos' ? 'retomado' : ''}`} id="pos-envolvidos" data-pos="envolvidos" data-rotulo="Envolvidos">
+      <section inert={semEdicao} className="cartao pop-sec" id="pos-envolvidos" data-pos="envolvidos">
         <h2 className="titulo-com-conta">Envolvidos{c.envolvidos.length > 0 && <small>{c.envolvidos.length} {c.envolvidos.length === 1 ? 'área e cargo' : 'áreas e cargos'}</small>}</h2>
         {c.envolvidos.length > 0 && <div className="linha-par linha-par-cab" aria-hidden="true"><span /><span>Área</span><span>Cargo</span><span /></div>}
         {c.envolvidos.map((e, i) => (
@@ -711,7 +647,7 @@ function EditorPop() {
           <span className="sec-conta">{c.procedimentos.length} {c.procedimentos.length === 1 ? 'etapa' : 'etapas'} · {totalPassos} {totalPassos === 1 ? 'passo' : 'passos'}</span>
         </div>
         {c.procedimentos.map((p, i) => (
-          <div key={i} className={`etapa ${destaque === `proc-${i}` ? 'retomado' : ''}`} id={`pos-proc-${i}`} data-pos={`proc-${i}`} data-rotulo={`Etapa ${i + 1}${p.nome ? `: ${p.nome}` : ''}`}>
+          <div key={i} className={`etapa ${destaque === `proc-${i}` ? 'retomado' : ''}`} id={`pos-proc-${i}`} data-pos={`proc-${i}`}>
             {/* A etapa abre com uma faixa escura, como no documento publicado (decisão 140): não se confunde com os passos. */}
             <div className="etapa-topo" inert={semEdicao}>
               <span className="etapa-rotulo">Etapa {i + 1}</span>
@@ -728,7 +664,7 @@ function EditorPop() {
             </div>
             <div className="etapa-corpo">
             {p.passos.map((s, k) => (
-              <div key={k} className={`passo ${destaque === `passo-${i}-${k}` ? 'retomado' : ''}`} id={`pos-passo-${i}-${k}`} data-pos={`passo-${i}-${k}`} data-rotulo={`Passo ${i + 1}.${k + 1}`}>
+              <div key={k} className={`passo ${destaque === `passo-${i}-${k}` ? 'retomado' : ''}`} id={`pos-passo-${i}-${k}`} data-pos={`passo-${i}-${k}`}>
                 <div className="passo-topo" inert={semEdicao}>
                   <span className="passo-rotulo">Passo {i + 1}.<PosicaoPasso numero={k + 1} total={p.passos.length} aoMover={(n) => moverPassoParaPosicao(i, k, n - 1)} /></span>
                   <div className="passo-acoes">
@@ -840,7 +776,7 @@ function EditorPop() {
       {/* Gravações (decisões 87 e 137): as gravações de tela deste POP, que dão os prints dos passos. O fluxograma é do
           processo e fica só na página do processo. */}
       <div className="pop-conteudo pop-recursos" role="tabpanel" id="painel-gravacoes" aria-labelledby="aba-gravacoes" hidden={aba !== 'gravacoes'}>
-        <section className={`cartao pop-sec ${destaque === 'gravacoes' ? 'retomado' : ''}`} id="pos-gravacoes" data-pos="gravacoes" data-rotulo="Gravações de tela" inert={semEdicao}>
+        <section className="cartao pop-sec" id="pos-gravacoes" data-pos="gravacoes" inert={semEdicao}>
           <div className="sec-titulo">
             <div className="sec-cabeca">
               <h2 className="titulo-com-conta">Gravações de tela{pop.gravacoes.length > 0 && <small>{pop.gravacoes.length}</small>}</h2>

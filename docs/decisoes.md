@@ -2223,6 +2223,15 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Abaixo de 1100px a coluna já desce para baixo do conteúdo e não fica presa; nada muda ali.
 - Junto do botão de voltar ao topo há agora o de ir ao fim da página, em todas as páginas que já tinham o primeiro. Cada um só aparece quando falta mais de uma tela até o destino. Os dois ficam sempre no mesmo lugar (topo em cima, fim embaixo), com 44px de área de toque e rolagem sem animação para quem pede menos movimento.
 
+## 235. Sem "Pausar e sair" e sem "Você parou em" no POP (09/12/2026)
+
+**Problema.** O editor do POP salva sozinho a cada alteração. O botão "Pausar e sair" só salvava e voltava ao processo, e o selo "Você parou em: Passo 2.3 · Ir para lá" levava ao último campo em foco. Os dois ocupavam o cabeçalho sem trazer nada que o salvamento automático e o botão de voltar já não façam.
+
+**Decisão.**
+- Saem o botão "Pausar e sair", o selo "Você parou em" e todo o código por trás: o registro do campo em foco no banco (`posicao`), o envio ao sair da página, o `?retomar=1` dos links "Continuar edição" (processo e Minhas tarefas) e o tipo `Posicao`. A API não aceita mais o campo.
+- O editor ainda sabe, só na tela, em que passo está o cursor: é o que faz o Ctrl+V de uma imagem entrar no passo certo.
+- A coluna `pops.posicao` fica no banco, sem uso, para não apagar dados sem combinar. Pode sair numa migração futura.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

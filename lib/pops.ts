@@ -4,7 +4,7 @@ import { ErroCliente } from './fluxogramas';
 import type { ReferenciaResolvida, ReferenciadoEm } from './referencias';
 import type { Anotacoes } from './marcacao/anotacoes';
 import { enviarArquivo, type StatusGravacao, type TelaDaGravacao } from './gravacoes';
-import type { ConteudoPop, Posicao } from './pop/schema';
+import type { ConteudoPop } from './pop/schema';
 import type { TipoDeAlteracao, TipoDeVersao, VersaoDoPop } from './pop/versao';
 import type { PopPublico } from './publico';
 
@@ -13,7 +13,6 @@ export type StatusPop = 'rascunho' | 'publicado';
 export type PopResumo = {
   id: string; nome: string; codigo: string; identificacao: string; status: StatusPop; autor: string;
   versao: string; // a versão publicada atual (X.Y.Z); vazia enquanto o POP não é publicado (decisão 138)
-  posicao: Posicao | null; // onde a pessoa parou no editor
   processo: OndePop;
   processo_id: string | null; arquivado_em: string | null; criado_em: string; atualizado_em: string;
   link_publico: string; publicado_em: string | null; // página pública: /p/<link_publico>
@@ -50,8 +49,8 @@ export const listarPops = (arquivados = false) => api<PopResumo[]>(`/api/pops${a
 export const obterPop = (id: string) => api<Pop>(`/api/pops/${id}`).then((p) => ({ ...p, arquivos: p.arquivos ?? [] }));
 export const criarPop = (dados: { nome?: string; processo_id?: string }) =>
   api<{ id: string }>('/api/pops', { method: 'POST', body: JSON.stringify(dados) });
-export const salvarPop = (id: string, dados: Partial<Pick<Pop, 'nome' | 'identificacao' | 'conteudo' | 'posicao' | 'processo_id'>>, keepalive = false) =>
-  api<{ id: string }>(`/api/pops/${id}`, { method: 'PATCH', body: JSON.stringify(dados), keepalive });
+export const salvarPop = (id: string, dados: Partial<Pick<Pop, 'nome' | 'identificacao' | 'conteudo' | 'processo_id'>>) =>
+  api<{ id: string }>(`/api/pops/${id}`, { method: 'PATCH', body: JSON.stringify(dados) });
 /**
  * Publica o POP como uma versão nova: a página pública passa a mostrar esta versão (decisões 32 e 138). A primeira
  * publicação é a 1.0.0; nas seguintes vão o tamanho da alteração e o que mudou.

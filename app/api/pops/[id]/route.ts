@@ -1,6 +1,6 @@
 import { exigirEm, meuAcesso, pessoaLogada } from '@/lib/server/sessao';
 import { z } from 'zod';
-import { ConteudoPopSchema, PosicaoSchema } from '@/lib/pop/schema';
+import { ConteudoPopSchema } from '@/lib/pop/schema';
 import { responder } from '@/lib/server/http';
 import { excluirPop } from '@/lib/server/exclusao';
 import { atualizar, conferirTelasDoConteudo, obter } from '@/lib/server/pops';
@@ -10,7 +10,6 @@ const Patch = z.object({
   nome: z.string().trim().min(1).max(200).optional(),
   identificacao: z.string().trim().max(40).optional(),
   conteudo: ConteudoPopSchema.optional(),
-  posicao: PosicaoSchema.nullable().optional(),
   processo_id: z.string().uuid().nullable().optional(),
 });
 

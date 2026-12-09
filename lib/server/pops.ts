@@ -6,7 +6,7 @@ import { gerarCodigo } from '@/lib/codigo';
 import type { ArquivoDoDocumento, DadosPop } from '@/lib/pop/documento';
 import { gerarPdf } from '@/lib/pop/pdf';
 import type { Anotacoes } from '@/lib/marcacao/anotacoes';
-import { conteudoVazio, type ConteudoPop, type Historico, type Passo, type Posicao } from '@/lib/pop/schema';
+import { conteudoVazio, type ConteudoPop, type Historico, type Passo } from '@/lib/pop/schema';
 import { historicoDasVersoes } from '@/lib/pop/versao';
 import { FrequenciaSchema, TempoSchema } from '@/lib/pop/tempo';
 import * as anexos from './anexos';
@@ -23,7 +23,7 @@ import * as telas from './telas';
 import * as versoes from './versoes';
 
 const dono = (id: string): telas.Dono => ({ pop_id: id });
-const CAMPOS = 'id, nome, codigo, identificacao, versao, status, autor, posicao, processo_id, arquivado_em, link_publico, link_publico_ativo, publicado_em, criado_em, atualizado_em';
+const CAMPOS = 'id, nome, codigo, identificacao, versao, status, autor, processo_id, arquivado_em, link_publico, link_publico_ativo, publicado_em, criado_em, atualizado_em';
 // Onde o POP está (processo › área › organização), para listas e caminho no topo das telas.
 const ONDE = 'processo:processos(id, nome, arquivado_em, area:areas(id, nome, organizacao:organizacoes(id, nome)))';
 
@@ -45,7 +45,7 @@ export async function buscar(id: string) {
   if (error) throw error;
   if (!data) throw new ErroApi(404, 'POP não encontrado');
   const pop = data as unknown as {
-    id: string; nome: string; codigo: string; identificacao: string; versao: string; status: string; autor: string; posicao: Posicao | null;
+    id: string; nome: string; codigo: string; identificacao: string; versao: string; status: string; autor: string;
     processo_id: string | null; arquivado_em: string | null; link_publico: string; publicado_em: string | null; criado_em: string; atualizado_em: string;
     processo: { id: string; nome: string; arquivado_em: string | null; area?: { nome?: string; organizacao?: { nome?: string } | null } | null } | null;
     conteudo: ConteudoPop; historico: Historico[];
@@ -285,7 +285,7 @@ export async function conferirTelasDoConteudo(id: string, conteudo: ConteudoPop,
  * `editorId`: quem fez a alteração. Fica guardado quando muda o documento (nome, identificação ou conteúdo), para
  * "Minhas tarefas" lembrar essa pessoa de publicar (decisão 187). Sem a migração 0042, segue sem guardar.
  */
-export async function atualizar(id: string, dados: Partial<{ nome: string; identificacao: string; conteudo: ConteudoPop; posicao: Posicao | null; status: string; processo_id: string | null }>, editorId: string | null = null) {
+export async function atualizar(id: string, dados: Partial<{ nome: string; identificacao: string; conteudo: ConteudoPop; status: string; processo_id: string | null }>, editorId: string | null = null) {
   // Mudou de processo: o código do processo no documento acompanha.
   const codigo = dados.processo_id ? { codigo: (await garantirProcesso(dados.processo_id)).codigo } : {};
   const agora = new Date().toISOString();
