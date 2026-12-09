@@ -2084,7 +2084,7 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Convites já enviados com as perguntas antigas continuam valendo: a Maia lê a pergunta pelo identificador, com o texto novo.
 
 ## Em aberto
-- Perguntas extras do convite (decisão 218): validar numa entrevista real como a Maia faz as perguntas marcadas e o que a análise devolve em "Números relatados" e "Melhorias"; depois, se fizer sentido, somar os números por processo no Painel da Maia
+- Perguntas extras do convite (decisões 218 e 219, em produção desde 08/12/2026): validar numa entrevista real como a Maia faz as dez perguntas marcadas, se ela pergunta a etapa de cada dificuldade e o que a análise devolve em "Números relatados", "Melhorias" e "Dificuldades"; depois, se fizer sentido, somar os números por processo no Painel da Maia
 - Teste antigo da gravação em pedaços (`partes`, decisão 173): falha em 4 pontos de um ambiente de teste, já antes da decisão 218; investigar quando houver tempo
 - Tempo e frequência do POP (decisões 212 a 217): somar o tempo dos POPs e mostrar na tela do processo; total por mês (tempo × frequência, com a regra de "a cada N dias" e "vezes por período"); para relatórios entre vários processos ou áreas, uma coluna própria com migração (decisão 214)
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
