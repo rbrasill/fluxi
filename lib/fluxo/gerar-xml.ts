@@ -4,11 +4,8 @@
 // 2. coluna = maior distância desde o início, então toda seta de ida aponta para a direita;
 // 3. cada nó ocupa uma trilha (linha) da sua raia: o caminho principal segue reto e os desvios descem;
 // 4. as setas passam pelos corredores entre colunas e entre trilhas, nunca por cima de uma caixa.
-import {
-  COR_TEXTO_EVENTO, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_EVENTO_OCORRIDO, ESTILO_INDICADOR, ESTILO_LIGACAO_NOTA, ESTILO_NO,
-  ESTILO_MENSAGEM, ESTILO_NOTA, ESTILO_RAIA, ESTILO_RAIA_NOME, ESTILO_ROTULO, ESTILO_SETA, ESTILO_SETA_SECUNDARIA, ESTILO_TEXTO_EVENTO,
-} from './estilos';
-import type { Fluxo, FluxoDesenho, TipoNoDesenho } from './schema';
+import { ESTILO_INDICADOR as INDICADORES, VISUAIS } from './estilos';
+import type { Fluxo, FluxoDesenho } from './schema';
 
 const NO_W = 160;
 const CORREDOR = 50; // espaço entre colunas; cresce quando a condição escrita na seta é longa
@@ -25,13 +22,11 @@ type Seta = { de: string; para: string; rotulo?: string; mensagem?: boolean; vol
 type Rota = { saida: 'direita' | 'baixo'; entrada: 'esquerda' | 'cima' | 'baixo'; pontos: [number, number][] };
 type Anotacao = NonNullable<Fluxo['anotacoes']>[number];
 
-// Início e fim mostram a palavra no círculo, como na biblioteca; o texto da IA vai embaixo.
-const CIRCULO: Partial<Record<TipoNoDesenho, string>> = { inicio: 'Início', fim: 'Fim' };
 
 // O rótulo de uma saída: "Sim"/"Não" viram o indicador de caminho; as saídas do gateway baseado em evento,
 // a caixa de "Evento ocorrido"; qualquer outra condição, texto.
 type TipoRotulo = 'indicador' | 'evento' | 'texto';
-const ehIndicador = (rotulo: string) => !!ESTILO_INDICADOR[rotulo.toLowerCase()];
+const ehIndicador = (rotulo: string) => !!INDICADORES[rotulo.toLowerCase()];
 const larguraRotulo = (rotulo: string, tipo: TipoRotulo) =>
   tipo === 'indicador' ? Math.max(56, rotulo.length * 8 + 16) : tipo === 'evento' ? Math.min(170, Math.max(80, Math.ceil(rotulo.length * 6.5) + 18)) : Math.min(150, rotulo.length * 7 + 8);
 
@@ -47,7 +42,16 @@ function agrupar<T>(itens: T[], chave: (x: T) => string) {
   return m;
 }
 
-export function gerarXml(fluxo: FluxoDesenho): string {
+/**
+ * `opcoes.biblioteca`: com a do INCFlow (o padrão), o desenho sai no padrão INC; com `nenhuma`, nas formas BPMN
+ * padrão do draw.io, sem as cores e a fonte do INCFlow (decisão 223). As posições são as mesmas.
+ */
+export function gerarXml(fluxo: FluxoDesenho, opcoes: { biblioteca?: 'inc' | 'nenhuma' } = {}): string {
+  // No INCFlow, início e fim mostram a palavra no círculo, como na biblioteca; o texto vai embaixo.
+  const {
+    ESTILO_NO, CIRCULO, ESTILO_TEXTO_EVENTO, COR_TEXTO_EVENTO, COR_TEXTO_PADRAO, ESTILO_RAIA, ESTILO_RAIA_NOME, ESTILO_SETA, ESTILO_SETA_SECUNDARIA, ESTILO_MENSAGEM,
+    ESTILO_INDICADOR, ESTILO_EVENTO_OCORRIDO, ESTILO_ROTULO, ESTILO_NOTA, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_LIGACAO_NOTA,
+  } = VISUAIS[opcoes.biblioteca ?? 'inc'];
   const raias = fluxo.raias.length ? fluxo.raias : [{ id: 'r1', area: 'Processo' }];
   const iRaia = new Map(raias.map((r, i) => [r.id, i]));
   const no = new Map<string, FluxoDesenho['nos'][number]>();
@@ -253,7 +257,7 @@ export function gerarXml(fluxo: FluxoDesenho): string {
     );
     if (circulo && textoAbaixo(n.id))
       celulas.push(
-        `<mxCell id="t_${esc(n.id)}" value="${textoDaCelula(texto)}" style="${ESTILO_TEXTO_EVENTO}fontColor=${COR_TEXTO_EVENTO[n.tipo] ?? '#52637A'};" vertex="1" parent="${id}"><mxGeometry x="${(e.w - 150) / 2}" y="${e.h + 3}" width="150" height="30" as="geometry"/></mxCell>`,
+        `<mxCell id="t_${esc(n.id)}" value="${textoDaCelula(texto)}" style="${ESTILO_TEXTO_EVENTO}fontColor=${COR_TEXTO_EVENTO[n.tipo] ?? COR_TEXTO_PADRAO};" vertex="1" parent="${id}"><mxGeometry x="${(e.w - 150) / 2}" y="${e.h + 3}" width="150" height="30" as="geometry"/></mxCell>`,
       );
   }
 

@@ -11,6 +11,7 @@ export type FluxogramaResumo = {
   link_publico?: string; // página pública só do fluxograma: /f/<link_publico>
   tem_svg?: boolean; // já tem o SVG exportado pelo editor (o que a página pública mostra)
   tipo?: TipoDeFluxograma; // As Is (o padrão) ou To Be (decisão 207)
+  biblioteca?: BibliotecaDeFormas; // a do INCFlow (o padrão) ou nenhuma (decisão 223)
   criado_em: string;
   atualizado_em: string;
 };
@@ -21,6 +22,8 @@ export const TIPOS_DE_FLUXOGRAMA: Record<TipoDeFluxograma, { sigla: string; nome
   as_is: { sigla: 'As Is', nome: 'Processo Atual', rotulo: 'As Is (Processo Atual)' },
   to_be: { sigla: 'To Be', nome: 'Processo Desejado', rotulo: 'To Be (Processo Desejado)' },
 };
+/** A biblioteca de formas do fluxograma (decisão 223): a do INCFlow ou nenhuma (as formas padrão do draw.io). */
+export type BibliotecaDeFormas = 'inc' | 'nenhuma';
 /** `schema`: a estrutura que a IA devolveu (só nos fluxogramas gerados por IA). */
 export type Fluxograma = FluxogramaResumo & { xml: string; schema?: Fluxo | null; publicado?: boolean }; // publicado: é o da versão publicada do processo (decisão 209)
 
@@ -39,21 +42,21 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const listar = () => api<FluxogramaResumo[]>('/api/fluxogramas');
 export const obter = (id: string) => api<Fluxograma>(`/api/fluxogramas/${id}`);
-export const criar = (nome: string, xml = '', origem: 'manual' = 'manual', processo_id?: string, tipo?: TipoDeFluxograma) =>
-  api<FluxogramaResumo>('/api/fluxogramas', { method: 'POST', body: JSON.stringify({ nome, xml, origem, processo_id, tipo }) });
+export const criar = (nome: string, xml = '', origem: 'manual' = 'manual', processo_id?: string, tipo?: TipoDeFluxograma, biblioteca?: BibliotecaDeFormas) =>
+  api<FluxogramaResumo>('/api/fluxogramas', { method: 'POST', body: JSON.stringify({ nome, xml, origem, processo_id, tipo, biblioteca }) });
 /** O To Be nasce como cópia do As Is do processo (decisão 207). */
 export const criarToBeDoAsIs = (processo_id: string, nome: string) =>
   api<FluxogramaResumo>('/api/fluxogramas', { method: 'POST', body: JSON.stringify({ nome, processo_id, tipo: 'to_be', copiar_as_is: true }) });
 /** O To Be vira o As Is: o desenho desejado passa a ser o atual e o To Be deixa de existir (decisão 207). */
 export const tornarAsIs = (processo_id: string) => api<{ id: string }>(`/api/processos/${processo_id}/fluxograma/tornar-as-is`, { method: 'POST' });
-export const salvar = (id: string, dados: { nome?: string; xml?: string; miniatura?: string; svg?: string }, keepalive = false) =>
+export const salvar = (id: string, dados: { nome?: string; xml?: string; miniatura?: string; svg?: string; biblioteca?: BibliotecaDeFormas }, keepalive = false) =>
   api<{ id: string }>(`/api/fluxogramas/${id}`, { method: 'PATCH', body: JSON.stringify(dados), keepalive });
 export const excluir = (id: string) => api<{ ok: true }>(`/api/fluxogramas/${id}`, { method: 'DELETE' });
 
 // IA
 /** `substituir`: o processo já tem fluxograma e o desenho atual é trocado pelo gerado. */
 /** Gera o fluxograma com IA: de um texto (descrição ou transcrição) ou de conversas com a Maia do processo (decisão 63). */
-export const gerarComIa = (p: ({ texto: string; origem: 'descricao' | 'transcricao' } | { entrevistas: string[]; origem: 'entrevista' }) & { nome?: string; processo_id?: string; substituir?: boolean; tipo?: TipoDeFluxograma }) =>
+export const gerarComIa = (p: ({ texto: string; origem: 'descricao' | 'transcricao' } | { entrevistas: string[]; origem: 'entrevista' }) & { nome?: string; processo_id?: string; substituir?: boolean; tipo?: TipoDeFluxograma; biblioteca?: BibliotecaDeFormas }) =>
   api<FluxogramaResumo>('/api/ia/fluxograma', { method: 'POST', body: JSON.stringify(p) });
 
 const LIMITE_AUDIO_BYTES = 50 * 1024 * 1024; // limite por arquivo do armazenamento

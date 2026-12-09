@@ -2112,7 +2112,20 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Os textos das células do organizador passam a ser escapados também como HTML (as células usam html=1): um nome com "<b>" vindo de arquivo aparece como texto, nunca como marcação. Para os textos da IA, o resultado na tela é o mesmo.
 - Testado com os 16 arquivos sem desenho que temos (Yaoqiang, IBM Process Designer, bpmn-js); 3.000 elementos levam menos de meio segundo.
 
+## 223. Biblioteca de formas por fluxograma: a do INCFlow ou nenhuma (09/12/2026)
+
+- Há organizações que preferem a identidade visual delas à do INCFlow. Em cada fluxograma a pessoa escolhe se usa a biblioteca do INCFlow (formas, cores e fonte do padrão INC) ou nenhuma (as formas padrão do draw.io). Não há padrão por organização: a escolha é feita em cada fluxograma. O envio de uma biblioteca própria da organização fica para depois.
+- Onde se escolhe: no diálogo "Fluxograma do processo", a caixa "Usar a biblioteca do INCFlow" (já vem marcada), que vale para Desenhar, Gerar com IA e Importar arquivo; ao gerar de novo com IA, vem com a escolha que o fluxograma já tem. No editor, o menu de mais ações troca a escolha ("Não usar a biblioteca do INCFlow" / "Usar a biblioteca do INCFlow"); o desenho atual não muda, e o editor recarrega.
+- O que a escolha muda:
+  - No editor: com a do INCFlow, o painel abre com a Biblioteca de Processos, e as formas e setas novas saem nas cores e na fonte do padrão INC; sem ela, o painel mostra só as formas do draw.io (gerais e BPMN), sem estilo, cores nem fonte do INCFlow.
+  - No desenho montado automaticamente (gerado com IA, "Refazer" no editor e arquivo importado sem desenho, decisão 222): com a do INCFlow, sai no padrão INC; sem ela, nas formas BPMN padrão, em preto e branco, nas mesmas posições (`VISUAIS` em `lib/fluxo/estilos.ts`).
+  - No arquivo importado com desenho, o desenho é o do original nos dois casos.
+- A escolha fica gravada no fluxograma (coluna `biblioteca`, migração 0046: `inc` ou `nenhuma`; os que já existem ficam com `inc`). A cópia de processo, o To Be criado do As Is e o "tornar As Is" levam a escolha junto.
+- Enquanto a migração 0046 não for aplicada, tudo segue com a biblioteca do INCFlow, e criar ou trocar para "nenhuma" avisa que falta a migração.
+- Texto da opção: "Usar a biblioteca do INCFlow", com a explicação embaixo dizendo o que acontece marcada e desmarcada em cada caminho.
+
 ## Em aberto
+- Biblioteca de formas (decisão 223): aplicar a migração 0046 no banco; conferir no preview o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
 - Importar fluxograma (decisão 220): validar em produção com arquivos reais do Bizagi (o diálogo foi testado fora da produção, com arquivos públicos); a prévia depende do visualizador do draw.io (`viewer.diagrams.net`) estar no ar e, sem ele, o diálogo avisa e deixa importar
 - Perguntas extras do convite (decisões 218 e 219, em produção desde 08/12/2026): validar numa entrevista real como a Maia faz as dez perguntas marcadas, se ela pergunta a etapa de cada dificuldade e o que a análise devolve em "Números relatados", "Melhorias" e "Dificuldades"; depois, se fizer sentido, somar os números por processo no Painel da Maia

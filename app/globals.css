@@ -3113,3 +3113,11 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .previa-importado-espera { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: #fff; }
 .aviso.avisos-importacao { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.5; }
 .aviso.avisos-importacao ul { margin: 0; padding-left: 18px; }
+
+/* A biblioteca de formas do fluxograma (decisão 223): a caixa de marcar com a explicação embaixo. */
+.opcao-biblioteca { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--canto); background: var(--surface); cursor: pointer; }
+.opcao-biblioteca input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--primary); }
+.opcao-biblioteca > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.opcao-biblioteca strong { font-size: 14px; }
+.opcao-biblioteca small { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.opcao-biblioteca:has(input:focus-visible) { border-color: var(--indigo-500); box-shadow: 0 0 0 3px var(--indigo-300); }

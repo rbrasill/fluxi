@@ -23,7 +23,7 @@ export async function copiarProcesso(id: string, p: { area_id: string; nome?: st
   let fluxograma = false;
   if (origem.fluxograma) {
     const f = await fluxogramas.obter(origem.fluxograma.id as string);
-    const nf = await fluxogramas.criar({ nome: f.nome as string, xml: (f.xml as string) ?? '', origem: f.origem as fluxogramas.Origem, schema: f.schema, processo_id: novo.id as string });
+    const nf = await fluxogramas.criar({ nome: f.nome as string, xml: (f.xml as string) ?? '', origem: f.origem as fluxogramas.Origem, schema: f.schema, processo_id: novo.id as string, ...(f.biblioteca === 'nenhuma' ? { biblioteca: f.biblioteca } : {}) });
     // A miniatura e o SVG publicado vão junto: a página pública da cópia já abre com o desenho.
     const imagens = await fluxogramas.imagensDe(f.id as string);
     if (imagens.miniatura || imagens.svg) await fluxogramas.atualizar(nf.id as string, imagens);

@@ -1,10 +1,11 @@
 import { exigirEm, meuAcesso } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { ErroApi, responder } from '@/lib/server/http';
-import { TIPOS, criar, criarToBeDoAsIs, listar } from '@/lib/server/fluxogramas';
+import { BIBLIOTECAS, TIPOS, criar, criarToBeDoAsIs, listar } from '@/lib/server/fluxogramas';
 
 const Novo = z.object({ nome: z.string().trim().min(1).max(200), xml: z.string().max(5_000_000).optional(), origem: z.enum(['manual', 'modelo']).optional(), processo_id: z.string().uuid().optional(),
   tipo: z.enum(TIPOS).optional(), // As Is (o padrão) ou To Be (decisão 207)
+  biblioteca: z.enum(BIBLIOTECAS).optional(), // a do INCFlow (o padrão) ou nenhuma (decisão 223)
   copiar_as_is: z.boolean().optional(), // o To Be nasce como cópia do As Is
 });
 

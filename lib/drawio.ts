@@ -25,7 +25,13 @@ const CORES = [
 ];
 const FONTE = { fontFamily: 'Poppins', fontSource: 'https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DPoppins' };
 
-export function configuracao(biblioteca: ItemBiblioteca[]) {
+/**
+ * A configuração do editor. Com a biblioteca do INCFlow (`biblioteca` com os itens): o painel abre com a Biblioteca
+ * de Processos, e o que a pessoa desenha sai nas cores e na fonte do padrão INC. Sem ela (`null`, decisão 223): só as
+ * formas do draw.io (gerais e BPMN), sem estilo, cores nem fonte do INCFlow.
+ */
+export function configuracao(biblioteca: ItemBiblioteca[] | null) {
+  if (!biblioteca) return { compressXml: false, expandLibraries: true, defaultLibraries: 'general;bpmn' };
   return {
     compressXml: false,
     expandLibraries: true,

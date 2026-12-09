@@ -601,6 +601,7 @@ function ProcessoPage() {
           tipo={fluxoDialogo.tipo}
           modoInicial={fluxoDialogo.modo === 'desenhar' ? 'manual' : 'ia'}
           nomeSugerido={p.nome}
+          bibliotecaAtual={fluxoDialogo.modo === 'substituir' ? (fluxoDialogo.tipo === 'to_be' ? p.fluxograma_to_be : p.fluxograma)?.biblioteca : undefined}
           aoFechar={() => setFluxoDialogo(null)}
           aoCriar={(fid) => router.push(`/app/fluxogramas/${fid}`)}
         />

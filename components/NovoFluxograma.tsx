@@ -1,18 +1,19 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icone } from '@/components/Icone';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { PreviaDoImportado } from '@/components/PreviaDoImportado';
 import type { Importado } from '@/lib/importar/index.mjs';
-import { TIPOS_DE_FLUXOGRAMA, criar, gerarComIa, transcreverAudio, type TipoDeFluxograma } from '@/lib/fluxogramas';
+import { TIPOS_DE_FLUXOGRAMA, criar, gerarComIa, transcreverAudio, type BibliotecaDeFormas, type TipoDeFluxograma } from '@/lib/fluxogramas';
 
 // Cria o fluxograma do processo (um por processo, decisão 31): desenhado à mão ou gerado com IA a
 // partir de uma descrição, da transcrição ou do áudio de uma reunião, ou das conversas com a Maia sobre
 // o processo (decisão 63). Gravação de tela não vira fluxograma (decisão 33): ela serve só ao POP. Com
 // `substituir`, o processo já tem fluxograma e a IA gera outro no lugar dele (o desenho atual é perdido;
 // o aviso fica no diálogo). Também traz o desenho pronto de outra ferramenta (Bizagi ou BPMN), sem IA: a
-// conversão roda no navegador, o arquivo não é enviado, e o desenho entra como rascunho (decisão 220).
+// conversão roda no navegador, o arquivo não é enviado, e o desenho entra como rascunho (decisão 220). Nos três
+// caminhos a pessoa escolhe se o fluxograma usa a biblioteca do INCFlow ou as formas padrão do draw.io (decisão 223).
 
 type Modo = 'manual' | 'ia' | 'importar';
 const LIMITE_IMPORTAR_MB = 30;
@@ -28,12 +29,13 @@ const duracao = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${Math.
 
 const EXTENSOES_TEXTO = ['.txt', '.vtt', '.srt', '.md'];
 
-export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is', modoInicial = 'manual', nomeSugerido = '', aoFechar, aoCriar }: {
+export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is', modoInicial = 'manual', nomeSugerido = '', bibliotecaAtual, aoFechar, aoCriar }: {
   processoId: string;
   substituir?: boolean;
   tipo?: TipoDeFluxograma; // As Is (o padrão) ou To Be (decisão 207)
   modoInicial?: Modo;
   nomeSugerido?: string;
+  bibliotecaAtual?: BibliotecaDeFormas; // ao gerar de novo: a escolha que o fluxograma já tem
   aoFechar: () => void;
   aoCriar: (id: string) => void;
 }) {
@@ -49,6 +51,10 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   const [aConfirmar, setAConfirmar] = useState<EntrevistaDoProcesso[]>([]);
   // O desenho convertido do arquivo escolhido (null até escolher) e o nome do arquivo.
   const [importado, setImportado] = useState<(Importado & { arquivo: string }) | null>(null);
+  // A biblioteca de formas deste fluxograma: a do INCFlow (já vem marcada) ou nenhuma.
+  const [comInc, setComInc] = useState(bibliotecaAtual !== 'nenhuma');
+  const biblioteca: BibliotecaDeFormas = comInc ? 'inc' : 'nenhuma';
+  const arquivo = useRef<File | null>(null);
   const [etapa, setEtapa] = useState('');
   const [erro, setErro] = useState('');
   const ocupado = etapa !== '';
@@ -66,15 +72,16 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   }
 
   // Converte assim que o arquivo é escolhido: a pessoa confere o desenho e os avisos antes de criar.
-  async function escolherArquivo(f: File | null) {
+  async function escolherArquivo(f: File | null, com: BibliotecaDeFormas = biblioteca) {
     setErro('');
     setImportado(null);
+    arquivo.current = f;
     if (!f) return;
     if (f.size > LIMITE_IMPORTAR_MB * 1024 * 1024) return setErro(`O arquivo tem ${(f.size / 1024 / 1024).toFixed(0)} MB e o limite é ${LIMITE_IMPORTAR_MB} MB.`);
     setEtapa('Convertendo o desenho…');
     try {
       const [{ importar }, { gerarXml }] = await Promise.all([import('@/lib/importar/index.mjs'), import('@/lib/fluxo/gerar-xml')]);
-      const r = await importar(await f.arrayBuffer(), f.name, { organizar: gerarXml });
+      const r = await importar(await f.arrayBuffer(), f.name, { organizar: (fluxo) => gerarXml(fluxo, { biblioteca: com }) });
       if (r.xml.length > LIMITE_XML) throw new Error('O desenho convertido ficou grande demais para o INCFlow. Divida o processo em diagramas menores e importe um de cada vez.');
       setImportado({ ...r, arquivo: f.name });
       if (!nome.trim() && r.nome) setNome(r.nome);
@@ -85,24 +92,30 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
     }
   }
 
+  // O arquivo sem desenho é organizado com o visual da escolha: trocar a biblioteca converte de novo.
+  function trocarBiblioteca(usar: boolean) {
+    setComInc(usar);
+    if (modo === 'importar' && arquivo.current) void escolherArquivo(arquivo.current, usar ? 'inc' : 'nenhuma');
+  }
+
   async function confirmar(e: React.FormEvent) {
     e.preventDefault();
     setErro('');
     try {
       if (modo === 'manual') {
         setEtapa('Criando…');
-        const f = await criar(nome.trim() || 'Fluxograma do processo', '', 'manual', processoId, tipo);
+        const f = await criar(nome.trim() || 'Fluxograma do processo', '', 'manual', processoId, tipo, biblioteca);
         return aoCriar(f.id);
       }
       if (modo === 'importar') {
         if (!importado) return;
         setEtapa('Criando…');
-        const f = await criar(nome.trim() || importado.nome || 'Fluxograma do processo', importado.xml, 'manual', processoId, tipo);
+        const f = await criar(nome.trim() || importado.nome || 'Fluxograma do processo', importado.xml, 'manual', processoId, tipo, biblioteca);
         return aoCriar(f.id);
       }
       if (fonte === 'maia') {
         setEtapa(`A IA está lendo ${marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando o fluxograma… (pode levar até 1 minuto)`);
-        const f = await gerarComIa({ entrevistas: marcadas, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo });
+        const f = await gerarComIa({ entrevistas: marcadas, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
         return aoCriar(f.id);
       }
       let conteudo = texto;
@@ -111,7 +124,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         conteudo = await transcreverAudio(audio, setEtapa);
       }
       setEtapa('A IA está montando o fluxograma… (pode levar até 1 minuto)');
-      const f = await gerarComIa({ texto: conteudo, origem: fonte === 'descricao' ? 'descricao' : 'transcricao', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo });
+      const f = await gerarComIa({ texto: conteudo, origem: fonte === 'descricao' ? 'descricao' : 'transcricao', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
       aoCriar(f.id);
     } catch (e) {
       setEtapa('');
@@ -134,7 +147,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         {!substituir && (
           <div className="options options-3">
             <button type="button" className="option" aria-pressed={modo === 'manual'} onClick={() => setModo('manual')} disabled={ocupado}>
-              <strong>Desenhar</strong><span>Do zero, com a Biblioteca de Processos.</span>
+              <strong>Desenhar</strong><span>{comInc ? 'Do zero, com a Biblioteca de Processos.' : 'Do zero, com as formas padrão do draw.io.'}</span>
             </button>
             <button type="button" className="option" aria-pressed={modo === 'ia'} onClick={() => setModo('ia')} disabled={ocupado}>
               <strong><Icone nome="ia" tamanho={14} /> Gerar com IA</strong>
@@ -245,6 +258,24 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
             )}
           </div>
         )}
+
+        <label className="opcao-biblioteca">
+          <input type="checkbox" checked={comInc} onChange={(e) => trocarBiblioteca(e.target.checked)} disabled={ocupado} aria-describedby="biblioteca-ajuda" />
+          <span>
+            <strong>Usar a biblioteca do INCFlow</strong>
+            <small id="biblioteca-ajuda">
+              {comInc
+                ? 'Formas, cores e fonte do padrão INC. Desmarque para usar as formas padrão do draw.io e aplicar a identidade da sua organização.'
+                : modo === 'importar'
+                  ? importado?.avisos.some((a) => a.includes('organizado automaticamente'))
+                    ? 'O desenho é organizado com as formas BPMN padrão, em preto e branco, e o painel do editor mostra só as formas do draw.io.'
+                    : 'O painel do editor mostra só as formas padrão do draw.io. O desenho importado não muda.'
+                  : modo === 'ia'
+                    ? 'A IA desenha com as formas BPMN padrão, em preto e branco, e o painel do editor mostra só as formas do draw.io.'
+                    : 'O painel do editor mostra só as formas padrão do draw.io, sem as cores e a fonte do INCFlow.'}
+            </small>
+          </span>
+        </label>
 
         {erro && <p className="form-erro" role="alert">{erro}</p>}
         {etapa && <p className="form-etapa" role="status"><span className="spinner" />{etapa}</p>}

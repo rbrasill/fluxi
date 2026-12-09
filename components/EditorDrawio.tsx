@@ -109,7 +109,8 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
       }
       switch (msg.event) {
         case 'configure': {
-          const lib = (await biblioteca.current) as Parameters<typeof configuracao>[0];
+          // Sem a biblioteca do INCFlow (decisão 223), o editor abre só com as formas do draw.io.
+          const lib = fluxo!.biblioteca === 'nenhuma' ? null : ((await biblioteca.current) as Parameters<typeof configuracao>[0]);
           enviar({ action: 'configure', config: configuracao(lib) });
           break;
         }
@@ -236,13 +237,35 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
   async function refazerPadrao() {
     setMenu(null);
     if (!fluxo?.schema) return;
-    if (!(await confirmar({ titulo: 'Refazer no padrão INC?', mensagem: 'O fluxograma é montado de novo a partir do que a IA gerou. As mudanças feitas à mão neste fluxograma serão perdidas.', acao: 'Refazer', perigo: true }))) return;
-    const xml = gerarXml(fluxo.schema);
+    const comInc = fluxo.biblioteca !== 'nenhuma';
+    if (!(await confirmar({ titulo: comInc ? 'Refazer no padrão INC?' : 'Refazer o desenho?', mensagem: 'O fluxograma é montado de novo a partir do que a IA gerou. As mudanças feitas à mão neste fluxograma serão perdidas.', acao: 'Refazer', perigo: true }))) return;
+    const xml = gerarXml(fluxo.schema, { biblioteca: fluxo.biblioteca });
     xmlAtual.current = xml;
     miniaturaAoCarregar.current = true;
     setStatus('salvando');
     enviar({ action: 'load', xml, autosave: 1, title: fluxo.nome });
     gravar(xml);
+  }
+
+  // Trocar a biblioteca de formas deste fluxograma (decisão 223). O desenho não muda: muda o painel de formas e o
+  // estilo do que for desenhado daqui em diante. O editor recarrega para abrir com a outra configuração.
+  async function trocarBiblioteca() {
+    setMenu(null);
+    if (!fluxo) return;
+    const nova = fluxo.biblioteca === 'nenhuma' ? 'inc' : 'nenhuma';
+    const ok = await confirmar(nova === 'inc'
+      ? { titulo: 'Usar a biblioteca do INCFlow?', mensagem: 'O painel de formas passa a abrir com a Biblioteca de Processos, e as formas novas saem nas cores e na fonte do padrão INC. O desenho atual não muda.', acao: 'Usar a biblioteca' }
+      : { titulo: 'Não usar a biblioteca do INCFlow?', mensagem: 'O painel de formas passa a mostrar só as formas padrão do draw.io, sem as cores e a fonte do INCFlow. O desenho atual não muda.', acao: 'Não usar' });
+    if (!ok) return;
+    try {
+      if (pendente.current) { clearTimeout(pendente.current); pendente.current = null; }
+      await salvar(id, { xml: xmlAtual.current, biblioteca: nova });
+      salvo.current = xmlAtual.current;
+      setStatus('carregando');
+      setFluxo((f) => (f ? { ...f, biblioteca: nova } : f)); // a chave do quadro muda e o editor abre de novo
+    } catch (e) {
+      void avisar('Não foi possível trocar a biblioteca.', e instanceof Error ? e.message : 'Tente de novo em instantes.');
+    }
   }
 
   function telaCheia() {
@@ -299,7 +322,7 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
             </button>
             {menu === 'layout' && (
               <div className="menu-list" role="menu">
-                {fluxo?.schema && <button role="menuitem" onClick={refazerPadrao}>Refazer no padrão INC</button>}
+                {fluxo?.schema && <button role="menuitem" onClick={refazerPadrao}>{fluxo.biblioteca === 'nenhuma' ? 'Refazer o desenho' : 'Refazer no padrão INC'}</button>}
                 <button role="menuitem" onClick={() => reorganizar('horizontalFlow')}>Fluxo horizontal</button>
                 <button role="menuitem" onClick={() => reorganizar('verticalFlow')}>Fluxo vertical</button>
               </div>
@@ -326,6 +349,7 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
                 onClick={() => setMenu(menu === 'mais' ? null : 'mais')}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
               {menu === 'mais' && (
                 <div className="menu-list menu-com-icones menu-direita" role="menu">
+                  <button type="button" role="menuitem" onClick={() => void trocarBiblioteca()}><Icone nome="layout" tamanho={18} />{fluxo.biblioteca === 'nenhuma' ? 'Usar a biblioteca do INCFlow' : 'Não usar a biblioteca do INCFlow'}</button>
                   <button type="button" role="menuitem" className="menu-perigo" onClick={() => void excluirFluxograma()}><Icone nome="lixo" tamanho={18} />Excluir fluxograma</button>
                 </div>
               )}
@@ -334,7 +358,7 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
         </div>
       </header>
       <div className="frame-wrap">
-        {fluxo && <iframe ref={frame} src={DRAWIO_URL} title="Editor de fluxograma" allow="clipboard-read; clipboard-write; fullscreen" />}
+        {fluxo && <iframe key={fluxo.biblioteca ?? 'inc'} ref={frame} src={DRAWIO_URL} title="Editor de fluxograma" allow="clipboard-read; clipboard-write; fullscreen" />}
         {status === 'carregando' && <div className="loading">Carregando editor…</div>}
       </div>
     </div>

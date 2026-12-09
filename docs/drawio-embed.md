@@ -38,6 +38,8 @@ editor → {event:'export', data:'data:...', xml}
 - **`compressXml: false`**: o XML fica legível no banco, para indexar os nós (`fluxograma_nos`) e comparar revisões.
 - **`css`**: ajustes visuais para combinar com o tema do Fluxi.
 
+Sem a biblioteca do INCFlow (decisão 223, escolha de cada fluxograma), a configuração enviada é só `compressXml: false` e `defaultLibraries: 'general;bpmn'`: o painel mostra as formas do draw.io, sem estilos, cores nem fonte do INCFlow.
+
 ## Ações úteis
 | Ação | Uso no Fluxi |
 |---|---|

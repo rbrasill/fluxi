@@ -93,6 +93,13 @@ await recusa('sem-desenho-sem-organizador.bpmn', semDesenho, /só a estrutura do
   confere('Sem desenho: mensagem entre pools tracejada', /dashPattern=8 4/.test(r.xml) && r.xml.includes('value="Pedido"'));
   confere('Sem desenho: nome automático de seta fica de fora', !r.xml.includes('Sequence Flow 2'));
   confere('Sem desenho: Sim e Não, anotação', r.xml.includes('value="Sim"') && r.xml.includes('value="Não"') && r.xml.includes('value="Em até 2 horas"'));
+  // Sem a biblioteca do INCFlow (decisão 223): as mesmas posições, nas formas BPMN padrão, sem cores nem fonte do INCFlow.
+  const neutro = await importar(semDesenho, 'sem-desenho.bpmn', { organizar: (f) => gerarXml(f, { biblioteca: 'nenhuma' }) });
+  // A posição de cada elemento e de cada raia (no padrão INC, o texto do início e do fim é uma célula a mais).
+  const geometria = (x) => (x.match(/<mxCell id="(n_|raia_\d+")[^>]*><mxGeometry [^>]*>/g) || []).map((c) => /id="[^"]*"/.exec(c)[0] + /<mxGeometry [^>]*>/.exec(c)[0]).join('');
+  confere('Sem biblioteca: drawio válido, sem Poppins e sem as cores do INCFlow', valido(neutro.xml) && !/Poppins|#12A3EB|#1EA65A|#E5484D/.test(neutro.xml));
+  confere('Sem biblioteca: mesmos elementos, setas e posições', neutro.setas === r.setas && geometria(neutro.xml).length > 200 && geometria(neutro.xml) === geometria(r.xml));
+  confere('Com a biblioteca: padrão INC', /Poppins/.test(r.xml) && /#12A3EB/.test(r.xml));
   const html = await importar(strToU8(`<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="p"><task id="t" name="&lt;img src=x onerror=alert(1)&gt; A &amp; B" /></process></definitions>`), 'x.bpmn', { organizar: gerarXml });
   confere('Sem desenho: texto com HTML entra como texto', html.xml.includes('value="&amp;lt;img src=x onerror=alert(1)&amp;gt; A &amp;amp; B"'), (html.xml.match(/value="[^"]*img[^"]*"/) || [''])[0]);
   confere('Sem desenho: avisa o que não foi desenhado', ['dentro de subprocesso', 'objeto ou repositório', 'pool sem elementos'].every((t) => r.avisos.some((a) => a.includes(t))), r.avisos.join(' | '));
