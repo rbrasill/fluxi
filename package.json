@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "biblioteca": "node scripts/gerar-biblioteca.mjs"
+    "biblioteca": "node scripts/gerar-biblioteca.mjs",
+    "testar:importador": "node scripts/testar-importador.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.129.0",
@@ -21,6 +22,8 @@
     "@tiptap/pm": "3.31.4",
     "@tiptap/react": "3.31.4",
     "@tiptap/starter-kit": "3.31.4",
+    "bpmn-moddle": "^9.0.4",
+    "fflate": "^0.8.2",
     "fix-webm-duration": "^1.0.6",
     "konva": "^10.9.0",
     "lucide-static": "1.80.0",

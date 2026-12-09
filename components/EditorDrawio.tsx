@@ -119,7 +119,8 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
         case 'load':
           setStatus('salvo');
           enviar({ action: 'fit', border: 24, maxScale: 1 });
-          if (miniaturaAoCarregar.current) {
+          // Desenho que já chega pronto e sem miniatura (o importado de outra ferramenta) ganha a sua ao abrir.
+          if (miniaturaAoCarregar.current || (!fluxo!.miniatura && xmlAtual.current.includes('<mxCell'))) {
             miniaturaAoCarregar.current = false;
             gerarMiniatura();
           }

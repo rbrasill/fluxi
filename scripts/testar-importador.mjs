@@ -1,0 +1,149 @@
+// Testa o importador de fluxogramas (lib/importar) com arquivos públicos e com .bpm montados aqui mesmo.
+// Uso: npm run testar:importador
+import { readFileSync } from 'node:fs';
+import { zipSync, strToU8 } from 'fflate';
+import { DOMParser } from '@xmldom/xmldom';
+import { importar, LIMITES } from '../lib/importar/index.mjs';
+
+const pasta = new URL('./importador-exemplos/', import.meta.url);
+const ler = (nome) => readFileSync(new URL(nome, pasta));
+let falhas = 0, feitos = 0;
+function confere(nome, ok, detalhe = '') { feitos++; if (!ok) { falhas++; console.log(`✗ ${nome}${detalhe ? ' — ' + detalhe : ''}`); } }
+const conta = (xml, re) => (xml.match(re) || []).length;
+/** O .drawio tem de ser XML bem formado, com toda célula apontando para um pai que existe. */
+function valido(xml) {
+  const erros = [];
+  const doc = new DOMParser({ onError: (n, m) => erros.push(m) }).parseFromString(xml, 'text/xml');
+  if (erros.length) return false;
+  for (const d of [...doc.getElementsByTagName('diagram')]) {
+    const ids = new Set();
+    for (const c of [...d.getElementsByTagName('mxCell')]) ids.add(c.getAttribute('id') || c.parentNode.getAttribute('id'));
+    for (const c of [...d.getElementsByTagName('mxCell')]) if (c.getAttribute('parent') && !ids.has(c.getAttribute('parent'))) return false;
+  }
+  return true;
+}
+async function converte(nome, bytes, checar) {
+  try {
+    const r = await importar(bytes, nome);
+    confere(`${nome}: drawio válido`, valido(r.xml));
+    await checar?.(r);
+    return r;
+  } catch (e) { confere(`${nome}: converte`, false, e.message); return null; }
+}
+async function recusa(nome, bytes, mensagem) {
+  try { await importar(bytes, nome); confere(`${nome}: deveria recusar`, false); }
+  catch (e) { confere(`${nome}: mensagem`, mensagem.test(e.message), e.message); }
+}
+const semPerda = (r) => !r.avisos.some((a) => /Ficaram de fora/.test(a));
+
+// ── BPMN de várias ferramentas ────────────────────────────────────────────────────────────────────────────
+await converte('bizagi-A.1.0.bpmn', ler('miwg/bizagi-A.1.0.bpmn'), (r) => {
+  confere('Bizagi A.1.0: sem perda', semPerda(r), r.avisos.join(' | '));
+  confere('Bizagi A.1.0: sem o pool vazio "Processo principal"', !/Processo principal|Main Process/.test(r.xml));
+});
+await converte('bizagi-A.4.1.bpmn', ler('miwg/bizagi-A.4.1.bpmn'), (r) => confere('Bizagi A.4.1: sem perda', semPerda(r), r.avisos.join(' | ')));
+await converte('bizagi-B.2.0.bpmn', ler('miwg/bizagi-B.2.0.bpmn'), (r) => {
+  confere('Bizagi B.2.0: sem perda', semPerda(r), r.avisos.join(' | '));
+  confere('Bizagi B.2.0: grupo sem fundo', /dashPattern=8 3 1 3[^"]*fillColor=none/.test(r.xml));
+  confere('Bizagi B.2.0: fonte em pontos vira pixels', /fontSize=11/.test(r.xml));
+  confere('Bizagi B.2.0: mais de 100 formas', r.formas > 100, String(r.formas));
+});
+await converte('bonita-C.1.0.bpmn', ler('miwg/bonita-C.1.0.bpmn'), (r) => confere('Bonita (id com espaço): raias presentes, sem perda', semPerda(r), r.avisos.join(' | ')));
+await converte('genmymodel-A.2.0.bpmn', ler('miwg/genmymodel-A.2.0.bpmn'), (r) => confere('GenMyModel (referência com prefixo): tem formas', r.formas >= 5, String(r.formas)));
+await converte('referencia-C.1.0.bpmn', ler('miwg/referencia-C.1.0.bpmn'), (r) => confere('Referência C.1.0: sem perda', semPerda(r), r.avisos.join(' | ')));
+await converte('cores.bpmn', ler('bpmn-js/cores.bpmn'), (r) => {
+  confere('Cores BPMN: fundo', /fillColor=#FFE0B2/.test(r.xml) && /fillColor=#FFFF00/.test(r.xml));
+  confere('Cores BPMN: borda em rgb()', /strokeColor=#FB8C00/.test(r.xml));
+});
+await converte('prefixo-sem-declarar.bpmn', ler('bpmn-js/prefixo-sem-declarar.bpmn'), (r) => confere('Prefixo sem declarar: tem formas', r.formas > 10));
+await converte('cabecalho-malformado.bpmn', ler('bpmn-js/cabecalho-malformado.bpmn'), (r) => confere('Cabeçalho malformado: tem formas', r.formas > 0));
+await converte('so-raias.bpmn', ler('bpmn-js/so-raias.bpmn'), (r) => confere('Só pool e raias: as três formas ficam', r.formas === 3, String(r.formas)));
+await recusa('sem-desenho.bpmn', ler('miwg/sem-desenho.bpmn'), /só a estrutura do processo, sem o desenho/);
+await recusa('xml-quebrado.bpmn', ler('bpmn-js/xml-quebrado.bpmn'), /^O arquivo está com erro/);
+
+// ── BPMN montado aqui: os acertos que não têm arquivo público ─────────────────────────────────────────────
+const bpmn = (corpo, di, extra = '') => strToU8(`<?xml version="1.0"?><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI"${extra}><process id="p">${corpo}</process><bpmndi:BPMNDiagram><bpmndi:BPMNPlane bpmnElement="p">${di}</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></definitions>`);
+const forma = (id, x, y = 10) => `<bpmndi:BPMNShape bpmnElement="${id}"><dc:Bounds x="${x}" y="${y}" width="100" height="80"/></bpmndi:BPMNShape>`;
+const seta = (id, x1, x2) => `<bpmndi:BPMNEdge bpmnElement="${id}"><di:waypoint x="${x1}" y="50"/><di:waypoint x="${x2}" y="50"/></bpmndi:BPMNEdge>`;
+await converte('texto-html.bpmn', bpmn('<task id="t" name="&lt;img src=x onerror=alert(1)&gt;"/>', forma('t', 10)), (r) => {
+  confere('Texto com HTML entra como texto', r.xml.includes('&amp;lt;img') && !/label="[^"]*&lt;img/.test(r.xml));
+});
+await converte('id-invalido.bpmn', bpmn('<task id="a b" name="a b"/><task id="a_b" name="page-1"/><sequenceFlow id="1f" sourceRef="a b" targetRef="a_b"/>', forma('a b', 10) + forma('a_b', 200) + seta('1f', 110, 200)), (r) => {
+  confere('Id inválido: nome igual ao id fica como estava', /label="a b"/.test(r.xml) && /label="page-1"/.test(r.xml));
+  confere('Id inválido: a seta continua ligada', r.setas === 1 && semPerda(r), r.avisos.join(' | '));
+});
+await converte('condicao-none.bpmn', bpmn('<task id="a"/><task id="b"/><sequenceFlow id="f" sourceRef="a" targetRef="b"><conditionExpression>None</conditionExpression></sequenceFlow>', forma('a', 10) + forma('b', 200) + seta('f', 110, 200)), (r) => {
+  confere('Condição "None": sem losango de seta condicional', !/startArrow=diamond/.test(r.xml));
+});
+await converte('seta-para-anotacao.bpmn', bpmn('<task id="a"/><textAnnotation id="n"><text>Nota</text></textAnnotation><sequenceFlow id="f" sourceRef="a" targetRef="n"/>', forma('a', 10) + forma('n', 200) + seta('f', 110, 200)), (r) => {
+  confere('Seta para anotação vira associação pontilhada', r.setas === 1 && /dashed=1/.test(r.xml));
+});
+await recusa('doctype.bpmn', strToU8('<!DOCTYPE x [<!ENTITY a "b">]><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>'), /DOCTYPE/);
+await recusa('grande.bpmn', bpmn(Array.from({ length: LIMITES.elementos + 1 }, (_, i) => `<task id="t${i}"/>`).join(''), Array.from({ length: LIMITES.elementos + 1 }, (_, i) => forma(`t${i}`, i)).join('')), /grande demais/);
+await recusa('texto.txt', strToU8('isto não é um fluxograma'), /Formato não reconhecido/);
+
+// ── .bpm do Bizagi, montado aqui (XPDL) ───────────────────────────────────────────────────────────────────
+// `absoluto`: o Bizagi antigo (1.x) mede tudo a partir da página; o atual, a partir do canto do pool.
+function xpdl({ absoluto }) {
+  const px = 30, py = 30, ox = absoluto ? px : 0, oy = absoluto ? py : 0;
+  const no = (x, y, w, h, cor = '-1') => `<NodeGraphicsInfos><NodeGraphicsInfo ToolId="BizAgi_Process_Modeler" Height="${h}" Width="${w}" BorderColor="-16777216" FillColor="${cor}"><Coordinates XCoordinate="${x}" YCoordinate="${y}" /></NodeGraphicsInfo></NodeGraphicsInfos>`;
+  const ativ = (id, nome, tipo, x, y, w, h, cor) => `<Activity Id="${id}" Name="${nome}">${tipo}${no(ox + x, oy + y, w, h, cor)}</Activity>`;
+  const trans = (id, de, para, pontos, nome = '') => `<Transition Id="${id}" From="${de}" To="${para}" Name="${nome}"><ConnectorGraphicsInfos><ConnectorGraphicsInfo ToolId="BizAgi_Process_Modeler" BorderColor="-16777216">${pontos.map(([x, y]) => `<Coordinates XCoordinate="${ox + x}" YCoordinate="${oy + y}" />`).join('')}</ConnectorGraphicsInfo></ConnectorGraphicsInfos></Transition>`;
+  return `<?xml version="1.0" encoding="utf-8"?>
+<Package ${absoluto ? '' : 'xmlns="http://www.wfmc.org/2009/XPDL2.2" '}Id="11111111-0000-0000-0000-000000000001" Name="Atender pedido">
+  <Pools>
+    <Pool Id="11111111-0000-0000-0000-000000000002" Name="Processo principal" Process="11111111-0000-0000-0000-00000000000a" BoundaryVisible="false"><Lanes />${no(0, 0, 700, 350)}</Pool>
+    <Pool Id="11111111-0000-0000-0000-000000000003" Name="Loja" Process="11111111-0000-0000-0000-00000000000b" BoundaryVisible="true"><Lanes />${no(px, py, 700, 200)}</Pool>
+  </Pools>
+  <WorkflowProcesses>
+    <WorkflowProcess Id="11111111-0000-0000-0000-00000000000a" Name="Processo principal"><Activities /><Transitions /></WorkflowProcess>
+    <WorkflowProcess Id="11111111-0000-0000-0000-00000000000b" Name="Loja">
+      <Activities>
+        ${ativ('21111111-0000-0000-0000-000000000001', 'Pedido chegou', '<Event><StartEvent Trigger="None" /></Event>', 80, 85, 30, 30, '-1638505')}
+        ${ativ('21111111-0000-0000-0000-000000000002', 'Conferir\rpedido', '<Implementation><Task /></Implementation>', 160, 70, 90, 60, '-1249281')}
+        ${ativ('21111111-0000-0000-0000-000000000003', 'Tem estoque?', '<Route GatewayType="Exclusive" />', 300, 80, 40, 40)}
+        ${ativ('21111111-0000-0000-0000-000000000004', 'Separar', '<Implementation><Task /></Implementation>', 400, 70, 90, 60)}
+        ${ativ('21111111-0000-0000-0000-000000000005', 'Fim', '<Event><EndEvent Result="None" /></Event>', 560, 85, 30, 30)}
+      </Activities>
+      <Transitions>
+        ${trans('31111111-0000-0000-0000-000000000001', '21111111-0000-0000-0000-000000000001', '21111111-0000-0000-0000-000000000002', [[110, 100], [160, 100]])}
+        ${trans('31111111-0000-0000-0000-000000000002', '21111111-0000-0000-0000-000000000002', '21111111-0000-0000-0000-000000000003', [[250, 100], [300, 100]])}
+        ${trans('31111111-0000-0000-0000-000000000003', '21111111-0000-0000-0000-000000000003', '21111111-0000-0000-0000-000000000004', [[340, 100], [400, 100]], 'Sim')}
+        ${trans('31111111-0000-0000-0000-000000000004', '21111111-0000-0000-0000-000000000004', '21111111-0000-0000-0000-000000000005', [[490, 100], [560, 100]])}
+        ${trans('31111111-0000-0000-0000-000000000005', '21111111-0000-0000-0000-000000000003', 'null', [[320, 120], [320, 170]], 'Não')}
+      </Transitions>
+    </WorkflowProcess>
+  </WorkflowProcesses>
+</Package>`;
+}
+/** Onde ficou a célula de um elemento, em coordenadas da página (soma as dos pais). */
+function posicao(xml, rotulo) {
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const porId = new Map();
+  for (const c of [...doc.getElementsByTagName('mxCell')]) porId.set(c.getAttribute('id') || c.parentNode.getAttribute('id'), c);
+  const obj = [...doc.getElementsByTagName('object')].find((o) => o.getAttribute('label').replace(/<br>/g, ' ') === rotulo);
+  if (!obj) return null;
+  let x = 0, y = 0, c = obj.getElementsByTagName('mxCell')[0];
+  while (c) { const g = c.getElementsByTagName('mxGeometry')[0]; if (g) { x += Number(g.getAttribute('x')) || 0; y += Number(g.getAttribute('y')) || 0; } c = porId.get(c.getAttribute('parent')); }
+  return { x, y };
+}
+const checarBpm = (rotulo) => (r) => {
+  confere(`${rotulo}: nome do desenho`, r.nome === 'Atender pedido', r.nome);
+  confere(`${rotulo}: 6 formas (pool + 5) e 4 setas ligadas + 1 solta`, r.formas === 6 && r.setas === 5, `${r.formas} formas, ${r.setas} setas`);
+  confere(`${rotulo}: aviso da seta sem destino`, r.avisos.some((a) => /não tem destino/.test(a)), r.avisos.join(' | '));
+  confere(`${rotulo}: sem o pool escondido`, !/Processo principal/.test(r.xml));
+  confere(`${rotulo}: cor do Bizagi`, /fillColor=#ECEFFF/i.test(r.xml), (r.xml.match(/fillColor=#\w+/g) || []).join(','));
+  const t = posicao(r.xml, 'Conferir pedido');
+  confere(`${rotulo}: tarefa dentro do pool, no lugar certo`, !!t && t.x === 190 && t.y === 100, JSON.stringify(t));
+};
+const diag = zipSync({ 'Diagram.xml': strToU8(xpdl({ absoluto: false })) });
+await converte('atual.bpm', zipSync({ '11111111-0000-0000-0000-000000000001.diag': diag, 'ModelInfo.xml': strToU8('<BizAgiModelInfo />') }), checarBpm('Bizagi atual (.diag)'));
+await converte('antigo.bpm', zipSync({ '11111111-0000-0000-0000-000000000001.xml': strToU8(xpdl({ absoluto: true })), 'Preferences.bpp': strToU8('x') }), checarBpm('Bizagi antigo (.xml)'));
+await converte('dois-diagramas.bpm', zipSync({ 'a.diag': diag, 'b.diag': diag }), (r) => {
+  confere('Dois diagramas: duas páginas com ids diferentes', r.paginas === 2 && /<diagram id="d1-page-1"/.test(r.xml) && /<diagram id="d2-page-1"/.test(r.xml));
+});
+await recusa('sem-diagrama.bpm', zipSync({ 'leia.txt': strToU8('nada') }), /Não encontrei diagramas do Bizagi/);
+await recusa('diag-corrompido.bpm', zipSync({ 'a.diag': strToU8('isto não é um zip') }), /corrompido/);
+
+console.log(falhas ? `\n${falhas} de ${feitos} verificações falharam.` : `✓ ${feitos} verificações do importador passaram.`);
+process.exit(falhas ? 1 : 0);

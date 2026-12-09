@@ -3,15 +3,20 @@ import { useEffect, useState } from 'react';
 import { Icone } from '@/components/Icone';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
+import { PreviaDoImportado } from '@/components/PreviaDoImportado';
+import type { Importado } from '@/lib/importar/index.mjs';
 import { TIPOS_DE_FLUXOGRAMA, criar, gerarComIa, transcreverAudio, type TipoDeFluxograma } from '@/lib/fluxogramas';
 
 // Cria o fluxograma do processo (um por processo, decisão 31): desenhado à mão ou gerado com IA a
 // partir de uma descrição, da transcrição ou do áudio de uma reunião, ou das conversas com a Maia sobre
 // o processo (decisão 63). Gravação de tela não vira fluxograma (decisão 33): ela serve só ao POP. Com
 // `substituir`, o processo já tem fluxograma e a IA gera outro no lugar dele (o desenho atual é perdido;
-// o aviso fica no diálogo).
+// o aviso fica no diálogo). Também traz o desenho pronto de outra ferramenta (Bizagi ou BPMN), sem IA: a
+// conversão roda no navegador, o arquivo não é enviado, e o desenho entra como rascunho (decisão 220).
 
-type Modo = 'manual' | 'ia';
+type Modo = 'manual' | 'ia' | 'importar';
+const LIMITE_IMPORTAR_MB = 30;
+const LIMITE_XML = 5_000_000; // o que a API aceita num desenho
 type Fonte = 'descricao' | 'transcricao' | 'audio' | 'maia';
 const FONTES: { id: Fonte; rotulo: string }[] = [
   { id: 'descricao', rotulo: 'Descrever o processo' },
@@ -42,6 +47,8 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   const [marcadas, setMarcadas] = useState<string[]>([]);
   // Conversas que ainda têm etapas a confirmar: ficam fora da lista até alguém confirmar (decisão 166).
   const [aConfirmar, setAConfirmar] = useState<EntrevistaDoProcesso[]>([]);
+  // O desenho convertido do arquivo escolhido (null até escolher) e o nome do arquivo.
+  const [importado, setImportado] = useState<(Importado & { arquivo: string }) | null>(null);
   const [etapa, setEtapa] = useState('');
   const [erro, setErro] = useState('');
   const ocupado = etapa !== '';
@@ -58,6 +65,26 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
     setTexto(await f.text());
   }
 
+  // Converte assim que o arquivo é escolhido: a pessoa confere o desenho e os avisos antes de criar.
+  async function escolherArquivo(f: File | null) {
+    setErro('');
+    setImportado(null);
+    if (!f) return;
+    if (f.size > LIMITE_IMPORTAR_MB * 1024 * 1024) return setErro(`O arquivo tem ${(f.size / 1024 / 1024).toFixed(0)} MB e o limite é ${LIMITE_IMPORTAR_MB} MB.`);
+    setEtapa('Convertendo o desenho…');
+    try {
+      const { importar } = await import('@/lib/importar/index.mjs');
+      const r = await importar(await f.arrayBuffer(), f.name);
+      if (r.xml.length > LIMITE_XML) throw new Error('O desenho convertido ficou grande demais para o INCFlow. Divida o processo em diagramas menores e importe um de cada vez.');
+      setImportado({ ...r, arquivo: f.name });
+      if (!nome.trim() && r.nome) setNome(r.nome);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'O arquivo não pôde ser convertido.');
+    } finally {
+      setEtapa('');
+    }
+  }
+
   async function confirmar(e: React.FormEvent) {
     e.preventDefault();
     setErro('');
@@ -65,6 +92,12 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
       if (modo === 'manual') {
         setEtapa('Criando…');
         const f = await criar(nome.trim() || 'Fluxograma do processo', '', 'manual', processoId, tipo);
+        return aoCriar(f.id);
+      }
+      if (modo === 'importar') {
+        if (!importado) return;
+        setEtapa('Criando…');
+        const f = await criar(nome.trim() || importado.nome || 'Fluxograma do processo', importado.xml, 'manual', processoId, tipo);
         return aoCriar(f.id);
       }
       if (fonte === 'maia') {
@@ -86,7 +119,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
     }
   }
 
-  const podeEnviar = modo !== 'ia' || (fonte === 'maia' ? marcadas.length > 0 : fonte === 'audio' ? !!audio : texto.trim().length >= 30);
+  const podeEnviar = modo === 'importar' ? !!importado : modo !== 'ia' || (fonte === 'maia' ? marcadas.length > 0 : fonte === 'audio' ? !!audio : texto.trim().length >= 30);
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="novo-titulo" onClick={() => !ocupado && aoFechar()}>
@@ -94,12 +127,12 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         <h2 id="novo-titulo">{substituir ? 'Gerar o fluxograma de novo com IA' : 'Fluxograma do processo'}<span className={`fluxo-etiqueta etiqueta-no-titulo ${tipo === 'to_be' ? 'etiqueta-to-be' : 'etiqueta-as-is'}`}>{TIPOS_DE_FLUXOGRAMA[tipo].rotulo}</span></h2>
         {substituir && <p className="aviso">O desenho atual será substituído pelo que a IA gerar. Se quiser só ajustar, abra o fluxograma e edite.</p>}
         <label className="field">
-          Nome {modo === 'ia' && <span className="opcional">· opcional, a IA sugere</span>}
+          Nome {modo === 'ia' && <span className="opcional">· opcional, a IA sugere</span>}{modo === 'importar' && <span className="opcional">· opcional, vem do arquivo</span>}
           <input autoFocus value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do fluxograma" disabled={ocupado} />
         </label>
 
         {!substituir && (
-          <div className="options">
+          <div className="options options-3">
             <button type="button" className="option" aria-pressed={modo === 'manual'} onClick={() => setModo('manual')} disabled={ocupado}>
               <strong>Desenhar</strong><span>Do zero, com a Biblioteca de Processos.</span>
             </button>
@@ -107,6 +140,35 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
               <strong><Icone nome="ia" tamanho={14} /> Gerar com IA</strong>
               <span>A partir de uma descrição, de uma reunião (transcrição ou áudio) ou das conversas com a Maia.</span>
             </button>
+            <button type="button" className="option" aria-pressed={modo === 'importar'} onClick={() => setModo('importar')} disabled={ocupado}>
+              <strong>Importar arquivo</strong><span>Um desenho pronto do Bizagi (.bpm) ou em BPMN (.bpmn).</span>
+            </button>
+          </div>
+        )}
+
+        {modo === 'importar' && (
+          <div className="ia-box">
+            <label className="drop">
+              <input type="file" accept=".bpm,.bpmn,.xpdl,.xml" onChange={(e) => void escolherArquivo(e.target.files?.[0] || null)} disabled={ocupado} />
+              <Icone nome="fluxo" tamanho={28} />
+              <strong>{importado ? importado.arquivo : 'Escolha o arquivo do fluxograma'}</strong>
+              <span>Bizagi (.bpm), BPMN 2.0 (.bpmn) ou XPDL (.xpdl) · até {LIMITE_IMPORTAR_MB} MB · o arquivo é convertido aqui no seu navegador, sem IA</span>
+            </label>
+            {importado && (
+              <>
+                <PreviaDoImportado xml={importado.xml} />
+                <p className="notice">
+                  {importado.formas} {importado.formas === 1 ? 'forma' : 'formas'} e {importado.setas} {importado.setas === 1 ? 'seta' : 'setas'}
+                  {importado.paginas > 1 ? `, em ${importado.paginas} páginas (uma por diagrama do arquivo)` : ''}. O desenho entra como rascunho e pode ser editado; nada é publicado.
+                </p>
+                {importado.avisos.length > 0 && (
+                  <div className="aviso avisos-importacao">
+                    <strong>{importado.avisos.length === 1 ? 'Um ponto não veio igual ao original' : `${importado.avisos.length} pontos não vieram iguais ao original`}</strong>
+                    <ul>{importado.avisos.map((a) => <li key={a}>{a}</li>)}</ul>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
 
@@ -190,7 +252,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={aoFechar} disabled={ocupado}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={ocupado || !podeEnviar}>
-            {substituir ? 'Substituir fluxograma' : modo === 'ia' ? 'Gerar fluxograma' : 'Criar e abrir'}
+            {substituir ? 'Substituir fluxograma' : modo === 'ia' ? 'Gerar fluxograma' : modo === 'importar' ? 'Importar e abrir' : 'Criar e abrir'}
           </button>
         </div>
       </form>

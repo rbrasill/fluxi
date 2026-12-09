@@ -51,3 +51,33 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+---
+
+## Importador de fluxogramas (decisão 220)
+
+- `lib/importar/conversor.mjs` parte do [BPMNioToDrawio](https://github.com/Rothen68/BPMNioToDrawio), de Rothen68, licença MIT (declarada no `package.json` do projeto), adaptado para o INCFlow.
+- Pacotes [`bpmn-moddle`](https://github.com/bpmn-io/bpmn-moddle) (Copyright (c) 2014-present Camunda Services GmbH) e [`fflate`](https://github.com/101arrowz/fflate) (Copyright (c) 2023 Arjun Barrett), ambos MIT.
+- Arquivos de teste em `scripts/importador-exemplos`: do BPMN MIWG (Creative Commons Attribution 3.0) e do bpmn-js (Copyright (c) 2014-present Camunda Services GmbH); a origem de cada um está no `LEIA.md` da pasta. Eles não fazem parte do que o INCFlow distribui às pessoas.
+
+Texto da licença MIT (vale para os três itens MIT acima, cada um com o seu aviso de autoria):
+
+```
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

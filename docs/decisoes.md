@@ -2083,7 +2083,21 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Resultado: o número da pergunta 6 aparece como "Aguardando agora" (antes, "Parados agora"). As respostas das perguntas 7 e 8 vão para "Melhorias sugeridas pela pessoa"; as das perguntas 9 e 10, para "Dificuldades relatadas", quando a pessoa apontou algo.
 - Convites já enviados com as perguntas antigas continuam valendo: a Maia lê a pergunta pelo identificador, com o texto novo.
 
+## 220. Importar fluxograma do Bizagi e de BPMN, sem IA (09/12/2026)
+
+- No diálogo "Fluxograma do processo" entra a terceira opção, "Importar arquivo": traz um desenho pronto do Bizagi (`.bpm`), em BPMN 2.0 (`.bpmn`) ou em XPDL (`.xpdl`), de até 30 MB. Não vale para o "gerar de novo com IA".
+- A conversão não usa IA e roda no navegador da pessoa (`lib/importar`): o arquivo original não é enviado nem guardado; só o desenho convertido é salvo, como qualquer fluxograma. Por isso o limite de 30 MB não esbarra no limite de envio do servidor. O desenho convertido tem de caber nos 5 MB que a API aceita.
+- Antes de criar, a pessoa vê a prévia do desenho, a contagem de formas e setas e os avisos do que não veio igual ao original (por exemplo, "Ficaram de fora do desenho: 2 formas do original"). A prévia usa o visualizador do draw.io dentro de um quadro isolado (sandbox), sem acesso ao INCFlow.
+- O desenho entra como rascunho, editável no editor de sempre, com as formas BPMN do draw.io. Nada é publicado pela importação: publicar continua sendo ato da pessoa. A origem gravada é `manual` (sem mudança no banco).
+- Arquivo com vários diagramas: cada diagrama vira uma página do mesmo fluxograma (o processo tem um fluxograma, decisão 31). Subprocesso recolhido com conteúdo também vira página.
+- O que o conversor trata: Bizagi 1.x (o XPDL solto no `.bpm`, posições medidas pela página), 2.x e 3.x (um `.diag` por diagrama, posições medidas pelo pool); BPMN de qualquer ferramenta, com os desvios conhecidos (pool vazio "Processo principal" e raias sem lista de elementos do Bizagi, ids inválidos ou repetidos, prefixo sem declarar, cabeçalho malformado, acento em Latin-1, condição "None" do Signavio, seta ligada a anotação); cores e fontes do Bizagi, do Signavio e do padrão "BPMN in Color".
+- Limites conhecidos: arquivo só com a estrutura, sem o desenho, é recusado com orientação para exportar de novo (não inventamos posições); extensões próprias de outras ferramentas ficam de fora e entram na contagem do aviso; coreografia e conversa entram como retângulo pontilhado.
+- Segurança: arquivo com DOCTYPE é recusado; limites de 30 MB, 100 MB descompactados, 30 diagramas e 5.000 elementos por diagrama; os textos do arquivo entram no desenho como texto, nunca como HTML; erro técnico não chega à pessoa, só mensagem em português.
+- Base do conversor de BPMN para draw.io: BPMNioToDrawio (MIT), copiado e adaptado em `lib/importar/conversor.mjs`; dependências novas `bpmn-moddle` e `fflate` (MIT). Avisos em `docs/licencas-de-terceiros.md`.
+- Testes: `npm run testar:importador`, com arquivos públicos do BPMN MIWG (CC BY 3.0) e do bpmn-js em `scripts/importador-exemplos` e com `.bpm` montados pelo próprio script. Nenhum arquivo de cliente entra no repositório.
+
 ## Em aberto
+- Importar fluxograma (decisão 220): validar em produção com arquivos reais do Bizagi (o diálogo foi testado fora da produção, com arquivos públicos); a prévia depende do visualizador do draw.io (`viewer.diagrams.net`) estar no ar e, sem ele, o diálogo avisa e deixa importar
 - Perguntas extras do convite (decisões 218 e 219, em produção desde 08/12/2026): validar numa entrevista real como a Maia faz as dez perguntas marcadas, se ela pergunta a etapa de cada dificuldade e o que a análise devolve em "Números relatados", "Melhorias" e "Dificuldades"; depois, se fizer sentido, somar os números por processo no Painel da Maia
 - Teste antigo da gravação em pedaços (`partes`, decisão 173): falha em 4 pontos de um ambiente de teste, já antes da decisão 218; investigar quando houver tempo
 - Tempo e frequência do POP (decisões 212 a 217): somar o tempo dos POPs e mostrar na tela do processo; total por mês (tempo × frequência, com a regra de "a cada N dias" e "vezes por período"); para relatórios entre vários processos ou áreas, uma coluna própria com migração (decisão 214)

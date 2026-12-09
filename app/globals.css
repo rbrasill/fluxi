@@ -3106,3 +3106,10 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
   .linha-tarefa > .btn { grid-area: botao; justify-self: stretch; margin-top: 6px; }
   .tarefas-quadro { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: 84%; }
 }
+
+/* Importar um fluxograma de outra ferramenta (decisão 220): a prévia do desenho convertido e os avisos. */
+.previa-importado { position: relative; height: 300px; border: 1px solid var(--line); border-radius: var(--canto); background: #fff; overflow: hidden; }
+.previa-importado iframe { width: 100%; height: 100%; border: 0; display: block; }
+.previa-importado-espera { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: #fff; }
+.aviso.avisos-importacao { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.5; }
+.aviso.avisos-importacao ul { margin: 0; padding-left: 18px; }
