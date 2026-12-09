@@ -5,7 +5,8 @@ import type { ComentarioDoPasso } from '@/lib/comentarios';
 
 // Comentários de ajuste num passo do POP (decisão 210). Quem valida o POP comenta para pedir um ajuste; o comentário
 // fica no passo até quem cria o POP marcar que entendeu (o "like"). Depois ele sai da vista e fica um ícone discreto,
-// que mostra o que já foi pedido. Quem cria não responde: não é um bate-papo.
+// que mostra o que já foi pedido. Quem cria não responde: não é um bate-papo. Os comentários abertos se recolhem
+// (decisão 231): com muitos, o passo não vira uma lista comprida; a faixa recolhida mostra quantos são.
 
 const MAXIMO = 1000;
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -54,6 +55,10 @@ export function ComentariosDoPasso({ rotulo, comentarios, podeComentar, podeDarC
   const [escrevendo, setEscrevendo] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
   const [vendoAntigos, setVendoAntigos] = useState(false);
+  // Abertos por padrão; com 3 ou mais, começam recolhidos. O aberto a partir de "Minhas tarefas" sempre aparece.
+  const [aberto, setAberto] = useState(() => !!destaque || comentarios.filter((x) => !x.ciente_em).length < 3);
+  useEffect(() => { if (destaque && comentarios.some((x) => x.id === destaque)) setAberto(true); }, [destaque, comentarios]);
+  const idLista = `comentarios-${rotulo.replace(/\W+/g, '-')}`;
   const [marcando, setMarcando] = useState<string | null>(null);
   const [erro, setErro] = useState('');
   const pendentes = comentarios.filter((x) => !x.ciente_em);
@@ -77,6 +82,16 @@ export function ComentariosDoPasso({ rotulo, comentarios, podeComentar, podeDarC
 
   return (
     <div className="passo-comentarios">
+      {pendentes.length > 0 && (
+        <button type="button" className="comentarios-faixa" aria-expanded={aberto} aria-controls={idLista} onClick={() => setAberto((v) => !v)}
+          title={aberto ? 'Recolher os comentários' : 'Mostrar os comentários'}>
+          <span className={`comentarios-seta${aberto ? ' aberta' : ''}`} aria-hidden="true"><Icone nome="seta-baixo" tamanho={14} /></span>
+          <Icone nome="conversa" tamanho={14} />
+          <span>{pendentes.length === 1 ? '1 comentário para ajustar' : `${pendentes.length} comentários para ajustar`}</span>
+          <span className="comentarios-faixa-acao">{aberto ? 'Recolher' : 'Mostrar'}</span>
+        </button>
+      )}
+      <div id={idLista} className="comentarios-lista" hidden={!aberto}>
       {pendentes.map((x) => (
         <article key={x.id} id={`comentario-${x.id}`} className={`comentario${destaque === x.id ? ' comentario-destaque' : ''}`} aria-label={`Comentário de ${x.autor ?? 'pessoa removida'} no ${rotulo}`}>
           <header className="comentario-topo">
@@ -91,6 +106,7 @@ export function ComentariosDoPasso({ rotulo, comentarios, podeComentar, podeDarC
             : <p className="comentario-texto">{x.texto}</p>}
         </article>
       ))}
+      </div>
       {erro && <p className="comentario-erro" role="alert">{erro}</p>}
 
       {escrevendo && (
@@ -101,7 +117,7 @@ export function ComentariosDoPasso({ rotulo, comentarios, podeComentar, podeDarC
 
       {(podeComentar || entendidos.length > 0) && (
         <div className="passo-comentarios-barra">
-          {podeComentar && !escrevendo && <button type="button" className="btn btn-ghost btn-comentar" onClick={() => { setEscrevendo(true); setEditando(null); }}><Icone nome="conversa" tamanho={15} />{pendentes.some((x) => x.meu) ? 'Comentar de novo' : 'Comentar'}</button>}
+          {podeComentar && !escrevendo && <button type="button" className="btn btn-ghost btn-comentar" onClick={() => { setEscrevendo(true); setEditando(null); setAberto(true); }}><Icone nome="conversa" tamanho={15} />{pendentes.some((x) => x.meu) ? 'Comentar de novo' : 'Comentar'}</button>}
           {entendidos.length > 0 && (
             <button type="button" className="comentarios-antigos" aria-expanded={vendoAntigos} onClick={() => setVendoAntigos((v) => !v)}
               title={`${entendidos.length === 1 ? '1 comentário já entendido' : `${entendidos.length} comentários já entendidos`} neste passo`}

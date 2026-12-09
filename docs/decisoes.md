@@ -2194,6 +2194,12 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Não muda: excluir definitivamente (só quem organiza), copiar o processo inteiro, e a regra de editar e publicar do POP próprio. Depois de mover, o dono continua dono.
 - Limite conhecido: o responsável pela criação que não tem papel nenhum no processo não consegue copiar nem dentro do próprio processo, porque não pode criar POPs ali; basta dar a ele o papel de Colaborador no processo.
 
+## 231. Comentários do passo se recolhem (09/12/2026)
+
+- Um passo pode juntar vários comentários de ajuste (decisão 210) e virar uma lista comprida que atrapalha percorrer o POP. Os comentários abertos ganham uma faixa em cima, "N comentários para ajustar", que recolhe e mostra a lista (botão com `aria-expanded`, a faixa inteira é clicável, a seta gira).
+- Começam abertos; com 3 ou mais no mesmo passo, começam recolhidos, e a faixa continua mostrando quantos são. O comentário aberto a partir de "Minhas tarefas" sempre aparece, e escrever um comentário novo abre a lista.
+- Os comentários já entendidos continuam como antes: escondidos atrás do ícone com a contagem.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

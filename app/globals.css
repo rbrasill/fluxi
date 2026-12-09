@@ -1515,6 +1515,16 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .comentario-janela-acoes { display: flex; justify-content: flex-end; gap: 8px; }
 .comentario-janela-acoes .btn { height: 34px; padding: 0 12px; font-size: 14px; }
 .comentario-erro { margin: 0; font-size: 13px; color: var(--vermelho-600); }
+.comentarios-lista { display: flex; flex-direction: column; gap: 8px; }
+.comentarios-lista[hidden] { display: none; }
+/* A faixa que recolhe os comentários abertos (decisão 231): dá para tocar em toda ela, e mostra quantos são. */
+.comentarios-faixa { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid #FDE68A; border-radius: var(--canto); background: #FFFBEB; color: #92400E; font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.comentarios-faixa:hover { background: #FEF3C7; }
+.comentarios-faixa:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; }
+.comentarios-faixa-acao { margin-left: auto; font-weight: 500; color: var(--neutro-texto-2); }
+.comentarios-seta { display: inline-flex; transform: rotate(-90deg); transition: transform 150ms ease-out; }
+.comentarios-seta.aberta { transform: none; }
+@media (prefers-reduced-motion: reduce) { .comentarios-seta { transition: none; } }
 .passo-comentarios-barra { display: flex; align-items: center; gap: 8px; }
 .btn-comentar { height: 32px; padding: 0 10px; font-size: 13px; color: var(--neutro-texto-2); }
 .comentarios-antigos { display: inline-flex; align-items: center; gap: 4px; height: 26px; margin-left: auto; padding: 0 8px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--neutro-rotulo); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
