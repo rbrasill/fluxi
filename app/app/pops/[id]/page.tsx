@@ -76,7 +76,7 @@ function EditorPop() {
   const [etapaAtual, setEtapaAtual] = useState<number | null>(null); // a etapa que está na tela, marcada no índice
   const [chipOculto, setChipOculto] = useState(false);
   const [movendo, setMovendo] = useState(false);
-  const [faltaIdentificacao, setFaltaIdentificacao] = useState(false); // tentou publicar sem a identificação
+  const [tentouPublicar, setTentouPublicar] = useState(false); // tentou publicar com campo obrigatório vazio
   const [maisAcoes, setMaisAcoes] = useState(false); // o menu "Mais ações" do cabeçalho (decisão 194)
   const [vendoAcessos, setVendoAcessos] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -426,10 +426,12 @@ function EditorPop() {
     if (timer.current) clearTimeout(timer.current);
     await enviar();
     if (Object.keys(pendente.current).length) return avisar('Não foi possível salvar as alterações.', 'Tente de novo antes de publicar.');
-    // A identificação é obrigatória para publicar (decisão 228): leva a pessoa até o campo, com a mensagem embaixo dele.
-    if (!pop!.identificacao.trim()) {
-      setFaltaIdentificacao(true);
-      const el = document.getElementById('identificacao');
+    // Identificação e executor são obrigatórios para publicar (decisões 228 e 229): leva a pessoa até o primeiro que
+    // falta, com a mensagem embaixo de cada um.
+    const falta = !pop!.identificacao.trim() ? 'identificacao' : !c.executor.trim() ? 'executor' : null;
+    if (falta) {
+      setTentouPublicar(true);
+      const el = document.getElementById(falta);
       el?.scrollIntoView({ block: 'center' });
       el?.focus();
       return;
@@ -526,6 +528,8 @@ function EditorPop() {
   const publicado = pop.status === 'publicado';
   const naoPublicadas = publicado && (pop.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = pop.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão
+  const faltaId = tentouPublicar && !pop.identificacao.trim();
+  const faltaExecutor = tentouPublicar && !c.executor.trim();
   const precisamDeAtencao = pop.arquivos.filter((a) => a.situacao !== 'vigente').length;
   const avisoDeArquivos = `${precisamDeAtencao} ${precisamDeAtencao === 1 ? 'arquivo expirado ou perto de vencer' : 'arquivos expirados ou perto de vencer'}`;
   const gereAcessos = acesso.ativo && acesso.pode('acessos');
@@ -642,26 +646,32 @@ function EditorPop() {
       <section inert={semEdicao} className="cartao pop-sec" id="pos-cabecalho" data-pos="cabecalho" data-rotulo="Identificação">
         <div className="sec-cabeca">
           <h2>Identificação</h2>
-          <p>Dados de controle que vão no cabeçalho do PDF.</p>
+          <p>Dados de controle que vão no cabeçalho do PDF. Os campos com <span className="obrigatorio">*</span> são obrigatórios para publicar.</p>
         </div>
-        <div className="grade-3">
+        {/* Duas linhas na mesma grade: o que a pessoa preenche em cima, o que vem pronto embaixo, nas mesmas colunas. */}
+        <div className="pop-identificacao">
           <label className="field">
-            <span>Identificação do POP <span className="obrigatorio">· obrigatória para publicar</span></span>
-            <input id="identificacao" className="mono" value={pop.identificacao} required aria-required="true" aria-invalid={faltaIdentificacao && !pop.identificacao.trim()} aria-describedby={faltaIdentificacao && !pop.identificacao.trim() ? 'identificacao-erro' : undefined}
+            <span>Identificação do POP <span className="obrigatorio" aria-hidden="true">*</span></span>
+            <input id="identificacao" className="mono" value={pop.identificacao} required aria-required="true" aria-invalid={faltaId} aria-describedby={faltaId ? 'identificacao-erro' : undefined}
               onChange={(e) => alterar({ identificacao: e.target.value.toUpperCase() })} placeholder="Sigla da área + número (XXXX-001)" />
-            {faltaIdentificacao && !pop.identificacao.trim() && <span className="campo-erro" id="identificacao-erro" role="alert">Preencha a identificação para publicar o POP.</span>}
+            {faltaId && <span className="campo-erro" id="identificacao-erro" role="alert">Preencha a identificação para publicar o POP.</span>}
           </label>
-          <label className="field">Executor do Procedimento<input value={c.executor} onChange={(e) => setConteudo({ executor: e.target.value })} placeholder="Cargo de quem executa" /></label>
+          <label className="field">
+            <span>Executor do Procedimento <span className="obrigatorio" aria-hidden="true">*</span></span>
+            <input id="executor" value={c.executor} required aria-required="true" aria-invalid={faltaExecutor} aria-describedby={faltaExecutor ? 'executor-erro' : undefined}
+              onChange={(e) => setConteudo({ executor: e.target.value })} placeholder="Cargo de quem executa" />
+            {faltaExecutor && <span className="campo-erro" id="executor-erro" role="alert">Preencha o executor para publicar o POP.</span>}
+          </label>
+          {/* Preenchidos pelo INCFlow: não se digitam. */}
+          <div className="campo-fixo">
+            <span className="campo-fixo-rotulo"><Icone nome="cadeado" tamanho={13} />Código do processo<span className="sr-only"> (preenchido automaticamente)</span></span>
+            <span className="campo-fixo-valor mono">{pop.codigo}</span>
+          </div>
+          <div className="campo-fixo">
+            <span className="campo-fixo-rotulo"><Icone nome="cadeado" tamanho={13} />Criado em<span className="sr-only"> (preenchido automaticamente)</span></span>
+            <span className="campo-fixo-valor">{new Date(pop.criado_em).toLocaleDateString('pt-BR')}</span>
+          </div>
         </div>
-        <p className="dados-automaticos">
-          <span><Icone nome="cadeado" tamanho={14} />Preenchidos automaticamente</span>
-          {/* A versão vem da publicação (decisão 138): não se digita. */}
-          <span>Versão <b className={versaoAtual ? 'mono' : undefined}>{versaoAtual ?? 'ainda não publicado'}</b></span>
-          <span>Código do processo <b className="mono">{pop.codigo}</b></span>
-          <span>Criado em <b>{new Date(pop.criado_em).toLocaleDateString('pt-BR')}</b></span>
-          {/* Quem criou o POP (decisão 137); a área do documento é a do processo e não aparece aqui. */}
-          <span>Elaborado por <b>{pop.autor.trim() || '—'}</b></span>
-        </p>
       </section>
 
       <section inert={semEdicao} className={`cartao pop-sec ${destaque === 'objetivo' ? 'retomado' : ''}`} id="pos-objetivo" data-pos="objetivo" data-rotulo="Objetivo do POP">

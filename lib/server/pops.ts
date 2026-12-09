@@ -375,7 +375,7 @@ export async function copiar(id: string, p: { processo_id: string; nome?: string
   const db = supabase();
   // Quem copia é quem criou a cópia (decisão 149): a prévia dela é dessa pessoa.
   const { data: novo, error } = await inserirPop({
-    tenant_id: TENANT_PADRAO, nome, codigo: destino.codigo, identificacao: pop.identificacao, versao: '', autor: quemCopia || pop.autor, status: 'rascunho',
+    tenant_id: TENANT_PADRAO, nome, codigo: destino.codigo, identificacao: '', versao: '', autor: quemCopia || pop.autor, status: 'rascunho',
     processo_id: destino.id, conteudo: conteudoVazio(), historico: [],
   }, criadorId);
   if (error) throw error;
@@ -389,6 +389,9 @@ export async function copiar(id: string, p: { processo_id: string; nome?: string
     procedimentos: comPrints.procedimentos.map((e) => (e.arquivos ? { ...e, arquivos: e.arquivos.map((x) => novos.get(x) ?? x) } : e)),
   }, new Set(novos.values()));
   conteudo.area = areaDoDocumento(conteudo.area ?? '', areaDoPop(pop), destino.areaNome);
+  // A cópia é outro POP: a identificação (o código no cabeçalho) e o executor são de cada POP e ficam para preencher
+  // (decisão 229). Sem eles, a cópia não publica.
+  conteudo.executor = '';
   const { error: e2 } = await db.from('pops').update({ conteudo }).eq('tenant_id', TENANT_PADRAO).eq('id', novoId);
   if (e2) throw e2;
   await referencias.indexar({ tipo: 'pop', id: novoId }, referencias.textosDoPop(conteudo));

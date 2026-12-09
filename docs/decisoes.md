@@ -2177,6 +2177,12 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Quando foi feito, dos 82 POPs ativos, 7 estavam sem identificação, todos rascunhos: nenhum POP publicado ficou impedido de republicar.
 - O campo "Executor do processo" passa a se chamar "Executor do Procedimento", no editor, na página pública e no PDF: o POP descreve um procedimento, não o processo inteiro.
 
+## 229. Executor do Procedimento obrigatório; a cópia não leva identificação nem executor; bloco de Identificação reorganizado (09/12/2026)
+
+- O Executor do Procedimento passa a ser obrigatório para publicar, como a identificação (decisão 228): "Publicar" leva até o primeiro campo que falta, com a mensagem embaixo de cada um; o servidor também recusa ("Preencha o Executor do Procedimento antes de publicar."). Quando foi feito, 4 POPs publicados estavam sem executor: continuam no ar, e para publicar de novo precisam do campo.
+- Copiar o POP (sozinho ou junto com o processo) não leva a identificação nem o executor: são de cada POP, e a cópia nasce com os dois em branco, para preencher antes de publicar.
+- O bloco "Identificação" do POP ficou em duas colunas alinhadas: em cima, Identificação do POP e Executor do Procedimento (com * de obrigatório; a explicação do * fica embaixo do título); embaixo, nas mesmas colunas, Código do processo e Criado em, com cadeado e fundo cinza, por serem preenchidos pelo INCFlow. Saíram do bloco a versão (continua no selo ao lado do título e na aba Versões) e o "Elaborado por" (continua no PDF).
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

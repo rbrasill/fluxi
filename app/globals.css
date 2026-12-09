@@ -1437,6 +1437,12 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .pagina-pop .field { color: var(--neutro-texto); }
 .pagina-pop .field input { height: 46px; }
 .mono, .pagina-pop .field input.mono { font-family: ui-monospace, 'JetBrains Mono', monospace; font-size: 13px; }
+/* Identificação do POP: duas colunas; em cima o que se preenche, embaixo o que vem pronto (decisão 229). */
+.pop-identificacao { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; align-items: start; }
+.campo-fixo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.campo-fixo-rotulo { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--neutro-texto-2); }
+.campo-fixo-valor { display: flex; align-items: center; min-height: 46px; padding: 0 14px; border-radius: var(--canto); background: var(--neutro-fundo); color: var(--neutro-texto); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .pop-identificacao { grid-template-columns: 1fr; } }
 .dados-automaticos { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 12px 16px; border-radius: var(--canto); background: var(--neutro-fundo); font-size: 13px; color: var(--neutro-texto-2); }
 .dados-automaticos span { display: inline-flex; align-items: center; gap: 6px; }
 .dados-automaticos b { color: var(--neutro-texto); font-weight: 600; }
@@ -3137,7 +3143,7 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .menu-biblioteca-texto strong { font-size: 13px; font-weight: 600; }
 .menu-biblioteca-texto small { font-size: 12px; color: var(--muted); }
 
-/* Campo obrigatório (decisão 228): o aviso fica junto do campo, não só no topo. */
-.field .obrigatorio { font-weight: 400; color: var(--muted); font-size: 12px; }
+/* Campo obrigatório (decisões 228 e 229): asterisco no rótulo, aviso junto do campo, não só no topo. */
+.obrigatorio { color: var(--danger); font-weight: 600; }
 .field .campo-erro { font-size: 12px; color: var(--danger, #D3383E); font-weight: 500; }
 .field input[aria-invalid="true"] { border-color: var(--danger, #D3383E); }

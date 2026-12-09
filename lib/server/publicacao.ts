@@ -58,6 +58,8 @@ export async function publicar(id: string, pedido: PedidoDePublicacao = {}, pess
   // A identificação vai no cabeçalho do documento e é como o POP é procurado: sem ela, não publica (decisão 228).
   if (!String(pop.identificacao ?? '').trim()) throw new ErroApi(409, 'Preencha a Identificação do POP antes de publicar.');
   const { conteudo: final, arquivos: anexados } = await pops.estadoFinal(pop);
+  // O executor também é obrigatório (decisão 229).
+  if (!String(final.executor ?? '').trim()) throw new ErroApi(409, 'Preencha o Executor do Procedimento antes de publicar.');
   // Entram na versão os arquivos anexados hoje: os que chegarem depois só aparecem na página pública ao publicar de novo.
   const arquivos = anexados.map(({ id: arquivoId, nome, descricao }) => ({ id: arquivoId, nome, descricao }));
 
