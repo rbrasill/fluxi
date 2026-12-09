@@ -3122,6 +3122,8 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .aviso.avisos-importacao ul { margin: 0; padding-left: 18px; }
 
 /* A biblioteca de formas do fluxograma (decisão 223): a caixa de marcar com a explicação embaixo. */
+.modo-visio { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.modo-visio legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .opcao-biblioteca { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--canto); background: var(--surface); cursor: pointer; }
 .opcao-biblioteca input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--primary); }
 .opcao-biblioteca > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

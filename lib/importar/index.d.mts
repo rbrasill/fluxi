@@ -12,6 +12,10 @@ export type Importado = {
   /** De onde o arquivo veio, para mostrar ao usuário: a ferramenta e o tipo ("Microsoft Visio (.vsdx)"). */
   origem: string;
   ferramenta: 'bizagi' | 'bpmn' | 'xpdl' | 'visio';
+  /** Visio: o desenho é BPMN (formas BPMN do Visio), e dá para escolher como ele entra. */
+  visioBpmn?: boolean;
+  /** Visio: como entrou. 'bpmn': virou BPMN; 'aparencia': com a aparência do Visio (importador do draw.io). */
+  modoVisio?: 'bpmn' | 'aparencia';
 };
 /** Converte um .bpm do Bizagi, um .bpmn (BPMN 2.0), um .xpdl ou um arquivo do Visio (.vsdx, .vsd, .vdx). Lança Error com mensagem para o usuário. */
 export type Opcoes = {
@@ -19,5 +23,7 @@ export type Opcoes = {
   organizar?: (fluxo: import('../fluxo/schema').FluxoDesenho) => string;
   /** Entrega o arquivo do Visio (endereço data:) ao importador do draw.io e devolve o .drawio. Sem ele, o Visio é recusado. */
   desenharVisio?: (dados: string) => Promise<string>;
+  /** Visio: 'bpmn' (o padrão; o BPMN feito no Visio vira BPMN) ou 'aparencia' (a aparência do Visio). */
+  visio?: 'bpmn' | 'aparencia';
 };
 export declare function importar(bytes: ArrayBuffer | Uint8Array, nomeDoArquivo?: string, opcoes?: Opcoes): Promise<Importado>;

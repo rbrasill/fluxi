@@ -286,6 +286,42 @@ const { deflateSync, strToU8: u8 } = await import('fflate');
 const gz = Buffer.from(deflateSync(u8(encodeURIComponent('<mxGraphModel><root><mxCell id="0"/><mxCell id="2" vertex="1" parent="1"/></root></mxGraphModel>')), { level: 6 })).toString('base64');
 const compactado = async () => `<mxfile><diagram id="p" name="a">${gz}</diagram></mxfile>`;
 { const r = await importar(vsdxMin, 'c.vsdx', { desenharVisio: compactado }).catch((e) => ({ erro: e.message })); confere('Visio: página compactada é contada', r.formas === 1, r.erro ?? r.formas); }
+// BPMN desenhado no Visio (formas BPMN do Visio): vira BPMN de verdade, com pool, raias e setas ligadas (decisão 226).
+const mestre = (id, nome) => `<Master ID="${id}" NameU="${nome}" Name="${nome}"><Shapes><Shape ID="1" Type="Shape"><XForm><Width>1</Width><Height>0.75</Height></XForm></Shape></Shapes></Master>`;
+const caixaV = (id, m, x, y, w, h, txt, extra = '') => `<Shape ID="${id}" Type="Shape" Master="${m}"><XForm><PinX>${x}</PinX><PinY>${y}</PinY><Width>${w}</Width><Height>${h}</Height><LocPinX>${w / 2}</LocPinX><LocPinY>${h / 2}</LocPinY><Angle>0</Angle></XForm>${extra}${txt ? `<Text>${txt}</Text>` : ''}</Shape>`;
+const linhaV = (id, x1, y1, x2, y2, txt = '') => `<Shape ID="${id}" Type="Shape" Master="9"><XForm><PinX>${(x1 + x2) / 2}</PinX><PinY>${(y1 + y2) / 2}</PinY><Width>${Math.abs(x2 - x1) || 0.01}</Width><Height>0.01</Height><LocPinX>${Math.abs(x2 - x1) / 2}</LocPinX><LocPinY>0</LocPinY><Angle>0</Angle></XForm><XForm1D><BeginX>${x1}</BeginX><BeginY>${y1}</BeginY><EndX>${x2}</EndX><EndY>${y2}</EndY></XForm1D>${txt ? `<Text>${txt}</Text>` : ''}</Shape>`;
+const VDX_BPMN = `<?xml version="1.0" encoding="utf-8"?>
+<VisioDocument xmlns="http://schemas.microsoft.com/visio/2003/core"><Masters>${mestre(1, 'CFF Container')}${mestre(2, 'Pool / Lane')}${mestre(3, 'Start Timer Event')}${mestre(4, 'Task')}${mestre(5, 'Gateway')}${mestre(6, 'End Event')}${mestre(7, 'Parallel Gateway')}${mestre(9, 'Sequence Flow')}</Masters>
+<Pages><Page ID="0" Name="Controle"><PageSheet><PageProps><PageWidth>11</PageWidth><PageHeight>8.5</PageHeight></PageProps></PageSheet><Shapes>
+${caixaV(1, 1, 5.5, 5, 10, 4, '', `<Shapes><Shape ID="2" Type="Shape"><XForm><PinX>0.15</PinX><PinY>2</PinY><Width>0.3</Width><Height>4</Height><LocPinX>0.15</LocPinX><LocPinY>2</LocPinY></XForm><Text>Controle de exames</Text></Shape></Shapes>`)}
+${caixaV(10, 2, 5.65, 6, 9.7, 2, 'Colaborador')}${caixaV(11, 2, 5.65, 4, 9.7, 2, 'Assistente de DP')}
+${caixaV(20, 3, 1.5, 4, 0.3, 0.3, 'Semanalmente')}${caixaV(21, 4, 3, 4, 1, 0.75, 'Levantar ASOs')}${caixaV(22, 5, 4.5, 4, 0.5, 0.5, 'É obra?')}
+${caixaV(23, 4, 6, 6, 1, 0.75, 'Realizar exame')}${caixaV(24, 6, 8, 4, 0.3, 0.3, 'Fim')}${caixaV(25, 7, 7, 4, 0.5, 0.5, '')}
+${linhaV(30, 1.65, 4, 2.5, 4)}${linhaV(31, 3.5, 4, 4.25, 4)}${linhaV(32, 4.5, 4.25, 5.5, 6, 'S')}${linhaV(33, 4.75, 4, 6.75, 4, 'N')}${linhaV(34, 6.5, 6, 7, 4.25)}${linhaV(35, 7.25, 4, 7.85, 4)}
+${linhaV(36, 9, 3, 9.5, 3)}
+</Shapes><Connects>${[[30, 20, 21], [31, 21, 22], [32, 22, 23], [33, 22, 25], [34, 23, 25], [35, 25, 24]].map(([l, a, b]) => `<Connect FromSheet="${l}" FromCell="BeginX" ToSheet="${a}"/><Connect FromSheet="${l}" FromCell="EndX" ToSheet="${b}"/>`).join('')}</Connects></Page></Pages></VisioDocument>`;
+let chamouDrawio = 0;
+const drawioFalso = async (dados) => { chamouDrawio++; return fake(dados); };
+{
+  const r = await importar(enc(VDX_BPMN), 'bpmn-no-visio.vdx', { desenharVisio: drawioFalso });
+  confere('Visio BPMN: entra como BPMN, sem passar pelo draw.io', r.modoVisio === 'bpmn' && r.visioBpmn === true && chamouDrawio === 0 && valido(r.xml), `${r.modoVisio} ${chamouDrawio}`);
+  confere('Visio BPMN: pool, 2 raias e 6 elementos (8 formas) e 6 setas ligadas', r.formas === 9 && r.setas === 7, `${r.formas} formas, ${r.setas} setas`);
+  confere('Visio BPMN: a linha sem ponta ligada entra solta e é avisada', r.avisos.some((a) => /não está ligada a duas formas/.test(a)), r.avisos.join(' | '));
+  confere('Visio BPMN: nome do pool vem da forma de dentro do contêiner; nomes das raias', /Controle de exames/.test(r.xml) && /Colaborador/.test(r.xml) && /Assistente de DP/.test(r.xml));
+  confere('Visio BPMN: tipos BPMN (evento de tempo, tarefa, decisão, paralela, fim)', /bpmnType="Timer"|symbol=timer|outline=standard;symbol=timer/.test(r.xml) && /shape=mxgraph\.bpmn\.gateway2/.test(r.xml) && /gwType=parallel/.test(r.xml) && /outline=end/.test(r.xml), (r.xml.match(/symbol=\w+|gwType=\w+|outline=\w+/g) || []).join(','));
+  confere('Visio BPMN: rótulos das setas (S e N)', /value="S"|label="S"/.test(r.xml) && /value="N"|label="N"/.test(r.xml));
+  confere('Visio BPMN: a página leva o nome da página do Visio; o fluxograma não leva', /<diagram [^>]*name="Controle"/.test(r.xml) && r.nome === '');
+  const t = posicao(r.xml, 'Levantar ASOs') ?? (() => { const m = /value="Levantar ASOs"[^>]*>\s*<mxGeometry x="([\d.]+)" y="([\d.]+)"/.exec(r.xml); return m && { x: +m[1], y: +m[2] }; })();
+  confere('Visio BPMN: posição medida em pixels a partir do canto de cima da página', !!t, JSON.stringify(t));
+  const a = await importar(enc(VDX_BPMN), 'bpmn-no-visio.vdx', { desenharVisio: drawioFalso, visio: 'aparencia' });
+  confere('Visio BPMN: a pessoa pode pedir a aparência do Visio (vai para o draw.io)', a.modoVisio === 'aparencia' && a.visioBpmn === true && chamouDrawio === 1);
+  const so = await importar(enc(VDX), 'fluxograma.vdx', { desenharVisio: drawioFalso });
+  confere('Visio sem formas BPMN segue com a aparência do Visio, sem escolha', so.modoVisio === 'aparencia' && so.visioBpmn === false);
+  const ev = VDX.replace('<Pages>', `<Masters>${mestre(8, 'Event')}${mestre(12, 'Decision')}</Masters><Pages>`);
+  const so2 = await importar(enc(ev), 'dfd.vdx', { desenharVisio: drawioFalso });
+  confere('Visio: "Event" de fluxograma comum não é BPMN', so2.visioBpmn === false);
+}
+
 // O que já funcionava: a origem do Bizagi e do BPMN.
 await converte('origem.bpm', zipSync({ 'a.diag': diag }), (r) => confere('Origem do Bizagi aparece', r.origem === 'Bizagi Modeler (.bpm)' && r.ferramenta === 'bizagi', r.origem));
 

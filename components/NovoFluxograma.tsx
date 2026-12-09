@@ -16,12 +16,13 @@ import { TIPOS_DE_FLUXOGRAMA, criar, gerarComIa, transcreverAudio, type Bibliote
 // caminhos a pessoa escolhe se o fluxograma usa a biblioteca do INCFlow ou as formas padrão do draw.io (decisão 223).
 
 type Modo = 'manual' | 'ia' | 'importar';
+type ModoVisio = 'bpmn' | 'aparencia';
 const LIMITE_IMPORTAR_MB = 30;
 const LIMITE_XML = 5_000_000; // o que a API aceita num desenho
 // O que o importador aceita, por ferramenta de origem: a pessoa procura pela ferramenta que usa (decisão 224).
 const ORIGENS_ACEITAS: { ferramenta: string; arquivos: string; nota?: string }[] = [
   { ferramenta: 'Bizagi Modeler', arquivos: '.bpm' },
-  { ferramenta: 'Microsoft Visio', arquivos: '.vsdx, .vsd, .vdx', nota: 'entra com a aparência do Visio' },
+  { ferramenta: 'Microsoft Visio', arquivos: '.vsdx, .vsd, .vdx', nota: 'BPMN feito no Visio vira BPMN editável' },
   { ferramenta: 'Lucidchart', arquivos: '.vsdx, .vdx', nota: 'exporte do Lucidchart no formato Visio' },
   { ferramenta: 'BPMN 2.0', arquivos: '.bpmn', nota: 'Camunda, Bonita, Signavio, bpmn.io e outras' },
   { ferramenta: 'XPDL', arquivos: '.xpdl' },
@@ -63,6 +64,8 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   // A biblioteca de formas deste fluxograma: a do INCFlow (já vem marcada) ou nenhuma.
   const [comInc, setComInc] = useState(bibliotecaAtual !== 'nenhuma');
   const biblioteca: BibliotecaDeFormas = comInc ? 'inc' : 'nenhuma';
+  // BPMN feito no Visio: entra como BPMN (o padrão) ou com a aparência do Visio (decisão 226).
+  const [modoVisio, setModoVisio] = useState<ModoVisio>('bpmn');
   const arquivo = useRef<File | null>(null);
   const [etapa, setEtapa] = useState('');
   const [erro, setErro] = useState('');
@@ -81,7 +84,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   }
 
   // Converte assim que o arquivo é escolhido: a pessoa confere o desenho e os avisos antes de criar.
-  async function escolherArquivo(f: File | null, com: BibliotecaDeFormas = biblioteca) {
+  async function escolherArquivo(f: File | null, com: BibliotecaDeFormas = biblioteca, visio: ModoVisio = modoVisio) {
     setErro('');
     setImportado(null);
     arquivo.current = f;
@@ -93,6 +96,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
       const r = await importar(await f.arrayBuffer(), f.name, {
         organizar: (fluxo) => gerarXml(fluxo, { biblioteca: com }),
         desenharVisio: (dados) => { setEtapa('Abrindo o arquivo do Visio no draw.io… (pode levar até 1 minuto)'); return desenharVisio(dados); },
+        visio,
       });
       if (r.xml.length > LIMITE_XML) throw new Error('O desenho convertido ficou grande demais para o INCFlow. Divida o processo em diagramas menores e importe um de cada vez.');
       setImportado({ ...r, arquivo: f.name });
@@ -102,6 +106,11 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
     } finally {
       setEtapa('');
     }
+  }
+
+  function trocarModoVisio(m: ModoVisio) {
+    setModoVisio(m);
+    if (arquivo.current) void escolherArquivo(arquivo.current, biblioteca, m);
   }
 
   // O arquivo sem desenho é organizado com o visual da escolha: trocar a biblioteca converte de novo.
@@ -175,7 +184,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         {modo === 'importar' && (
           <div className="ia-box">
             <label className="drop">
-              <input type="file" accept={EXTENSOES_IMPORTAR} aria-describedby="origens-aceitas" onChange={(e) => void escolherArquivo(e.target.files?.[0] || null)} disabled={ocupado} />
+              <input type="file" accept={EXTENSOES_IMPORTAR} aria-describedby="origens-aceitas" onChange={(e) => { setModoVisio('bpmn'); void escolherArquivo(e.target.files?.[0] || null, biblioteca, 'bpmn'); }} disabled={ocupado} />
               <Icone nome="fluxo" tamanho={28} />
               <strong>{importado ? importado.arquivo : 'Escolha o arquivo do fluxograma'}</strong>
               <span>{importado ? `Arquivo de ${importado.origem}` : `Até ${LIMITE_IMPORTAR_MB} MB · convertido aqui no seu navegador, sem IA`}</span>
@@ -190,13 +199,26 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
                 </ul>
               </div>
             )}
+            {importado?.visioBpmn && (
+              <fieldset className="modo-visio" disabled={ocupado}>
+                <legend>O desenho é um BPMN feito no Visio. Como trazer?</legend>
+                <label className="opcao-biblioteca">
+                  <input type="radio" name="modo-visio" checked={modoVisio === 'bpmn'} onChange={() => trocarModoVisio('bpmn')} />
+                  <span><strong>Como BPMN (recomendado)</strong><small>Tarefas, decisões, eventos, pools e raias viram elementos BPMN editáveis, nas posições do original.</small></span>
+                </label>
+                <label className="opcao-biblioteca">
+                  <input type="radio" name="modo-visio" checked={modoVisio === 'aparencia'} onChange={() => trocarModoVisio('aparencia')} />
+                  <span><strong>Com a aparência do Visio</strong><small>As formas ficam iguais às do Visio, mas não viram elementos BPMN.</small></span>
+                </label>
+              </fieldset>
+            )}
             {importado && (
               <>
                 <PreviaDoImportado xml={importado.xml} />
                 <p className="notice">
                   {importado.formas} {importado.formas === 1 ? 'forma' : 'formas'} e {importado.setas} {importado.setas === 1 ? 'seta' : 'setas'}
                   {importado.paginas > 1 ? `, em ${importado.paginas} páginas (uma por ${importado.ferramenta === 'visio' ? 'página' : 'diagrama'} do arquivo)` : ''}. O desenho entra como rascunho e pode ser editado; nada é publicado.
-                  {importado.ferramenta === 'visio' && ' As formas mantêm a aparência do Visio.'}
+                  {importado.modoVisio === 'aparencia' && ' As formas mantêm a aparência do Visio.'}
                 </p>
                 {importado.avisos.length > 0 && (
                   <div className="aviso avisos-importacao">
