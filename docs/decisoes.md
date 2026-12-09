@@ -2254,6 +2254,17 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - A janela mostra a ordem sugerida, com o número antigo dos passos que mudaram de lugar e a marca de quem tem print. Nada muda até a pessoa clicar em "Aplicar nova ordem" (decisão 30). Cada passo se move inteiro, com o print e os comentários (presos ao id do passo). Se a etapa mudou enquanto a sugestão era gerada, a sugestão é descartada.
 - O botão só fica ativo com pelo menos dois passos escritos. Até 60 passos por etapa.
 
+## 238. Ícones próprios e em degradê para as duas IAs do POP (09/12/2026)
+
+**Problema.** O "Melhorar com IA" do passo e o "Revisar a ordem" da etapa usavam o mesmo ícone de estrelas, e não dava para saber qual botão fazia o quê.
+
+**Decisão.**
+- "Melhorar com IA" (texto do passo, objetivo, descrição do processo, perfil): um quadro aberto com "AI" e uma estrela no canto.
+- "Revisar a ordem" da etapa: um círculo aberto no alto com três estrelas.
+- Os dois em degradê com as cores da plataforma: teal (IA), índigo (cor principal) e rosa (Maia), em `components/IconeIa.tsx`. Desenho próprio, no traço dos outros ícones; as imagens enviadas serviram só de referência de forma.
+- Os botões passam a ter fundo branco e borda índigo clara, para o degradê aparecer; desativados, o ícone fica cinza. O ícone tem 20px: a 16px as estrelas pequenas se perdem.
+- Os outros usos do ícone de estrelas (fluxograma, regras) continuam como estão.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

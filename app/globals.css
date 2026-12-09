@@ -3161,3 +3161,13 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .obrigatorio { color: var(--danger); font-weight: 600; }
 .field .campo-erro { font-size: 12px; color: var(--danger, #D3383E); font-weight: 500; }
 .field input[aria-invalid="true"] { border-color: var(--danger, #D3383E); }
+
+/* Botões de IA do POP com o ícone em degradê (decisão 238): fundo claro e borda índigo para as cores aparecerem.
+   No fim do arquivo para vencer as regras de .btn-ia das listas de passos e da faixa da etapa. */
+.btn.btn-ia.btn-ia-grad { background: #fff; border: 1px solid var(--indigo-100); color: var(--indigo-700); }
+.btn.btn-ia.btn-ia-grad:hover:not(:disabled) { background: var(--indigo-50); border-color: var(--indigo-300); color: var(--indigo-700); }
+.btn.btn-ia.btn-ia-grad:disabled { background: #fff; opacity: .55; }
+.btn.btn-ia.btn-ia-grad:disabled .icone-ia { filter: grayscale(1); }
+.etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:disabled { background: rgba(255, 255, 255, .12); border-color: transparent; }
+.etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:disabled .icone-ia { filter: grayscale(1) brightness(1.8); opacity: .5; }
+.ia-selo { background: #fff; border: 1px solid var(--indigo-100); }

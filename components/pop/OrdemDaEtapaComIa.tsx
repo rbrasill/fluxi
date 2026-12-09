@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Icone } from '@/components/Icone';
+import { IconeIa } from '@/components/IconeIa';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { revisarOrdemComIa, type SugestaoOrdem } from '@/lib/pops';
 
@@ -69,15 +70,15 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }
   const titulo = pode ? `Revisar a ordem dos passos da etapa ${numeroEtapa} com IA` : 'Escreva pelo menos dois passos para a IA revisar a ordem';
   return (
     <>
-      <button type="button" className="btn btn-ghost btn-icon btn-ia" onClick={abrir} disabled={!pode} title={titulo} aria-label={titulo}>
-        <Icone nome="ia" tamanho={16} />
+      <button type="button" className="btn btn-ghost btn-icon btn-ia btn-ia-grad" onClick={abrir} disabled={!pode} title={titulo} aria-label={titulo}>
+        <IconeIa tipo="etapa" tamanho={20} />
       </button>
 
       {aberto && (
         <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="ordem-ia-titulo" onClick={() => estado.fase !== 'carregando' && fechar()}>
           <div className="dialog dialog-lg dialogo-ia" onClick={(e) => e.stopPropagation()}>
             <div className="ia-cabecalho">
-              <span className="ia-selo"><Icone nome="ia" tamanho={18} /></span>
+              <span className="ia-selo"><IconeIa tipo="etapa" tamanho={20} /></span>
               <div>
                 <h2 id="ordem-ia-titulo">Ordem dos passos · Etapa {numeroEtapa}{etapa ? `: ${etapa}` : ''}</h2>
                 <p className="notice">A IA confere se os passos estão na ordem em que são feitos. Ela não muda o texto: só sugere mover passos inteiros, com o print e os comentários.</p>
