@@ -235,5 +235,57 @@ await converte('dois-diagramas.bpm', zipSync({ 'a.diag': diag, 'b.diag': diag })
 await recusa('sem-diagrama.bpm', zipSync({ 'leia.txt': strToU8('nada') }), /Não encontrei diagramas do Bizagi/);
 await recusa('diag-corrompido.bpm', zipSync({ 'a.diag': strToU8('isto não é um zip') }), /corrompido/);
 
+
+// ---- Visio (.vsdx, .vsd, .vdx): o desenho é do draw.io; aqui se testa o reconhecimento, a conferência e a conversão do .vdx ----
+const { tipoVisio, prepararVisio, vdxParaVsdx } = await import('../lib/importar/visio.mjs');
+const { unzipSync, strFromU8 } = await import('fflate');
+const VDX = `<?xml version="1.0" encoding="utf-8"?>
+<VisioDocument xmlns="http://schemas.microsoft.com/visio/2003/core" xmlns:vx="http://schemas.microsoft.com/visio/2006/extension">
+<Colors><ColorEntry IX="3" RGB="#00FF00"/></Colors><FaceNames><FaceName ID="1" Name="Arial"/></FaceNames>
+<StyleSheets><StyleSheet ID="0" NameU="No Style"><Line><LineWeight>0.01</LineWeight></Line></StyleSheet></StyleSheets>
+<Pages><Page ID="0" Name="Página-1"><PageSheet><PageProps><PageWidth>8.5</PageWidth><PageHeight>11</PageHeight></PageProps></PageSheet>
+<Shapes><Shape ID="1" Type="Shape" LineStyle="0"><XForm><PinX>2</PinX><PinY>3</PinY><Width>2</Width><Height>1</Height><LocPinX F="Width*0.5">1</LocPinX><LocPinY F="Height*0.5">0.5</LocPinY><Angle>0</Angle></XForm>
+<Fill><FillForegnd>3</FillForegnd></Fill><Char IX="0"><Font>1</Font><Color>0</Color></Char>
+<Geom IX="0"><MoveTo IX="1"><X>0</X><Y>0</Y></MoveTo><LineTo IX="2"><X F="Width">2</X><Y>0</Y></LineTo><LineTo IX="3"><X>2</X><Y>1</Y></LineTo><LineTo IX="4"><X>0</X><Y F="Inh">1</Y></LineTo></Geom>
+<Text>Aprovar &amp; seguir</Text></Shape></Shapes></Page></Pages></VisioDocument>`;
+const enc = (s) => new TextEncoder().encode(s);
+confere('Visio: reconhece o .vdx', tipoVisio(enc(VDX)) === 'vdx');
+confere('Visio: reconhece o .vdx sem namespace (Lucidchart)', tipoVisio(enc('<?xml version="1.0"?><VisioDocument><Pages/></VisioDocument>')) === 'vdx');
+confere('Visio: BPMN não é Visio', tipoVisio(enc('<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>')) === null);
+const cfb = (extra) => { const b = new Uint8Array(600); b.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]); if (extra) b.set([...'VisioDocument'].flatMap((c) => [c.charCodeAt(0), 0]), 100); return b; };
+confere('Visio: reconhece o .vsd (arquivo composto com o fluxo VisioDocument)', tipoVisio(cfb(true)) === 'vsd');
+confere('Visio: arquivo composto que não é do Visio (Word, Excel) não passa', tipoVisio(cfb(false)) === 'cfb');
+confere('Visio: ZIP com visio/document.xml é .vsdx; ZIP do Bizagi não', tipoVisio(new Uint8Array(4), ['visio/document.xml', '[Content_Types].xml']) === 'vsdx' && tipoVisio(new Uint8Array(4), ['a.diag']) === null);
+// A conversão do .vdx: pacote .vsdx com as cores e fontes já resolvidas, o texto e a geometria.
+const v = vdxParaVsdx(VDX);
+const pecas = unzipSync(v.vsdx);
+const pag = strFromU8(pecas['visio/pages/page1.xml']);
+confere('Visio .vdx→.vsdx: pacote completo', ['[Content_Types].xml', '_rels/.rels', 'visio/document.xml', 'visio/pages/pages.xml', 'visio/pages/page1.xml', 'visio/pages/_rels/pages.xml.rels', 'visio/_rels/document.xml.rels'].every((n) => n in pecas), Object.keys(pecas).join(','));
+confere('Visio .vdx→.vsdx: células, cor e fonte pelo nome, texto e geometria', /N='PinX' V='2'/.test(pag) && /N='FillForegnd' V='#00FF00'/.test(pag) && /N='Font' V='Arial'/.test(pag) && /<Text>Aprovar &amp; seguir<\/Text>/.test(pag) && /<Section N='Geometry' IX='0'>.*<Row T='MoveTo' IX='1'>/.test(pag), pag.slice(0, 600));
+confere('Visio .vdx→.vsdx: célula herdada leva o valor já calculado', /N='Y' V='1'/.test(pag) && !/F='Inh'/.test(pag));
+confere('Visio .vdx→.vsdx: página no pages.xml', /<Page ID='0' NameU='|<Page ID='0' Name='Página-1'/.test(strFromU8(pecas['visio/pages/pages.xml'])));
+let dado;
+const preparado = prepararVisio(enc(VDX), 'vdx', (b) => strFromU8(b), LIMITES);
+confere('Visio: o .vdx sai como endereço data: de Visio, com a origem e o aviso de conversão', preparado.dados.startsWith('data:application/vnd.visio;base64,') && /Visio em XML/.test(preparado.origem) && preparado.avisos.length === 1);
+const fake = async (dados) => { dado = dados; return `<mxfile><diagram id="p1" name="Página-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" vertex="1" parent="1"/><mxCell id="3" edge="1" parent="1"/></root></mxGraphModel></diagram></mxfile>`; };
+const r1 = await importar(enc(VDX), 'x.vdx', { desenharVisio: fake });
+confere('Visio: importar() devolve origem, ferramenta, formas e setas do draw.io', r1.ferramenta === 'visio' && /Visio em XML/.test(r1.origem) && r1.formas === 1 && r1.setas === 1 && r1.paginas === 1 && !!dado, JSON.stringify([r1.origem, r1.formas, r1.setas]));
+const vsdxMin = zipSync({ 'visio/document.xml': enc('<x/>'), 'visio/pages/page1.xml': enc('<x/>'), '[Content_Types].xml': enc('<x/>') });
+const r2 = await importar(vsdxMin, 'x.vsdx', { desenharVisio: fake });
+confere('Visio: .vsdx segue direto, sem aviso de conversão', r2.origem === 'Microsoft Visio (.vsdx)' && r2.avisos.length === 0);
+await recusa('estencil.vsdx', zipSync({ 'visio/document.xml': enc('<x/>'), '[Content_Types].xml': enc('<x/>') }), /não tem páginas de desenho/);
+await recusa('word.doc', cfb(false), /Microsoft Office, mas não é um desenho do Visio/);
+await recusa('x.vdx sem editor', enc(VDX), /precisa do editor de desenho/);
+await recusa('vdx-quebrado.vdx', enc('<VisioDocument><Pages></VisioDocument>'), /Visio/);
+const vazio = async () => '<mxfile><diagram id="p" name="a"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>';
+{ let msg = ''; try { await importar(vsdxMin, 'v.vsdx', { desenharVisio: vazio }); } catch (e) { msg = e.message; } confere('Visio: desenho vazio é recusado', /não tem formas para importar/.test(msg), msg); }
+// O draw.io pode devolver as páginas compactadas (deflate + base64): a conta abre antes de contar.
+const { deflateSync, strToU8: u8 } = await import('fflate');
+const gz = Buffer.from(deflateSync(u8(encodeURIComponent('<mxGraphModel><root><mxCell id="0"/><mxCell id="2" vertex="1" parent="1"/></root></mxGraphModel>')), { level: 6 })).toString('base64');
+const compactado = async () => `<mxfile><diagram id="p" name="a">${gz}</diagram></mxfile>`;
+{ const r = await importar(vsdxMin, 'c.vsdx', { desenharVisio: compactado }).catch((e) => ({ erro: e.message })); confere('Visio: página compactada é contada', r.formas === 1, r.erro ?? r.formas); }
+// O que já funcionava: a origem do Bizagi e do BPMN.
+await converte('origem.bpm', zipSync({ 'a.diag': diag }), (r) => confere('Origem do Bizagi aparece', r.origem === 'Bizagi Modeler (.bpm)' && r.ferramenta === 'bizagi', r.origem));
+
 console.log(falhas ? `\n${falhas} de ${feitos} verificações falharam.` : `✓ ${feitos} verificações do importador passaram.`);
 process.exit(falhas ? 1 : 0);

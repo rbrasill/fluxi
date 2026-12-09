@@ -11,13 +11,21 @@ import { TIPOS_DE_FLUXOGRAMA, criar, gerarComIa, transcreverAudio, type Bibliote
 // partir de uma descrição, da transcrição ou do áudio de uma reunião, ou das conversas com a Maia sobre
 // o processo (decisão 63). Gravação de tela não vira fluxograma (decisão 33): ela serve só ao POP. Com
 // `substituir`, o processo já tem fluxograma e a IA gera outro no lugar dele (o desenho atual é perdido;
-// o aviso fica no diálogo). Também traz o desenho pronto de outra ferramenta (Bizagi ou BPMN), sem IA: a
-// conversão roda no navegador, o arquivo não é enviado, e o desenho entra como rascunho (decisão 220). Nos três
+// o aviso fica no diálogo). Também traz o desenho pronto de outra ferramenta (Bizagi, Visio, BPMN ou XPDL), sem IA: a
+// conversão roda no navegador, o arquivo não é enviado, e o desenho entra como rascunho (decisões 220 e 224). Nos três
 // caminhos a pessoa escolhe se o fluxograma usa a biblioteca do INCFlow ou as formas padrão do draw.io (decisão 223).
 
 type Modo = 'manual' | 'ia' | 'importar';
 const LIMITE_IMPORTAR_MB = 30;
 const LIMITE_XML = 5_000_000; // o que a API aceita num desenho
+// O que o importador aceita, por ferramenta de origem: a pessoa procura pela ferramenta que usa (decisão 224).
+const ORIGENS_ACEITAS: { ferramenta: string; arquivos: string; nota?: string }[] = [
+  { ferramenta: 'Bizagi Modeler', arquivos: '.bpm' },
+  { ferramenta: 'Microsoft Visio', arquivos: '.vsdx, .vsd, .vdx', nota: 'entra com a aparência do Visio' },
+  { ferramenta: 'BPMN 2.0', arquivos: '.bpmn', nota: 'Camunda, Bonita, Signavio, bpmn.io e outras' },
+  { ferramenta: 'XPDL', arquivos: '.xpdl' },
+];
+const EXTENSOES_IMPORTAR = '.bpm,.bpmn,.xpdl,.xml,.vsdx,.vsd,.vdx';
 type Fonte = 'descricao' | 'transcricao' | 'audio' | 'maia';
 const FONTES: { id: Fonte; rotulo: string }[] = [
   { id: 'descricao', rotulo: 'Descrever o processo' },
@@ -80,8 +88,11 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
     if (f.size > LIMITE_IMPORTAR_MB * 1024 * 1024) return setErro(`O arquivo tem ${(f.size / 1024 / 1024).toFixed(0)} MB e o limite é ${LIMITE_IMPORTAR_MB} MB.`);
     setEtapa('Convertendo o desenho…');
     try {
-      const [{ importar }, { gerarXml }] = await Promise.all([import('@/lib/importar/index.mjs'), import('@/lib/fluxo/gerar-xml')]);
-      const r = await importar(await f.arrayBuffer(), f.name, { organizar: (fluxo) => gerarXml(fluxo, { biblioteca: com }) });
+      const [{ importar }, { gerarXml }, { desenharVisio }] = await Promise.all([import('@/lib/importar/index.mjs'), import('@/lib/fluxo/gerar-xml'), import('@/lib/visio-drawio')]);
+      const r = await importar(await f.arrayBuffer(), f.name, {
+        organizar: (fluxo) => gerarXml(fluxo, { biblioteca: com }),
+        desenharVisio: (dados) => { setEtapa('Abrindo o arquivo do Visio no draw.io… (pode levar até 1 minuto)'); return desenharVisio(dados); },
+      });
       if (r.xml.length > LIMITE_XML) throw new Error('O desenho convertido ficou grande demais para o INCFlow. Divida o processo em diagramas menores e importe um de cada vez.');
       setImportado({ ...r, arquivo: f.name });
       if (!nome.trim() && r.nome) setNome(r.nome);
@@ -95,7 +106,8 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   // O arquivo sem desenho é organizado com o visual da escolha: trocar a biblioteca converte de novo.
   function trocarBiblioteca(usar: boolean) {
     setComInc(usar);
-    if (modo === 'importar' && arquivo.current) void escolherArquivo(arquivo.current, usar ? 'inc' : 'nenhuma');
+    // O desenho do Visio não depende da biblioteca: não há por que converter de novo.
+    if (modo === 'importar' && arquivo.current && importado?.ferramenta !== 'visio') void escolherArquivo(arquivo.current, usar ? 'inc' : 'nenhuma');
   }
 
   async function confirmar(e: React.FormEvent) {
@@ -154,7 +166,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
               <span>A partir de uma descrição, de uma reunião (transcrição ou áudio) ou das conversas com a Maia.</span>
             </button>
             <button type="button" className="option" aria-pressed={modo === 'importar'} onClick={() => setModo('importar')} disabled={ocupado}>
-              <strong>Importar arquivo</strong><span>Um desenho pronto do Bizagi (.bpm) ou em BPMN (.bpmn).</span>
+              <strong>Importar arquivo</strong><span>Um desenho pronto do Bizagi, do Visio ou em BPMN.</span>
             </button>
           </div>
         )}
@@ -162,17 +174,28 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         {modo === 'importar' && (
           <div className="ia-box">
             <label className="drop">
-              <input type="file" accept=".bpm,.bpmn,.xpdl,.xml" onChange={(e) => void escolherArquivo(e.target.files?.[0] || null)} disabled={ocupado} />
+              <input type="file" accept={EXTENSOES_IMPORTAR} aria-describedby="origens-aceitas" onChange={(e) => void escolherArquivo(e.target.files?.[0] || null)} disabled={ocupado} />
               <Icone nome="fluxo" tamanho={28} />
               <strong>{importado ? importado.arquivo : 'Escolha o arquivo do fluxograma'}</strong>
-              <span>Bizagi (.bpm), BPMN 2.0 (.bpmn) ou XPDL (.xpdl) · até {LIMITE_IMPORTAR_MB} MB · o arquivo é convertido aqui no seu navegador, sem IA</span>
+              <span>{importado ? `Arquivo de ${importado.origem}` : `Até ${LIMITE_IMPORTAR_MB} MB · convertido aqui no seu navegador, sem IA`}</span>
             </label>
+            {!importado && (
+              <div className="origens-aceitas" id="origens-aceitas">
+                <strong>Arquivos aceitos</strong>
+                <ul>
+                  {ORIGENS_ACEITAS.map((o) => (
+                    <li key={o.ferramenta}><span className="origem-ferramenta">{o.ferramenta}</span><span className="origem-arquivos">{o.arquivos}</span>{o.nota && <span className="origem-nota">{o.nota}</span>}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {importado && (
               <>
                 <PreviaDoImportado xml={importado.xml} />
                 <p className="notice">
                   {importado.formas} {importado.formas === 1 ? 'forma' : 'formas'} e {importado.setas} {importado.setas === 1 ? 'seta' : 'setas'}
-                  {importado.paginas > 1 ? `, em ${importado.paginas} páginas (uma por diagrama do arquivo)` : ''}. O desenho entra como rascunho e pode ser editado; nada é publicado.
+                  {importado.paginas > 1 ? `, em ${importado.paginas} páginas (uma por ${importado.ferramenta === 'visio' ? 'página' : 'diagrama'} do arquivo)` : ''}. O desenho entra como rascunho e pode ser editado; nada é publicado.
+                  {importado.ferramenta === 'visio' && ' As formas mantêm a aparência do Visio.'}
                 </p>
                 {importado.avisos.length > 0 && (
                   <div className="aviso avisos-importacao">
@@ -265,7 +288,9 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
             <strong>Usar a biblioteca do INCFlow</strong>
             <small id="biblioteca-ajuda">
               {comInc
-                ? 'Formas, cores e fonte do padrão INC. Desmarque para usar as formas padrão do draw.io e aplicar a identidade da sua organização.'
+                ? modo === 'importar' && importado?.ferramenta === 'visio'
+                  ? 'O desenho do Visio não muda. O painel do editor abre com a Biblioteca de Processos, para o que você desenhar depois.'
+                  : 'Formas, cores e fonte do padrão INC. Desmarque para usar as formas padrão do draw.io e aplicar a identidade da sua organização.'
                 : modo === 'importar'
                   ? importado?.avisos.some((a) => a.includes('organizado automaticamente'))
                     ? 'O desenho é organizado com as formas BPMN padrão, em preto e branco, e o painel do editor mostra só as formas do draw.io.'

@@ -2128,6 +2128,17 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Enquanto a migração 0046 não for aplicada, tudo segue com a biblioteca do INCFlow, e criar ou trocar para "nenhuma" avisa que falta a migração.
 - Texto da opção: "Usar a biblioteca do INCFlow", com a explicação embaixo dizendo o que acontece marcada e desmarcada em cada caminho.
 
+## 224. Importar fluxograma do Microsoft Visio (.vsdx, .vsd e .vdx) (09/12/2026)
+
+- O importador (decisão 220) passa a aceitar arquivos do Visio. Quem desenha é o importador do próprio draw.io, que já lê o `.vsdx` (Visio 2013 em diante) e o `.vsd` (binário, até 2010) no navegador. O `.vdx` (Visio em XML, 2003 a 2010) o draw.io não lê mais; para ele, o INCFlow reescreve o arquivo como `.vsdx` (`lib/importar/visio.mjs`) e entrega ao draw.io. Sem IA, sem enviar o arquivo ao servidor do INCFlow.
+- Como funciona: o INCFlow abre o draw.io (`embed.diagrams.net`, o mesmo do editor) num quadro escondido, manda o arquivo no lugar do XML (`data:application/vnd.visio;base64,…`), pede o desenho em `.drawio` e fecha o quadro (`lib/visio-drawio.ts`). Se o draw.io não responde em 90 segundos, a pessoa recebe a mensagem de erro com o caminho: salvar de novo como `.vsdx` no Visio.
+- A conversão do `.vdx` é mecânica: as duas versões guardam as mesmas células e seções de cada forma, e muda só a embalagem. Sem mudar nada do que o arquivo diz: células "herdadas" do mestre levam o valor já calculado para aquela forma (sem isso, setas se juntavam num canto); a cor de fundo do texto é numerada de outro jeito e é traduzida; cores e fontes por número viram o nome. Também aceita o `.vdx` sem o namespace do Visio, como o Lucidchart exporta.
+- O desenho do Visio entra com a aparência do Visio (o Visio não diz o que é tarefa, evento ou decisão), nos dois casos da biblioteca (decisão 223); a escolha da biblioteca só vale para o editor. Nenhuma publicação é automática (decisão 220).
+- O diálogo mostra, antes de escolher o arquivo, a lista "Arquivos aceitos" por ferramenta (Bizagi Modeler .bpm; Microsoft Visio .vsdx, .vsd, .vdx; BPMN 2.0 .bpmn; XPDL .xpdl), e, depois, de onde o arquivo veio: "Arquivo de Microsoft Visio (.vsdx)", "Bizagi Modeler (.bpm)", "BPMN 2.0 (.bpmn), exportado por …". O `.vdx` mostra o aviso de que foi convertido.
+- Recusas com mensagem: arquivo do Office que não é Visio (Word, Excel), `.vsdx` sem páginas (estêncil), arquivo corrompido, desenho sem formas.
+- Testado com 15 arquivos de exemplo (5 `.vdx`, 5 `.vsd`, 5 `.vsdx`) contra o draw.io 32.8.3: todos abrem, com formas, setas, textos e cores. Os arquivos de exemplo não vão para o repositório; os testes (`npm run testar:importador`) montam arquivos sintéticos.
+- Limites: 30 MB. O draw.io da internet é necessário (o editor já depende dele).
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
