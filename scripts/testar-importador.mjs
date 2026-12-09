@@ -139,6 +139,23 @@ await converte('raia-pelo-pool.bpmn', strToU8(`<?xml version="1.0"?><definitions
   confere('Raia pelo pool: cabeçalho do pool vai até a raia', /startSize=50/.test(r.xml));
   confere('Repositório sem nome leva o nome do dado', /label="Planilha"/.test(r.xml));
 });
+// O BPMN exportado pelo Bizagi: rótulo com tudo zero é "sem posição" (fica embaixo do evento, o lugar padrão), e
+// rótulo de seta só com o canto ganha o tamanho do texto (o "NO" fica ao lado da seta, não em cima dela).
+await converte('rotulo-sem-posicao.bpmn', strToU8(`<?xml version="1.0"?><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI">
+  <process id="p"><startEvent id="s" name="Inicio" /><exclusiveGateway id="g" name="Ok?" /><task id="t" name="Fazer" />
+    <sequenceFlow id="f1" sourceRef="s" targetRef="g" /><sequenceFlow id="f2" name="NO" sourceRef="g" targetRef="t" /></process>
+  <bpmndi:BPMNDiagram><bpmndi:BPMNPlane bpmnElement="p">
+    <bpmndi:BPMNShape bpmnElement="s"><dc:Bounds x="116" y="81" width="30" height="30"/><bpmndi:BPMNLabel><dc:Bounds x="0" y="0" width="0" height="0"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape bpmnElement="g"><dc:Bounds x="343" y="76" width="40" height="40"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape bpmnElement="t"><dc:Bounds x="318" y="192" width="90" height="60"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge bpmnElement="f1"><di:waypoint x="146" y="96"/><di:waypoint x="343" y="96"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge bpmnElement="f2"><di:waypoint x="363" y="116"/><di:waypoint x="363" y="192"/><bpmndi:BPMNLabel><dc:Bounds x="336" y="110" width="0" height="0"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram></definitions>`), (r) => {
+  const inicio = /<object label="Inicio"[^>]*><mxCell style="([^"]*)"/.exec(r.xml)?.[1] ?? '';
+  confere('Rótulo com tudo zero: fica embaixo do evento', /verticalLabelPosition=bottom/.test(inicio) && !/verticalLabelPosition=top/.test(inicio), inicio.slice(-120));
+  const desloc = /<object label="NO"[\s\S]*?<mxPoint x="(-?[\d.]+)" y="(-?[\d.]+)" as="offset"/.exec(r.xml);
+  confere('Rótulo de seta só com o canto: à esquerda da seta', !!desloc && Number(desloc[1]) < -10 && Number(desloc[1]) > -30, desloc?.slice(1).join(','));
+});
 await recusa('doctype.bpmn', strToU8('<!DOCTYPE x [<!ENTITY a "b">]><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>'), /DOCTYPE/);
 await recusa('grande.bpmn', bpmn(Array.from({ length: LIMITES.elementos + 1 }, (_, i) => `<task id="t${i}"/>`).join(''), Array.from({ length: LIMITES.elementos + 1 }, (_, i) => forma(`t${i}`, i)).join('')), /grande demais/);
 await recusa('texto.txt', strToU8('isto não é um fluxograma'), /Formato não reconhecido/);
