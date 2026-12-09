@@ -76,6 +76,7 @@ function EditorPop() {
   const [etapaAtual, setEtapaAtual] = useState<number | null>(null); // a etapa que está na tela, marcada no índice
   const [chipOculto, setChipOculto] = useState(false);
   const [movendo, setMovendo] = useState(false);
+  const [faltaIdentificacao, setFaltaIdentificacao] = useState(false); // tentou publicar sem a identificação
   const [maisAcoes, setMaisAcoes] = useState(false); // o menu "Mais ações" do cabeçalho (decisão 194)
   const [vendoAcessos, setVendoAcessos] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -425,6 +426,14 @@ function EditorPop() {
     if (timer.current) clearTimeout(timer.current);
     await enviar();
     if (Object.keys(pendente.current).length) return avisar('Não foi possível salvar as alterações.', 'Tente de novo antes de publicar.');
+    // A identificação é obrigatória para publicar (decisão 228): leva a pessoa até o campo, com a mensagem embaixo dele.
+    if (!pop!.identificacao.trim()) {
+      setFaltaIdentificacao(true);
+      const el = document.getElementById('identificacao');
+      el?.scrollIntoView({ block: 'center' });
+      el?.focus();
+      return;
+    }
     setJanelaDePublicar(true);
   }
   async function publicar(pedido: PedidoDePublicacao) {
@@ -636,8 +645,13 @@ function EditorPop() {
           <p>Dados de controle que vão no cabeçalho do PDF.</p>
         </div>
         <div className="grade-3">
-          <label className="field">Identificação do POP<input id="identificacao" className="mono" value={pop.identificacao} onChange={(e) => alterar({ identificacao: e.target.value.toUpperCase() })} placeholder="Sigla da área + número (XXXX-001)" /></label>
-          <label className="field">Executor do processo<input value={c.executor} onChange={(e) => setConteudo({ executor: e.target.value })} placeholder="Cargo de quem executa" /></label>
+          <label className="field">
+            <span>Identificação do POP <span className="obrigatorio">· obrigatória para publicar</span></span>
+            <input id="identificacao" className="mono" value={pop.identificacao} required aria-required="true" aria-invalid={faltaIdentificacao && !pop.identificacao.trim()} aria-describedby={faltaIdentificacao && !pop.identificacao.trim() ? 'identificacao-erro' : undefined}
+              onChange={(e) => alterar({ identificacao: e.target.value.toUpperCase() })} placeholder="Sigla da área + número (XXXX-001)" />
+            {faltaIdentificacao && !pop.identificacao.trim() && <span className="campo-erro" id="identificacao-erro" role="alert">Preencha a identificação para publicar o POP.</span>}
+          </label>
+          <label className="field">Executor do Procedimento<input value={c.executor} onChange={(e) => setConteudo({ executor: e.target.value })} placeholder="Cargo de quem executa" /></label>
         </div>
         <p className="dados-automaticos">
           <span><Icone nome="cadeado" tamanho={14} />Preenchidos automaticamente</span>

@@ -55,6 +55,8 @@ const NAO_DISPONIVEL = 'Este POP não está disponível.';
 export async function publicar(id: string, pedido: PedidoDePublicacao = {}, pessoa: { id: string; nome: string } | null = null) {
   const pop = await pops.buscar(id);
   if (pops.arquivado(pop)) throw new ErroApi(409, 'O POP está arquivado: restaure-o antes de publicar.');
+  // A identificação vai no cabeçalho do documento e é como o POP é procurado: sem ela, não publica (decisão 228).
+  if (!String(pop.identificacao ?? '').trim()) throw new ErroApi(409, 'Preencha a Identificação do POP antes de publicar.');
   const { conteudo: final, arquivos: anexados } = await pops.estadoFinal(pop);
   // Entram na versão os arquivos anexados hoje: os que chegarem depois só aparecem na página pública ao publicar de novo.
   const arquivos = anexados.map(({ id: arquivoId, nome, descricao }) => ({ id: arquivoId, nome, descricao }));

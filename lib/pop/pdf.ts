@@ -451,7 +451,7 @@ export async function gerarPdf(dados: DadosPop, imagens: Map<string, Uint8Array>
   const tempoEFrequencia = linhaDeTempoEFrequencia(dados);
   const tempo = textoDoTempo(dados.tempo), frequencia = textoDaFrequencia(dados.frequencia);
   const fichaDeExecucao: [string, string, string][] = [
-    [ICONE_EXECUTOR, 'Executor do processo', dados.executor],
+    [ICONE_EXECUTOR, 'Executor do Procedimento', dados.executor],
     ...(tempo ? [[ICONE_TEMPO, 'Tempo de execução', tempo] as [string, string, string]] : []),
     ...(frequencia ? [[ICONE_FREQUENCIA, 'Frequência', frequencia] as [string, string, string]] : []),
   ];

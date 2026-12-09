@@ -125,7 +125,7 @@ export function DocumentoDoPop({ pop, origem, pdf, abrirArquivo, arquivoInicial 
           <div className="docpop-campo"><dt>Identificação do POP</dt><dd>{pop.identificacao || '—'}</dd></div>
           {/* Executor, tempo de execução e frequência (decisão 217): a mesma linha, cada um com o seu ícone. */}
           <div className="docpop-executor">
-            <ItemDeExecucao rotulo="Executor do processo" valor={c.executor || '—'}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></ItemDeExecucao>
+            <ItemDeExecucao rotulo="Executor do Procedimento" valor={c.executor || '—'}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></ItemDeExecucao>
             {tempo && <ItemDeExecucao rotulo="Tempo de execução" valor={tempo}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></ItemDeExecucao>}
             {frequencia && <ItemDeExecucao rotulo="Frequência" valor={frequencia}><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></ItemDeExecucao>}
           </div>

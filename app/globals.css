@@ -3136,3 +3136,8 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .menu-biblioteca-texto { display: flex; flex-direction: column; gap: 1px; }
 .menu-biblioteca-texto strong { font-size: 13px; font-weight: 600; }
 .menu-biblioteca-texto small { font-size: 12px; color: var(--muted); }
+
+/* Campo obrigatório (decisão 228): o aviso fica junto do campo, não só no topo. */
+.field .obrigatorio { font-weight: 400; color: var(--muted); font-size: 12px; }
+.field .campo-erro { font-size: 12px; color: var(--danger, #D3383E); font-weight: 500; }
+.field input[aria-invalid="true"] { border-color: var(--danger, #D3383E); }

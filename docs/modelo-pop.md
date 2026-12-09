@@ -12,7 +12,7 @@ O documento padrão de Procedimento Operacional Padrão da plataforma: a página
 | Cabeçalho | Logo sobre o padrão, "POP - Procedimento Operacional Padrão", área (título) | Tenant / sistema (a área é a do processo, decisão 137) |
 | Procedimento | Nome, mês/ano, versão | Usuário (nome) / sistema |
 | Identificação | Data de criação, código do procedimento (ex.: `A7K2-9QXM`), identificação do POP (ex.: `COME-001`) | Sistema / usuário (identificação) |
-| Executor do processo | Cargo do executor; ao lado, tempo de execução e frequência, quando informados (decisão 217) | Usuário |
+| Executor do Procedimento | Cargo do executor; ao lado, tempo de execução e frequência, quando informados (decisão 217) | Usuário |
 | Objetivo do processo | Texto (a seção não aparece se estiver vazio) | Usuário |
 | Envolvidos | Pares área ↔ cargo (a seção não aparece se não houver nenhum) | Usuário |
 | Recursos do processo | Fluxograma + "Abrir diagrama" (na página, também a imagem do fluxograma) e os arquivos gerais do POP (decisão 141) | Sistema / usuário (arquivos) |

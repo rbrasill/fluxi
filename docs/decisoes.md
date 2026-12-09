@@ -2171,6 +2171,12 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - As rotas de copiar POP e processo podem rodar até 5 minutos (antes valia o limite padrão da Vercel), para POP e processo grandes não pararem no meio.
 - Enquanto copia, o popup diz o que está acontecendo e quanto pode levar: "Copiando o POP com os prints e os arquivos. Com muitos prints, pode levar até um minuto. Não feche esta janela." (no processo: "…pode levar alguns minutos").
 
+## 228. Identificação do POP obrigatória para publicar; "Executor do Procedimento" (09/12/2026)
+
+- A Identificação do POP (ex.: IT_DP_003) vai no cabeçalho do documento e é como o POP é procurado. Passa a ser obrigatória para publicar: o rascunho continua salvando sem ela, mas "Publicar" leva a pessoa até o campo, com a mensagem "Preencha a identificação para publicar o POP." embaixo dele; o servidor também recusa ("Preencha a Identificação do POP antes de publicar."). O rótulo do campo diz "obrigatória para publicar".
+- Quando foi feito, dos 82 POPs ativos, 7 estavam sem identificação, todos rascunhos: nenhum POP publicado ficou impedido de republicar.
+- O campo "Executor do processo" passa a se chamar "Executor do Procedimento", no editor, na página pública e no PDF: o POP descreve um procedimento, não o processo inteiro.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
