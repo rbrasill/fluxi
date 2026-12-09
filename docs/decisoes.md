@@ -2164,6 +2164,13 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - O `.vsd` (binário) só o draw.io lê: entra sempre com a aparência do Visio.
 - Conferido com um arquivo real de 20 MB do usuário (não foi para o repositório): 16 páginas, 16 pools, 52 raias, 243 tarefas, 43 decisões, 41 eventos e 348 setas, todas ligadas, sem aviso; o desenho resultante tem 360 KB (com a aparência do Visio, 1,5 MB). Testes sintéticos em `npm run testar:importador`.
 
+## 227. Copiar POP com muitos prints: em paralelo, e o popup avisa da espera (09/12/2026)
+
+- O que aconteceu: copiar um POP com 82 prints deixou o popup em "Copiando…" por um minuto e meio. A cópia deu certo, mas o servidor copiava um print de cada vez (cerca de 1 segundo cada), e o POP novo já aparecia na lista logo no começo, então parecia pronto antes de terminar.
+- Agora os prints são copiados até 8 ao mesmo tempo, e os arquivos anexados até 6 (`lib/server/paralelo.ts`): o mesmo POP leva alguns segundos. Copiar o processo, que copia cada POP ativo, fica mais rápido do mesmo jeito.
+- As rotas de copiar POP e processo podem rodar até 5 minutos (antes valia o limite padrão da Vercel), para POP e processo grandes não pararem no meio.
+- Enquanto copia, o popup diz o que está acontecendo e quanto pode levar: "Copiando o POP com os prints e os arquivos. Com muitos prints, pode levar até um minuto. Não feche esta janela." (no processo: "…pode levar alguns minutos").
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

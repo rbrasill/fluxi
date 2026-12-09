@@ -172,6 +172,10 @@ export function MoverCopiar({ item, acaoInicial = 'mover', aoConcluir, aoFechar 
         )}
 
         {erro && <p className="form-erro" role="alert">{erro}</p>}
+        {/* Copiar leva os prints e os arquivos junto: com muitos, a espera passa de alguns segundos. */}
+        {enviando && acao === 'copiar' && (
+          <p className="form-etapa" role="status"><span className="spinner" />{pop ? 'Copiando o POP com os prints e os arquivos. Com muitos prints, pode levar até um minuto. Não feche esta janela.' : 'Copiando o processo e os POPs dele, com os prints. Pode levar alguns minutos. Não feche esta janela.'}</p>
+        )}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={aoFechar} disabled={enviando}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={!escolhido || enviando || (acao === 'copiar' && !nome.trim())}>

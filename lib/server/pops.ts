@@ -1,4 +1,5 @@
 import 'server-only';
+import { emParalelo } from './paralelo';
 import { esquecerAcessos } from './acesso';
 import { createHash } from 'node:crypto';
 import { gerarCodigo } from '@/lib/codigo';
@@ -395,45 +396,47 @@ export async function copiar(id: string, p: { processo_id: string; nome?: string
   return { id: novoId };
 }
 
-/** Cada print usado nos passos vira um arquivo (e uma tela) do POP novo; a marcação desenhada vai junto. */
+/**
+ * Cada print usado nos passos vira um arquivo (e uma tela) do POP novo; a marcação desenhada vai junto. Os prints são
+ * copiados vários ao mesmo tempo: um de cada vez, um POP com 80 prints levava um minuto e meio para copiar.
+ */
 async function copiarPrints(conteudo: ConteudoPop, marcs: Map<string, MarcacaoDoPop>, novoId: string): Promise<ConteudoPop> {
   const db = supabase();
   const pasta = telas.pastaDe(dono(novoId));
   const ext = (c: string) => c.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() ?? 'png';
-  const copias = new Map<string, { caminho: string; marcacao_id: string }>();
-  const copiarArquivo = (de: string, para: string) => armazenamento.copiar(de, para);
-  const passoCopiado = async (s: Passo): Promise<Passo> => {
-    if (!s.imagem_caminho) return s;
-    const ja = copias.get(s.imagem_caminho);
-    if (ja) return { ...s, imagem_caminho: ja.caminho, marcacao_id: ja.marcacao_id };
+  // O mesmo print pode estar em mais de um passo: é copiado uma vez só, com a marcação do primeiro passo que o usa.
+  const primeiroPasso = new Map<string, Passo>();
+  for (const p of conteudo.procedimentos) for (const s of p.passos) if (s.imagem_caminho && !primeiroPasso.has(s.imagem_caminho)) primeiroPasso.set(s.imagem_caminho, s);
+  const copias = new Map<string, { caminho: string; marcacao_id: string } | null>();
+  await emParalelo([...primeiroPasso.keys()], 8, async (original) => {
+    const s = primeiroPasso.get(original)!;
     const m = s.marcacao_id ? marcs.get(s.marcacao_id) : undefined;
     const base = `${pasta}tela-${crypto.randomUUID()}`;
-    const caminho = `${base}.${ext(s.imagem_caminho)}`;
+    const caminho = `${base}.${ext(original)}`;
     try {
-      await copiarArquivo(s.imagem_caminho, caminho);
+      await armazenamento.copiar(original, caminho);
       let anotada: string | null = null;
-      if (m?.imagem_anotada_caminho) { anotada = `${base}-marcada.png`; await copiarArquivo(m.imagem_anotada_caminho, anotada); }
+      if (m?.imagem_anotada_caminho) { anotada = `${base}-marcada.png`; await armazenamento.copiar(m.imagem_anotada_caminho, anotada); }
       const { data, error } = await db.from('gravacao_marcacoes').insert({
         tenant_id: TENANT_PADRAO, pop_id: novoId, tempo_ms: null, imagem_caminho: caminho, largura: m?.largura ?? s.imagem_largura ?? null, altura: m?.altura ?? s.imagem_altura ?? null,
         incluir_no_pop: true, anotacoes: m?.anotacoes ?? null, imagem_anotada_caminho: anotada, anotada_largura: m?.anotada_largura ?? null, anotada_altura: m?.anotada_altura ?? null,
       }).select('id').single();
       if (error) throw error;
-      copias.set(s.imagem_caminho, { caminho, marcacao_id: data.id as string });
-      return { ...s, imagem_caminho: caminho, marcacao_id: data.id as string };
+      copias.set(original, { caminho, marcacao_id: data.id as string });
     } catch (e) {
       // Não deu para copiar o arquivo: o passo fica apontando para o print original (some se ele for apagado).
-      console.warn(`cópia do POP ${novoId}: print ${s.imagem_caminho} não foi copiado (${e instanceof Error ? e.message : e})`);
-      const { marcacao_id: _m, ...resto } = s;
-      return resto;
+      console.warn(`cópia do POP ${novoId}: print ${original} não foi copiado (${e instanceof Error ? e.message : e})`);
+      copias.set(original, null);
     }
+  });
+  const passoCopiado = (s: Passo): Passo => {
+    if (!s.imagem_caminho) return s;
+    const c = copias.get(s.imagem_caminho);
+    if (c) return { ...s, imagem_caminho: c.caminho, marcacao_id: c.marcacao_id };
+    const { marcacao_id: _m, ...resto } = s;
+    return resto;
   };
-  const procedimentos = [];
-  for (const p of conteudo.procedimentos) {
-    const passos: Passo[] = [];
-    for (const s of p.passos) passos.push(await passoCopiado(s));
-    procedimentos.push({ ...p, passos });
-  }
-  return { ...conteudo, procedimentos };
+  return { ...conteudo, procedimentos: conteudo.procedimentos.map((p) => ({ ...p, passos: p.passos.map(passoCopiado) })) };
 }
 
 // --- Prints anexados direto no POP (telas que não vieram de uma gravação) ---

@@ -1,4 +1,5 @@
 import 'server-only';
+import { emParalelo } from './paralelo';
 import { MAX_AVISAR, MAX_DESCRICAO, MAX_NOME, MIN_DESCRICAO, TAMANHO_MAXIMO, extensaoDe, hojeEmBrasilia, situacaoDe, tamanhoLegivel, visualizacaoDe, type Abertura, type Arquivo, type ArquivoPublico, type DadosDoArquivo, type PopComArquivos } from '@/lib/anexos';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { ErroApi } from './http';
@@ -183,16 +184,17 @@ export async function doProcesso(processoId: string): Promise<{ pops: PopComArqu
 export async function copiarParaPop(origemId: string, destinoId: string, pessoa: string) {
   const db = supabase();
   const novos = new Map<string, string>();
-  for (const l of await linhas([origemId])) {
+  // Vários arquivos ao mesmo tempo (como os prints da cópia do POP).
+  await emParalelo(await linhas([origemId]), 6, async (l) => {
     const caminho = `${pastaDe(destinoId)}${crypto.randomUUID()}.${extensaoDe(l.caminho) || 'bin'}`;
     try { await armazenamento.copiar(l.caminho, caminho); }
-    catch (e1) { console.warn(`cópia do POP ${destinoId}: arquivo ${l.id} não foi copiado (${(e1 as Error)?.message})`); continue; }
+    catch (e1) { console.warn(`cópia do POP ${destinoId}: arquivo ${l.id} não foi copiado (${(e1 as Error)?.message})`); return; }
     const { data, error } = await db.from(TABELA).insert({
       tenant_id: TENANT_PADRAO, pop_id: destinoId, nome: l.nome, descricao: l.descricao, caminho, tipo: l.tipo, tamanho: l.tamanho, validade: l.validade, avisar_dias: l.avisar_dias, criado_por: pessoa || l.criado_por,
     }).select('id').single();
-    if (error) { await armazenamento.apagar([caminho]); console.warn(`cópia do POP ${destinoId}: arquivo ${l.id} não foi registrado (${error.message})`); continue; }
+    if (error) { await armazenamento.apagar([caminho]); console.warn(`cópia do POP ${destinoId}: arquivo ${l.id} não foi registrado (${error.message})`); return; }
     novos.set(l.id, data.id as string);
-  }
+  });
   return novos;
 }
 
