@@ -78,6 +78,22 @@ await converte('condicao-none.bpmn', bpmn('<task id="a"/><task id="b"/><sequence
 await converte('seta-para-anotacao.bpmn', bpmn('<task id="a"/><textAnnotation id="n"><text>Nota</text></textAnnotation><sequenceFlow id="f" sourceRef="a" targetRef="n"/>', forma('a', 10) + forma('n', 200) + seta('f', 110, 200)), (r) => {
   confere('Seta para anotação vira associação pontilhada', r.setas === 1 && /dashed=1/.test(r.xml));
 });
+// O BPMN exportado pelo Bizagi 4: raia medida pelo canto do pool num dos eixos, e o nome do repositório só no dado.
+await converte('raia-pelo-pool.bpmn', strToU8(`<?xml version="1.0"?><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC">
+  <dataStore id="ds" name="Planilha" />
+  <collaboration id="c"><participant id="pool" name="Loja" processRef="p" /></collaboration>
+  <process id="p"><laneSet id="ls"><lane id="raia" name="Vendas" /></laneSet><task id="t" name="Vender" /><dataStoreReference id="ref" dataStoreRef="ds" /></process>
+  <bpmndi:BPMNDiagram><bpmndi:BPMNPlane bpmnElement="c">
+    <bpmndi:BPMNShape bpmnElement="pool" isHorizontal="true"><dc:Bounds x="72" y="100" width="600" height="200"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape bpmnElement="raia" isHorizontal="true"><dc:Bounds x="50" y="100" width="550" height="200"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape bpmnElement="t"><dc:Bounds x="200" y="150" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape bpmnElement="ref"><dc:Bounds x="350" y="160" width="50" height="50"/></bpmndi:BPMNShape>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram></definitions>`), (r) => {
+  const raia = posicao(r.xml, 'Vendas');
+  confere('Raia pelo pool: passa para a medida da página', !!raia && raia.x === 122 && raia.y === 100, JSON.stringify(raia));
+  confere('Raia pelo pool: cabeçalho do pool vai até a raia', /startSize=50/.test(r.xml));
+  confere('Repositório sem nome leva o nome do dado', /label="Planilha"/.test(r.xml));
+});
 await recusa('doctype.bpmn', strToU8('<!DOCTYPE x [<!ENTITY a "b">]><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>'), /DOCTYPE/);
 await recusa('grande.bpmn', bpmn(Array.from({ length: LIMITES.elementos + 1 }, (_, i) => `<task id="t${i}"/>`).join(''), Array.from({ length: LIMITES.elementos + 1 }, (_, i) => forma(`t${i}`, i)).join('')), /grande demais/);
 await recusa('texto.txt', strToU8('isto não é um fluxograma'), /Formato não reconhecido/);
