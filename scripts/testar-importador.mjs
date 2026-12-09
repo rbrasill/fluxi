@@ -111,7 +111,12 @@ function xpdl({ antigo }) {
   <Pools>
     <Pool Id="11111111-0000-0000-0000-000000000002" Name="Processo principal" Process="11111111-0000-0000-0000-00000000000a" BoundaryVisible="false"><Lanes />${no(0, 0, 700, 350)}</Pool>
     <Pool Id="11111111-0000-0000-0000-000000000003" Name="Loja" Process="11111111-0000-0000-0000-00000000000b" BoundaryVisible="true"><Lanes><Lane Id="11111111-0000-0000-0000-000000000004" Name="Vendas" ParentPool="11111111-0000-0000-0000-000000000003">${no(50, 0, 650, 200)}</Lane></Lanes>${no(px, py, 700, 200)}</Pool>
+    <Pool Id="11111111-0000-0000-0000-000000000005" Name="Cliente" BoundaryVisible="true"><Lanes />${no(px, 300, 700, 60)}</Pool>
   </Pools>
+  <MessageFlows>
+    <MessageFlow Id="51111111-0000-0000-0000-000000000001" Name="Aviso" Source="21111111-0000-0000-0000-000000000004"><ConnectorGraphicsInfos><ConnectorGraphicsInfo ToolId="BizAgi_Process_Modeler"><Coordinates XCoordinate="445" YCoordinate="130" /><Coordinates XCoordinate="445" YCoordinate="300" /></ConnectorGraphicsInfo></ConnectorGraphicsInfos></MessageFlow>
+    <MessageFlow Id="51111111-0000-0000-0000-000000000002" Name="Perdida" Source="21111111-0000-0000-0000-000000000002"><ConnectorGraphicsInfos><ConnectorGraphicsInfo ToolId="BizAgi_Process_Modeler"><Coordinates XCoordinate="205" YCoordinate="130" /><Coordinates XCoordinate="205" YCoordinate="270" /></ConnectorGraphicsInfo></ConnectorGraphicsInfos></MessageFlow>
+  </MessageFlows>
   <Artifacts><Artifact BizAgiArtifactType="FormattedText" Id="41111111-0000-0000-0000-000000000001" ArtifactType="DataObject" TextAnnotation="&lt;p&gt;&lt;span style=&quot;font-weight:bold&quot;&gt;Nível 1&lt;/span&gt; &amp;amp; resumo&lt;/p&gt;">${no(30, 5, 300, 30)}</Artifact></Artifacts>
   <WorkflowProcesses>
     <WorkflowProcess Id="11111111-0000-0000-0000-00000000000a" Name="Processo principal"><Activities /><Transitions /></WorkflowProcess>
@@ -147,8 +152,9 @@ function posicao(xml, rotulo) {
 }
 const checarBpm = (rotulo) => (r) => {
   confere(`${rotulo}: nome do desenho`, r.nome === 'Atender pedido', r.nome);
-  confere(`${rotulo}: 8 formas (pool, raia, 5 elementos e o texto) e 4 setas ligadas + 1 solta`, r.formas === 8 && r.setas === 5, `${r.formas} formas, ${r.setas} setas`);
+  confere(`${rotulo}: 9 formas (2 pools, raia, 5 elementos e o texto) e 7 setas (4 ligadas, 1 mensagem ligada pelo traçado e 2 soltas)`, r.formas === 9 && r.setas === 7, `${r.formas} formas, ${r.setas} setas`);
   confere(`${rotulo}: aviso da seta sem destino`, r.avisos.some((a) => /não tem destino/.test(a)), r.avisos.join(' | '));
+  confere(`${rotulo}: mensagem sem destino no arquivo liga no pool em que o traçado encosta`, /bpmnType="MessageFlow"/.test(r.xml) && r.avisos.some((a) => /^Uma mensagem está com uma ponta no ar/.test(a)), r.avisos.join(' | '));
   confere(`${rotulo}: sem o pool escondido`, !/Processo principal/.test(r.xml));
   confere(`${rotulo}: cor do Bizagi`, /fillColor=#ECEFFF/i.test(r.xml), (r.xml.match(/fillColor=#\w+/g) || []).join(','));
   const t = posicao(r.xml, 'Conferir pedido');
