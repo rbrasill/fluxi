@@ -23,6 +23,7 @@ import { JanelaDoArquivo } from '@/components/arquivos/JanelaDoArquivo';
 import { VisualizadorDeArquivo } from '@/components/arquivos/VisualizadorDeArquivo';
 import { AnexarPrint } from '@/components/pop/AnexarPrint';
 import { MelhorarComIa } from '@/components/pop/MelhorarComIa';
+import { OrdemDaEtapaComIa } from '@/components/pop/OrdemDaEtapaComIa';
 import { MoverCopiar } from '@/components/MoverCopiar';
 import { PaginaPublica } from '@/components/pop/PaginaPublica';
 import { ReferenciasContext } from '@/components/pop/Referencia';
@@ -241,6 +242,14 @@ function EditorPop() {
   // O índice leva à etapa e a destaca por um instante.
   const irParaEtapa = (i: number) => {
     document.getElementById(`pos-proc-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setDestaque(`proc-${i}`);
+    setTimeout(() => setDestaque((d) => (d === `proc-${i}` ? null : d)), 3000);
+  };
+  // Ordem sugerida pela IA e aceita pela pessoa (decisão 237): os passos se movem inteiros e a etapa pisca.
+  const aplicarOrdemDosPassos = (i: number, ordem: number[]) => {
+    const passos = c.procedimentos[i].passos;
+    if (ordem.length !== passos.length) return;
+    setProc(i, { passos: ordem.map((j) => passos[j]) });
     setDestaque(`proc-${i}`);
     setTimeout(() => setDestaque((d) => (d === `proc-${i}` ? null : d)), 3000);
   };
@@ -653,6 +662,7 @@ function EditorPop() {
               <span className="etapa-rotulo">Etapa {i + 1}</span>
               <input className="proc-nome" value={p.nome} onChange={(e) => setProc(i, { nome: e.target.value })} placeholder="Nome da etapa" aria-label={`Nome da etapa ${i + 1}`} />
               <span className="etapa-conta">{p.passos.length} {p.passos.length === 1 ? 'passo' : 'passos'}</span>
+              <OrdemDaEtapaComIa etapa={p.nome} numeroEtapa={i + 1} pop={pop.nome} passos={p.passos} aoAplicar={(ordem) => aplicarOrdemDosPassos(i, ordem)} />
               <button className="btn btn-ghost btn-icon" aria-label="Subir etapa" title="Subir etapa" disabled={i === 0} onClick={() => setConteudo({ procedimentos: mover(c.procedimentos, i, i - 1) })}><Icone nome="seta-cima" tamanho={16} /></button>
               <button className="btn btn-ghost btn-icon" aria-label="Descer etapa" title="Descer etapa" disabled={i === c.procedimentos.length - 1} onClick={() => setConteudo({ procedimentos: mover(c.procedimentos, i, i + 1) })}><Icone nome="seta-para-baixo" tamanho={16} /></button>
               <button className="btn btn-ghost btn-icon btn-lixo" aria-label="Excluir etapa" title="Excluir etapa" onClick={async () => (await confirmar({ titulo: 'Excluir esta etapa?', mensagem: 'Os passos dela também saem do POP.', acao: 'Excluir', perigo: true })) && setConteudo({ procedimentos: c.procedimentos.filter((_, j) => j !== i) })}><Icone nome="lixo" tamanho={16} /></button>

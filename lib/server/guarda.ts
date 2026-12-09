@@ -124,6 +124,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'ia/fluxograma': { POST: { algum: ['editar'] } },
   // A rota confere: o texto do próprio perfil é livre; os de POP e de processo pedem "editar" em algum lugar.
   'ia/melhorar-texto': { POST: 'livre' },
+  'ia/ordem-da-etapa': { POST: 'livre' },
   'transcricoes': { POST: { algum: ['editar'] } },
   'transcricoes/upload': { POST: { algum: ['editar'] } },
   'transcricoes/[id]': { GET: { algum: ['editar'] } },

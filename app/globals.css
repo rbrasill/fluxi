@@ -1480,6 +1480,9 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .etapa-topo .btn-icon:disabled { color: rgba(255, 255, 255, .3); opacity: 1; }
 .etapa-topo .btn-lixo:hover:not(:disabled) { color: #fff; background: #B42318; }
 .etapa-topo .btn-icon:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.etapa-topo .btn-icon.btn-ia { background: var(--teal-100); color: var(--teal-700); }
+.etapa-topo .btn-icon.btn-ia:hover:not(:disabled) { background: var(--teal-300); color: var(--teal-900); }
+.etapa-topo .btn-icon.btn-ia:disabled { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .3); }
 @media (max-width: 560px) {
   .etapa-topo { flex-wrap: wrap; row-gap: 6px; }
   .pagina-pop .etapa-topo .proc-nome { order: 5; flex: 1 1 100%; }

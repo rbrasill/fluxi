@@ -92,6 +92,10 @@ export type PedidoMelhoria = {
 };
 export const melhorarTextoComIa = (dados: PedidoMelhoria) =>
   api<SugestaoIa>('/api/ia/melhorar-texto', { method: 'POST', body: JSON.stringify(dados) });
+/** Ordem dos passos de uma etapa sugerida pela IA (decisão 237): números de 1 a n na ordem nova; só aplica se a pessoa escolher. */
+export type SugestaoOrdem = { ordem: number[]; motivos: string[]; igual: boolean; modelo: string };
+export const revisarOrdemComIa = (dados: { pop?: string; etapa?: string; passos: { texto: string; print: boolean }[] }) =>
+  api<SugestaoOrdem>('/api/ia/ordem-da-etapa', { method: 'POST', body: JSON.stringify(dados) });
 export const urlPdf = (id: string) => `/api/pops/${id}/pdf`;
 
 /** "Organização · Área · Processo" de um POP (ou aviso de que está sem processo). */

@@ -2242,6 +2242,17 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - A IA não move nada entre passos. O passo anterior e o seguinte servem para a continuidade (sem repetir nem antecipar, mesmos nomes e mesma forma verbal). Se o passo parecer fora de lugar na etapa, ela só avisa, com uma linha "Atenção:" na lista do que mudou.
 - Quando reorganiza, diz o que foi para antes do quê. A pessoa continua vendo a sugestão e decidindo se usa (decisão 30).
 
+## 237. "Revisar a ordem" da etapa com IA (09/12/2026)
+
+**Problema.** A decisão 236 põe as ações de um passo na ordem de execução, mas um passo inteiro também pode estar no lugar errado dentro da etapa (salvar antes de preencher, acessar a tela depois de trabalhar nela). Revisando um passo por vez, a IA só consegue avisar.
+
+**Decisão.**
+- Cada etapa ganha, na faixa de título, um botão de IA "Revisar a ordem dos passos". A IA (GPT-6 Luna, com a Groq de reserva, como no "Melhorar com IA") lê os passos da etapa juntos e devolve só a ordem: os números dos passos na sequência sugerida e, em poucas frases, o que foi para antes do quê e por quê.
+- Ela não reescreve, não junta, não divide, não cria nem remove passos. Só muda a ordem quando há erro claro de sequência; na dúvida, mantém. Passos com itens numerados que continuam de um para o outro (marcas nos prints) ficam na ordem entre si.
+- O servidor confere que a resposta traz cada passo exatamente uma vez; se não, a resposta é descartada e tenta o próximo modelo.
+- A janela mostra a ordem sugerida, com o número antigo dos passos que mudaram de lugar e a marca de quem tem print. Nada muda até a pessoa clicar em "Aplicar nova ordem" (decisão 30). Cada passo se move inteiro, com o print e os comentários (presos ao id do passo). Se a etapa mudou enquanto a sugestão era gerada, a sugestão é descartada.
+- O botão só fica ativo com pelo menos dois passos escritos. Até 60 passos por etapa.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
