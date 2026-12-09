@@ -2265,6 +2265,18 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Os botões têm fundo índigo bem claro e borda índigo (no começo era branco; escurecido um pouco no mesmo dia para o botão se destacar na linha do passo), sem apagar o degradê. Na faixa escura da etapa, o botão de revisar a ordem fica branco, que ali destaca mais. Desativados, o ícone fica cinza. O ícone tem 20px: a 16px as estrelas pequenas se perdem.
 - Os outros usos do ícone de estrelas (fluxograma, regras) continuam como estão.
 
+## 239. Marcar vários passos e movê-los juntos para outra etapa (09/12/2026)
+
+**Problema.** O "Mover para…" de cada passo leva um passo por vez. Para levar seis passos de uma etapa para outra, eram seis movimentos.
+
+**Decisão.**
+- Cada passo ganha uma caixinha de marcar antes de "Passo X.Y". Ela fica invisível até passar o mouse no passo (ou chegar nela pelo teclado); depois do primeiro marcado, aparece em todos os passos. Em telas de toque, fica sempre à vista, bem clara. O passo marcado ganha borda e fundo índigo suaves.
+- Shift+clique marca o intervalo desde o último marcado na mesma etapa.
+- Com algum passo marcado, aparece uma barra no pé da tela: quantos estão marcados, "Mover para…" (as etapas de destino) e um botão para desmarcar todos (ou Esc). Pode marcar passos de etapas diferentes.
+- Mover leva os marcados para o fim da etapa escolhida, na ordem em que estavam no POP; os que já estão nessa etapa ficam onde estão. Cada passo vai inteiro, com print e comentários. A etapa de destino pisca e a barra diz por alguns segundos quantos passos foram e para onde, com "Ver" para ir até lá.
+- A marcação é só da tela: não é salva nem entra no documento. Ela acompanha o passo se ele mudar de lugar ou for editado. Só aparece para quem pode editar e quando o POP tem duas etapas ou mais.
+- O "Mover para…" de cada passo continua como estava.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

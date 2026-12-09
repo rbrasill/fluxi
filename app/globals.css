@@ -3174,3 +3174,30 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:disabled { background: rgba(255, 255, 255, .12); border-color: transparent; }
 .etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:disabled .icone-ia { filter: grayscale(1) brightness(1.8); opacity: .5; }
 .ia-selo { background: color-mix(in srgb, var(--indigo-100) 55%, #fff); border: 1px solid color-mix(in srgb, var(--indigo-300) 45%, var(--indigo-100)); }
+
+/* Marcar vários passos para mover juntos (decisão 239). A caixa fica quase invisível: aparece ao passar o mouse no
+   passo, ao receber o foco e, depois do primeiro marcado, em todos os passos. Sem mouse (toque), fica sempre à vista. */
+.passo-marca { appearance: none; flex: none; width: 16px; height: 16px; margin: 0 8px 0 0; border: 1.5px solid color-mix(in srgb, var(--neutro-borda) 55%, var(--neutro-rotulo)); border-radius: 4px; background: #fff; cursor: pointer; opacity: 0; transition: opacity .15s, border-color .15s, background-color .15s; display: inline-grid; place-items: center; }
+.passo:hover .passo-marca, .passo-marca:focus-visible, .com-marca .passo-marca, .passo-marca:checked { opacity: 1; }
+@media (hover: none) { .passo-marca { opacity: .8; } }
+.passo-marca:hover { border-color: var(--indigo-500); }
+.passo-marca:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.passo-marca:checked { border-color: var(--primary); background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E") center / 12px no-repeat; }
+.pagina-pop .passo.marcado { border-color: var(--indigo-300); background: var(--indigo-50); }
+.pagina-pop .passo.marcado .passo-rotulo { color: var(--primary); }
+
+.barra-selecao { position: fixed; left: 50%; bottom: 20px; z-index: 45; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px; border-radius: 999px; background: var(--indigo-950); color: #fff; font-size: 14px; box-shadow: 0 10px 30px rgba(14, 21, 37, .25); animation: barra-selecao-entra .18s ease-out; }
+@keyframes barra-selecao-entra { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .barra-selecao { animation: none; } }
+.barra-selecao-conta { white-space: nowrap; color: rgba(255, 255, 255, .85); }
+.barra-selecao-conta b { color: #fff; }
+.barra-selecao select { height: 34px; max-width: 220px; padding: 0 10px; border: 0; border-radius: 999px; font: inherit; font-size: 13px; color: var(--neutro-texto); background: #fff; cursor: pointer; }
+.barra-selecao .btn-icon { width: 34px; height: 34px; border-radius: 999px; color: rgba(255, 255, 255, .75); }
+.barra-selecao .btn-icon:hover { color: #fff; background: rgba(255, 255, 255, .12); }
+.barra-selecao .btn-icon:focus-visible, .barra-selecao select:focus-visible, .barra-selecao-ver:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.barra-selecao[role="status"] { padding-right: 8px; gap: 8px; }
+.barra-selecao-ver { height: 30px; padding: 0 12px; border-radius: 999px; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.barra-selecao-ver:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+/* No celular, a barra deixa à direita o lugar dos botões de topo e fim. */
+@media (max-width: 560px) { .barra-selecao { left: 12px; right: 68px; bottom: 12px; transform: none; animation: none; justify-content: space-between; font-size: 13px; } .barra-selecao select { min-width: 0; max-width: 140px; } }
+@media print { .barra-selecao, .passo-marca { display: none; } }

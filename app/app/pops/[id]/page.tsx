@@ -24,6 +24,7 @@ import { VisualizadorDeArquivo } from '@/components/arquivos/VisualizadorDeArqui
 import { AnexarPrint } from '@/components/pop/AnexarPrint';
 import { MelhorarComIa } from '@/components/pop/MelhorarComIa';
 import { OrdemDaEtapaComIa } from '@/components/pop/OrdemDaEtapaComIa';
+import { BarraDeSelecao, type Movidos } from '@/components/pop/BarraDeSelecao';
 import { MoverCopiar } from '@/components/MoverCopiar';
 import { PaginaPublica } from '@/components/pop/PaginaPublica';
 import { ReferenciasContext } from '@/components/pop/Referencia';
@@ -36,6 +37,7 @@ import { TextoRico } from '@/components/pop/TextoRico';
 import { abrirArquivo, comArquivoNasEtapas, etapasDoArquivo, excluirArquivo, semArquivo, type Arquivo } from '@/lib/anexos';
 import type { ConteudoPop, Passo } from '@/lib/pop/schema';
 import { textoPuro } from '@/lib/pop/texto-rico';
+import { moverPassosParaEtapa } from '@/lib/pop/mover-passos';
 import { imagemColada, imagemParaPng, type Print } from '@/lib/gravacao/captura';
 import { salvarMarcacaoDesenhada, type DonoTela } from '@/lib/gravacoes';
 import { SeloStatus } from '@/components/SeloStatus';
@@ -95,6 +97,23 @@ function EditorPop() {
   const podeEditar = acesso.pode('editar');
   const pendente = useRef<Partial<Pop>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Passos marcados para mover juntos (decisão 239). Cada passo ganha uma chave só da tela, presa ao objeto do passo:
+  // a marcação acompanha o passo quando ele muda de lugar, e a edição do texto passa a chave para o objeto novo.
+  const chaves = useRef(new WeakMap<Passo, string>());
+  const proximaChave = useRef(0);
+  const chaveDe = (s: Passo) => {
+    let k = chaves.current.get(s);
+    if (!k) { k = `p${++proximaChave.current}`; chaves.current.set(s, k); }
+    return k;
+  };
+  const herdarChave = (de: Passo, para: Passo) => { const k = chaves.current.get(de); if (k) chaves.current.set(para, k); return para; };
+  const [marcados, setMarcados] = useState<Set<string>>(() => new Set());
+  const ultimaMarca = useRef<{ i: number; k: number } | null>(null);
+  const comShift = useRef(false);
+  const [movidos, setMovidos] = useState<Movidos | null>(null);
+  const timerMovidos = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const limparMarcados = useCallback(() => { setMarcados(new Set()); ultimaMarca.current = null; }, []);
+
   // O campo em foco (data-pos): Ctrl+V com uma imagem num passo anexa o print a ele. Fica só na tela.
   const campoEmFoco = useRef<string | null>(null);
 
@@ -222,7 +241,7 @@ function EditorPop() {
   async function comentarNoPasso(i: number, k: number, texto: string) {
     const novo = await comentarPasso(id, { etapa: i, passo: k, passo_id: c.procedimentos[i]?.passos[k]?.id, texto });
     // O passo ganhou a identidade no servidor: a tela passa a conhecê-la, sem contar como alteração do documento.
-    const comId = (conteudo: ConteudoPop): ConteudoPop => ({ ...conteudo, procedimentos: conteudo.procedimentos.map((p, j) => (j === i ? { ...p, passos: p.passos.map((s, x) => (x === k && !s.id ? { ...s, id: novo.passo_id } : s)) } : p)) });
+    const comId = (conteudo: ConteudoPop): ConteudoPop => ({ ...conteudo, procedimentos: conteudo.procedimentos.map((p, j) => (j === i ? { ...p, passos: p.passos.map((s, x) => (x === k && !s.id ? herdarChave(s, { ...s, id: novo.passo_id }) : s)) } : p)) });
     setPop((p) => (p ? { ...p, conteudo: comId(p.conteudo) } : p));
     if (pendente.current.conteudo) pendente.current = { ...pendente.current, conteudo: comId(pendente.current.conteudo) };
     trocarComentario(novo);
@@ -231,13 +250,43 @@ function EditorPop() {
   const setProc = (i: number, novo: Partial<ConteudoPop['procedimentos'][number]>) =>
     setConteudo({ procedimentos: c.procedimentos.map((p, j) => (j === i ? { ...p, ...novo } : p)) });
   const setPasso = (i: number, k: number, novo: Partial<Passo>) =>
-    setProc(i, { passos: c.procedimentos[i].passos.map((s, j) => (j === k ? { ...s, ...novo } : s)) });
+    setProc(i, { passos: c.procedimentos[i].passos.map((s, j) => (j === k ? herdarChave(s, { ...s, ...novo }) : s)) });
   const moverPassoPara = (i: number, k: number, destino: number) => {
     const passo = c.procedimentos[i].passos[k];
     setConteudo({
       procedimentos: c.procedimentos.map((p, j) =>
         j === i ? { ...p, passos: p.passos.filter((_, x) => x !== k) } : j === destino ? { ...p, passos: [...p.passos, passo] } : p),
     });
+  };
+  // Marca ou desmarca um passo. Com Shift, marca o intervalo desde o último marcado na mesma etapa.
+  const alternarMarca = (i: number, k: number) => {
+    const passos = c.procedimentos[i].passos;
+    const ultimo = ultimaMarca.current;
+    setMarcados((atual) => {
+      const novo = new Set(atual);
+      if (comShift.current && ultimo && ultimo.i === i && passos[ultimo.k]) {
+        const [de, ate] = ultimo.k < k ? [ultimo.k, k] : [k, ultimo.k];
+        for (let x = de; x <= ate; x++) novo.add(chaveDe(passos[x]));
+      } else {
+        const chave = chaveDe(passos[k]);
+        if (novo.has(chave)) novo.delete(chave); else novo.add(chave);
+      }
+      return novo;
+    });
+    ultimaMarca.current = { i, k };
+    comShift.current = false;
+  };
+  // Leva os marcados para o fim da etapa escolhida, na ordem em que estavam; os que já estão nela ficam onde estão.
+  const moverMarcados = (destino: number) => {
+    const { etapas, levados } = moverPassosParaEtapa(c.procedimentos, (s) => marcados.has(chaveDe(s)), destino);
+    if (!levados) return;
+    setConteudo({ procedimentos: etapas });
+    limparMarcados();
+    setDestaque(`proc-${destino}`);
+    setTimeout(() => setDestaque((d) => (d === `proc-${destino}` ? null : d)), 3000);
+    setMovidos({ quantos: levados, destino, nome: c.procedimentos[destino].nome });
+    if (timerMovidos.current) clearTimeout(timerMovidos.current);
+    timerMovidos.current = setTimeout(() => setMovidos(null), 6000);
   };
   // O índice leva à etapa e a destaca por um instante.
   const irParaEtapa = (i: number) => {
@@ -478,6 +527,12 @@ function EditorPop() {
 
   const arquivado = popArquivado(pop);
   const semEdicao = arquivado || !podeEditar; // decisão 178: quem só vê não edita (o servidor também recusa)
+  // Marcar passos só serve para levá-los a outra etapa: precisa de duas etapas ou mais (decisão 239).
+  const podeMarcar = !semEdicao && c.procedimentos.length > 1;
+  const estaMarcado = (s: Passo) => podeMarcar && marcados.has(chaveDe(s));
+  const quantosMarcados = c.procedimentos.reduce((n, p) => n + p.passos.filter(estaMarcado).length, 0);
+  const destinosDosMarcados = c.procedimentos.map((p, j) => ({ indice: j, nome: p.nome }))
+    .filter((x) => c.procedimentos.some((p, j) => j !== x.indice && p.passos.some(estaMarcado)));
   const publicado = pop.status === 'publicado';
   const naoPublicadas = publicado && (pop.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = pop.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão
@@ -647,7 +702,7 @@ function EditorPop() {
         <button className="btn btn-tracejado" onClick={() => setConteudo({ envolvidos: [...c.envolvidos, { area: '', cargo: '' }] })}><Icone nome="mais" tamanho={16} />Adicionar envolvido</button>
       </section>
 
-      <section className="cartao pop-sec" id="pos-procedimentos">
+      <section className={`cartao pop-sec${quantosMarcados ? ' com-marca' : ''}`} id="pos-procedimentos">
         <div className="sec-titulo">
           <div className="sec-cabeca">
             <h2>Procedimentos</h2>
@@ -674,9 +729,15 @@ function EditorPop() {
             </div>
             <div className="etapa-corpo">
             {p.passos.map((s, k) => (
-              <div key={k} className={`passo ${destaque === `passo-${i}-${k}` ? 'retomado' : ''}`} id={`pos-passo-${i}-${k}`} data-pos={`passo-${i}-${k}`}>
+              <div key={k} className={`passo ${destaque === `passo-${i}-${k}` ? 'retomado' : ''}${estaMarcado(s) ? ' marcado' : ''}`} id={`pos-passo-${i}-${k}`} data-pos={`passo-${i}-${k}`}>
                 <div className="passo-topo" inert={semEdicao}>
-                  <span className="passo-rotulo">Passo {i + 1}.<PosicaoPasso numero={k + 1} total={p.passos.length} aoMover={(n) => moverPassoParaPosicao(i, k, n - 1)} /></span>
+                  <span className="passo-rotulo">
+                  {podeMarcar && (
+                    <input type="checkbox" className="passo-marca" checked={estaMarcado(s)}
+                      aria-label={`Marcar o passo ${i + 1}.${k + 1} para mover junto com outros`}
+                      title="Marcar para mover junto com outros passos (Shift+clique marca um intervalo)"
+                      onClick={(e) => { comShift.current = e.shiftKey; }} onChange={() => alternarMarca(i, k)} />
+                  )}Passo {i + 1}.<PosicaoPasso numero={k + 1} total={p.passos.length} aoMover={(n) => moverPassoParaPosicao(i, k, n - 1)} /></span>
                   <div className="passo-acoes">
                     <MelhorarComIa rotulo={`Passo ${i + 1}.${k + 1}`} vazio={!textoPuro(s.texto)} aoAplicar={(v) => setPasso(i, k, { texto: v })}
                       pedido={() => ({ campo: 'passo', texto: s.texto, pop: pop.nome, procedimento: p.nome, numero: k + 1, anterior: p.passos[k - 1]?.texto, seguinte: p.passos[k + 1]?.texto })} />
@@ -781,6 +842,9 @@ function EditorPop() {
           </ul>
         </nav>
       </LateralQueAcompanha>
+
+      <BarraDeSelecao quantos={quantosMarcados} etapas={destinosDosMarcados} aoMover={moverMarcados} aoLimpar={limparMarcados}
+        movidos={movidos} aoVer={(j) => { setMovidos(null); irParaEtapa(j); }} />
       </div>
 
       {/* Gravações (decisões 87 e 137): as gravações de tela deste POP, que dão os prints dos passos. O fluxograma é do
