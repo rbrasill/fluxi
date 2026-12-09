@@ -2200,6 +2200,12 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Começam abertos; com 3 ou mais no mesmo passo, começam recolhidos, e a faixa continua mostrando quantos são. O comentário aberto a partir de "Minhas tarefas" sempre aparece, e escrever um comentário novo abre a lista.
 - Os comentários já entendidos continuam como antes: escondidos atrás do ícone com a contagem.
 
+## 232. Tempo de execução e frequência obrigatórios para publicar (09/12/2026)
+
+- O tempo de execução e a frequência do POP (decisões 212 a 215) passam a ser obrigatórios para publicar, como a identificação e o executor (decisões 228 e 229). O rascunho salva sem eles; "Publicar" leva até o primeiro campo que falta (identificação, executor, tempo, frequência, nessa ordem), com o aviso embaixo dele; o servidor também recusa.
+- No cartão "Tempo e frequência", os dois rótulos ganham o * e a explicação "Os campos com * são obrigatórios para publicar."; a primeira opção da frequência passa de "Não informada" para "Escolha a frequência…". "Sob demanda" vale como frequência.
+- Quando foi feito, dos 30 POPs publicados, 26 estavam sem tempo ou sem frequência: continuam no ar, e para publicar uma versão nova precisam dos dois.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

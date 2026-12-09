@@ -1,4 +1,5 @@
 import 'server-only';
+import { textoDaFrequencia, textoDoTempo } from '@/lib/pop/tempo';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { historicoDasVersoes } from '@/lib/pop/versao';
 import type { PedidoDePublicacao } from '@/lib/versao';
@@ -60,6 +61,9 @@ export async function publicar(id: string, pedido: PedidoDePublicacao = {}, pess
   const { conteudo: final, arquivos: anexados } = await pops.estadoFinal(pop);
   // O executor também é obrigatório (decisão 229).
   if (!String(final.executor ?? '').trim()) throw new ErroApi(409, 'Preencha o Executor do Procedimento antes de publicar.');
+  // Tempo de execução e frequência também (decisão 232).
+  if (!textoDoTempo(final.tempo)) throw new ErroApi(409, 'Informe o tempo de execução antes de publicar.');
+  if (!textoDaFrequencia(final.frequencia)) throw new ErroApi(409, 'Escolha a frequência antes de publicar.');
   // Entram na versão os arquivos anexados hoje: os que chegarem depois só aparecem na página pública ao publicar de novo.
   const arquivos = anexados.map(({ id: arquivoId, nome, descricao }) => ({ id: arquivoId, nome, descricao }));
 

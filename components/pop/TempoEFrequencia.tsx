@@ -3,16 +3,20 @@ import { useState } from 'react';
 import { FREQUENCIAS_COMUNS, UNIDADES_DE_FREQUENCIA, frequenciaComum, nomeDaUnidade, textoDaFrequencia, textoDoTempo, type Frequencia, type Tempo, type UnidadeDeFrequencia } from '@/lib/pop/tempo';
 
 // Tempo e frequência do POP (decisão 212), na coluna lateral: quanto tempo a atividade leva e de quanto em quanto
-// tempo ela acontece, na percepção de quem executa. Quem edita o POP informa; quem só vê, lê.
+// tempo ela acontece, na percepção de quem executa. Quem edita o POP informa; quem só vê, lê. Os dois são
+// obrigatórios para publicar (decisão 232): `faltaTempo` e `faltaFrequencia` mostram o aviso embaixo de cada um.
 
 const numero = (texto: string) => { const n = Number(texto.replace(',', '.')); return texto.trim() && Number.isFinite(n) ? n : null; };
 const chave = (f: { cada: number; unidade: UnidadeDeFrequencia }) => `${f.unidade}:${f.cada}`;
 
-export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
+export function TempoEFrequencia({ tempo, frequencia, bloqueado, faltaTempo = false, faltaFrequencia = false, aoMudar }: {
   tempo: Tempo | undefined;
   frequencia: Frequencia | undefined;
   /** Quem só vê o POP: mostra os valores, sem os campos. */
   bloqueado: boolean;
+  /** Tentou publicar sem o tempo ou sem a frequência. */
+  faltaTempo?: boolean;
+  faltaFrequencia?: boolean;
   /** `undefined` tira a informação do POP. */
   aoMudar: (novo: { tempo?: Tempo | undefined; frequencia?: Frequencia | undefined }) => void;
 }) {
@@ -82,26 +86,27 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
   return (
     <section className="cartao cartao-lateral tempo-frequencia" aria-labelledby="titulo-tempo-frequencia">
       <h3 id="titulo-tempo-frequencia">Tempo e frequência</h3>
-      <p className="lateral-texto">Estimativa de quem executa a atividade.</p>
+      <p className="lateral-texto">Estimativa de quem executa a atividade. Os campos com <span className="obrigatorio">*</span> são obrigatórios para publicar.</p>
 
       <div className="tempo-campo" role="group" aria-labelledby="rotulo-tempo">
-        <span className="tempo-rotulo" id="rotulo-tempo">Tempo de execução</span>
+        <span className="tempo-rotulo" id="rotulo-tempo">Tempo de execução <span className="obrigatorio" aria-hidden="true">*</span></span>
         <div className="tempo-partes">
-          {CAMPOS.map(([campo, nome]) => (
+ {CAMPOS.map(([campo, nome]) => (
             <label key={campo} className="tempo-parte">
-              <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="0" value={atual[campo] ? String(atual[campo]) : ''}
+              <input id={`tempo-${campo}`} aria-required="true" aria-invalid={faltaTempo && !tempo} aria-describedby={faltaTempo && !tempo ? 'erro-tempo' : undefined} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="0" value={atual[campo] ? String(atual[campo]) : ''}
                 onChange={(e) => mudarTempo(campo, e.target.value)} onFocus={(e) => e.target.select()} />
               <span>{nome}</span>
             </label>
           ))}
         </div>
         <p className="tempo-resumo" aria-live="polite">{tempo ? textoDoTempo(tempo) : 'Preencha só o que precisar. Ex.: 1 hora e 50 minutos.'}</p>
+        {faltaTempo && !tempo && <p className="tempo-erro" id="erro-tempo" role="alert">Informe o tempo de execução para publicar o POP.</p>}
       </div>
 
       <div className="tempo-campo" role="group" aria-labelledby="rotulo-frequencia">
-        <span className="tempo-rotulo" id="rotulo-frequencia">Frequência</span>
-        <select value={escolha} aria-label="Com que frequência acontece" onChange={(e) => escolher(e.target.value)}>
-          <option value="">Não informada</option>
+        <span className="tempo-rotulo" id="rotulo-frequencia">Frequência <span className="obrigatorio" aria-hidden="true">*</span></span>
+        <select id="frequencia" value={escolha} aria-label="Com que frequência acontece" aria-required="true" aria-invalid={faltaFrequencia && !frequencia} aria-describedby={faltaFrequencia && !frequencia ? 'erro-frequencia-falta' : undefined} onChange={(e) => escolher(e.target.value)}>
+          <option value="">Escolha a frequência…</option>
           {FREQUENCIAS_COMUNS.map((f) => <option key={chave(f)} value={chave(f)}>{f.nome}</option>)}
           <option value="vezes">Vezes por semana, mês…</option>
           <option value="outra">Outra (a cada…)</option>
@@ -127,6 +132,7 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, aoMudar }: {
             </select>
           </div>
         )}
+        {faltaFrequencia && !frequencia && <p className="tempo-erro" id="erro-frequencia-falta" role="alert">Escolha a frequência para publicar o POP.</p>}
         {vezesInvalido && <p className="tempo-erro" id="erro-frequencia" role="alert">Informe um número inteiro, de 1 a 999.</p>}
         {cadaInvalido && <p className="tempo-erro" id="erro-frequencia" role="alert">Informe um número inteiro, de 1 a 999.</p>}
       </div>

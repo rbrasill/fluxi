@@ -10,6 +10,7 @@ import { BotaoVoltar } from '@/components/BotaoVoltar';
 import { ComentariosDoPasso } from '@/components/pop/ComentariosDoPasso';
 import { ResponsavelDoPop } from '@/components/pop/ResponsavelDoPop';
 import { TempoEFrequencia } from '@/components/pop/TempoEFrequencia';
+import { textoDaFrequencia, textoDoTempo } from '@/lib/pop/tempo';
 import { comentarPasso, editarComentario, listarComentarios, marcarEntendido, type ComentarioDoPasso, type ComentariosDoPop } from '@/lib/comentarios';
 import { Icone } from '@/components/Icone';
 import { SeloDocumento } from '@/components/SeloDocumento';
@@ -426,9 +427,9 @@ function EditorPop() {
     if (timer.current) clearTimeout(timer.current);
     await enviar();
     if (Object.keys(pendente.current).length) return avisar('Não foi possível salvar as alterações.', 'Tente de novo antes de publicar.');
-    // Identificação e executor são obrigatórios para publicar (decisões 228 e 229): leva a pessoa até o primeiro que
-    // falta, com a mensagem embaixo de cada um.
-    const falta = !pop!.identificacao.trim() ? 'identificacao' : !c.executor.trim() ? 'executor' : null;
+    // Identificação, executor, tempo e frequência são obrigatórios para publicar (decisões 228, 229 e 232): leva a
+    // pessoa até o primeiro que falta, com a mensagem embaixo de cada um.
+    const falta = !pop!.identificacao.trim() ? 'identificacao' : !c.executor.trim() ? 'executor' : !textoDoTempo(c.tempo) ? 'tempo-dias' : !textoDaFrequencia(c.frequencia) ? 'frequencia' : null;
     if (falta) {
       setTentouPublicar(true);
       const el = document.getElementById(falta);
@@ -792,7 +793,7 @@ function EditorPop() {
       <aside className="proc-coluna pop-lateral" aria-label="Responsável, página pública e índice">
         <ResponsavelDoPop popId={pop.id} publicadoEm={pop.publicado_em} arquivado={arquivado} />
         {/* Tempo e frequência (decisão 212): a estimativa de quem executa. Salva com o POP, mas fica fora do documento publicado. */}
-        <TempoEFrequencia tempo={c.tempo} frequencia={c.frequencia} bloqueado={semEdicao} aoMudar={(novo) => setConteudo(novo)} />
+        <TempoEFrequencia tempo={c.tempo} frequencia={c.frequencia} bloqueado={semEdicao} faltaTempo={tentouPublicar && !textoDoTempo(c.tempo)} faltaFrequencia={tentouPublicar && !textoDaFrequencia(c.frequencia)} aoMudar={(novo) => setConteudo(novo)} />
         <PaginaPublica
           variante="cartao"
           estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : pop.link_publico_ativo ? 'online' : 'offline'}
