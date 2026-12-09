@@ -22,6 +22,7 @@ const LIMITE_XML = 5_000_000; // o que a API aceita num desenho
 const ORIGENS_ACEITAS: { ferramenta: string; arquivos: string; nota?: string }[] = [
   { ferramenta: 'Bizagi Modeler', arquivos: '.bpm' },
   { ferramenta: 'Microsoft Visio', arquivos: '.vsdx, .vsd, .vdx', nota: 'entra com a aparência do Visio' },
+  { ferramenta: 'Lucidchart', arquivos: '.vsdx, .vdx', nota: 'exporte do Lucidchart no formato Visio' },
   { ferramenta: 'BPMN 2.0', arquivos: '.bpmn', nota: 'Camunda, Bonita, Signavio, bpmn.io e outras' },
   { ferramenta: 'XPDL', arquivos: '.xpdl' },
 ];
