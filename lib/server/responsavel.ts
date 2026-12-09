@@ -53,6 +53,7 @@ export async function doPop(popId: string, eu: EuNoPop = null) {
     atribuido_por: l.responsavel_por_id ? n.get(l.responsavel_por_id) ?? null : null,
     atribuido_em: l.responsavel_em,
     criacao,
+    criador: l.criado_por_id && n.has(l.criado_por_id) ? { id: l.criado_por_id, nome: n.get(l.criado_por_id)! } : null,
     validacao: await validacaoDoPop(popId, eu, { publicado: !!l.publicado_em, responsavel: l.responsavel_id, criador: l.criado_por_id }),
   };
 }

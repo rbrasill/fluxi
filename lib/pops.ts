@@ -123,6 +123,8 @@ export const adicionarTelasDaGravacao = (popId: string, gravacaoId: string) =>
 export type ResponsavelDoPop = { disponivel: boolean; responsavel: { id: string; nome: string } | null; atribuido_por: string | null; atribuido_em: string | null;
   /** POP publicado: quem criou e quando a criação foi concluída (a primeira publicação). */
   criacao: { por: string | null; em: string } | null;
+  /** Quem abriu o POP no INCFlow. Sem responsável escolhido, é quem cria o POP (decisão 183). */
+  criador?: { id: string; nome: string } | null;
   /** Quem valida o POP (decisão 177, opcional). `null`: o recurso ainda não está ligado no banco. */
   validacao: { validador: { id: string; nome: string } | null; atribuido_por: string | null; atribuido_em: string | null; validado_em: string | null; validado_versao: string | null;
     /** Quem está olhando pode validar agora: é a pessoa escolhida ou, sem ninguém escolhido, o papel dela permite (decisão 180). */

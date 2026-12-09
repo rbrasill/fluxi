@@ -2206,6 +2206,13 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - No cartão "Tempo e frequência", os dois rótulos ganham o * e a explicação "Os campos com * são obrigatórios para publicar."; a primeira opção da frequência passa de "Não informada" para "Escolha a frequência…". "Sob demanda" vale como frequência.
 - Quando foi feito, dos 30 POPs publicados, 26 estavam sem tempo ou sem frequência: continuam no ar, e para publicar uma versão nova precisam dos dois.
 
+## 233. Quem cria e quem valida aparecem para todo mundo que vê o POP (09/12/2026)
+
+- Os cartões "Responsável pela criação" e "Responsável pela validação" (decisões 175 e 177) sumiam quando ninguém tinha sido escolhido, a não ser para o gestor. Quem abriu o próprio POP não via que era a criadora, nem quem valida.
+- Criação: sem responsável escolhido, o cartão mostra quem abriu o POP, que é quem cria (decisão 183), com "(você)" quando é a própria pessoa e a nota "Você criou este POP; ninguém foi escolhido para a criação.". Publicado, "Criado por" também marca "(você)" nesse caso.
+- Validação: o cartão aparece sempre. Sem pessoa escolhida, diz que quem tem acesso para validar no processo pode validar (decisão 180), antes ou depois de publicado, e, para quem não é gestor, que um gestor pode escolher uma pessoa.
+- A lista para escolher quem valida não oferece quem cria o POP (o responsável, ou, sem ele, quem abriu o POP); o servidor já recusava.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

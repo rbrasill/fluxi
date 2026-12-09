@@ -11,6 +11,8 @@ import { definirResponsavel, definirValidador, obterResponsavel, validarPop, typ
 
 // Responsável pela criação do POP (decisão 175), na coluna lateral do editor: gestores e administradores escolhem
 // a pessoa; ela vê a pendência no Início até o POP ser publicado. Mesmo desenho de "Quem confirma as regras".
+// Os dois cartões aparecem para todo mundo que vê o POP (decisão 233): sem responsável escolhido, quem cria é quem
+// abriu o POP; sem validador escolhido, o cartão diz quem pode validar.
 
 const ERRO_DA_LISTA = 'Não foi possível carregar as pessoas. Cancele e tente de novo.';
 const opcoes = (pessoas: PessoaConvidavel[] | null, menos?: string | null): OpcaoDoSeletor[] | null =>
@@ -42,7 +44,7 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
   const podeEscolher = gestor && !arquivado && !validado;
   // O escolhido vence; sem ninguém escolhido, valida quem pode pelo papel (decisão 180). O servidor diz se é o caso.
   const podeValidar = !!v.pode_validar && !arquivado;
-  if (!v.validador && !podeEscolher && !podeValidar) return null;
+
   const souEu = !!eu?.enabled && v.validador?.id === eu.personId;
 
   function abrirEscolha() {
@@ -79,7 +81,11 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
             {v.atribuido_em && !validado && <span className="responsavel-origem">Atribuído{v.atribuido_por ? ` por ${v.atribuido_por}` : ''} em {data(v.atribuido_em)}</span>}
           </p>
         </>
-      ) : <p className="lateral-texto">{podeEscolher ? 'Opcional. Nenhuma pessoa escolhida.' : 'Nenhuma pessoa escolhida.'}</p>}
+      ) : (
+        <p className="lateral-texto">
+          {validado ? null : <>{podeEscolher ? 'Opcional. ' : ''}Nenhuma pessoa escolhida. {publicadoEm ? 'Quem tem acesso para validar neste processo pode validar o POP.' : 'Depois de publicado, quem tem acesso para validar neste processo pode validar o POP.'}{!podeEscolher && ' Um gestor pode escolher uma pessoa.'}</>}
+        </p>
+      )}
       {podeValidar && (
         <button type="button" className="btn btn-primary btn-largo" disabled={salvando} onClick={() => void validar()}><Icone nome="check" tamanho={16} />Validar POP</button>
       )}
@@ -87,7 +93,7 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
         <button type="button" className="btn btn-largo" onClick={abrirEscolha}><Icone nome="pessoa" tamanho={16} />{v.validador ? 'Trocar pessoa' : 'Escolher pessoa'}</button>
       )}
       {podeEscolher && escolhendo && (
-        <SeletorDePessoa embutido rotulo="Pessoa que valida" pessoas={opcoes(pessoas, d.responsavel?.id)} nenhum="Ninguém" desabilitado={salvando} erro={erroDaLista}
+        <SeletorDePessoa embutido rotulo="Pessoa que valida" pessoas={opcoes(pessoas, (d.responsavel ?? d.criador)?.id)} nenhum="Ninguém" desabilitado={salvando} erro={erroDaLista}
           valor={v.validador ? { tipo: 'pessoa', id: v.validador.id, nome: v.validador.nome } : null}
           aoEscolher={(o) => void escolher(o?.id ?? '')} aoCancelar={() => setEscolhendo(false)} />
       )}
@@ -112,7 +118,7 @@ function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
         {por && (
           <div className="quem-pessoa">
             <span className={`avatar avatar-${corDoAvatar(por)}`} aria-hidden="true">{iniciais(por)}</span>
-            <strong>{por}{!!eu?.enabled && d.responsavel?.id === eu.personId && <small className="quem-voce"> (você)</small>}</strong>
+            <strong>{por}{!!eu?.enabled && (d.responsavel ?? d.criador)?.id === eu.personId && <small className="quem-voce"> (você)</small>}</strong>
           </div>
         )}
         <p className="lateral-texto"><span className="responsavel-situacao concluida"><Icone nome="check" tamanho={14} />Criação concluída em {dataHora(d.criacao.em)}</span></p>
@@ -121,7 +127,9 @@ function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
   }
   const podeEscolher = gestor && !arquivado && !concluido;
   // Sem responsável e sem poder escolher (POP publicado ou arquivado, ou quem não é gestor): o cartão não tem o que mostrar.
-  if (!d.responsavel && !podeEscolher) return null;
+  // Sem responsável escolhido, quem cria o POP é quem o abriu (decisão 183): o cartão mostra essa pessoa.
+  const autor = d.responsavel ?? d.criador ?? null;
+  if (!autor && !podeEscolher) return null;
 
   function abrirEscolha() {
     setEscolhendo(true);
@@ -133,22 +141,24 @@ function CartaoDaCriacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao) {
     catch (e) { void avisar('Não foi possível escolher o responsável.', e instanceof Error ? e.message : ''); }
     finally { setSalvando(false); }
   }
-  const souEu = !!eu?.enabled && d.responsavel?.id === eu.personId;
+  const souEu = !!eu?.enabled && autor?.id === eu.personId;
 
   return (
     <section className="cartao cartao-lateral" aria-labelledby="titulo-responsavel-pop">
       <h3 id="titulo-responsavel-pop">Responsável pela criação</h3>
-      {d.responsavel ? (
+      {autor ? (
         <>
           <div className="quem-pessoa">
-            <span className={`avatar avatar-${corDoAvatar(d.responsavel.nome)}`} aria-hidden="true">{iniciais(d.responsavel.nome)}</span>
-            <strong>{d.responsavel.nome}{souEu && <small className="quem-voce"> (você)</small>}</strong>
+            <span className={`avatar avatar-${corDoAvatar(autor.nome)}`} aria-hidden="true">{iniciais(autor.nome)}</span>
+            <strong>{autor.nome}{souEu && <small className="quem-voce"> (você)</small>}</strong>
           </div>
           <p className="lateral-texto">
             {concluido
               ? <span className="responsavel-situacao concluida"><Icone nome="check" tamanho={14} />Criação concluída em {data(publicadoEm!)}</span>
               : <span className="responsavel-situacao"><span className="responsavel-ponto" aria-hidden="true" />Criação pendente até a publicação</span>}
-            {d.atribuido_em && !concluido && <span className="responsavel-origem">Atribuído{d.atribuido_por ? ` por ${d.atribuido_por}` : ''} em {data(d.atribuido_em)}</span>}
+            {d.responsavel
+              ? d.atribuido_em && !concluido && <span className="responsavel-origem">Atribuído{d.atribuido_por ? ` por ${d.atribuido_por}` : ''} em {data(d.atribuido_em)}</span>
+              : <span className="responsavel-origem">{souEu ? 'Você criou este POP' : 'Criou o POP'}; ninguém foi escolhido para a criação.</span>}
           </p>
         </>
       ) : <p className="lateral-texto">Nenhuma pessoa escolhida.</p>}
