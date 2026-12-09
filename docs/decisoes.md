@@ -2232,6 +2232,16 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - O editor ainda sabe, só na tela, em que passo está o cursor: é o que faz o Ctrl+V de uma imagem entrar no passo certo.
 - A coluna `pops.posicao` fica no banco, sem uso, para não apagar dados sem combinar. Pode sair numa migração futura.
 
+## 236. O "Melhorar com IA" do passo põe as ações na ordem de execução (09/12/2026)
+
+**Problema.** O autor nem sempre escreve o passo na ordem em que as coisas são feitas ("Clique em Salvar. Antes disso preencha a data…"). As regras da IA (GPT-6 Luna e, na reserva, os modelos da Groq, o mesmo texto para todos) mandavam manter a ordem do conteúdo, então a sugestão corrigia a escrita e deixava a sequência confusa.
+
+**Decisão.**
+- A IA lê o passo inteiro e, quando a ordem está trocada, reorganiza as frases na ordem de execução (acessar antes de preencher, preencher antes de salvar, conferir antes de aprovar, a condição junto da ação que controla), sem mudar o que cada frase diz. Se a ordem já faz sentido, não mexe.
+- Itens numerados não mudam de ordem: os números apontam marcas no print.
+- A IA não move nada entre passos. O passo anterior e o seguinte servem para a continuidade (sem repetir nem antecipar, mesmos nomes e mesma forma verbal). Se o passo parecer fora de lugar na etapa, ela só avisa, com uma linha "Atenção:" na lista do que mudou.
+- Quando reorganiza, diz o que foi para antes do quê. A pessoa continua vendo a sugestão e decidindo se usa (decisão 30).
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

@@ -46,6 +46,9 @@ const REGRAS_CAMPO = {
   passo: `É a instrução de UM passo do procedimento. O passo acompanha um print da tela, que você não vê.
 - Escreva como instrução direta. Se o autor usa imperativo ("Acesse", "Clique") ou infinitivo ("Acessar", "Clicar"), mantenha a forma dele e a dos passos vizinhos. Texto narrado ("acessamos", "seguimos", "iremos coletar") ou na voz passiva ("deverá ser realizada a conferência") vira instrução direta nessa mesma forma; se não houver forma definida, use o imperativo.
 - Uma ação por frase, na ordem em que acontecem.
+- Sequência lógica (decisão 236): o autor nem sempre escreve na ordem em que as coisas são feitas. Leia o passo inteiro e confira se a ordem faz sentido para quem vai executar: abrir ou acessar antes de preencher, preencher antes de salvar ou enviar, conferir antes de aprovar, a condição ("se o valor for maior que…") junto da ação que ela controla. Quando a ordem estiver trocada ou confusa, reorganize as frases na ordem de execução, sem mudar o que cada uma diz. Se a ordem já faz sentido, não mexa.
+- Itens numerados são a exceção: os números apontam marcas no print, então a ordem deles fica como está, mesmo que pareça estranha.
+- Não leve nada para outro passo nem traga nada dos vizinhos: o passo anterior e o seguinte servem para manter a continuidade (não repetir o que o anterior já fez, não antecipar o que o seguinte fará, usar os mesmos nomes de tela e a mesma forma verbal). Se este passo parecer fora de lugar na sequência (ex.: salva algo que só é preenchido no passo seguinte), não mude por isso; avise em "mudancas" com uma frase que comece por "Atenção:".
 - Itens numerados ("1 -", "1.", "4.") costumam corresponder aos números marcados no print ou continuar a numeração do passo anterior: mantenha os mesmos números, a mesma ordem e a mesma quantidade de itens, um por linha, no formato que o autor usou. Não renumere, não junte nem divida itens e não crie numeração onde não havia.
 - Títulos e subtítulos dentro do texto (ex.: "Validação da Assinatura Digital", "Resultado da Validação") continuam em linha própria; se o texto começa com um título, deixe-o em negrito.
 - Referências ao print ("na tela abaixo", "ícones destacados", "na aba sinalizada") continuam no texto.`,
@@ -62,7 +65,9 @@ const EXEMPLOS = `Exemplos (antes → depois):
 <p>4.	Clique em Sistemas Gerais e Portais.</p><p>5.	Selecione a opção Fluig.</p>
 → igual (já está bom; a numeração continua a do passo anterior).
 <p>O pedido de pagamento quando chega no financeiro, que confere se esta tudo certo com a nota e se o valor bate com o contrato e depois que confere ele manda pra aprovação.</p>
-→ <p>Quando o pedido de pagamento chega ao Financeiro, confira se a nota está correta e se o valor bate com o contrato. Depois da conferência, envie o pedido para aprovação.</p>`;
+→ <p>Quando o pedido de pagamento chega ao Financeiro, confira se a nota está correta e se o valor bate com o contrato. Depois da conferência, envie o pedido para aprovação.</p>
+<p>Clique em Salvar. Antes disso preencha o campo Data de Vencimento e escolha o Centro de Custo. Acesse a tela Lançamentos no RM.</p>
+→ <p>Acesse a tela Lançamentos no RM. Preencha o campo Data de Vencimento e escolha o Centro de Custo. Clique em Salvar.</p> (mudancas: "Reorganizei as ações na ordem de execução: acessar a tela, preencher os campos e salvar.")`;
 
 const curto = (s: string | undefined, n = 400) => {
   const t = textoPuro(s ?? '');
@@ -117,10 +122,10 @@ Regras:
 - NÃO invente nada: nada de passos, campos, valores, prazos, nomes ou regras que não estejam no texto. Não remova informação.
 - Mantenha exatamente como estão: nomes de sistemas e portais (ex.: RM, TOTVS, Fluig, Agidesk, eSocial, Approvo, Gov.br), telas, abas, menus, botões, campos e opções; siglas e códigos (ex.: ASO, CID, S-2220, B31, NR-7, "02 - Alteração de Função"); textos em MAIÚSCULAS ou entre aspas (costumam ser o nome exato na tela: não mude nem a acentuação); links, caminhos de pasta (ex.: Z:\\Pasta\\Arquivo) e de menu (ex.: "Administração de Pessoal > Funcionário", "A → B").
 - Texto muito curto ou que é só uma referência ao print (ex.: "2", "caminho pasta"): devolva igual.
-- Mantenha a estrutura: títulos, linhas em branco (<p></p>) e a ordem do conteúdo.
+- Mantenha a estrutura: títulos e linhas em branco (<p></p>). A ordem do conteúdo só muda para deixar a sequência lógica, como dito acima, e o que estava sob um título continua sob ele.
 - Mantenha a formatação: devolva HTML usando só estas tags: <p>, <br>, <strong>, <em>, <u>, <s>, <ul>, <ol>, <li>, <table>, <tbody>, <tr>, <th>, <td>, <span style="color: #RRGGBB"> e <mark data-color="#RRGGBB">. Trechos em negrito, coloridos ou marcados continuam assim; listas continuam listas; tabelas mantêm as linhas e colunas.
 ${comReferencias ? '- Os marcadores [[REF1]], [[REF2]]… são referências a outros documentos: mantenha cada um exatamente uma vez, escrito igual, no mesmo ponto da frase.\n' : ''}- Se o texto já estiver bom, devolva-o igual e "mudancas" vazio.
-- Em "mudancas", diga em até 5 frases curtas o que mudou (ex.: "Corrigi a concordância em 'os campos obrigatório'").
+- Em "mudancas", diga em até 5 frases curtas o que mudou (ex.: "Corrigi a concordância em 'os campos obrigatório'"). Se mudou a ordem, diga o que foi para antes do quê (ex.: "Passei 'Preencha a data' para antes de 'Clique em Salvar'").
 
 ${EXEMPLOS}
 ${contexto ? `\nContexto:\n${contexto}\n` : ''}
