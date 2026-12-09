@@ -14,6 +14,7 @@ iframe apontando para `https://embed.diagrams.net/` (o único domínio que aceit
 | `noExitBtn=1` | sem botão "Sair": a tela do Fluxi controla a navegação |
 | `spin=1` | spinner enquanto carrega |
 | `lang=pt-br` | interface em português |
+| `ui=fusion` | a interface Fusion do draw.io (decisão 221); sem ele, o modo embed abre na clássica |
 
 ## Sequência de mensagens
 ```

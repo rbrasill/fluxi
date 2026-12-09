@@ -11,6 +11,7 @@ export const DRAWIO_URL =
     spin: '1',
     noExitBtn: '1',
     lang: 'pt-br',
+    ui: 'fusion', // a interface nova do draw.io (decisão 221); sem o parâmetro, o editor embutido abre na clássica
   }).toString();
 
 type ItemBiblioteca = { xml: string; w: number; h: number; title: string };

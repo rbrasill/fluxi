@@ -2096,7 +2096,14 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Base do conversor de BPMN para draw.io: BPMNioToDrawio (MIT), copiado e adaptado em `lib/importar/conversor.mjs`; dependências novas `bpmn-moddle` e `fflate` (MIT). Avisos em `docs/licencas-de-terceiros.md`.
 - Testes: `npm run testar:importador`, com arquivos públicos do BPMN MIWG (CC BY 3.0) e do bpmn-js em `scripts/importador-exemplos` e com `.bpm` montados pelo próprio script. Nenhum arquivo de cliente entra no repositório.
 
+## 221. Editor do fluxograma na interface Fusion do draw.io (09/12/2026)
+
+- O draw.io lançou a interface Fusion (padrão para quem instala desde a versão 32.8.0, de 01/12/2026): barra superior enxuta, ferramentas agrupadas à direita, painel lateral com as abas Página e Diagrama. O editor embutido do INCFlow já estava na versão nova (32.8.3), mas abria na interface clássica.
+- O editor passa a abrir no Fusion, pelo parâmetro `ui=fusion` na URL do editor (`lib/drawio.ts`). A troca de mensagens com o editor (carregar, salvar, exportar) é a mesma.
+- Voltar para a clássica é tirar o parâmetro.
+
 ## Em aberto
+- Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
 - Importar fluxograma (decisão 220): validar em produção com arquivos reais do Bizagi (o diálogo foi testado fora da produção, com arquivos públicos); a prévia depende do visualizador do draw.io (`viewer.diagrams.net`) estar no ar e, sem ele, o diálogo avisa e deixa importar
 - Perguntas extras do convite (decisões 218 e 219, em produção desde 08/12/2026): validar numa entrevista real como a Maia faz as dez perguntas marcadas, se ela pergunta a etapa de cada dificuldade e o que a análise devolve em "Números relatados", "Melhorias" e "Dificuldades"; depois, se fizer sentido, somar os números por processo no Painel da Maia
 - Teste antigo da gravação em pedaços (`partes`, decisão 173): falha em 4 pontos de um ambiente de teste, já antes da decisão 218; investigar quando houver tempo
