@@ -83,18 +83,20 @@ await recusa('grande.bpmn', bpmn(Array.from({ length: LIMITES.elementos + 1 }, (
 await recusa('texto.txt', strToU8('isto não é um fluxograma'), /Formato não reconhecido/);
 
 // ── .bpm do Bizagi, montado aqui (XPDL) ───────────────────────────────────────────────────────────────────
-// `absoluto`: o Bizagi antigo (1.x) mede tudo a partir da página; o atual, a partir do canto do pool.
-function xpdl({ absoluto }) {
-  const px = 30, py = 30, ox = absoluto ? px : 0, oy = absoluto ? py : 0;
+// No arquivo do Bizagi tudo é medido a partir da página; só a raia é medida a partir do canto do seu pool.
+// `antigo`: o formato do Bizagi 1.x (sem o endereço do XPDL 2.2).
+function xpdl({ antigo }) {
+  const px = 30, py = 40, ox = 0, oy = 0;
   const no = (x, y, w, h, cor = '-1') => `<NodeGraphicsInfos><NodeGraphicsInfo ToolId="BizAgi_Process_Modeler" Height="${h}" Width="${w}" BorderColor="-16777216" FillColor="${cor}"><Coordinates XCoordinate="${x}" YCoordinate="${y}" /></NodeGraphicsInfo></NodeGraphicsInfos>`;
   const ativ = (id, nome, tipo, x, y, w, h, cor) => `<Activity Id="${id}" Name="${nome}">${tipo}${no(ox + x, oy + y, w, h, cor)}</Activity>`;
-  const trans = (id, de, para, pontos, nome = '') => `<Transition Id="${id}" From="${de}" To="${para}" Name="${nome}"><ConnectorGraphicsInfos><ConnectorGraphicsInfo ToolId="BizAgi_Process_Modeler" BorderColor="-16777216">${pontos.map(([x, y]) => `<Coordinates XCoordinate="${ox + x}" YCoordinate="${oy + y}" />`).join('')}</ConnectorGraphicsInfo></ConnectorGraphicsInfos></Transition>`;
+  const trans = (id, de, para, pontos, nome = '', rotulo = null) => `<Transition Id="${id}" From="${de}" To="${para}" Name="${nome}"><ConnectorGraphicsInfos><ConnectorGraphicsInfo ToolId="BizAgi_Process_Modeler" BorderColor="-16777216"${rotulo ? ` TextX="${rotulo[0]}" TextY="${rotulo[1]}" TextWidth="40" TextHeight="20"` : ''}>${pontos.map(([x, y]) => `<Coordinates XCoordinate="${ox + x}" YCoordinate="${oy + y}" />`).join('')}</ConnectorGraphicsInfo></ConnectorGraphicsInfos></Transition>`;
   return `<?xml version="1.0" encoding="utf-8"?>
-<Package ${absoluto ? '' : 'xmlns="http://www.wfmc.org/2009/XPDL2.2" '}Id="11111111-0000-0000-0000-000000000001" Name="Atender pedido">
+<Package ${antigo ? '' : 'xmlns="http://www.wfmc.org/2009/XPDL2.2" '}Id="11111111-0000-0000-0000-000000000001" Name="Atender pedido">
   <Pools>
     <Pool Id="11111111-0000-0000-0000-000000000002" Name="Processo principal" Process="11111111-0000-0000-0000-00000000000a" BoundaryVisible="false"><Lanes />${no(0, 0, 700, 350)}</Pool>
-    <Pool Id="11111111-0000-0000-0000-000000000003" Name="Loja" Process="11111111-0000-0000-0000-00000000000b" BoundaryVisible="true"><Lanes />${no(px, py, 700, 200)}</Pool>
+    <Pool Id="11111111-0000-0000-0000-000000000003" Name="Loja" Process="11111111-0000-0000-0000-00000000000b" BoundaryVisible="true"><Lanes><Lane Id="11111111-0000-0000-0000-000000000004" Name="Vendas" ParentPool="11111111-0000-0000-0000-000000000003">${no(50, 0, 650, 200)}</Lane></Lanes>${no(px, py, 700, 200)}</Pool>
   </Pools>
+  <Artifacts><Artifact BizAgiArtifactType="FormattedText" Id="41111111-0000-0000-0000-000000000001" ArtifactType="DataObject" TextAnnotation="&lt;p&gt;&lt;span style=&quot;font-weight:bold&quot;&gt;Nível 1&lt;/span&gt; &amp;amp; resumo&lt;/p&gt;">${no(30, 5, 300, 30)}</Artifact></Artifacts>
   <WorkflowProcesses>
     <WorkflowProcess Id="11111111-0000-0000-0000-00000000000a" Name="Processo principal"><Activities /><Transitions /></WorkflowProcess>
     <WorkflowProcess Id="11111111-0000-0000-0000-00000000000b" Name="Loja">
@@ -108,7 +110,7 @@ function xpdl({ absoluto }) {
       <Transitions>
         ${trans('31111111-0000-0000-0000-000000000001', '21111111-0000-0000-0000-000000000001', '21111111-0000-0000-0000-000000000002', [[110, 100], [160, 100]])}
         ${trans('31111111-0000-0000-0000-000000000002', '21111111-0000-0000-0000-000000000002', '21111111-0000-0000-0000-000000000003', [[250, 100], [300, 100]])}
-        ${trans('31111111-0000-0000-0000-000000000003', '21111111-0000-0000-0000-000000000003', '21111111-0000-0000-0000-000000000004', [[340, 100], [400, 100]], 'Sim')}
+        ${trans('31111111-0000-0000-0000-000000000003', '21111111-0000-0000-0000-000000000003', '21111111-0000-0000-0000-000000000004', [[340, 100], [400, 100]], 'Sim', [350, 80])}
         ${trans('31111111-0000-0000-0000-000000000004', '21111111-0000-0000-0000-000000000004', '21111111-0000-0000-0000-000000000005', [[490, 100], [560, 100]])}
         ${trans('31111111-0000-0000-0000-000000000005', '21111111-0000-0000-0000-000000000003', 'null', [[320, 120], [320, 170]], 'Não')}
       </Transitions>
@@ -129,16 +131,20 @@ function posicao(xml, rotulo) {
 }
 const checarBpm = (rotulo) => (r) => {
   confere(`${rotulo}: nome do desenho`, r.nome === 'Atender pedido', r.nome);
-  confere(`${rotulo}: 6 formas (pool + 5) e 4 setas ligadas + 1 solta`, r.formas === 6 && r.setas === 5, `${r.formas} formas, ${r.setas} setas`);
+  confere(`${rotulo}: 8 formas (pool, raia, 5 elementos e o texto) e 4 setas ligadas + 1 solta`, r.formas === 8 && r.setas === 5, `${r.formas} formas, ${r.setas} setas`);
   confere(`${rotulo}: aviso da seta sem destino`, r.avisos.some((a) => /não tem destino/.test(a)), r.avisos.join(' | '));
   confere(`${rotulo}: sem o pool escondido`, !/Processo principal/.test(r.xml));
   confere(`${rotulo}: cor do Bizagi`, /fillColor=#ECEFFF/i.test(r.xml), (r.xml.match(/fillColor=#\w+/g) || []).join(','));
   const t = posicao(r.xml, 'Conferir pedido');
-  confere(`${rotulo}: tarefa dentro do pool, no lugar certo`, !!t && t.x === 190 && t.y === 100, JSON.stringify(t));
+  confere(`${rotulo}: tarefa medida pela página`, !!t && t.x === 160 && t.y === 70, JSON.stringify(t));
+  const raia = posicao(r.xml, 'Vendas');
+  confere(`${rotulo}: raia medida pelo canto do pool`, !!raia && raia.x === 80 && raia.y === 40, JSON.stringify(raia));
+  confere(`${rotulo}: cabeçalho do pool vai até a raia`, /startSize=50/.test(r.xml));
+  confere(`${rotulo}: texto formatado entra como texto`, r.xml.includes('label="Nível 1 &amp;amp; resumo"'), (r.xml.match(/label="N[^"]*"/) || [''])[0]);
 };
-const diag = zipSync({ 'Diagram.xml': strToU8(xpdl({ absoluto: false })) });
+const diag = zipSync({ 'Diagram.xml': strToU8(xpdl({ antigo: false })) });
 await converte('atual.bpm', zipSync({ '11111111-0000-0000-0000-000000000001.diag': diag, 'ModelInfo.xml': strToU8('<BizAgiModelInfo />') }), checarBpm('Bizagi atual (.diag)'));
-await converte('antigo.bpm', zipSync({ '11111111-0000-0000-0000-000000000001.xml': strToU8(xpdl({ absoluto: true })), 'Preferences.bpp': strToU8('x') }), checarBpm('Bizagi antigo (.xml)'));
+await converte('antigo.bpm', zipSync({ '11111111-0000-0000-0000-000000000001.xml': strToU8(xpdl({ antigo: true })), 'Preferences.bpp': strToU8('x') }), checarBpm('Bizagi antigo (.xml)'));
 await converte('dois-diagramas.bpm', zipSync({ 'a.diag': diag, 'b.diag': diag }), (r) => {
   confere('Dois diagramas: duas páginas com ids diferentes', r.paginas === 2 && /<diagram id="d1-page-1"/.test(r.xml) && /<diagram id="d2-page-1"/.test(r.xml));
 });
