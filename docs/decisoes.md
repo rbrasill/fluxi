@@ -2239,6 +2239,7 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 **Decisão.**
 - A IA lê o passo inteiro e, quando a ordem está trocada, reorganiza as frases na ordem de execução (acessar antes de preencher, preencher antes de salvar, conferir antes de aprovar, a condição junto da ação que controla), sem mudar o que cada frase diz. Se a ordem já faz sentido, não mexe.
 - Itens numerados não mudam de ordem: os números apontam marcas no print.
+- Ajuste no mesmo dia: a regra acima vale para números digitados no texto ("1 -", "4."). Listas do editor (`<ol>`, numeradas sozinhas) também são revisadas: a IA pode trocar a ordem dos itens quando a sequência está errada e, nesse caso, avisa para conferir o print.
 - A IA não move nada entre passos. O passo anterior e o seguinte servem para a continuidade (sem repetir nem antecipar, mesmos nomes e mesma forma verbal). Se o passo parecer fora de lugar na etapa, ela só avisa, com uma linha "Atenção:" na lista do que mudou.
 - Quando reorganiza, diz o que foi para antes do quê. A pessoa continua vendo a sugestão e decidindo se usa (decisão 30).
 
