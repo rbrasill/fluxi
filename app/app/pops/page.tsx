@@ -141,13 +141,14 @@ function ListaPops() {
             <a className="btn btn-ghost" href={`/api/pops/${p.id}/pdf`} title="Baixar PDF"><Icone nome="baixar" tamanho={16} />PDF</a>
             {filtro === 'arquivados' ? (
               <>
-                {p.arquivado_em && <button className="btn btn-ghost" onClick={() => onRestaurar(p)}><Icone nome="desfazer" tamanho={16} />Restaurar</button>}
-                <button className="btn btn-ghost btn-icon" aria-label="Excluir definitivamente" title="Excluir definitivamente" onClick={() => onExcluir(p)}><Icone nome="lixo" tamanho={16} /></button>
+                {/* Cada ação só aparece para quem pode (decisão 230): a lista segue as mesmas regras da página do POP. */}
+                {p.arquivado_em && p.pode?.editar && <button className="btn btn-ghost" onClick={() => onRestaurar(p)}><Icone nome="desfazer" tamanho={16} />Restaurar</button>}
+                {p.pode?.organizar && <button className="btn btn-ghost btn-icon" aria-label="Excluir definitivamente" title="Excluir definitivamente" onClick={() => onExcluir(p)}><Icone nome="lixo" tamanho={16} /></button>}
               </>
             ) : (
               <>
-                <button className="btn btn-ghost btn-icon" aria-label="Mover ou copiar" title="Mover para outro processo ou criar uma cópia" onClick={() => setMovendo(p)}><Icone nome="mover" tamanho={16} /></button>
-                <button className="btn btn-ghost btn-icon" aria-label="Arquivar" title="Arquivar" onClick={() => onArquivar(p)}><Icone nome="arquivar" tamanho={16} /></button>
+                {p.pode?.mover && <button className="btn btn-ghost btn-icon" aria-label="Mover ou copiar" title="Mover para outro processo ou criar uma cópia" onClick={() => setMovendo(p)}><Icone nome="mover" tamanho={16} /></button>}
+                {p.pode?.editar && <button className="btn btn-ghost btn-icon" aria-label="Arquivar" title="Arquivar" onClick={() => onArquivar(p)}><Icone nome="arquivar" tamanho={16} /></button>}
               </>
             )}
           </article>
@@ -162,7 +163,8 @@ function ListaPops() {
               De qual processo?
               <select value={processoId} onChange={(e) => setProcessoId(e.target.value)} required disabled={processos === null}>
                 <option value="">{processos === null ? 'Carregando…' : 'Escolha o processo…'}</option>
-                {(processos ?? []).map((pr) => (
+                {/* Só os processos em que a pessoa pode criar POPs. */}
+                {(processos ?? []).filter((pr) => pr.pode_criar !== false).map((pr) => (
                   <option key={pr.id} value={pr.id}>{[pr.area?.organizacao?.nome, pr.area?.nome, pr.nome].filter(Boolean).join(' · ')}</option>
                 ))}
               </select>

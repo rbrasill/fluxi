@@ -51,6 +51,8 @@ export function useAcesso(recurso: RecursoDaTela, id: string | null | undefined)
     contexto: !!a?.contexto,
     /** Vê as regras de negócio do processo. Enquanto carrega, com papéis ligados, não. */
     regras: a ? a.regras !== false : !papeisLigados,
+    /** POP: pode mover e copiar (Gestor ou dono do POP). Enquanto carrega, com papéis ligados, não. */
+    mover: a ? !!a.mover : !papeisLigados,
   };
 }
 export type AcessoNaTela = ReturnType<typeof useAcesso>;

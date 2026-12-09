@@ -533,7 +533,7 @@ function EditorPop() {
   const precisamDeAtencao = pop.arquivos.filter((a) => a.situacao !== 'vigente').length;
   const avisoDeArquivos = `${precisamDeAtencao} ${precisamDeAtencao === 1 ? 'arquivo expirado ou perto de vencer' : 'arquivos expirados ou perto de vencer'}`;
   const gereAcessos = acesso.ativo && acesso.pode('acessos');
-  const organiza = !arquivado && acesso.pode('organizar');
+  const moveOuCopia = !arquivado && acesso.mover; // Gestor ou dono do POP (decisão 230)
   // "Nesta página" (decisão 80): o índice das seções, com a marca de preenchido.
   const totalPassos = c.procedimentos.reduce((n, p) => n + p.passos.length, 0);
   const passosEscritos = c.procedimentos.reduce((n, p) => n + p.passos.filter((x) => textoPuro(x.texto) || x.imagem_caminho).length, 0);
@@ -600,15 +600,15 @@ function EditorPop() {
                 </button>
               )}
               <button type="button" className="btn btn-icon" onClick={() => void baixarPdf()} aria-label="Baixar PDF" title="Baixar PDF"><Icone nome="baixar" tamanho={18} /></button>
-              {(gereAcessos || organiza || !semEdicao) && (
+              {(gereAcessos || moveOuCopia || !semEdicao) && (
                 <div className="menu">
                   <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={maisAcoes}
                     onClick={() => setMaisAcoes((x) => !x)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
                   {maisAcoes && (
                     <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}>
                       {gereAcessos && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setVendoAcessos(true); }}><Icone nome="escudo" tamanho={18} />Acessos</button>}
-                      {organiza && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); void abrirMover(); }}><Icone nome="copiar" tamanho={18} />Mover ou copiar</button>}
-                      {!semEdicao && <>{(gereAcessos || organiza) && <span className="menu-sep" role="separator" />}<button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMaisAcoes(false); void arquivar(); }} disabled={ocupado}><Icone nome="arquivar" tamanho={18} />Arquivar</button></>}
+                      {moveOuCopia && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); void abrirMover(); }}><Icone nome="copiar" tamanho={18} />Mover ou copiar</button>}
+                      {!semEdicao && <>{(gereAcessos || moveOuCopia) && <span className="menu-sep" role="separator" />}<button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMaisAcoes(false); void arquivar(); }} disabled={ocupado}><Icone nome="arquivar" tamanho={18} />Arquivar</button></>}
                     </div>
                   )}
                 </div>

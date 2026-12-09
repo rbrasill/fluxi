@@ -68,4 +68,6 @@ export type MeuAcesso = {
   contexto?: boolean;
   /** Vê as regras de negócio do processo (tem leitura nele ou é quem confirma as regras). */
   regras?: boolean;
+  /** POP: pode mover e copiar (Gestor ou dono do POP, decisão 230). */
+  mover?: boolean;
 };

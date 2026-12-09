@@ -80,8 +80,9 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'pops/[id]': { GET: ['pop', 'ver'], PATCH: editarPop, DELETE: ['pop', 'organizar'] },
   'pops/[id]/arquivar': { POST: editarPop },
   'pops/[id]/restaurar': { POST: editarPop },
-  'pops/[id]/copiar': { POST: ['pop', 'ver'] },
-  'pops/[id]/mover': { POST: ['pop', 'organizar'] },
+  // Mover e copiar: Gestor ou dono do POP (decisão 230); a rota confere se a pessoa pode criar POPs no destino.
+  'pops/[id]/copiar': { POST: ['pop', 'mover'] },
+  'pops/[id]/mover': { POST: ['pop', 'mover'] },
   'pops/[id]/pdf': { GET: ['pop', 'ver'] },
   'pops/[id]/previa': { GET: ['pop', 'ver'] },
   'pops/[id]/publicar': { POST: ['pop', 'publicar'] },

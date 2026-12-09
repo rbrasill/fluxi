@@ -7,4 +7,4 @@ const Pedido = z.object({ processo_id: z.string().uuid() });
 
 /** Move o POP para outro processo (decisão 36). */
 export const POST = (req: Request, { params }: { params: Promise<{ id: string }> }) =>
-  responder(async () => { const d = Pedido.parse(await req.json()); await exigirEm('processo', d.processo_id, 'editar'); return moverParaProcesso((await params).id, d.processo_id); });
+  responder(async () => { const d = Pedido.parse(await req.json()); await exigirEm('processo', d.processo_id, 'criar'); return moverParaProcesso((await params).id, d.processo_id); });

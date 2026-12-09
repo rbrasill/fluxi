@@ -10,6 +10,8 @@ export type ProcessoResumo = {
   arquivado_em: string | null; criado_em: string; atualizado_em: string; link_publico_ativo: boolean; // página pública no ar (decisão 35)
   icone: IconeDoProcesso | null; // ícone escolhido para o processo (decisão 133)
   total: { fluxogramas: number; gravacoes: number; pops: number };
+  /** Só na lista: a pessoa logada pode criar POPs neste processo (decisão 230). */
+  pode_criar?: boolean;
 };
 /** Conexão entre processos (decisão 160): os processos que acontecem antes e depois de um processo. */
 export type RelacaoEntreProcessos = 'anterior' | 'posterior';

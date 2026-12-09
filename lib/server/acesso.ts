@@ -26,7 +26,7 @@ export type Recurso = TipoDeRecurso | 'fluxograma' | 'gravacao' | 'entrevista' |
  * `navegar`: abrir a organização, a área ou o processo para chegar a algo que a pessoa vê lá dentro.
  * `regras`: ver as regras de negócio do processo (tem leitura nele ou é quem confirma as regras).
  */
-export type Exigencia = Capacidade | 'navegar' | 'regras';
+export type Exigencia = Capacidade | 'navegar' | 'regras' | 'mover';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALIDADE_MS = 5_000; // quanto uma mudança de acesso pode demorar para valer em outra instância do servidor
@@ -239,6 +239,26 @@ export class Acesso {
     return maiorPapel(herdado, proprio ? 'editor' : o.validador === eu ? 'leitor' : null);
   }
 
+  /** É o dono do POP (a regra do POP próprio): responsável pela criação, ou criou o POP e ainda pode criar ali. */
+  donoDoPop(id: string | null | undefined): boolean {
+    if (!id || !this.ativo || !this.e || !this.pessoa) return false;
+    const o = this.e.pops.get(id);
+    if (!o) return false;
+    const eu = this.pessoa.id;
+    return o.responsavel === eu || (o.criador === eu && podeNoPapel(this.concedido('pop', id), 'criar'));
+  }
+
+  /**
+   * Move e copia o POP (decisão 230): quem organiza (Gestor) e o dono do POP. O destino é conferido à parte: a
+   * pessoa precisa poder criar POPs no processo de destino.
+   */
+  moveOuCopia(id: string | null | undefined): boolean {
+    if (!id) return false;
+    if (this.total) return true;
+    if (!this.ativo) return this.legado().includes('organizar');
+    return this.pode('pop', id, 'organizar') || this.donoDoPop(id);
+  }
+
   /** As capacidades da pessoa no recurso. */
   capacidades(tipo: TipoDeRecurso, id: string | null | undefined): Capacidade[] {
     if (!this.ativo) return this.legado();
@@ -302,7 +322,8 @@ export class Acesso {
   async exigir(recurso: Recurso, id: string | null | undefined, exigencia: Exigencia, opcoes: { proprio?: boolean } = {}): Promise<void> {
     if (this.total) return;
     if (!this.ativo) {
-      if (exigencia !== 'navegar' && exigencia !== 'regras' && !this.legado().includes(exigencia)) throw new ErroApi(403, NEGADO[exigencia]);
+      const cap = exigencia === 'mover' ? 'organizar' : exigencia;
+      if (cap !== 'navegar' && cap !== 'regras' && !this.legado().includes(cap)) throw new ErroApi(403, NEGADO[exigencia]);
       return;
     }
     const masculino = recurso === 'processo' || recurso === 'pop' || recurso === 'fluxograma';
@@ -321,6 +342,10 @@ export class Acesso {
       if (alvo.tipo === 'processo' && this.veRegras(alvo.id)) return;
       throw new ErroApi(403, NEGADO.regras);
     }
+    if (exigencia === 'mover') {
+      if (alvo.tipo === 'pop' && this.moveOuCopia(alvo.id)) return;
+      throw new ErroApi(403, NEGADO.mover);
+    }
     if (this.pode(alvo.tipo, alvo.id, exigencia)) return;
     throw new ErroApi(403, NEGADO[exigencia]);
   }
@@ -334,12 +359,12 @@ export class Acesso {
   /** O acesso da pessoa a um recurso, para a tela mostrar só o que ela pode fazer. */
   async resumo(recurso: Recurso, id: string): Promise<MeuAcesso> {
     const admin = !!this.pessoa && this.pessoa.nivel === 'admin';
-    if (!this.ativo) return { ativo: false, papel: null, admin, pode: this.legado(), regras: true };
+    if (!this.ativo) return { ativo: false, papel: null, admin, pode: this.legado(), regras: true, mover: this.legado().includes('organizar') };
     const alvo = UUID.test(id) ? await alvoDe(recurso, id) : null;
     if (this.total) {
       // Sem a migração 0040, o POP ainda não recebe papéis: o botão "Acessos" dele não aparece.
       const semNivel = alvo?.tipo === 'pop' && !(await estrutura()).popComoNivel;
-      return { ativo: true, papel: 'gestor', admin: true, pode: semNivel ? PACOTE.gestor.filter((c) => c !== 'acessos') : PACOTE.gestor, regras: true };
+      return { ativo: true, papel: 'gestor', admin: true, pode: semNivel ? PACOTE.gestor.filter((c) => c !== 'acessos') : PACOTE.gestor, regras: true, mover: true };
     }
     if (!alvo?.id) return { ativo: true, papel: null, admin, pode: [] };
     await this.atualizarSeFaltar(alvo.tipo, alvo.id);
@@ -347,7 +372,7 @@ export class Acesso {
     let pode = papel ? [...PACOTE[papel]] : [];
     if (alvo.tipo === 'pop' && !this.e?.popComoNivel) pode = pode.filter((c) => c !== 'acessos');
     const noProcesso = alvo.tipo === 'processo';
-    return { ativo: true, papel, admin, pode, contexto: noProcesso && !papel && this.visivel('processo', alvo.id), regras: noProcesso ? this.veRegras(alvo.id) : undefined };
+    return { ativo: true, papel, admin, pode, contexto: noProcesso && !papel && this.visivel('processo', alvo.id), regras: noProcesso ? this.veRegras(alvo.id) : undefined, mover: alvo.tipo === 'pop' ? this.moveOuCopia(alvo.id) : undefined };
   }
 }
 
@@ -358,6 +383,7 @@ const NEGADO: Record<Exigencia, string> = {
   navegar: 'Você não tem acesso.',
   ver: 'Você não tem acesso.',
   regras: 'Seu acesso não permite ver as regras de negócio.',
+  mover: 'Só quem é gestor ou responsável pela criação deste POP pode mover ou copiar.',
   validar: 'Seu acesso não permite validar este POP.',
   confirmar: 'Seu acesso não permite propor nem confirmar regras de negócio.',
   criar: 'Seu acesso não permite criar POPs aqui.',

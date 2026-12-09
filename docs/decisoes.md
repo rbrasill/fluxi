@@ -2183,6 +2183,17 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Copiar o POP (sozinho ou junto com o processo) não leva a identificação nem o executor: são de cada POP, e a cópia nasce com os dois em branco, para preencher antes de publicar.
 - O bloco "Identificação" do POP ficou em duas colunas alinhadas: em cima, Identificação do POP e Executor do Procedimento (com * de obrigatório; a explicação do * fica embaixo do título); embaixo, nas mesmas colunas, Código do processo e Criado em, com cadeado e fundo cinza, por serem preenchidos pelo INCFlow. Saíram do bloco a versão (continua no selo ao lado do título e na aba Versões) e o "Elaborado por" (continua no PDF).
 
+## 230. Mover e copiar POP: Gestor ou dono do POP, com a mesma regra em todas as telas (09/12/2026)
+
+- Antes havia três regras: a página do POP mostrava "Mover ou copiar" só para quem organiza (Gestor); a lista geral mostrava os botões para todo mundo; o servidor aceitava a cópia de qualquer pessoa que visse o POP. O responsável pela criação não ganhava nem mover nem copiar.
+- Regra única (decisão do Rafael): move e copia o POP quem organiza (Gestor) e o dono do POP. Dono é a definição do POP próprio (decisão 179): o responsável pela criação, ou quem criou o POP e ainda pode criar POPs ali. Escolher o responsável dá a permissão; trocar ou remover tira.
+- O destino é conferido à parte, igual nas duas ações: a pessoa precisa poder criar POPs no processo de destino (antes, mover pedia "editar" no destino).
+- A regra mora num lugar só (`Acesso.moveOuCopia`, exigência `mover` no porteiro, `lib/server/guarda.ts`); a página do POP, a lista geral e o servidor usam a mesma resposta. Quem só vê o POP (Leitor, Colaborador) e o Editor que não é dono deixam de copiar.
+- A lista geral de POPs mostra cada ação só para quem pode: mover ou copiar (regra acima), arquivar e restaurar (quem edita o POP), excluir definitivamente (quem organiza). Antes os botões apareciam e o servidor recusava.
+- Nas janelas de escolher destino aparece só onde a pessoa pode colocar o item: em "Mover ou copiar" do POP e em "Novo POP", os processos em que ela cria POPs (e só as áreas e organizações que têm um deles); em "Mover ou copiar" do processo, as áreas que ela organiza. Sem nenhum destino, a janela explica e manda pedir o acesso a um gestor.
+- Não muda: excluir definitivamente (só quem organiza), copiar o processo inteiro, e a regra de editar e publicar do POP próprio. Depois de mover, o dono continua dono.
+- Limite conhecido: o responsável pela criação que não tem papel nenhum no processo não consegue copiar nem dentro do próprio processo, porque não pode criar POPs ali; basta dar a ele o papel de Colaborador no processo.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

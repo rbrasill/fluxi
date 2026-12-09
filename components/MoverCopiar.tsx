@@ -9,7 +9,8 @@ import { atualizarProcesso, copiarProcesso, listarProcessos, type ProcessoResumo
 // item como está; copiar cria um novo (POP como rascunho, com os prints; processo com a descrição,
 // o fluxograma e cópias dos POPs ativos). Gravações de tela e páginas públicas nunca vão na cópia.
 // O destino se escolhe em etapas (decisão 103): organização, área e processo, cada campo só com o que pertence à
-// escolha anterior. Para um processo, só organização e área.
+// escolha anterior. Para um processo, só organização e área. As listas mostram só os lugares em que a pessoa pode
+// colocar o item (decisão 230): para o POP, os processos em que ela cria POPs; para o processo, as áreas que ela organiza.
 
 export type Acao = 'mover' | 'copiar';
 type Pop = { tipo: 'pop'; id: string; nome: string; identificacao?: string | null; processo: OndePop };
@@ -39,7 +40,13 @@ export function MoverCopiar({ item, acaoInicial = 'mover', aoConcluir, aoFechar 
   useEffect(() => {
     // As áreas formam os dois primeiros passos; os processos formam o terceiro (só para o POP).
     Promise.all([listarAreas(), listarProcessos()])
-      .then(([a, p]) => { setAreas(a); setProcessos(p); })
+      .then(([a, p]) => {
+        // Só os destinos permitidos: o servidor recusaria os outros.
+        const procs = p.filter((x) => x.pode_criar !== false);
+        const comProcesso = new Set(procs.map((x) => x.area_id));
+        setProcessos(procs);
+        setAreas(item.tipo === 'pop' ? a.filter((x) => comProcesso.has(x.id)) : a.filter((x) => x.pode_organizar !== false));
+      })
       .catch(() => { setAreas([]); setProcessos([]); setErro('Não foi possível carregar os destinos.'); });
   }, []);
 
@@ -171,6 +178,9 @@ export function MoverCopiar({ item, acaoInicial = 'mover', aoConcluir, aoFechar 
           </div>
         )}
 
+        {!carregando && !erro && areas!.length === 0 && (
+          <p className="notice" role="status">{pop ? 'Você não tem acesso para criar POPs em nenhum processo. Peça a um gestor o acesso ao processo de destino.' : 'Você não tem acesso para organizar nenhuma área. Peça a um gestor o acesso à área de destino.'}</p>
+        )}
         {erro && <p className="form-erro" role="alert">{erro}</p>}
         {/* Copiar leva os prints e os arquivos junto: com muitos, a espera passa de alguns segundos. */}
         {enviando && acao === 'copiar' && (

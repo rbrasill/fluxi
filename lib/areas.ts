@@ -5,6 +5,8 @@ import type { IconeDoProcesso } from './icones';
 export type AreaResumo = {
   id: string; nome: string; descricao: string; organizacao_id: string; organizacao: { id: string; nome: string } | null;
   criado_em: string; atualizado_em: string; total_processos: number;
+  /** Só na lista: a pessoa logada pode organizar esta área (criar, mover e copiar processos para ela). */
+  pode_organizar?: boolean;
 };
 export type Area = Omit<AreaResumo, 'total_processos'> & {
   processos: { id: string; codigo: string; nome: string; descricao: string; icone: IconeDoProcesso | null; arquivado_em: string | null; atualizado_em: string; link_publico_ativo: boolean; total: { fluxogramas: number; gravacoes: number; pops: number } }[];

@@ -8,7 +8,8 @@ const Novo = z.object({ nome: z.string().trim().min(1).max(200), area_id: z.stri
 
 export const GET = (req: Request) => responder(async () => {
   const a = await meuAcesso();
-  return (await listar(new URL(req.url).searchParams.get('arquivados') === '1')).filter((p) => a.visivel('processo', p.id as string));
+  // `pode_criar`: a pessoa pode criar POPs neste processo (destino de mover e copiar POP, decisão 230).
+  return (await listar(new URL(req.url).searchParams.get('arquivados') === '1')).filter((p) => a.visivel('processo', p.id as string)).map((p) => ({ ...p, pode_criar: a.pode('processo', p.id as string, 'criar') }));
 });
 /** Quem cria fica guardado (decisão 149): a prévia antes de publicar só abre para essa pessoa. */
 export const POST = (req: Request) => responder(async () => { const d = Novo.parse(await req.json()); await exigirEm('area', d.area_id, 'organizar'); return criar(d, (await pessoaLogada())?.id ?? null); });

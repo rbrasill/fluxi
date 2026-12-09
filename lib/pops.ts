@@ -18,6 +18,8 @@ export type PopResumo = {
   processo_id: string | null; arquivado_em: string | null; criado_em: string; atualizado_em: string;
   link_publico: string; publicado_em: string | null; // página pública: /p/<link_publico>
   link_publico_ativo: boolean; // chave online/offline da página pública (decisão 34)
+  /** Só na lista: o que a pessoa logada pode fazer neste POP (decisão 230). */
+  pode?: { editar: boolean; mover: boolean; organizar: boolean };
 };
 /** Gravação de tela do POP (resumo para o editor). */
 export type GravacaoDoPop = { id: string; nome: string; status: StatusGravacao; duracao_ms: number | null; processamento: string; criado_em: string; total_marcacoes: number; telas_novas: number };
