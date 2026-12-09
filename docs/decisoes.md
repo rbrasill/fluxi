@@ -2140,6 +2140,20 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Testado com 15 arquivos de exemplo (5 `.vdx`, 5 `.vsd`, 5 `.vsdx`) contra o draw.io 32.8.3: todos abrem, com formas, setas, textos e cores. Os arquivos de exemplo não vão para o repositório; os testes (`npm run testar:importador`) montam arquivos sintéticos.
 - Limites: 30 MB. O draw.io da internet é necessário (o editor já depende dele).
 
+## 225. Outros formatos de fluxograma: pesquisados e deixados de lado por enquanto (09/12/2026)
+
+- Pergunta: além de Bizagi, BPMN, XPDL e Visio (decisão 224), que outro formato de ferramenta popular vale importar? Resposta: nenhum por enquanto. O conjunto atual cobre o uso que temos, e a decisão é revisitar se surgir demanda real.
+- Avaliados (pela avaliação de quem pesquisou, sem medição de mercado):
+  - ARIS (Software AG), EPC em XML/AML: forte em grandes empresas, formato proprietário e pouco documentado. Segunda candidata se a demanda vier.
+  - Archimate Open Exchange (XML): padrão aberto, usado por Archi (código aberto), Sparx Enterprise Architect e BiZZdesign, com especificação pública. Primeira candidata, mas o foco é arquitetura, não fluxograma.
+  - Lucidchart nativo (`.lucid`): difícil de ler. O caminho que já temos é exportar como Visio (`.vsdx` ou `.vdx`), listado no popup.
+  - Miro e Creately: não têm formato de arquivo prático para importar (só imagem ou PDF). Descartados.
+- Pesquisa no GitHub (feita só para estudo, sem copiar código; os arquivos de exemplo ficaram fora do repositório):
+  - Leitores de `.vsdx`: dave-howard/vsdx (Python, BSD), wijnberg-net/vsdx-go (Go, BSD-3), firmfooting/vsdxkit (Python), thiezn/visiopy.
+  - Conversores de `.vdx` para `.vsdx`: não achamos código aberto que faça isso. olivergardiner/visio lida com `.vdx` mas não se confirmou se escreve `.vsdx`. jprtf/VSDtoVSDX-Converter converte `.vsd` e não lê `.vdx`. Aspose.Diagram faz a conversão, mas é comercial e não foi usado.
+  - Arquivos de teste de Visio: Apache POI (`test-data/diagram`, 36 arquivos `.vsd`, `.vsdx`, `.vsdm`, incluindo arquivos corrompidos de propósito), licença Apache. Usados para testar o importador na sessão.
+- Quando retomar: começar pelo Archimate Open Exchange, com o Archi para gerar arquivos de teste; a conferência de licença antes de qualquer reaproveitamento é obrigatória.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
