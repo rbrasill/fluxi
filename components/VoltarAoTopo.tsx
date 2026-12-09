@@ -2,31 +2,52 @@
 import { useEffect, useState } from 'react';
 import { Icone } from '@/components/Icone';
 
-// Botão discreto no canto da tela para voltar ao topo. Só aparece depois de rolar uma tela inteira
-// (ex.: POP com muitos passos); em páginas curtas não aparece.
+// Botões discretos no canto da tela: voltar ao topo e ir ao fim (decisão 234). Cada um só aparece quando
+// falta mais de uma tela para chegar ao seu destino (ex.: POP com muitos passos); em páginas curtas não aparecem.
 
 export function VoltarAoTopo() {
-  const [visivel, setVisivel] = useState(false);
+  const [topo, setTopo] = useState(false);
+  const [fim, setFim] = useState(false);
 
   useEffect(() => {
-    const conferir = () => setVisivel(window.scrollY > window.innerHeight);
+    let quadro = 0;
+    const conferir = () => {
+      quadro = 0;
+      const tela = window.innerHeight;
+      const y = window.scrollY;
+      const total = document.documentElement.scrollHeight;
+      setTopo(y > tela);
+      setFim(total - (y + tela) > tela);
+    };
+    const pedir = () => { if (!quadro) quadro = requestAnimationFrame(conferir); };
     conferir();
-    window.addEventListener('scroll', conferir, { passive: true });
-    window.addEventListener('resize', conferir);
+    window.addEventListener('scroll', pedir, { passive: true });
+    window.addEventListener('resize', pedir);
+    // A página cresce depois de carregar (passos, imagens): reconfere quando a altura muda.
+    const obs = new ResizeObserver(pedir);
+    obs.observe(document.body);
     return () => {
-      window.removeEventListener('scroll', conferir);
-      window.removeEventListener('resize', conferir);
+      if (quadro) cancelAnimationFrame(quadro);
+      window.removeEventListener('scroll', pedir);
+      window.removeEventListener('resize', pedir);
+      obs.disconnect();
     };
   }, []);
 
-  function subir() {
+  function irPara(destino: 'topo' | 'fim') {
     const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: suave ? 'smooth' : 'auto' });
+    const top = destino === 'topo' ? 0 : document.documentElement.scrollHeight;
+    window.scrollTo({ top, behavior: suave ? 'smooth' : 'auto' });
   }
 
   return (
-    <button type="button" className={`voltar-topo ${visivel ? 'visivel' : ''}`} onClick={subir} aria-label="Voltar ao topo" title="Voltar ao topo" tabIndex={visivel ? 0 : -1}>
-      <Icone nome="topo" tamanho={18} />
-    </button>
+    <div className="rolagem-atalhos">
+      <button type="button" className={`voltar-topo ${topo ? 'visivel' : ''}`} onClick={() => irPara('topo')} aria-label="Voltar ao topo" title="Voltar ao topo" tabIndex={topo ? 0 : -1}>
+        <Icone nome="topo" tamanho={18} />
+      </button>
+      <button type="button" className={`voltar-topo ${fim ? 'visivel' : ''}`} onClick={() => irPara('fim')} aria-label="Ir para o fim da página" title="Ir para o fim da página" tabIndex={fim ? 0 : -1}>
+        <Icone nome="fim" tamanho={18} />
+      </button>
+    </div>
   );
 }

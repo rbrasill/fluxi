@@ -2213,6 +2213,16 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - Validação: o cartão aparece sempre. Sem pessoa escolhida, diz que quem tem acesso para validar no processo pode validar (decisão 180), antes ou depois de publicado, e, para quem não é gestor, que um gestor pode escolher uma pessoa.
 - A lista para escolher quem valida não oferece quem cria o POP (o responsável, ou, sem ele, quem abriu o POP); o servidor já recusava.
 
+## 234. A lateral do POP acompanha a rolagem; botão de ir ao fim da página (09/12/2026)
+
+**Problema.** A coluna lateral do editor do POP ficava presa no topo da tela (`position: sticky`). Como ela é mais alta que a tela (responsável, tempo e frequência, página pública, índice), os cartões de baixo só apareciam no fim da página: para preencher Tempo e frequência era preciso rolar tudo.
+
+**Decisão.**
+- A lateral (`components/LateralQueAcompanha.tsx`) continua presa quando cabe na tela. Quando não cabe, rola junto com a página: descendo, para quando o último cartão aparece inteiro; subindo, para quando o primeiro volta ao topo. Todo cartão fica ao alcance em qualquer ponto da página, só com a rolagem normal.
+- Não usamos barra de rolagem dentro da coluna: ela cortaria menus e sombras dos cartões e criaria uma segunda rolagem para o usuário descobrir.
+- Abaixo de 1100px a coluna já desce para baixo do conteúdo e não fica presa; nada muda ali.
+- Junto do botão de voltar ao topo há agora o de ir ao fim da página, em todas as páginas que já tinham o primeiro. Cada um só aparece quando falta mais de uma tela até o destino. Os dois ficam sempre no mesmo lugar (topo em cima, fim embaixo), com 44px de área de toque e rolagem sem animação para quem pede menos movimento.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

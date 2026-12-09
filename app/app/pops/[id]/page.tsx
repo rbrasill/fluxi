@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
+import { LateralQueAcompanha } from '@/components/LateralQueAcompanha';
 import { ComentariosDoPasso } from '@/components/pop/ComentariosDoPasso';
 import { ResponsavelDoPop } from '@/components/pop/ResponsavelDoPop';
 import { TempoEFrequencia } from '@/components/pop/TempoEFrequencia';
@@ -790,7 +791,7 @@ function EditorPop() {
 
       </div>
 
-      <aside className="proc-coluna pop-lateral" aria-label="Responsável, página pública e índice">
+      <LateralQueAcompanha className="proc-coluna pop-lateral" rotulo="Responsável, tempo e frequência, página pública e índice">
         <ResponsavelDoPop popId={pop.id} publicadoEm={pop.publicado_em} arquivado={arquivado} />
         {/* Tempo e frequência (decisão 212): a estimativa de quem executa. Salva com o POP, mas fica fora do documento publicado. */}
         <TempoEFrequencia tempo={c.tempo} frequencia={c.frequencia} bloqueado={semEdicao} faltaTempo={tentouPublicar && !textoDoTempo(c.tempo)} faltaFrequencia={tentouPublicar && !textoDaFrequencia(c.frequencia)} aoMudar={(novo) => setConteudo(novo)} />
@@ -833,7 +834,7 @@ function EditorPop() {
             ))}
           </ul>
         </nav>
-      </aside>
+      </LateralQueAcompanha>
       </div>
 
       {/* Gravações (decisões 87 e 137): as gravações de tela deste POP, que dão os prints dos passos. O fluxograma é do

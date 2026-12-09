@@ -77,6 +77,7 @@ const caminhos: Record<string, string> = {
   salvar: 'M5 3h11l3 3v15H5zM8 3v5h8V3M8 21v-7h8v7',
   'seta-baixo': 'M6 9l6 6 6-6',
   topo: 'M6 4h12M12 20V9M7 13l5-5 5 5',
+  fim: 'M6 20h12M12 4v11M7 11l5 5 5-5',
   arquivar: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   'menu-recolher': 'M11 17l-5-5 5-5M18 17l-5-5 5-5',
   'menu-expandir': 'M13 17l5-5-5-5M6 17l5-5-5-5',
