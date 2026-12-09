@@ -3,7 +3,15 @@
 import { readFileSync } from 'node:fs';
 import { zipSync, strToU8 } from 'fflate';
 import { DOMParser } from '@xmldom/xmldom';
+import { register } from 'node:module';
 import { importar, LIMITES } from '../lib/importar/index.mjs';
+
+// O organizador automático (lib/fluxo/gerar-xml.ts) é TypeScript: o Node lê sem os tipos; falta só achar os
+// imports sem extensão (./estilos), que o empacotador do Next resolve.
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) {
+  try { return await n(s, c); } catch (e) { if (/^\\.\\.?\\//.test(s) && !/\\.\\w+$/.test(s)) return n(s + '.ts', c); throw e; }
+}`));
+const { gerarXml } = await import('../lib/fluxo/gerar-xml.ts');
 
 const pasta = new URL('./importador-exemplos/', import.meta.url);
 const ler = (nome) => readFileSync(new URL(nome, pasta));
@@ -59,6 +67,36 @@ await converte('prefixo-sem-declarar.bpmn', ler('bpmn-js/prefixo-sem-declarar.bp
 await converte('cabecalho-malformado.bpmn', ler('bpmn-js/cabecalho-malformado.bpmn'), (r) => confere('Cabeçalho malformado: tem formas', r.formas > 0));
 await converte('so-raias.bpmn', ler('bpmn-js/so-raias.bpmn'), (r) => confere('Só pool e raias: as três formas ficam', r.formas === 3, String(r.formas)));
 await recusa('sem-desenho.bpmn', ler('miwg/sem-desenho.bpmn'), /só a estrutura do processo, sem o desenho/);
+// Com o organizador (como na tela), o BPMN sem desenho é organizado automaticamente (decisão 222).
+const semDesenho = strToU8(`<?xml version="1.0"?><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">
+  <collaboration id="c" name="Atender pedido"><participant id="pl" name="Loja" processRef="p1" /><participant id="pc" name="Cliente" processRef="p2" />
+    <messageFlow id="m1" name="Pedido" sourceRef="t0" targetRef="s1" /><messageFlow id="m2" sourceRef="t3" targetRef="pc" /></collaboration>
+  <process id="p1"><laneSet id="ls"><lane id="l1" name="Vendas"><flowNodeRef>s1</flowNodeRef><flowNodeRef>t1</flowNodeRef><flowNodeRef>g1</flowNodeRef></lane><lane id="l2" name="Estoque"><flowNodeRef>t2</flowNodeRef><flowNodeRef>t3</flowNodeRef><flowNodeRef>e1</flowNodeRef><flowNodeRef>tm</flowNodeRef></lane></laneSet>
+    <startEvent id="s1" name="Pedido chegou"><messageEventDefinition /></startEvent>
+    <userTask id="t1" name="Conferir pedido" /><exclusiveGateway id="g1" name="Tem estoque?" />
+    <serviceTask id="t2" name="Separar" /><intermediateCatchEvent id="tm" name="1 dia"><timerEventDefinition /></intermediateCatchEvent>
+    <subProcess id="t3" name="Entregar"><task id="dentro" name="Rota" /></subProcess><endEvent id="e1" name="Entregue" />
+    <dataObjectReference id="d1" name="Nota" /><textAnnotation id="n1"><text>Em até 2 horas</text></textAnnotation><association id="a1" sourceRef="t1" targetRef="n1" />
+    <sequenceFlow id="f1" sourceRef="s1" targetRef="t1" /><sequenceFlow id="f2" name="Sequence Flow 2" sourceRef="t1" targetRef="g1" />
+    <sequenceFlow id="f3" name="Sim" sourceRef="g1" targetRef="t2" /><sequenceFlow id="f4" name="Não" sourceRef="g1" targetRef="tm" /><sequenceFlow id="f5" sourceRef="tm" targetRef="t1" />
+    <sequenceFlow id="f6" sourceRef="t2" targetRef="t3" /><sequenceFlow id="f7" sourceRef="t3" targetRef="e1" /></process>
+  <process id="p2"><task id="t0" name="Fazer pedido" /></process></definitions>`);
+await recusa('sem-desenho-sem-organizador.bpmn', semDesenho, /só a estrutura do processo, sem o desenho/);
+{
+  const r = await importar(semDesenho, 'sem-desenho.bpmn', { organizar: gerarXml });
+  if (process.env.SALVAR) (await import('node:fs')).writeFileSync(process.env.SALVAR, r.xml);
+  confere('Sem desenho: drawio válido', valido(r.xml));
+  confere('Sem desenho: avisa que foi organizado', /^O arquivo não trazia o desenho/.test(r.avisos[0] ?? ''), r.avisos.join(' | '));
+  confere('Sem desenho: raias com o nome do pool', ['Loja · Vendas', 'Loja · Estoque', 'Cliente'].every((n) => r.xml.includes(`value="${n}"`)), (r.xml.match(/raia_\d+_nome" value="[^"]*"/g) || []).join(','));
+  confere('Sem desenho: tarefas, decisão e eventos', ['Conferir pedido', 'Tem estoque?', 'Separar', 'Entregar', 'Fazer pedido', '1 dia', 'Entregue', 'Pedido chegou'].every((n) => r.xml.includes(`value="${n}"`)));
+  confere('Sem desenho: evento de tempo e início de mensagem', /symbol=timer/.test(r.xml) && /symbol=message/.test(r.xml));
+  confere('Sem desenho: mensagem entre pools tracejada', /dashPattern=8 4/.test(r.xml) && r.xml.includes('value="Pedido"'));
+  confere('Sem desenho: nome automático de seta fica de fora', !r.xml.includes('Sequence Flow 2'));
+  confere('Sem desenho: Sim e Não, anotação', r.xml.includes('value="Sim"') && r.xml.includes('value="Não"') && r.xml.includes('value="Em até 2 horas"'));
+  const html = await importar(strToU8(`<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="p"><task id="t" name="&lt;img src=x onerror=alert(1)&gt; A &amp; B" /></process></definitions>`), 'x.bpmn', { organizar: gerarXml });
+  confere('Sem desenho: texto com HTML entra como texto', html.xml.includes('value="&amp;lt;img src=x onerror=alert(1)&amp;gt; A &amp;amp; B"'), (html.xml.match(/value="[^"]*img[^"]*"/) || [''])[0]);
+  confere('Sem desenho: avisa o que não foi desenhado', ['dentro de subprocesso', 'objeto ou repositório', 'pool sem elementos'].every((t) => r.avisos.some((a) => a.includes(t))), r.avisos.join(' | '));
+}
 await recusa('xml-quebrado.bpmn', ler('bpmn-js/xml-quebrado.bpmn'), /^O arquivo está com erro/);
 
 // ── BPMN montado aqui: os acertos que não têm arquivo público ─────────────────────────────────────────────

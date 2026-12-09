@@ -73,8 +73,8 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
     if (f.size > LIMITE_IMPORTAR_MB * 1024 * 1024) return setErro(`O arquivo tem ${(f.size / 1024 / 1024).toFixed(0)} MB e o limite é ${LIMITE_IMPORTAR_MB} MB.`);
     setEtapa('Convertendo o desenho…');
     try {
-      const { importar } = await import('@/lib/importar/index.mjs');
-      const r = await importar(await f.arrayBuffer(), f.name);
+      const [{ importar }, { gerarXml }] = await Promise.all([import('@/lib/importar/index.mjs'), import('@/lib/fluxo/gerar-xml')]);
+      const r = await importar(await f.arrayBuffer(), f.name, { organizar: gerarXml });
       if (r.xml.length > LIMITE_XML) throw new Error('O desenho convertido ficou grande demais para o INCFlow. Divida o processo em diagramas menores e importe um de cada vez.');
       setImportado({ ...r, arquivo: f.name });
       if (!nome.trim() && r.nome) setNome(r.nome);

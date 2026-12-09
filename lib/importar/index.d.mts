@@ -11,4 +11,8 @@ export type Importado = {
   avisos: string[];
 };
 /** Converte um .bpm do Bizagi, um .bpmn (BPMN 2.0 com desenho) ou um .xpdl. Lança Error com mensagem para o usuário. */
-export declare function importar(bytes: ArrayBuffer | Uint8Array, nomeDoArquivo?: string): Promise<Importado>;
+export type Opcoes = {
+  /** O organizador automático (gerarXml): desenha o BPMN que chega sem desenho. Sem ele, esse arquivo é recusado. */
+  organizar?: (fluxo: import('../fluxo/schema').FluxoDesenho) => string;
+};
+export declare function importar(bytes: ArrayBuffer | Uint8Array, nomeDoArquivo?: string, opcoes?: Opcoes): Promise<Importado>;

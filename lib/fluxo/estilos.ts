@@ -1,7 +1,7 @@
 // Estilos copiados da biblioteca nova, "Biblioteca de Processos" (templates/drawio/biblioteca-estilos.xml, decisão 62):
 // fundos claros com borda colorida de 1,5, fonte Poppins e quatro cores com sentido (verde começa, vermelho
 // termina, amarelo decide, azul conecta), mais o cinza-azulado das caixas de apoio.
-import type { TipoNo } from './schema';
+import type { TipoNoDesenho } from './schema';
 
 export const FONTE = 'fontFamily=Poppins;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DPoppins;';
 const VERDE = 'fillColor=#E7F6EE;strokeColor=#1EA65A;fontColor=#178A4A;';
@@ -21,7 +21,7 @@ const GATEWAY =
   'points=[[0.25,0.25,0],[0.5,0,0],[0.75,0.25,0],[1,0.5,0],[0.75,0.75,0],[0.5,1,0],[0.25,0.75,0],[0,0.5,0]];shape=mxgraph.bpmn.gateway2;html=1;perimeter=rhombusPerimeter;outlineConnect=0;aspect=fixed;strokeWidth=1.5;labelBackgroundColor=none;' +
   AMARELO + 'verticalLabelPosition=top;verticalAlign=bottom;align=center;labelWidth=180;whiteSpace=wrap;fontColor=#1F1D5C;fontSize=12;fontStyle=1;' + FONTE;
 
-export const ESTILO_NO: Record<TipoNo, { estilo: string; w: number; h: number }> = {
+export const ESTILO_NO: Record<TipoNoDesenho, { estilo: string; w: number; h: number }> = {
   inicio: { estilo: EVENTO + VERDE + NO_MEIO + 'outline=standard;symbol=general;', w: 60, h: 60 },
   inicio_mensagem: { estilo: EVENTO + VERDE + ABAIXO + 'outline=standard;symbol=message;', w: 60, h: 60 },
   inicio_condicional: { estilo: EVENTO + VERDE + ABAIXO + 'outline=standard;symbol=conditional;', w: 60, h: 60 },
@@ -35,12 +35,17 @@ export const ESTILO_NO: Record<TipoNo, { estilo: string; w: number; h: number }>
   gateway_paralelo: { estilo: GATEWAY + 'outline=none;symbol=none;gwType=parallel;', w: 60, h: 60 },
   gateway_inclusivo: { estilo: GATEWAY + 'outline=end;symbol=general;', w: 60, h: 60 },
   gateway_evento: { estilo: GATEWAY + 'outline=catching;symbol=multiple;', w: 60, h: 60 },
+  // Eventos intermediários, só no fluxograma importado de outra ferramenta (decisão 222), no azul do que conecta.
+  evento_tempo: { estilo: EVENTO + AZUL + ABAIXO + 'outline=catching;symbol=timer;', w: 60, h: 60 },
+  evento_mensagem: { estilo: EVENTO + AZUL + ABAIXO + 'outline=catching;symbol=message;', w: 60, h: 60 },
+  evento_mensagem_envio: { estilo: EVENTO + AZUL + ABAIXO + 'outline=throwing;symbol=message;', w: 60, h: 60 },
+  evento_intermediario: { estilo: EVENTO + AZUL + ABAIXO + 'outline=catching;symbol=general;', w: 60, h: 60 },
 };
 
 // Texto do gatilho (início) ou do resultado (fim), embaixo do círculo que mostra "Início"/"Fim" ("Label de texto"),
 // na cor do próprio evento.
 export const ESTILO_TEXTO_EVENTO = 'text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=top;fontSize=11;' + FONTE;
-export const COR_TEXTO_EVENTO: Partial<Record<TipoNo, string>> = { inicio: '#178A4A', fim: '#D3383E' };
+export const COR_TEXTO_EVENTO: Partial<Record<TipoNoDesenho, string>> = { inicio: '#178A4A', fim: '#D3383E' };
 
 // Raia de cantos arredondados, sem cabeçalho, com a etiqueta azul da área no canto, como na biblioteca.
 export const ESTILO_RAIA =
@@ -53,6 +58,9 @@ const SETA =
   'edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;strokeWidth=1.5;startArrow=oval;startFill=1;startSize=6;endArrow=block;endFill=1;endSize=5;jettySize=auto;orthogonalLoop=1;fontColor=#52637A;fontSize=11;labelBackgroundColor=#FFFFFF;' + FONTE;
 export const ESTILO_SETA = SETA + 'strokeColor=#12A3EB;';
 export const ESTILO_SETA_SECUNDARIA = SETA + 'strokeColor=#A9BCD0;';
+// Mensagem entre pools (só no fluxograma importado): tracejada, bolinha e ponta vazadas.
+export const ESTILO_MENSAGEM =
+  'edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;strokeWidth=1.5;dashed=1;dashPattern=8 4;startArrow=oval;startFill=0;startSize=6;endArrow=block;endFill=0;endSize=6;jettySize=auto;orthogonalLoop=1;strokeColor=#7B8CA4;fontColor=#52637A;fontSize=11;labelBackgroundColor=#FFFFFF;' + FONTE;
 
 // "Caminho Sim/Não" e "Evento ocorrido" (as saídas do gateway baseado em evento); outras condições vão como texto.
 const INDICADOR = 'rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;' + FONTE;
