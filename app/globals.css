@@ -3169,6 +3169,8 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .btn.btn-ia.btn-ia-grad:hover:not(:disabled) { background: var(--indigo-100); border-color: var(--indigo-300); color: var(--indigo-700); }
 .btn.btn-ia.btn-ia-grad:disabled { background: #fff; opacity: .55; }
 .btn.btn-ia.btn-ia-grad:disabled .icone-ia { filter: grayscale(1); }
+.etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad { background: #fff; border-color: #fff; } /* na faixa escura, branco destaca mais */
+.etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:hover:not(:disabled) { background: var(--indigo-50); border-color: var(--indigo-100); }
 .etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:disabled { background: rgba(255, 255, 255, .12); border-color: transparent; }
 .etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:disabled .icone-ia { filter: grayscale(1) brightness(1.8); opacity: .5; }
 .ia-selo { background: color-mix(in srgb, var(--indigo-100) 55%, #fff); border: 1px solid color-mix(in srgb, var(--indigo-300) 45%, var(--indigo-100)); }

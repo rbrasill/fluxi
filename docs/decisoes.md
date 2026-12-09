@@ -2262,7 +2262,7 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - "Melhorar com IA" (texto do passo, objetivo, descrição do processo, perfil): um quadro aberto com "AI" e uma estrela no canto.
 - "Revisar a ordem" da etapa: um círculo aberto no alto com três estrelas.
 - Os dois em degradê com as cores da plataforma: teal (IA), índigo (cor principal) e rosa (Maia), em `components/IconeIa.tsx`. Desenho próprio, no traço dos outros ícones; as imagens enviadas serviram só de referência de forma.
-- Os botões têm fundo índigo bem claro e borda índigo (no começo era branco; escurecido um pouco no mesmo dia para o botão se destacar na linha do passo), sem apagar o degradê; desativados, o ícone fica cinza. O ícone tem 20px: a 16px as estrelas pequenas se perdem.
+- Os botões têm fundo índigo bem claro e borda índigo (no começo era branco; escurecido um pouco no mesmo dia para o botão se destacar na linha do passo), sem apagar o degradê. Na faixa escura da etapa, o botão de revisar a ordem fica branco, que ali destaca mais. Desativados, o ícone fica cinza. O ícone tem 20px: a 16px as estrelas pequenas se perdem.
 - Os outros usos do ícone de estrelas (fluxograma, regras) continuam como estão.
 
 ## Em aberto
