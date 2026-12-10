@@ -2299,6 +2299,12 @@ Revisão de tudo o que entrou em 09/12 (decisões 224 a 239), com testes de tela
 
 **Sem mudança de comportamento:** regras de acesso (conferidas antes e depois, 42 casos), cópia de POP, publicação e os demais formatos do importador.
 
+## 241. Um botão só para criar o fluxograma (10/12/2026)
+
+**Problema.** Sem fluxograma, a página do processo mostrava "Desenhar" e "Gerar com IA". Os dois abriam o mesmo diálogo, que já oferece as três formas de começar (desenhar, gerar com IA e importar um arquivo); mudava só a opção que vinha marcada. Eram dois botões para a mesma ação, e a importação nem aparecia na página.
+
+**Decisão.** Os dois viram "Criar fluxograma", que abre o diálogo com "Desenhar" marcado; a pessoa escolhe ali como começar. No To Be, "Copiar do As Is" continua ao lado. "Gerar de novo com IA", de quem já tem fluxograma, não muda: é outra ação.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

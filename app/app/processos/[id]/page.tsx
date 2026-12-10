@@ -92,7 +92,7 @@ function ProcessoPage() {
   const acesso = useAcesso('processo', id);
   const [nome, setNome] = useState('');
   // O diálogo de criar ou gerar de novo, e para qual dos dois fluxogramas (decisão 207).
-  const [fluxoDialogo, setFluxoDialogo] = useState<{ modo: 'desenhar' | 'ia' | 'substituir'; tipo: TipoDeFluxograma } | null>(null);
+  const [fluxoDialogo, setFluxoDialogo] = useState<{ modo: 'criar' | 'substituir'; tipo: TipoDeFluxograma } | null>(null);
   const [criandoPop, setCriandoPop] = useState(false); // diálogo "Novo POP" aberto
   const [ocupado, setOcupado] = useState(false);
   const [descricao, setDescricao] = useState('');
@@ -452,8 +452,8 @@ function ProcessoPage() {
                         {!semEdicao && (
                           <div className="proc-fluxo-acoes">
                             {ehToBe && fluxo && <button className="btn btn-primary" disabled={ocupado} onClick={() => void copiarDoAsIs()} title="Começa com o mesmo desenho do As Is, para mudar só o que melhora"><Icone nome="copiar" tamanho={16} />Copiar do As Is</button>}
-                            <button className={`btn${ehToBe && fluxo ? '' : ' btn-primary'}`} onClick={() => setFluxoDialogo({ modo: 'desenhar', tipo })}><Icone nome="marcar" tamanho={16} />Desenhar</button>
-                            <button className="btn btn-ia" onClick={() => setFluxoDialogo({ modo: 'ia', tipo })}><Icone nome="ia" tamanho={16} />Gerar com IA</button>
+                            {/* Um botão só (decisão 241): o diálogo oferece desenhar, gerar com IA ou importar um arquivo. */}
+                            <button className={`btn${ehToBe && fluxo ? '' : ' btn-primary'}`} onClick={() => setFluxoDialogo({ modo: 'criar', tipo })}><Icone nome="mais" tamanho={16} />Criar fluxograma</button>
                           </div>
                         )}
                       </div>
@@ -599,7 +599,6 @@ function ProcessoPage() {
           processoId={p.id}
           substituir={fluxoDialogo.modo === 'substituir'}
           tipo={fluxoDialogo.tipo}
-          modoInicial={fluxoDialogo.modo === 'desenhar' ? 'manual' : 'ia'}
           nomeSugerido={p.nome}
           bibliotecaAtual={fluxoDialogo.modo === 'substituir' ? (fluxoDialogo.tipo === 'to_be' ? p.fluxograma_to_be : p.fluxograma)?.biblioteca : undefined}
           aoFechar={() => setFluxoDialogo(null)}
