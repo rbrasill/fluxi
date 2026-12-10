@@ -38,6 +38,13 @@ const CONHECIDOS = new Set(['session.started', 'session.input_transcript.delta',
 /** Sem acento, pontuação nem maiúsculas, para achar a frase da despedida (ou da pausa) na transcrição. */
 export const normalizar = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/**
+ * A Maia disse que vai conferir as anotações? A frase combinada nem sempre sai igual ("conferir aqui as minhas
+ * anotações", "conferir minhas anotações"), e a conferência não pode depender de uma palavra a mais (decisão 244).
+ * Recebe a fala já normalizada.
+ */
+export const disseQueVaiConferir = (dito: string) => /\b(confer|chec|revis)\w*(?: \w+){0,5} anotac/.test(dito);
+
 const somar = (a: Record<string, number> = {}, b: Record<string, number> = {}) => {
   const r = { ...a };
   for (const [k, v] of Object.entries(b)) r[k] = (r[k] ?? 0) + v;
@@ -340,7 +347,7 @@ export class MotorEntrevista {
     if (!this.temSupervisao || this.supervisao !== 'nao') return;
     const dito = this.ultimaFalaDaIa();
     if (!dito) return;
-    if (dito.includes(normalizar(FRASE_CONFERENCIA))) { void this.supervisionar(); return; }
+    if (disseQueVaiConferir(dito)) { void this.supervisionar(); return; }
     if (!this.avisoDoResumo && /\b(resumir|resumo|resumindo|recapitular)\b/.test(dito) && this.conversa.turnos().filter((t) => t.quem === 'pessoa').length >= 12) {
       this.avisoDoResumo = true;
       this.enviar({ type: 'session.commentary.append', delegation_id: null, content: `Antes do resumo vem a conferência das anotações, que ainda não foi feita. Pare o resumo agora, sem se despedir, e diga exatamente: "Antes de resumir, só um instante: deixa eu ${FRASE_CONFERENCIA}." Depois espere o resultado, faça as perguntas que vierem e só então faça o resumo.` });

@@ -2357,6 +2357,29 @@ Revisão de tudo o que entrou em 09/12 (decisões 224 a 239), com testes de tela
 
 **Em aberto, a confirmar na Fase 0.** Horas grátis e preço da versão hospedada do Attendee (a cifra de US$ 0,50 por hora veio de um concorrente); se a OpenAI cobra o silêncio na transcrição; a interrupção da fala da Maia; custo e tamanho da máquina do robô; limite de pessoas com perfil de voz no Teams, se algum dia entrar.
 
+## 244. Maia: o que a entrevista de 10/12 mostrou, e o supervisor silencioso (10/12/2026)
+
+**O que aconteceu.** Numa entrevista de 18 minutos sobre renegociação, a Maia disse "deixa eu conferir aqui as minhas anotações, tá?". O app só chamava a conferência (decisão 168) ao ouvir "conferir as minhas anotações" ao pé da letra, e o "aqui" impediu. Sem a chamada, o Claude não conferiu nada (zero consultas na entrevista), o som de teclado não tocou, ela ficou 29 segundos calada e voltou dizendo que tinha conferido. O resumo saiu em três pedaços e depois inteiro de novo: 4,5 minutos da conversa. Em 02/12, "conferir minhas anotações" (sem o "as") já tinha falhado uma vez.
+
+Outros pontos da mesma conversa: 96 sinais de escuta em 9,5 minutos de fala da pessoa (um a cada 5 segundos, 40 deles "sim"; em novembro ficavam entre 0 e 3 por minuto); 27 das 43 respostas começando com "Entendi", "Certo" ou "Sim"; as perguntas da lista de conferência feitas com as palavras das instruções ("o que acontece quando algo dá errado?"), a ponto de a pessoa perguntar o que a Maia queria dizer; nenhuma etapa aprofundada depois de a pessoa narrar o processo inteiro de uma vez; e o resumo citou algo que estava só na descrição do cadastro.
+
+**Corrigido agora.**
+- **A conferência não depende mais da frase exata.** O app aceita as variações da fala (conferir, checar ou revisar, seguido de "anotações" poucas palavras depois). Conferido com as falas da Maia nas 40 últimas entrevistas: casa com as 7 em que ela anunciou a conferência e com nenhuma outra.
+- **Sinais de escuta:** o normal passa a ser ouvir em silêncio; no máximo um sinal a cada vinte segundos, nunca dois juntos, e "sim" deixa de ser sinal. Duas respostas seguidas não começam com a mesma palavra.
+- **Narração corrida:** se a pessoa contar tudo de uma vez, a Maia volta ao começo e percorre etapa por etapa antes da lista de conferência.
+- **Perguntas da lista:** cada uma cita uma etapa, uma pessoa ou uma decisão que a pessoa contou; pergunta solta não serve.
+- **Resumo:** um só, de uns trinta segundos, sem parar no meio; só com o que a pessoa disse na conversa (a descrição do cadastro não entra); resumo confirmado não se repete.
+- **Sem fingir:** se o resultado da conferência não chegar, ela segue para o resumo sem dizer que conferiu.
+
+As instruções são pedidos ao modelo de voz: os sinais de escuta, em especial, já eram pedidos com moderação e não vinham sendo cumpridos. Medir nas próximas entrevistas (`apoios` por minuto de fala da pessoa).
+
+**Desenho para depois, ainda sem código: o supervisor silencioso.** Em vez de uma conferência anunciada no fim, o Claude acompanha a conversa inteira e a Maia não avisa.
+- **Quando é chamado:** (1) a pessoa fala mais de uns 40 segundos seguidos, e a chamada sai ainda durante a fala; (2) a cada 3 minutos, mais ou menos, se nada disparou; (3) a Maia começa a resumir ou a se despedir com pontos em aberto.
+- **O que devolve:** no máximo duas perguntas, já com as palavras do processo; contradições a esclarecer; "nada a acrescentar" na maioria das vezes; e o sinal de que já dá para resumir (com ele saem a frase da conferência e a espera).
+- **Fila de recados, no app:** um recado por vez (o novo substitui o que ainda não foi entregue); entrega só quando a pessoa termina de falar; o texto diz "na sua próxima fala, pergunte isto", não "fale agora"; recado que esperou demais é descartado.
+- **A conferir com a voz de verdade:** como o modelo reage a um recado que chega enquanto a pessoa fala (hoje um recado faz a Maia falar na hora); se ela lê o recado em voz alta; a demora (a conferência com o Opus leva de 10 a 12 segundos; no meio da conversa, Sonnet 5.5 ou Haiku 5.5 com resposta curta); e o custo.
+- **Primeiro passo:** passar transcrições já gravadas pelo supervisor, nos pontos em que os gatilhos teriam disparado, e ler os recados que ele daria. É o mesmo desenho do maestro da decisão 243.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
