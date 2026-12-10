@@ -2380,6 +2380,26 @@ As instruções são pedidos ao modelo de voz: os sinais de escuta, em especial,
 - **A conferir com a voz de verdade:** como o modelo reage a um recado que chega enquanto a pessoa fala (hoje um recado faz a Maia falar na hora); se ela lê o recado em voz alta; a demora (a conferência com o Opus leva de 10 a 12 segundos; no meio da conversa, Sonnet 5.5 ou Haiku 5.5 com resposta curta); e o custo.
 - **Primeiro passo:** passar transcrições já gravadas pelo supervisor, nos pontos em que os gatilhos teriam disparado, e ler os recados que ele daria. É o mesmo desenho do maestro da decisão 243.
 
+## 245. Maia: supervisor silencioso, primeira versão (10/12/2026)
+
+O desenho da decisão 244 virou código, numa primeira versão para testar com voz.
+
+**Como funciona.** Durante a entrevista de mapeamento (não na de regras nem na volta para completar), o app manda ao Claude a conversa até ali e recebe de zero a duas perguntas sobre o que a pessoa acabou de contar. A Maia não avisa, não toca som e a tela não muda.
+- **Quando o app chama:** a pessoa fala há 40 segundos sem parar (a chamada sai durante a fala; se a mesma fala crescer mais 60 segundos, olha de novo), ou passaram 3 minutos sem nenhuma chamada e há pelo menos 60 palavras novas dela. Mínimo de 45 segundos entre chamadas e no máximo 12 por sessão.
+- **Modelo:** Sonnet 5.5, esforço baixo, até 12 segundos (`INCFLOW_MODELO_ACOMPANHAMENTO` troca). As instruções dele dizem quando vale perguntar (etapas contadas de uma vez sem dono, decisão sem o caminho da recusa, algo citado de passagem, contradição, pergunta genérica que a pessoa não entendeu) e que, na maior parte das vezes, a resposta é nenhuma pergunta. Ele não cobra o que a conversa ainda não alcançou e não repete o que já sugeriu.
+- **Fila do recado, no navegador:** um por vez. Resposta nova substitui o recado que ainda não foi entregue, e resposta vazia o retira. A entrega só acontece com a pessoa calada (microfone quieto há 0,6 s e nenhum pedaço de transcrição dela há 1,2 s) e sem consulta em andamento. Recado com mais de 2 minutos de espera é descartado.
+- **O recado** diz "na sua próxima vez de falar", manda não interromper e não comentar. As instruções da Maia ganharam uma linha sobre os recados: a pessoa não sabe deles.
+- **Se falhar,** a entrevista segue igual e a Maia nem fica sabendo; a falha fica no diagnóstico.
+- **Desligar sem publicar código:** `INCFLOW_ACOMPANHAMENTO=0` no ambiente.
+
+**O que não mudou.** A conferência das anotações do fim (decisão 168) continua, com a frase, o som e a trava da despedida. Quando ela começa, o supervisor silencioso para. Tirar a conferência anunciada fica para depois de ver os recados funcionando em entrevistas reais.
+
+**Onde ver.** No Painel da Maia, a entrevista mostra "Recados do supervisor" (quantos recados, quantas perguntas, quantas vezes olhou, a demora e o custo), e cada olhada aparece na lista de consultas com as perguntas que mandou.
+
+**Conferido.** Simulação do motor com relógio e servidor de mentira (31 verificações): fala curta não chama; fala longa chama durante a fala; o recado espera a pessoa calar; não é entregue duas vezes; o novo substitui o velho; resposta vazia limpa a fila; validade; chamada por tempo; desligado; conferência do fim em andamento; falha; consulta em andamento; limite por sessão.
+
+**Não conferido: a voz.** Não foi possível fazer uma ligação de teste. Falta ver, numa entrevista de verdade: se a Maia fala por cima da pessoa quando o recado chega numa pausa curta; se ela lê o recado em voz alta ou diz que foi orientada; se as perguntas do supervisor são boas ou demais; a demora e o custo reais. O primeiro teste deve ser uma entrevista nossa, no preview, antes de uma com colaborador.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

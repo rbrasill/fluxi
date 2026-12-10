@@ -901,7 +901,8 @@ ${complemento ? '' : `- As dificuldades fazem parte de toda conversa (decisão 2
 `}- De vez em quando, repita em uma frase o que entendeu e peça confirmação. Nunca pergunte o que a pessoa já respondeu.
 - Se não entender uma palavra ou um nome de sistema, peça para repetir ou soletrar. Se ela perguntar o que você quer saber, ou parecer perdida, responda com uma pergunta concreta. Se ela não entender uma pergunta, não repita com as mesmas palavras: troque por uma situação concreta do dia a dia dela.
 - Enquanto a pessoa explica, não a interrompa; interrompa só para evitar um mal-entendido grande.
-- Se a pessoa pedir um instante, espere em silêncio até ela voltar.
+- Se a pessoa pedir um instante, espere em silêncio até ela voltar.${temAcompanhamento(l, !!complemento) ? `
+- Recados do supervisor: durante a conversa podem chegar recados com uma ou duas perguntas para você fazer. A pessoa não sabe deles: nunca mencione o recado, não agradeça, não diga que foi orientada nem que vai conferir algo. Faça a pergunta como sua, com as palavras da pessoa, na sua vez de falar; se ela ainda estiver falando ou pensando, espere ela concluir. Um recado não é a conferência das anotações do fim, que continua valendo.` : ''}
 
 ${secaoDasExtras}# Ritmo e encerramento
 - A entrevista termina quando os tópicos estiverem cobertos, não pelo tempo. Antes de resumir, repasse os tópicos e explore o que ainda estiver em aberto, uma pergunta por vez. Confira em especial: o que acontece quando uma aprovação ou decisão é negada ou algo dá errado; prazos; quem participa de cada etapa; com que frequência o processo acontece; o que costuma dar problema. Se a pessoa não souber responder, pergunte em uma frase quem saberia (a área ou o cargo e, se ela souber, o nome) e siga para o próximo ponto (vira pergunta para essa outra pessoa).
@@ -984,7 +985,8 @@ export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | nul
     em_ligacao_ate: prazoDaLigacao(), // a ligação começou (decisão 69)
   });
   // `supervisao`: a conversa tem a conferência das anotações antes do resumo final (decisão 168).
-  return { sdp: j.transport.sdp, continuando, openai_ms, complemento: !!complemento, supervisao: temSupervisao(linha, !!complemento) };
+  // `acompanhamento`: o supervisor silencioso olha a conversa enquanto ela acontece (decisão 245).
+  return { sdp: j.transport.sdp, continuando, openai_ms, complemento: !!complemento, supervisao: temSupervisao(linha, !!complemento), acompanhamento: temAcompanhamento(linha, !!complemento) };
 }
 
 // --- Consulta durante a conversa: a IA pede ("deixa eu ver aqui"), o Claude responde, ela fala (decisão 44) ---
@@ -1083,6 +1085,69 @@ export async function supervisionar(id: string, turnos: Turno[], pessoa?: Pessoa
   return { lacunas, modelo: uso?.modelo ?? MODELO_SUPERVISOR, demora_ms: Date.now() - inicio, custo_usd: uso ? custoAnalise(uso) : 0 };
 }
 
+// --- O supervisor silencioso (decisão 245) ---
+// No meio da conversa, sem a Maia avisar: o app manda o que já foi dito e o Claude devolve até duas perguntas sobre o
+// que a pessoa acabou de contar (na maior parte das vezes, nenhuma). O recado espera numa fila, no navegador, até a
+// pessoa terminar de falar. A conferência das anotações do fim (decisão 168) continua valendo.
+
+const MODELO_ACOMPANHAMENTO = process.env.INCFLOW_MODELO_ACOMPANHAMENTO || 'claude-sonnet-5-5';
+const MAX_PERGUNTAS_DO_RECADO = 2;
+/** Desliga sem publicar código: INCFLOW_ACOMPANHAMENTO=0 no ambiente. */
+const temAcompanhamento = (l: Pick<Linha, 'finalidade'>, complemento: boolean) => temSupervisao(l, complemento) && process.env.INCFLOW_ACOMPANHAMENTO !== '0';
+
+const AcompanhamentoSchema = z.object({
+  perguntas: z.array(z.object({
+    pergunta: z.string().describe('Uma frase curta para a consultora dizer em voz alta, citando a etapa, a pessoa ou a decisão a que se refere'),
+    motivo: z.string().describe('O que foi dito e o que faltou, em uma frase'),
+  })).describe('No máximo duas; vazia quando a conversa está indo bem, que é o caso mais comum'),
+});
+
+export const SISTEMA_ACOMPANHAMENTO = `Você acompanha, nos bastidores e em silêncio, uma consultora que está entrevistando uma pessoa por voz para mapear um processo de trabalho. A conversa está em andamento: a consultora ainda vai fazer as próprias perguntas e, no fim, existe uma conferência de tudo o que faltou. Você não é essa conferência. O seu papel é apontar, agora, o que vale perguntar sobre o que a pessoa acabou de contar, enquanto o assunto está fresco: no máximo duas perguntas e, na maior parte das vezes, nenhuma.
+
+Depois da conversa, o que foi dito vira a descrição do processo, a lista de etapas (com quem faz cada uma) e o fluxograma. Você não conhece a empresa nem o ramo dela, e o processo pode ser de qualquer tipo de negócio. Baseie-se só no que está na conversa: não presuma como "costuma ser" e não cobre o que este processo não dá sinal de ter.
+
+Quando vale mandar uma pergunta:
+- A pessoa contou várias etapas de uma vez e a consultora seguiu (ou vai seguir) sem voltar a elas: alguma ficou sem quem faz, sem o sistema ou documento usado ou sem o que sai dela.
+- Ela citou uma conferência, decisão ou aprovação e não disse o que acontece quando é recusada ou não tem resposta.
+- Ela citou de passagem algo de que o processo depende (uma regra, um prazo, outra área, uma exceção, "como eu já expliquei") e não explicou.
+- Duas falas dela se contradizem e a mais recente não esclareceu.
+- A consultora fez uma pergunta genérica, que não cita nada do processo, e a pessoa não entendeu ou respondeu outra coisa.
+- A consultora mudou de assunto e deixou para trás um ponto importante do trecho que a pessoa acabou de contar.
+
+Quando não mandar nada (lista vazia):
+- A conversa está indo bem, ou a consultora já perguntou (ou está perguntando) aquilo.
+- O assunto ainda não chegou: partes do processo de que a conversa não tratou ficam para a consultora e para a conferência do fim.
+- A pessoa disse que não sabe (fica para outra pessoa).
+- O detalhe não muda as etapas, quem faz, as decisões nem os prazos; siglas e nomes de sistemas; opiniões e ideias de melhoria.
+- A pergunta já foi sugerida antes (elas vêm em <ja_sugeridas>): nunca repita, nem com outras palavras.
+- A conversa termina no meio de uma fala da pessoa (ela ainda está falando): não pergunte o que ela pode estar prestes a contar. Olhe para o que já ficou para trás nessa fala.
+
+Como responder:
+- "perguntas": de zero a duas, da mais importante para a menos importante. Na dúvida, nenhuma: pergunta demais transforma a conversa em interrogatório.
+- "pergunta": uma frase curta, em português do Brasil, para a consultora dizer em voz alta. Cite a etapa, a pessoa ou a decisão a que ela se refere, com as palavras que a pessoa usou, para ela saber do que você está falando. Uma coisa só por pergunta, sem sugerir a resposta e sem termos de análise.
+- "motivo": em uma frase, o que foi dito e o que faltou (para registro; a consultora não lê em voz alta).
+- A conversa veio de reconhecimento de voz: entenda nomes e termos pelo contexto e não trate erro de transcrição como lacuna.`;
+
+export function montarPedidoAcompanhamento(l: Pick<Linha, 'tema' | 'contexto'>, turnos: Turno[], jaSugeridas: string[]) {
+  let conversa = transcricaoDaConversa(turnos);
+  if (conversa.length > 120_000) conversa = conversa.slice(-120_000);
+  const ja = jaSugeridas.length ? `\n\n<ja_sugeridas>\n${jaSugeridas.map((p) => `- ${p}`).join('\n')}\n</ja_sugeridas>` : '';
+  return `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>\n\n<conversa_ate_agora>\n${conversa}\n</conversa_ate_agora>${ja}`;
+}
+
+/** O supervisor silencioso: a conversa até agora vai ao Claude e voltam até duas perguntas (quase sempre nenhuma). */
+export async function acompanhar(id: string, turnos: Turno[], jaSugeridas: string[], pessoa?: Pessoa | null) {
+  const linha = await carregar(id);
+  if (linha.status !== 'em_andamento') throw new ErroApi(409, 'Esta entrevista já foi encerrada.');
+  exigirEntrevistado(linha, pessoa);
+  if (!temAcompanhamento(linha, !!complementoAberto(linha))) throw new ErroApi(409, 'Esta conversa não tem o acompanhamento do supervisor.', 'sem_supervisao');
+  const inicio = Date.now();
+  let uso: UsoIa | undefined;
+  const r = await chamarEstruturado(AcompanhamentoSchema, SISTEMA_ACOMPANHAMENTO, montarPedidoAcompanhamento(linha, turnos, jaSugeridas), { modelo: MODELO_ACOMPANHAMENTO, maxTokens: 600, pensar: false, esforco: 'low', limiteMs: 12_000, aoUsar: (u) => { uso = u; } });
+  const perguntas = r.perguntas.map((x) => ({ pergunta: x.pergunta.trim().slice(0, 300), motivo: x.motivo.trim().slice(0, 400) })).filter((x) => x.pergunta).slice(0, MAX_PERGUNTAS_DO_RECADO);
+  return { perguntas, modelo: uso?.modelo ?? MODELO_ACOMPANHAMENTO, demora_ms: Date.now() - inicio, custo_usd: uso ? custoAnalise(uso) : 0 };
+}
+
 // --- A conversa e as métricas (o navegador manda durante a sessão e no fim) ---
 
 const TurnoSchema = z.object({
@@ -1094,7 +1159,12 @@ const TurnoSchema = z.object({
   apoio: z.boolean().optional(),
 });
 export const ConsultaPedidoSchema = z.object({ turnos: z.array(TurnoSchema).max(60) });
-export const SupervisaoPedidoSchema = z.object({ turnos: z.array(TurnoSchema).max(2000) });
+export const SupervisaoPedidoSchema = z.object({
+  turnos: z.array(TurnoSchema).max(2000),
+  /** 'durante': o supervisor silencioso, no meio da conversa (decisão 245). Sem o campo, a conferência do fim. */
+  modo: z.enum(['final', 'durante']).optional(),
+  ja_sugeridas: z.array(z.string().max(300)).max(30).optional(),
+});
 
 export const ConversaSchema = z.object({
   /** true: a ligação continua (renova o sinal); false: a ligação terminou (pausa ou fim). Sem o campo, não mexe. */
@@ -1129,8 +1199,9 @@ export const ConversaSchema = z.object({
       custo_usd: z.number().min(0).max(1),
       falhou: z.boolean().optional(),
       supervisao: z.boolean().optional(),
+      acompanhamento: z.boolean().optional(),
       lacunas: z.number().int().min(0).max(10).optional(),
-    })).max(30).optional(),
+    })).max(60).optional(),
     sessoes: z.number().optional(),
     bases_ms: z.array(z.number().min(0)).max(50).optional(),
     eventos: z.record(z.string(), z.number()).optional(),

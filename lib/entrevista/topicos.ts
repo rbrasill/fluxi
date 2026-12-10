@@ -158,7 +158,8 @@ export type Complemento = { pendencias: string[]; escolhidas_em: string; escolhi
 
 /** Uma consulta da IA durante a conversa ("deixa eu ver aqui"): o Claude responde e ela fala a resposta. */
 /** `supervisao`: a conferência das anotações antes do resumo final (decisão 168); `lacunas`: quantas perguntas ela devolveu. */
-export type Consulta = { pergunta: string; resposta: string; demora_ms: number; custo_usd: number; falhou?: boolean; supervisao?: boolean; lacunas?: number };
+/** `acompanhamento`: uma chamada do supervisor silencioso (decisão 245); `lacunas`: quantas perguntas ela mandou no recado. */
+export type Consulta = { pergunta: string; resposta: string; demora_ms: number; custo_usd: number; falhou?: boolean; supervisao?: boolean; acompanhamento?: boolean; lacunas?: number };
 /** O que a Maia diz antes do resumo final para o app chamar a conferência das anotações (decisão 168). */
 export const FRASE_CONFERENCIA = 'conferir as minhas anotações';
 
@@ -256,8 +257,9 @@ export function resumoMetricas(m: Metricas) {
   const custo_analise_usd = m.analise?.custo_usd ?? 0;
   const consultas = m.consultas ?? [];
   const custo_consultas_usd = consultas.reduce((a, c) => a + (c.custo_usd || 0), 0);
-  const demoras = consultas.filter((c) => !c.falhou && !c.supervisao).map((c) => c.demora_ms); // a conferência demora mais: tem a própria linha
+  const demoras = consultas.filter((c) => !c.falhou && !c.supervisao && !c.acompanhamento).map((c) => c.demora_ms); // a conferência demora mais: tem a própria linha
   const conferencias = consultas.filter((c) => c.supervisao);
+  const acompanhamentos = consultas.filter((c) => c.acompanhamento); // o supervisor silencioso (decisão 245)
   return {
     reacao_mediana_ms: mediana(reacoes),
     reacao_media_ms: reacoes.length ? reacoes.reduce((a, b) => a + b, 0) / reacoes.length : undefined,
@@ -270,7 +272,9 @@ export function resumoMetricas(m: Metricas) {
     silencio_max_ms: m.silencio_max_ms,
     custo_voz_usd,
     custo_analise_usd,
-    consultas: consultas.length - conferencias.length,
+    consultas: consultas.length - conferencias.length - acompanhamentos.length,
+    // O supervisor silencioso (decisão 245): quantas vezes olhou a conversa, quantas mandou recado e quantas perguntas.
+    acompanhamento: acompanhamentos.length ? { vezes: acompanhamentos.length, recados: acompanhamentos.filter((c) => (c.lacunas ?? 0) > 0).length, perguntas: acompanhamentos.reduce((a, c) => a + (c.lacunas ?? 0), 0), falhas: acompanhamentos.filter((c) => c.falhou).length, demora_ms: mediana(acompanhamentos.filter((c) => !c.falhou).map((c) => c.demora_ms)), custo_usd: acompanhamentos.reduce((a, c) => a + (c.custo_usd || 0), 0) } : null,
     // A conferência das anotações antes do resumo final (decisão 168): quantas perguntas devolveu, a espera e o custo.
     conferencia: conferencias.length ? { vezes: conferencias.length, falhou: conferencias.every((c) => c.falhou), lacunas: conferencias.reduce((a, c) => a + (c.lacunas ?? 0), 0), demora_ms: Math.max(...conferencias.map((c) => c.demora_ms)), custo_usd: conferencias.reduce((a, c) => a + (c.custo_usd || 0), 0) } : null,
     consulta_mediana_ms: mediana(demoras),

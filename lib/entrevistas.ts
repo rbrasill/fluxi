@@ -68,7 +68,7 @@ export const reenviarConvite = (id: string) => api<{ ok: true }>(`/api/entrevist
 /** Aquece no servidor a rota que abre a sessão (sem custo: não chama a OpenAI). */
 export const aquecerSessaoDeVoz = (id: string) => { void fetch(`/api/entrevistas/${id}/sessao`).catch(() => {}); };
 /** Abre a sessão de voz no GPT-Live: manda a oferta WebRTC e recebe a resposta. */
-export const abrirSessaoDeVoz = (id: string, sdp: string) => api<{ sdp: string; continuando: boolean; openai_ms?: number; complemento?: boolean; supervisao?: boolean }>(`/api/entrevistas/${id}/sessao`, { method: 'POST', body: JSON.stringify({ sdp }) });
+export const abrirSessaoDeVoz = (id: string, sdp: string) => api<{ sdp: string; continuando: boolean; openai_ms?: number; complemento?: boolean; supervisao?: boolean; acompanhamento?: boolean }>(`/api/entrevistas/${id}/sessao`, { method: 'POST', body: JSON.stringify({ sdp }) });
 /** Guarda a conversa transcrita e as métricas (durante a sessão e no fim). */
 export const salvarConversa = (id: string, dados: { turnos: Turno[]; metricas?: Metricas; em_ligacao?: boolean }) =>
   api<{ ok: true }>(`/api/entrevistas/${id}/conversa`, { method: 'PUT', body: JSON.stringify(dados), keepalive: JSON.stringify(dados).length < 60_000 });
@@ -81,6 +81,9 @@ export const consultarDuranteEntrevista = (id: string, turnos: Turno[]) =>
 /** A conferência das anotações antes do resumo final (decisão 168): manda a conversa inteira, recebe o que falta perguntar. */
 export const supervisionarEntrevista = (id: string, turnos: Turno[]) =>
   api<{ lacunas: { assunto: string; pergunta: string; motivo: string }[]; modelo: string; demora_ms: number; custo_usd: number }>(`/api/entrevistas/${id}/supervisao`, { method: 'POST', body: JSON.stringify({ turnos }), signal: AbortSignal.timeout(32_000) });
+/** O supervisor silencioso (decisão 245): no meio da conversa, manda o que já foi dito e recebe até duas perguntas (quase sempre nenhuma). */
+export const acompanharEntrevista = (id: string, turnos: Turno[], ja_sugeridas: string[]) =>
+  api<{ perguntas: { pergunta: string; motivo: string }[]; modelo: string; demora_ms: number; custo_usd: number }>(`/api/entrevistas/${id}/supervisao`, { method: 'POST', body: JSON.stringify({ turnos, modo: 'durante', ja_sugeridas }), signal: AbortSignal.timeout(16_000) });
 /** Volta à ligação para responder pontos em aberto (decisão 56): a pessoa entrevistada escolhe; gestores marcam para ela. */
 export const retomarEntrevista = (id: string, pendencias: string[]) => api<{ ok: true; pendencias: number }>(`/api/entrevistas/${id}/retomar`, { method: 'POST', body: JSON.stringify({ pendencias }) });
 /** Desiste do complemento antes de a conversa continuar. */
