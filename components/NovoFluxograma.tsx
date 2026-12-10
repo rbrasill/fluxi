@@ -66,6 +66,9 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   const biblioteca: BibliotecaDeFormas = comInc ? 'inc' : 'nenhuma';
   // BPMN feito no Visio: entra como BPMN (o padrão) ou com a aparência do Visio (decisão 226).
   const [modoVisio, setModoVisio] = useState<ModoVisio>('bpmn');
+  // O arquivo escolhido é um BPMN feito no Visio. Fica guardado à parte do desenho convertido: se a troca para a
+  // aparência do Visio falhar (o draw.io não respondeu), a escolha continua na tela e dá para voltar ao BPMN.
+  const [visioEhBpmn, setVisioEhBpmn] = useState(false);
   const arquivo = useRef<File | null>(null);
   const [etapa, setEtapa] = useState('');
   const [erro, setErro] = useState('');
@@ -100,6 +103,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
       });
       if (r.xml.length > LIMITE_XML) throw new Error('O desenho convertido ficou grande demais para o INCFlow. Divida o processo em diagramas menores e importe um de cada vez.');
       setImportado({ ...r, arquivo: f.name });
+      setVisioEhBpmn(!!r.visioBpmn);
       if (!nome.trim() && r.nome) setNome(r.nome);
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'O arquivo não pôde ser convertido.');
@@ -184,7 +188,9 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         {modo === 'importar' && (
           <div className="ia-box">
             <label className="drop">
-              <input type="file" accept={EXTENSOES_IMPORTAR} aria-describedby="origens-aceitas" onChange={(e) => { setModoVisio('bpmn'); void escolherArquivo(e.target.files?.[0] || null, biblioteca, 'bpmn'); }} disabled={ocupado} />
+              <input type="file" accept={EXTENSOES_IMPORTAR} aria-describedby="origens-aceitas" onChange={(e) => { setModoVisio('bpmn'); setVisioEhBpmn(false); void escolherArquivo(e.target.files?.[0] || null, biblioteca, 'bpmn'); }}
+                // Escolher de novo o mesmo arquivo (depois de um erro, por exemplo) também converte: sem isto, o navegador não avisa.
+                onClick={(e) => { e.currentTarget.value = ''; }} disabled={ocupado} />
               <Icone nome="fluxo" tamanho={28} />
               <strong>{importado ? importado.arquivo : 'Escolha o arquivo do fluxograma'}</strong>
               <span>{importado ? `Arquivo de ${importado.origem}` : `Até ${LIMITE_IMPORTAR_MB} MB · convertido aqui no seu navegador, sem IA`}</span>
@@ -199,7 +205,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
                 </ul>
               </div>
             )}
-            {importado?.visioBpmn && (
+            {visioEhBpmn && (
               <fieldset className="modo-visio" disabled={ocupado}>
                 <legend>O desenho é um BPMN feito no Visio. Como trazer?</legend>
                 <label className="opcao-biblioteca">

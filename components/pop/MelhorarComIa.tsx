@@ -114,7 +114,7 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
                 )}
                 {estado.sugestao.mudancas.length > 0 && (
                   <div className="ia-mudancas">
-                    <span className="ia-rotulo">O que mudou</span>
+                    <span className="ia-rotulo">{estado.sugestao.igual ? 'Para conferir' : 'O que mudou'}</span>
                     <ul>{estado.sugestao.mudancas.map((m, i) => <li key={i}>{m}</li>)}</ul>
                   </div>
                 )}

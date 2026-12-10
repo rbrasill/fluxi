@@ -5,7 +5,6 @@ import { Trilha } from '@/components/Trilha';
 import { Icone } from '@/components/Icone';
 import { RicoPublico } from '@/components/publico/Referencias';
 import { ICONE_DOC } from '@/components/SeloDocumento';
-import { VoltarAoTopo } from '@/components/VoltarAoTopo';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { obterVersaoDoProcesso, urlSvgDaVersaoDoProcesso, type VersaoPublicadaDoProcesso } from '@/lib/processos';
 import { dataBr } from '@/lib/publico';
@@ -84,7 +83,6 @@ export default function VersaoDoProcessoPage() {
           </section>
         ) : <p className="notice">Esta versão foi publicada sem fluxograma.</p>}
       </div>
-      <VoltarAoTopo />
     </div>
   );
 }

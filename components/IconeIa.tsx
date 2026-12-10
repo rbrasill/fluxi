@@ -18,7 +18,7 @@ const DESENHOS = {
 } as const;
 
 export function IconeIa({ tipo, tamanho = 18 }: { tipo: keyof typeof DESENHOS; tamanho?: number }) {
-  const id = `ia-${useId().replace(/:/g, '')}`;
+  const id = `ia-${useId().replace(/[^\w-]/g, '')}`; // o id do React pode trazer sinais que não cabem num url(#…)
   const d = DESENHOS[tipo];
   return (
     <svg className="icone-ia" width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" aria-hidden="true">

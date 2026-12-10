@@ -154,7 +154,8 @@ export async function melhorarTexto(p: PedidoMelhoria) {
       return { texto: restaurarReferencias(texto, refs), mudancas: r.mudancas.map((m) => m.trim()).filter(Boolean).slice(0, 6) };
     },
   );
-  // Quando volta igual, a IA às vezes ainda descreve uma "mudança" (ex.: um ponto final que já existia).
+  // Quando volta igual, a IA às vezes ainda descreve uma "mudança" (ex.: um ponto final que já existia): essas saem.
+  // Ficam só os avisos ("Atenção: …", decisão 236), que valem mesmo sem mudança no texto.
   const igual = textoPuro(resultado.texto) === textoPuro(original);
-  return { texto: resultado.texto, mudancas: igual ? [] : resultado.mudancas, igual, modelo };
+  return { texto: resultado.texto, mudancas: igual ? resultado.mudancas.filter((m) => /^aten[çc][ãa]o\b/i.test(m)) : resultado.mudancas, igual, modelo };
 }

@@ -83,7 +83,10 @@ function CartaoDaValidacao({ popId, publicadoEm, arquivado, d, setD }: DoCartao)
         </>
       ) : (
         <p className="lateral-texto">
-          {validado ? null : <>{podeEscolher ? 'Opcional. ' : ''}Nenhuma pessoa escolhida. {publicadoEm ? 'Quem tem acesso para validar neste processo pode validar o POP.' : 'Depois de publicado, quem tem acesso para validar neste processo pode validar o POP.'}{!podeEscolher && ' Um gestor pode escolher uma pessoa.'}</>}
+          {/* Validado por alguém que foi removido do INCFlow: a validação continua registrada, sem o nome. */}
+          {validado
+            ? <span className="responsavel-situacao concluida"><Icone nome="check" tamanho={14} />Validado em {dataHora(v.validado_em!)}{v.validado_versao ? ` (versão ${v.validado_versao})` : ''}, por uma pessoa removida</span>
+            : <>{podeEscolher ? 'Opcional. ' : ''}Nenhuma pessoa escolhida. {publicadoEm ? 'Quem tem acesso para validar neste processo pode validar o POP.' : 'Depois de publicado, quem tem acesso para validar neste processo pode validar o POP.'}{!podeEscolher && !arquivado && ' Um gestor pode escolher uma pessoa.'}</>}
         </p>
       )}
       {podeValidar && (

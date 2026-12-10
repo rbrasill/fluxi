@@ -2277,6 +2277,28 @@ A pedido do Rafael, o POP guarda quanto tempo a atividade leva e de quanto em qu
 - A marcação é só da tela: não é salva nem entra no documento. Ela acompanha o passo se ele mudar de lugar ou for editado. Só aparece para quem pode editar e quando o POP tem duas etapas ou mais.
 - O "Mover para…" de cada passo continua como estava.
 
+## 240. Revisão das mudanças de 09/12: o que foi corrigido (10/12/2026)
+
+Revisão de tudo o que entrou em 09/12 (decisões 224 a 239), com testes de tela no editor do POP e no popup de importação (API simulada no navegador), os testes do importador, a conferência das regras de rota e o build.
+
+**Defeitos corrigidos.**
+- **Janela do "Revisar a ordem" (decisão 237).** A janela nascia dentro da faixa escura da etapa e herdava o texto branco: o título e o botão de fechar ficavam invisíveis. Além disso, o estilo da lista "Ordem sugerida" não tinha sido gravado, e a lista saía sem formatação. A janela agora vai para o fim da página (portal) e o estilo está no lugar.
+- **Aviso da IA perdido (decisão 236).** Quando o texto do passo já estava bom, o servidor apagava a lista do que mudou, e o aviso "Atenção: este passo parece fora de lugar" ia junto. Agora os avisos ficam, e a janela mostra a lista como "Para conferir".
+- **Importação do Visio (decisão 226).** Um fluxograma comum com duas formas "Subprocess" (o estêncil básico do Visio tem uma com esse nome) era tratado como BPMN, e as outras formas entravam só como texto. A página agora só conta como BPMN se as formas BPMN não forem minoria; num arquivo misto, a página BPMN entra e a outra fica de fora, com aviso.
+- **Popup de importação.** Se a troca para "Com a aparência do Visio" falhasse (o draw.io não respondeu), a escolha sumia e não dava para voltar ao BPMN nem escolher o mesmo arquivo de novo. A escolha agora continua na tela, e escolher o mesmo arquivo converte de novo.
+- **Faixa da etapa no celular.** Com o botão da IA, a lixeira caía sozinha para a segunda linha. Em tela estreita, a linha de cima fica com o rótulo e os botões, e a de baixo com o nome e a contagem de passos.
+- **Botões de topo e fim duplicados.** As prévias e as leituras de versão (POP e processo) punham os botões de rolagem que o layout do app já põe: ficavam dois pares, um em cima do outro. Ficou só o do layout.
+
+**Robustez.**
+- As rotas de IA de texto ("Melhorar com IA" e "Revisar a ordem") tentam três modelos de até 25 s cada, mas tinham 60 s de limite; o limite foi para 90 s.
+- Shift+clique na marcação de passos acha o último marcado pela identidade do passo, não pela posição (ele pode ter mudado de lugar).
+- Arquivo do Visio (.vdx), BPMN e XPDL gravados em UTF-16 são reconhecidos. Imagem com dados inválidos dentro de um .vdx fica de fora, em vez de derrubar a conversão. O .vdx é convertido uma vez só (era convertido duas vezes).
+- A barra dos passos marcados não encosta mais nos botões de rolagem em telas entre 560 e 720 px.
+- A regra do "dono do POP" (quem edita e quem move ou copia) ficou escrita num lugar só no servidor.
+- Cartão da validação: POP validado por uma pessoa removida mostra a data da validação; em POP arquivado, o texto não sugere mais escolher uma pessoa.
+
+**Sem mudança de comportamento:** regras de acesso (conferidas antes e depois, 42 casos), cópia de POP, publicação e os demais formatos do importador.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova

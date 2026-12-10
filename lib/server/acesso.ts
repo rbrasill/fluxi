@@ -232,11 +232,8 @@ export class Acesso {
     if (tipo !== 'pop') return herdado;
     const o = this.e.pops.get(id);
     if (!o) return null;
-    // O POP próprio: quem é responsável pela criação, ou criou o POP e ainda pode criar ali, edita e publica.
-    // Quem valida vê.
-    const eu = this.pessoa!.id;
-    const proprio = o.responsavel === eu || (o.criador === eu && podeNoPapel(herdado, 'criar'));
-    return maiorPapel(herdado, proprio ? 'editor' : o.validador === eu ? 'leitor' : null);
+    // O POP próprio (donoDoPop, a mesma regra de mover e copiar): quem é dono edita e publica. Quem valida vê.
+    return maiorPapel(herdado, this.donoDoPop(id) ? 'editor' : o.validador === this.pessoa!.id ? 'leitor' : null);
   }
 
   /** É o dono do POP (a regra do POP próprio): responsável pela criação, ou criou o POP e ainda pode criar ali. */

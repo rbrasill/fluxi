@@ -17,8 +17,8 @@ const Pedido = z.object({
 });
 
 export const dynamic = 'force-dynamic';
-// Dois modelos em cascata, até 25 s cada.
-export const maxDuration = 60;
+// Três modelos em cascata (o principal e dois de reserva), até 25 s cada: 75 s no pior caso.
+export const maxDuration = 90;
 
 /** Revisa com IA (GPT-6 Luna, com a Groq de reserva) um passo ou o objetivo do POP, ou a descrição do processo. Só sugere: quem decide é a pessoa. */
 export const POST = (req: Request) =>

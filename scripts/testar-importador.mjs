@@ -320,6 +320,25 @@ const drawioFalso = async (dados) => { chamouDrawio++; return fake(dados); };
   const ev = VDX.replace('<Pages>', `<Masters>${mestre(8, 'Event')}${mestre(12, 'Decision')}</Masters><Pages>`);
   const so2 = await importar(enc(ev), 'dfd.vdx', { desenharVisio: drawioFalso });
   confere('Visio: "Event" de fluxograma comum não é BPMN', so2.visioBpmn === false);
+  // Arquivo gravado em UTF-16 (o Visio e outras ferramentas podem gravar assim): é reconhecido do mesmo jeito.
+  const utf16 = (texto) => { const u = new Uint8Array(2 + texto.length * 2); u[0] = 0xff; u[1] = 0xfe; for (let i = 0; i < texto.length; i++) { const c = texto.charCodeAt(i); u[2 + i * 2] = c & 255; u[3 + i * 2] = c >> 8; } return u; };
+  const u16 = await importar(utf16(VDX_BPMN.replace('encoding="utf-8"', 'encoding="utf-16"')), 'utf16.vdx', { desenharVisio: drawioFalso }).catch((e) => ({ erro: e.message }));
+  confere('Visio em UTF-16 é reconhecido e convertido', u16.modoVisio === 'bpmn' && /Levantar ASOs/.test(u16.xml ?? ''), u16.erro ?? u16.modoVisio);
+  // Fluxograma comum do Visio com formas "Subprocess" (o estêncil básico tem uma): a maioria das formas não é BPMN.
+  const pagina = (nome, formas) => `<Page ID="${nome.length}" Name="${nome}"><PageSheet><PageProps><PageWidth>11</PageWidth><PageHeight>8.5</PageHeight></PageProps></PageSheet><Shapes>${formas}</Shapes></Page>`;
+  const comum = `${caixaV(1, 12, 1, 4, 1, 0.75, 'Início')}${caixaV(2, 10, 2.5, 4, 1, 0.75, 'Receber pedido')}${caixaV(3, 11, 4, 4, 1, 0.75, 'Tem estoque?')}${caixaV(4, 13, 5.5, 4, 1, 0.75, 'Separar')}${caixaV(5, 13, 7, 4, 1, 0.75, 'Faturar')}${caixaV(6, 10, 8.5, 4, 1, 0.75, 'Enviar')}${caixaV(7, 12, 10, 4, 1, 0.75, 'Fim')}${linhaV(20, 1.5, 4, 2, 4)}${linhaV(21, 3, 4, 3.5, 4)}`;
+  const mestresComuns = `${mestre(10, 'Process')}${mestre(11, 'Decision')}${mestre(12, 'Start/End')}${mestre(13, 'Subprocess')}${mestre(9, 'Dynamic connector')}`;
+  const fluxoComum = `<?xml version="1.0" encoding="utf-8"?><VisioDocument xmlns="http://schemas.microsoft.com/visio/2003/core"><Masters>${mestresComuns}</Masters><Pages>${pagina('Pedido', comum)}</Pages></VisioDocument>`;
+  const fc = await importar(enc(fluxoComum), 'fluxograma-comum.vdx', { desenharVisio: drawioFalso });
+  confere('Visio: fluxograma comum com "Subprocess" não é tratado como BPMN', fc.visioBpmn === false && fc.modoVisio === 'aparencia', `${fc.visioBpmn} ${fc.modoVisio}`);
+  // Arquivo misto: a página BPMN entra como BPMN; a página de fluxograma comum fica de fora, com o aviso.
+  const misto = VDX_BPMN.replace('</Masters>', `${mestre(10, 'Process')}${mestre(11, 'Decision')}${mestre(12, 'Start/End')}${mestre(13, 'Subprocess')}</Masters>`).replace('</Pages>', `${pagina('Pedido', comum)}</Pages>`);
+  const mi = await importar(enc(misto), 'misto.vdx', { desenharVisio: drawioFalso });
+  confere('Visio misto: a página BPMN entra e a de fluxograma comum fica de fora, com aviso', mi.modoVisio === 'bpmn' && mi.paginas === 1 && mi.avisos.some((x) => /Pedido.*ficou de fora/.test(x)), `${mi.modoVisio} ${mi.paginas} ${mi.avisos.join(' | ')}`);
+  // BPMN com algumas formas de fora do BPMN (legenda, carimbo): continua BPMN.
+  const comLegenda = VDX_BPMN.replace('</Masters>', `${mestre(10, 'Process')}</Masters>`).replace('</Shapes><Connects>', `${caixaV(90, 10, 9.5, 8, 1, 0.5, 'Legenda')}</Shapes><Connects>`);
+  const cl = await importar(enc(comLegenda), 'com-legenda.vdx', { desenharVisio: drawioFalso });
+  confere('Visio BPMN com uma forma de fora do BPMN continua BPMN', cl.modoVisio === 'bpmn' && cl.avisos.some((x) => /não é BPMN entrou só com o texto/.test(x)), `${cl.modoVisio} ${cl.avisos.join(' | ')}`);
 }
 
 // O que já funcionava: a origem do Bizagi e do BPMN.

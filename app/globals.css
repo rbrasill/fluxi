@@ -487,6 +487,14 @@ input.passo-num:focus { outline: none; border-color: var(--primary); background:
 .ia-acoes { align-items: center; flex-wrap: wrap; }
 .ia-acoes .notice { margin-right: auto; }
 @media (max-width: 700px) { .ia-comparacao { grid-template-columns: minmax(0, 1fr); } }
+/* Ordem dos passos sugerida pela IA (decisão 237): a lista nova, com o número antigo de quem mudou de lugar. */
+.ia-ordem { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; }
+.ia-ordem li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--canto); background: var(--bg); font-size: 14px; line-height: 1.45; }
+.ia-ordem li.mudou { background: var(--teal-50); border-color: var(--teal-300); }
+.ia-ordem-num { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); min-width: 2.6em; }
+.ia-ordem-texto { overflow-wrap: anywhere; color: var(--ink); }
+.ia-ordem-meta { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; font-size: 12px; }
+.ia-ordem-era { font-weight: 600; color: var(--teal-700); }
 .passo-acoes select { height: 34px; max-width: 150px; border: 1px solid var(--line-strong); border-radius: var(--canto-p); font-size: 12px; background: #fff; } /* sem o limite, fica da largura do nome de etapa mais longo */
 .hist-cab, .hist-linha { display: grid; grid-template-columns: 140px 1fr 140px 40px; gap: 8px; align-items: center; }
 .hist-cab span { font-size: 12px; font-weight: 700; color: var(--muted); }
@@ -1480,14 +1488,14 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .etapa-topo .btn-icon:disabled { color: rgba(255, 255, 255, .3); opacity: 1; }
 .etapa-topo .btn-lixo:hover:not(:disabled) { color: #fff; background: #B42318; }
 .etapa-topo .btn-icon:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-.etapa-topo .btn-icon.btn-ia { background: var(--teal-100); color: var(--teal-700); }
-.etapa-topo .btn-icon.btn-ia:hover:not(:disabled) { background: var(--teal-300); color: var(--teal-900); }
-.etapa-topo .btn-icon.btn-ia:disabled { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .3); }
 @media (max-width: 560px) {
+  /* Em cima, o rótulo e os botões (com o da IA, a contagem não cabe mais na mesma linha); embaixo, o nome e a contagem. */
   .etapa-topo { flex-wrap: wrap; row-gap: 6px; }
-  .pagina-pop .etapa-topo .proc-nome { order: 5; flex: 1 1 100%; }
-  .etapa-conta { margin-left: auto; }
+  .pagina-pop .etapa-topo .proc-nome { order: 5; flex: 1 1 60%; }
+  .etapa-conta { order: 6; margin-right: 0; }
+  .etapa-topo .btn-ia-grad { margin-left: auto; }
 }
+@media (max-width: 400px) { .etapa-topo { column-gap: 4px; } }
 .etapa-topo .btn-icon, .passo-acoes .btn-icon { width: 34px; height: 34px; border-radius: var(--canto-p); }
 .passo-acoes .btn-icon { color: var(--neutro-rotulo); }
 .passo-acoes .btn-icon:hover:not(:disabled) { color: var(--neutro-texto); }
@@ -3198,6 +3206,6 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .barra-selecao[role="status"] { padding-right: 8px; gap: 8px; }
 .barra-selecao-ver { height: 30px; padding: 0 12px; border-radius: 999px; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .barra-selecao-ver:hover { background: rgba(255, 255, 255, .12); color: #fff; }
-/* No celular, a barra deixa à direita o lugar dos botões de topo e fim. */
-@media (max-width: 560px) { .barra-selecao { left: 12px; right: 68px; bottom: 12px; transform: none; animation: none; justify-content: space-between; font-size: 13px; } .barra-selecao select { min-width: 0; max-width: 140px; } }
+/* Em tela estreita, a barra deixa à direita o lugar dos botões de topo e fim (centrada, encostaria neles). */
+@media (max-width: 720px) { .barra-selecao { left: 12px; right: 68px; bottom: 12px; transform: none; animation: none; justify-content: space-between; font-size: 13px; } .barra-selecao select { min-width: 0; max-width: 140px; } }
 @media print { .barra-selecao, .passo-marca { display: none; } }

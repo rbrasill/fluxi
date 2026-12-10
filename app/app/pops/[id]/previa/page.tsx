@@ -3,7 +3,6 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AvisoDePrevia, PreviaIndisponivel } from '@/components/AvisoDePrevia';
 import { DocumentoDoPop } from '@/components/publico/DocumentoDoPop';
-import { VoltarAoTopo } from '@/components/VoltarAoTopo';
 import { abrirArquivo } from '@/lib/anexos';
 import { obterPreviaDoPop, urlPdf, type PreviaDoPop } from '@/lib/pops';
 
@@ -31,7 +30,6 @@ export default function PreviaDoPopPage() {
       <div className="versao-documento">
         <DocumentoDoPop pop={doc} origem={null} pdf={urlPdf(id)} abrirArquivo={(arquivoId) => abrirArquivo(id, arquivoId)} />
       </div>
-      <VoltarAoTopo />
     </div>
   );
 }

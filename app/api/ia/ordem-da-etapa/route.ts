@@ -10,8 +10,8 @@ const Pedido = z.object({
 });
 
 export const dynamic = 'force-dynamic';
-// Dois modelos em cascata, até 25 s cada.
-export const maxDuration = 60;
+// Três modelos em cascata (o principal e dois de reserva), até 25 s cada: 75 s no pior caso.
+export const maxDuration = 90;
 
 /** Sugere com IA a ordem dos passos de uma etapa do POP (decisão 237). Só sugere: quem aplica é a pessoa. */
 export const POST = (req: Request) =>

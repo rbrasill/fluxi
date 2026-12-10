@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icone } from '@/components/Icone';
 import { IconeIa } from '@/components/IconeIa';
 import { textoPuro } from '@/lib/pop/texto-rico';
@@ -8,6 +9,8 @@ import { revisarOrdemComIa, type SugestaoOrdem } from '@/lib/pops';
 // "Revisar a ordem" de uma etapa (decisão 237): a IA lê os passos juntos e sugere outra sequência, se a atual
 // estiver trocada. Mostra a ordem nova (com o número antigo de cada passo) e só mexe se a pessoa aplicar.
 // Cada passo se move inteiro, com o print e os comentários.
+// A janela vai para o fim da página (portal): o botão mora na faixa escura da etapa, e a janela herdaria o texto
+// branco e os botões claros dela.
 
 type Passo = { texto: string; imagem_caminho?: string };
 type Estado = { fase: 'carregando' } | { fase: 'pronto'; sugestao: SugestaoOrdem } | { fase: 'erro'; mensagem: string };
@@ -33,7 +36,7 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }
     setEstado({ fase: 'carregando' });
     let novo: Estado;
     try {
-      novo = { fase: 'pronto', sugestao: await revisarOrdemComIa({ pop, etapa, passos: base.map((s) => ({ texto: s.texto, print: !!s.imagem_caminho })) }) };
+      novo = { fase: 'pronto', sugestao: await revisarOrdemComIa({ pop: pop.slice(0, 300), etapa: etapa.slice(0, 300), passos: base.map((s) => ({ texto: s.texto.slice(0, 20_000), print: !!s.imagem_caminho })) }) };
     } catch (e) {
       novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A IA não respondeu agora. Tente de novo.' };
     }
@@ -74,7 +77,7 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }
         <IconeIa tipo="etapa" tamanho={20} />
       </button>
 
-      {aberto && (
+      {aberto && createPortal(
         <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="ordem-ia-titulo" onClick={() => estado.fase !== 'carregando' && fechar()}>
           <div className="dialog dialog-lg dialogo-ia" onClick={(e) => e.stopPropagation()}>
             <div className="ia-cabecalho">
@@ -144,7 +147,8 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }
               </>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

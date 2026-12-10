@@ -4,6 +4,7 @@ import { Icone } from '@/components/Icone';
 
 // Botões discretos no canto da tela: voltar ao topo e ir ao fim (decisão 234). Cada um só aparece quando
 // falta mais de uma tela para chegar ao seu destino (ex.: POP com muitos passos); em páginas curtas não aparecem.
+// Dentro do app, quem os põe na tela é o layout (app/app/layout.tsx), uma vez só; as páginas públicas põem os seus.
 
 export function VoltarAoTopo() {
   const [topo, setTopo] = useState(false);

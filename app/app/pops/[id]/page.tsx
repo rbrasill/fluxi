@@ -108,11 +108,12 @@ function EditorPop() {
   };
   const herdarChave = (de: Passo, para: Passo) => { const k = chaves.current.get(de); if (k) chaves.current.set(para, k); return para; };
   const [marcados, setMarcados] = useState<Set<string>>(() => new Set());
-  const ultimaMarca = useRef<{ i: number; k: number } | null>(null);
+  const ultimaMarca = useRef<string | null>(null); // a chave do último passo marcado, para o Shift+clique
   const comShift = useRef(false);
   const [movidos, setMovidos] = useState<Movidos | null>(null);
   const timerMovidos = useRef<ReturnType<typeof setTimeout> | null>(null);
   const limparMarcados = useCallback(() => { setMarcados(new Set()); ultimaMarca.current = null; }, []);
+  useEffect(() => () => { if (timerMovidos.current) clearTimeout(timerMovidos.current); }, []);
 
   // O campo em foco (data-pos): Ctrl+V com uma imagem num passo anexa o print a ele. Fica só na tela.
   const campoEmFoco = useRef<string | null>(null);
@@ -261,19 +262,18 @@ function EditorPop() {
   // Marca ou desmarca um passo. Com Shift, marca o intervalo desde o último marcado na mesma etapa.
   const alternarMarca = (i: number, k: number) => {
     const passos = c.procedimentos[i].passos;
-    const ultimo = ultimaMarca.current;
+    const chave = chaveDe(passos[k]);
+    // O último marcado é procurado pela chave: se ele mudou de lugar (ou de etapa) desde então, o intervalo segue certo.
+    const ultimo = comShift.current && ultimaMarca.current ? passos.findIndex((s) => chaveDe(s) === ultimaMarca.current) : -1;
+    const intervalo = ultimo >= 0 && ultimo !== k ? passos.slice(Math.min(ultimo, k), Math.max(ultimo, k) + 1).map(chaveDe) : null;
     setMarcados((atual) => {
       const novo = new Set(atual);
-      if (comShift.current && ultimo && ultimo.i === i && passos[ultimo.k]) {
-        const [de, ate] = ultimo.k < k ? [ultimo.k, k] : [k, ultimo.k];
-        for (let x = de; x <= ate; x++) novo.add(chaveDe(passos[x]));
-      } else {
-        const chave = chaveDe(passos[k]);
-        if (novo.has(chave)) novo.delete(chave); else novo.add(chave);
-      }
+      if (intervalo) intervalo.forEach((x) => novo.add(x));
+      else if (novo.has(chave)) novo.delete(chave);
+      else novo.add(chave);
       return novo;
     });
-    ultimaMarca.current = { i, k };
+    ultimaMarca.current = chave;
     comShift.current = false;
   };
   // Leva os marcados para o fim da etapa escolhida, na ordem em que estavam; os que já estão nela ficam onde estão.

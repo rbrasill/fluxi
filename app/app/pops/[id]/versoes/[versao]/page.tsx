@@ -6,7 +6,6 @@ import { Trilha } from '@/components/Trilha';
 import { Icone } from '@/components/Icone';
 import { DocumentoDoPop } from '@/components/publico/DocumentoDoPop';
 import { abrirArquivo } from '@/lib/anexos';
-import { VoltarAoTopo } from '@/components/VoltarAoTopo';
 import { ROTULO_DO_TIPO } from '@/lib/pop/versao';
 import { obterVersaoDoPop, urlPdfDaVersao, type VersaoPublicadaDoPop } from '@/lib/pops';
 import { dataBr } from '@/lib/publico';
@@ -56,7 +55,6 @@ export default function VersaoDoPopPage() {
       <div className="versao-documento">
         <DocumentoDoPop pop={doc} origem={null} pdf={urlPdfDaVersao(id, doc.versao)} abrirArquivo={(arquivoId) => abrirArquivo(id, arquivoId)} />
       </div>
-      <VoltarAoTopo />
     </div>
   );
 }
