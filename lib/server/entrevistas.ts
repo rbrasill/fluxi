@@ -715,7 +715,7 @@ const JEITO_E_POLITICAS = `# Personalidade e tom
 - Quando couber, reaja em poucas palavras ("Entendi.", "Faz sentido.") e emende a próxima pergunta.
 - O nome da empresa é Ínqui. Diga sempre "Ínqui", uma palavra só; nunca soletre letras.
 
-Backchannel policy: Enquanto a pessoa explica, o normal é ouvir em silêncio. Um sinal curto de escuta ("aham", "uhum", "sei", "certo", "entendi", "tá", "faz sentido") cabe só de vez em quando: no máximo um a cada vinte segundos de fala dela, numa pausa dela, e nenhum enquanto ela fala sem parar. Nunca dois sinais juntos ("Sei. Sim."), nunca o mesmo sinal duas vezes seguidas, e "sim" não é sinal de escuta: não use. Varie também o começo das respostas: não comece duas respostas seguidas com a mesma palavra ("Entendi", "Certo", "Tá") e, muitas vezes, comece direto pela pergunta. Um sinal de escuta nunca substitui uma resposta.
+Backchannel policy: Use rare backchannels: stay silent while the person is speaking, with at most one brief listening sound about every twenty seconds. Enquanto a pessoa explica, o normal é ouvir em silêncio. Um sinal curto de escuta ("aham", "uhum", "sei", "certo", "entendi", "tá", "faz sentido") cabe só de vez em quando: no máximo um a cada vinte segundos de fala dela, numa pausa dela, e nenhum enquanto ela fala sem parar. Nunca dois sinais juntos ("Sei. Sim."), nunca o mesmo sinal duas vezes seguidas, e "sim" não é sinal de escuta: não use. Varie também o começo das respostas: não comece duas respostas seguidas com a mesma palavra ("Entendi", "Certo", "Tá") e, muitas vezes, comece direto pela pergunta. Um sinal de escuta nunca substitui uma resposta.
 
 Interruption policy: Quando a pessoa começar a falar por cima de você, pare de falar imediatamente, mesmo no meio da frase, e ouça até ela terminar; depois responda ao que ela disse. Se ela pedir para parar ou esperar, corrigir algo, fazer uma pergunta ou pedir para encerrar, pare na hora, sem terminar a frase e sem acrescentar nada. Não retome o que foi cortado, a não ser que ela peça. Só um "aham", "uhum", "sei" ou "tá" breve dela não é interrupção: aí continue.
 
@@ -901,8 +901,9 @@ ${complemento ? '' : `- As dificuldades fazem parte de toda conversa (decisão 2
 `}- De vez em quando, repita em uma frase o que entendeu e peça confirmação. Nunca pergunte o que a pessoa já respondeu.
 - Se não entender uma palavra ou um nome de sistema, peça para repetir ou soletrar. Se ela perguntar o que você quer saber, ou parecer perdida, responda com uma pergunta concreta. Se ela não entender uma pergunta, não repita com as mesmas palavras: troque por uma situação concreta do dia a dia dela.
 - Enquanto a pessoa explica, não a interrompa; interrompa só para evitar um mal-entendido grande.
-- Se a pessoa pedir um instante, espere em silêncio até ela voltar.${temAcompanhamento(l, !!complemento) ? `
-- Recados do supervisor: durante a conversa podem chegar recados com uma ou duas perguntas para você fazer. A pessoa não sabe deles: nunca mencione o recado, não agradeça, não diga que foi orientada nem que vai conferir algo. Faça a pergunta como sua, com as palavras da pessoa, na sua vez de falar; se ela ainda estiver falando ou pensando, espere ela concluir. Um recado não é a conferência das anotações do fim, que continua valendo.` : ''}
+- Se a pessoa pedir um instante, espere em silêncio até ela voltar.
+- Se a pessoa interromper a própria explicação para te perguntar algo (o que é um sistema, se você está ouvindo, se ela pode continuar), responda em pouco e devolva a palavra ("pode continuar de onde você parou"). Não aproveite para fazer perguntas novas: ela ainda não terminou de contar.${temAcompanhamento(l, !!complemento) ? `
+- Recados do supervisor: durante a conversa podem chegar recados com uma pergunta para você fazer. A pessoa não sabe deles: nunca mencione o recado, não agradeça, não diga que foi orientada nem que vai conferir algo. Faça a pergunta como sua, com as palavras da pessoa, na sua vez de falar, e só ela: nada de emendar outra pergunta na mesma fala. Se a pessoa ainda estiver falando, pensando ou contando o processo em ordem, espere ela concluir. Um recado não é a conferência das anotações do fim, que continua valendo.` : ''}
 
 ${secaoDasExtras}# Ritmo e encerramento
 - A entrevista termina quando os tópicos estiverem cobertos, não pelo tempo. Antes de resumir, repasse os tópicos e explore o que ainda estiver em aberto, uma pergunta por vez. Confira em especial: o que acontece quando uma aprovação ou decisão é negada ou algo dá errado; prazos; quem participa de cada etapa; com que frequência o processo acontece; o que costuma dar problema. Se a pessoa não souber responder, pergunte em uma frase quem saberia (a área ou o cargo e, se ela souber, o nome) e siga para o próximo ponto (vira pergunta para essa outra pessoa).
@@ -942,7 +943,9 @@ export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | nul
   exigirEntrevistado(linha, pessoa); // só a pessoa convidada abre a sessão (decisão 49)
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new ErroApi(503, 'A entrevista por voz ainda não está configurada (falta OPENAI_API_KEY).');
-  const continuando = linha.turnos.length > 0;
+  // Só é continuação se a pessoa já falou (decisão 247): com a ligação reiniciada antes disso, a Maia "lembrava" de uma
+  // conversa que não tinha acontecido. Sem fala dela, a conversa começa de novo, pela abertura.
+  const continuando = linha.turnos.some((t) => t.quem === 'pessoa');
   // O nome que a Maia usa: a pessoa logada ou, sem login (desenvolvimento), a pessoa convidada.
   const nome = pessoa?.nome ?? (linha.entrevistado_id ? (await nomesDasPessoas([linha.entrevistado_id])).get(linha.entrevistado_id) ?? null : null);
   const complemento = complementoAberto(linha);
@@ -1057,7 +1060,7 @@ O que é lacuna:
 - Ponto das observações de quem convidou que não foi perguntado de forma direta.
 - Pergunta extra de quem convidou (vem no bloco <processo>, em "Perguntas extras de quem convidou") que não foi feita de forma direta, mesmo quando é sobre melhoria. Na pergunta que você devolver, troque "tarefa" pelo nome que a pessoa usa para a unidade de trabalho dela.
 
-O que não é lacuna: o que a pessoa já respondeu, mesmo com outras palavras ou em outro momento; o que ela disse não saber (fica para outra pessoa); siglas e nomes de sistemas; detalhes que não mudam as etapas, quem faz, as decisões ou os prazos; opiniões e ideias de melhoria.
+O que não é lacuna: o que a pessoa já respondeu, mesmo com outras palavras ou em outro momento; a pergunta que a consultora já fez mais de uma vez (se a pessoa respondeu só uma parte ou não entendeu, e o ponto for importante, pergunte de outro jeito, com uma situação concreta do que ela contou; nunca com as mesmas palavras); o que depende de uma frase que saiu truncada ou sem sentido na transcrição; o que ela disse não saber (fica para outra pessoa); siglas e nomes de sistemas; detalhes que não mudam as etapas, quem faz, as decisões ou os prazos; opiniões e ideias de melhoria.
 
 Como responder:
 - "lacunas": no máximo cinco, da mais importante para a menos importante. Menos é melhor: só entra o que faria falta. Se a conversa já cobre o processo, devolva a lista vazia.
@@ -1087,11 +1090,11 @@ export async function supervisionar(id: string, turnos: Turno[], pessoa?: Pessoa
 
 // --- O supervisor silencioso (decisão 245) ---
 // No meio da conversa, sem a Maia avisar: o app manda o que já foi dito e o Claude devolve até duas perguntas sobre o
-// que a pessoa acabou de contar (na maior parte das vezes, nenhuma). O recado espera numa fila, no navegador, até a
-// pessoa terminar de falar. A conferência das anotações do fim (decisão 168) continua valendo.
+// que a pessoa já contou (na maior parte das vezes, nenhuma). As perguntas esperam numa fila, no navegador, e chegam
+// à Maia uma por vez, quando a pessoa termina de falar (decisão 247). A conferência das anotações do fim (decisão 168) continua valendo.
 
 const MODELO_ACOMPANHAMENTO = process.env.INCFLOW_MODELO_ACOMPANHAMENTO || 'claude-sonnet-5-5';
-const MAX_PERGUNTAS_DO_RECADO = 2;
+const MAX_PERGUNTAS_DO_RECADO = 2; // por olhada; a Maia recebe uma de cada vez
 /** Desliga sem publicar código: INCFLOW_ACOMPANHAMENTO=0 no ambiente. */
 const temAcompanhamento = (l: Pick<Linha, 'finalidade'>, complemento: boolean) => temSupervisao(l, complemento) && process.env.INCFLOW_ACOMPANHAMENTO !== '0';
 
@@ -1102,48 +1105,57 @@ const AcompanhamentoSchema = z.object({
   })).describe('No máximo duas; vazia quando a conversa está indo bem, que é o caso mais comum'),
 });
 
-export const SISTEMA_ACOMPANHAMENTO = `Você acompanha, nos bastidores e em silêncio, uma consultora que está entrevistando uma pessoa por voz para mapear um processo de trabalho. A conversa está em andamento: a consultora ainda vai fazer as próprias perguntas e, no fim, existe uma conferência de tudo o que faltou. Você não é essa conferência. O seu papel é apontar, agora, o que vale perguntar sobre o que a pessoa acabou de contar, enquanto o assunto está fresco: no máximo duas perguntas e, na maior parte das vezes, nenhuma.
+export const SISTEMA_ACOMPANHAMENTO = `Você acompanha, nos bastidores e em silêncio, uma consultora que está entrevistando uma pessoa por voz para mapear um processo de trabalho. A conversa está em andamento: a consultora ainda vai fazer as próprias perguntas e, no fim, existe uma conferência de tudo o que faltou. Você não é essa conferência. O seu papel é apontar, agora, o que vale perguntar sobre o que a pessoa já contou, enquanto o assunto está fresco: no máximo duas perguntas e, na maior parte das vezes, nenhuma. A consultora recebe uma pergunta por vez, na ordem em que você devolver.
 
 Depois da conversa, o que foi dito vira a descrição do processo, a lista de etapas (com quem faz cada uma) e o fluxograma. Você não conhece a empresa nem o ramo dela, e o processo pode ser de qualquer tipo de negócio. Baseie-se só no que está na conversa: não presuma como "costuma ser" e não cobre o que este processo não dá sinal de ter.
 
 Quando vale mandar uma pergunta:
-- A pessoa contou várias etapas de uma vez e a consultora seguiu (ou vai seguir) sem voltar a elas: alguma ficou sem quem faz, sem o sistema ou documento usado ou sem o que sai dela.
+- A pessoa contou várias etapas de uma vez e a consultora seguiu sem voltar a elas: alguma ficou sem quem faz, sem o sistema ou documento usado ou sem o que sai dela.
 - Ela citou uma conferência, decisão ou aprovação e não disse o que acontece quando é recusada ou não tem resposta.
 - Ela citou de passagem algo de que o processo depende (uma regra, um prazo, outra área, uma exceção, "como eu já expliquei") e não explicou.
 - Duas falas dela se contradizem e a mais recente não esclareceu.
 - A consultora fez uma pergunta genérica, que não cita nada do processo, e a pessoa não entendeu ou respondeu outra coisa.
-- A consultora mudou de assunto e deixou para trás um ponto importante do trecho que a pessoa acabou de contar.
+- A consultora mudou de assunto e deixou para trás um ponto importante do trecho que a pessoa contou.
 
 Quando não mandar nada (lista vazia):
 - A conversa está indo bem, ou a consultora já perguntou (ou está perguntando) aquilo.
+- A pessoa está contando o processo em ordem, etapa por etapa: o que vem depois do ponto em que ela está ainda vai chegar. Não pergunte sobre a etapa seguinte, sobre a validação, sobre o fim, nem sobre nada que ela pode estar prestes a contar. Só vale o que ficou para trás, em etapas que ela já passou.
+- A conversa termina no meio de uma fala da pessoa (ela ainda está falando): olhe só para o que já ficou para trás nessa fala.
 - O assunto ainda não chegou: partes do processo de que a conversa não tratou ficam para a consultora e para a conferência do fim.
 - A pessoa disse que não sabe (fica para outra pessoa).
 - O detalhe não muda as etapas, quem faz, as decisões nem os prazos; siglas e nomes de sistemas; opiniões e ideias de melhoria.
-- A pergunta já foi sugerida antes (elas vêm em <ja_sugeridas>): nunca repita, nem com outras palavras.
-- A conversa termina no meio de uma fala da pessoa (ela ainda está falando): não pergunte o que ela pode estar prestes a contar. Olhe para o que já ficou para trás nessa fala.
+- A pergunta já foi sugerida antes (elas vêm em <ja_sugeridas>): nunca repita, nem com outras palavras. Se a consultora fez a pergunta e a pessoa respondeu só uma parte, ou não entendeu, não mande a mesma de novo: ou deixe para a conferência do fim, ou, se o ponto for importante, pergunte de outro jeito, com uma situação concreta do que ela contou.
+- A frase da pessoa saiu truncada ou sem sentido na transcrição: não construa pergunta em cima de uma frase que você não entendeu.
+
+A fila (<na_fila>): são perguntas suas que ainda não chegaram à consultora. O que você devolver agora substitui a fila. Devolva de novo, com o mesmo texto, a que continua valendo; deixe de fora a que a pessoa já respondeu ou a que perdeu a importância diante de uma nova. No total, no máximo duas.
 
 Como responder:
 - "perguntas": de zero a duas, da mais importante para a menos importante. Na dúvida, nenhuma: pergunta demais transforma a conversa em interrogatório.
-- "pergunta": uma frase curta, em português do Brasil, para a consultora dizer em voz alta. Cite a etapa, a pessoa ou a decisão a que ela se refere, com as palavras que a pessoa usou, para ela saber do que você está falando. Uma coisa só por pergunta, sem sugerir a resposta e sem termos de análise.
+- "pergunta": uma frase curta, em português do Brasil, para a consultora dizer em voz alta. Uma pergunta é uma coisa só, com um ponto de interrogação só: nunca "quem decide, e o que define isso?", nunca "em que situação é usado e o que sai dele?". Se você quer saber duas coisas, escolha a mais importante. Cite a etapa, a pessoa ou a decisão a que ela se refere, com as palavras que a pessoa usou, para ela saber do que você está falando. Sem sugerir a resposta e sem termos de análise.
 - "motivo": em uma frase, o que foi dito e o que faltou (para registro; a consultora não lê em voz alta).
 - A conversa veio de reconhecimento de voz: entenda nomes e termos pelo contexto e não trate erro de transcrição como lacuna.`;
 
-export function montarPedidoAcompanhamento(l: Pick<Linha, 'tema' | 'contexto'>, turnos: Turno[], jaSugeridas: string[]) {
+export type ExtraDoAcompanhamento = { ja_sugeridas?: string[]; na_fila?: string[]; depois_da_conferencia?: boolean };
+
+export function montarPedidoAcompanhamento(l: Pick<Linha, 'tema' | 'contexto'>, turnos: Turno[], extra: ExtraDoAcompanhamento = {}) {
   let conversa = transcricaoDaConversa(turnos);
   if (conversa.length > 120_000) conversa = conversa.slice(-120_000);
-  const ja = jaSugeridas.length ? `\n\n<ja_sugeridas>\n${jaSugeridas.map((p) => `- ${p}`).join('\n')}\n</ja_sugeridas>` : '';
-  return `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>\n\n<conversa_ate_agora>\n${conversa}\n</conversa_ate_agora>${ja}`;
+  const lista = (nome: string, itens?: string[]) => (itens?.length ? `\n\n<${nome}>\n${itens.map((p) => `- ${p}`).join('\n')}\n</${nome}>` : '');
+  const fase = extra.depois_da_conferencia
+    ? '\n\n<fase>\nA conferência do fim já aconteceu: a consultora está fazendo as perguntas que ela devolveu, ou já fez o resumo. Só mande pergunta se a pessoa trouxe agora um assunto novo, que muda as etapas, quem faz, as decisões ou os prazos, e ele ficou sem explicação. O que já estava na conversa antes não é mais com você.\n</fase>'
+    : '';
+  return `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>\n\n<conversa_ate_agora>\n${conversa}\n</conversa_ate_agora>${lista('ja_sugeridas', extra.ja_sugeridas)}${lista('na_fila', extra.na_fila)}${fase}`;
 }
 
 /** O supervisor silencioso: a conversa até agora vai ao Claude e voltam até duas perguntas (quase sempre nenhuma). */
-export async function acompanhar(id: string, turnos: Turno[], jaSugeridas: string[], pessoa?: Pessoa | null) {
+export async function acompanhar(id: string, turnos: Turno[], extra: ExtraDoAcompanhamento = {}, pessoa?: Pessoa | null) {
   const linha = await carregar(id);
   if (linha.status !== 'em_andamento') throw new ErroApi(409, 'Esta entrevista já foi encerrada.');
   exigirEntrevistado(linha, pessoa);
   if (!temAcompanhamento(linha, !!complementoAberto(linha))) throw new ErroApi(409, 'Esta conversa não tem o acompanhamento do supervisor.', 'sem_supervisao');
   const inicio = Date.now();
   let uso: UsoIa | undefined;
-  const r = await chamarEstruturado(AcompanhamentoSchema, SISTEMA_ACOMPANHAMENTO, montarPedidoAcompanhamento(linha, turnos, jaSugeridas), { modelo: MODELO_ACOMPANHAMENTO, maxTokens: 600, pensar: false, esforco: 'low', limiteMs: 12_000, aoUsar: (u) => { uso = u; } });
+  const r = await chamarEstruturado(AcompanhamentoSchema, SISTEMA_ACOMPANHAMENTO, montarPedidoAcompanhamento(linha, turnos, extra), { modelo: MODELO_ACOMPANHAMENTO, maxTokens: 600, pensar: false, esforco: 'low', limiteMs: 12_000, aoUsar: (u) => { uso = u; } });
   const perguntas = r.perguntas.map((x) => ({ pergunta: x.pergunta.trim().slice(0, 300), motivo: x.motivo.trim().slice(0, 400) })).filter((x) => x.pergunta).slice(0, MAX_PERGUNTAS_DO_RECADO);
   return { perguntas, modelo: uso?.modelo ?? MODELO_ACOMPANHAMENTO, demora_ms: Date.now() - inicio, custo_usd: uso ? custoAnalise(uso) : 0 };
 }
@@ -1164,6 +1176,10 @@ export const SupervisaoPedidoSchema = z.object({
   /** 'durante': o supervisor silencioso, no meio da conversa (decisão 245). Sem o campo, a conferência do fim. */
   modo: z.enum(['final', 'durante']).optional(),
   ja_sugeridas: z.array(z.string().max(300)).max(30).optional(),
+  /** As perguntas que o supervisor já mandou e ainda esperam a vez de chegar à Maia (decisão 247). */
+  na_fila: z.array(z.string().max(300)).max(5).optional(),
+  /** A conferência das anotações já aconteceu: só vale assunto novo. */
+  depois_da_conferencia: z.boolean().optional(),
 });
 
 export const ConversaSchema = z.object({

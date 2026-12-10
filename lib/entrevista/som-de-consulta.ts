@@ -1,11 +1,16 @@
 // O som de teclado enquanto a Maia consulta algo durante a entrevista (decisão 202): a consulta comum ("deixa eu ver
-// aqui") e a conferência das anotações. Toca baixo, de fundo, em repetição, e some com um corte suave quando a
+// aqui") e a conferência das anotações. Toca baixo, de fundo, em repetição, entra aos poucos (decisão 247) e some com um corte suave quando a
 // resposta chega ou ela volta a falar. Passa só pela caixa de som: não entra na gravação da conversa.
 // Nada aqui pode atrapalhar a entrevista: se o arquivo não carregar ou o navegador bloquear o áudio, fica em silêncio.
 
 export const SOM_DA_CONSULTA = '/sons/digitando.mp3';
 const VOLUME = 0.7; // de fundo, abaixo da voz da Maia (decisão 203: 70%)
-const FADE_S = 0.2; // entrada e saída suaves
+const FADE_S = 0.2; // saída suave (e a volta, se o som já estava tocando)
+// A entrada é devagar (decisão 247): o som começa quando a consulta começa, e nessa hora a Maia ainda está dizendo que
+// vai consultar. Ele entra quase mudo e só chega ao volume depois que a frase dela acabou.
+const ENTRADA_S = 3; // do silêncio ao volume
+const ENTRADA_BAIXA_S = 1.5; // nesse começo, fica bem baixo
+const VOLUME_BAIXO = 0.08; // fração do volume no fim desse começo
 const LIMITE_MS = 15_000; // segurança: para sozinho se a espera passar disso
 
 export class SomDeConsulta {
@@ -58,7 +63,8 @@ export class SomDeConsulta {
       }
       const ganho = ctx.createGain();
       ganho.gain.setValueAtTime(0, agora);
-      ganho.gain.linearRampToValueAtTime(VOLUME, agora + FADE_S);
+      ganho.gain.linearRampToValueAtTime(VOLUME * VOLUME_BAIXO, agora + ENTRADA_BAIXA_S);
+      ganho.gain.linearRampToValueAtTime(VOLUME, agora + ENTRADA_S);
       ganho.connect(ctx.destination);
       const fonte = ctx.createBufferSource();
       fonte.buffer = this.buffer;

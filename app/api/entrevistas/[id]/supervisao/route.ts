@@ -12,5 +12,5 @@ export const maxDuration = 40;
 export const POST = (req: Request, { params }: Ctx) =>
   responder(async () => {
     const p = SupervisaoPedidoSchema.parse(await req.json());
-    return p.modo === 'durante' ? acompanhar((await params).id, p.turnos, p.ja_sugeridas ?? [], await pessoaLogada()) : supervisionar((await params).id, p.turnos, await pessoaLogada());
+    return p.modo === 'durante' ? acompanhar((await params).id, p.turnos, { ja_sugeridas: p.ja_sugeridas, na_fila: p.na_fila, depois_da_conferencia: p.depois_da_conferencia }, await pessoaLogada()) : supervisionar((await params).id, p.turnos, await pessoaLogada());
   });

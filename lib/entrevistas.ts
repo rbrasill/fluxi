@@ -82,8 +82,8 @@ export const consultarDuranteEntrevista = (id: string, turnos: Turno[]) =>
 export const supervisionarEntrevista = (id: string, turnos: Turno[]) =>
   api<{ lacunas: { assunto: string; pergunta: string; motivo: string }[]; modelo: string; demora_ms: number; custo_usd: number }>(`/api/entrevistas/${id}/supervisao`, { method: 'POST', body: JSON.stringify({ turnos }), signal: AbortSignal.timeout(32_000) });
 /** O supervisor silencioso (decisão 245): no meio da conversa, manda o que já foi dito e recebe até duas perguntas (quase sempre nenhuma). */
-export const acompanharEntrevista = (id: string, turnos: Turno[], ja_sugeridas: string[]) =>
-  api<{ perguntas: { pergunta: string; motivo: string }[]; modelo: string; demora_ms: number; custo_usd: number }>(`/api/entrevistas/${id}/supervisao`, { method: 'POST', body: JSON.stringify({ turnos, modo: 'durante', ja_sugeridas }), signal: AbortSignal.timeout(16_000) });
+export const acompanharEntrevista = (id: string, turnos: Turno[], extra: { ja_sugeridas: string[]; na_fila: string[]; depois_da_conferencia: boolean }) =>
+  api<{ perguntas: { pergunta: string; motivo: string }[]; modelo: string; demora_ms: number; custo_usd: number }>(`/api/entrevistas/${id}/supervisao`, { method: 'POST', body: JSON.stringify({ turnos, modo: 'durante', ...extra }), signal: AbortSignal.timeout(16_000) });
 /** Volta à ligação para responder pontos em aberto (decisão 56): a pessoa entrevistada escolhe; gestores marcam para ela. */
 export const retomarEntrevista = (id: string, pendencias: string[]) => api<{ ok: true; pendencias: number }>(`/api/entrevistas/${id}/retomar`, { method: 'POST', body: JSON.stringify({ pendencias }) });
 /** Desiste do complemento antes de a conversa continuar. */

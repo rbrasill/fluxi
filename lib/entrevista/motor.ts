@@ -33,7 +33,7 @@ const MAX_CONSULTAS = LIMITES_ENTREVISTA.max_consultas; // por sessão (custo)
 // O resultado da consulta chegou e ninguém falou nesse tempo: um lembrete faz ela contar (decisão 206).
 const COBRAR_RESULTADO_MS = 5000;
 const SOM_SEM_CORTE_MS = 2500; // o som da consulta não sai com o que ela diz logo no começo dela (decisão 204)
-// O supervisor silencioso (decisão 245): quando o app pede ao Claude que olhe a conversa, e a fila do recado.
+// O supervisor silencioso (decisões 245 e 247): quando o app pede ao Claude que olhe a conversa, e a fila do recado.
 export const ACOMPANHAMENTO = {
   fala_longa_ms: 40_000, // a pessoa fala há esse tempo sem parar: a chamada sai ainda durante a fala
   de_novo_ms: 45_000, // a mesma fala cresceu mais isso: olha de novo (o recado do fim da fala não fica velho)
@@ -42,18 +42,21 @@ export const ACOMPANHAMENTO = {
   palavras_novas: 60, // o mínimo de palavras novas da pessoa para a chamada por tempo
   max: 20, // por sessão (custo): numa conversa de 30 a 45 minutos, 12 acabavam na metade
   falhas_seguidas: 3, // depois disso o acompanhamento se desliga nesta sessão (chave ausente, desligado no servidor)
-  depois_da_consulta_ms: 10_000, // o resultado de uma consulta acabou de chegar: o recado espera ela contar
-  validade_ms: 120_000, // recado que esperou mais que isso não é entregue
+  max_na_fila: 2, // perguntas esperando a vez
+  voltou_a_falar_ms: 2500, // depois de um recado ou de uma consulta, a pessoa precisa falar pelo menos isso para o próximo sair
+  entre_recados_ms: 40_000, // o mínimo entre dois recados: tempo de ela fazer a pergunta e ouvir a resposta
+  validade_ms: 120_000, // pergunta que o supervisor não confirmou de novo nesse tempo sai da fila
   silencio_ms: 600, // o microfone quieto há esse tempo
   sem_transcricao_ms: 1200, // e nenhum pedaço de transcrição dela nesse tempo: ela terminou de falar
 } as const;
 const contarPalavras = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 /**
- * O recado do supervisor, como chega à Maia. Diz "na sua próxima vez de falar", e não "fale agora": se ela já começou a
- * responder, usa na vez seguinte; se a pessoa ainda está pensando, espera.
+ * O recado do supervisor, como chega à Maia: uma pergunta só (decisão 247; com duas, ela fazia as duas na mesma fala).
+ * Diz "na sua próxima vez de falar", e não "fale agora": se ela já começou a responder, usa na vez seguinte; se a
+ * pessoa ainda está pensando ou contando, espera.
  */
-export const textoDoRecado = (perguntas: string[]) => `Recado do seu supervisor, que acompanha a conversa sem a pessoa saber. Não comente o recado, não agradeça e não diga que foi orientada. Não interrompa: se a pessoa ainda estiver falando ou pensando, espere ela concluir. Na sua próxima vez de falar, depois de reagir em poucas palavras ao que ela disse, pergunte isto com as palavras dela${perguntas.length > 1 ? ' (uma pergunta por vez, esperando a resposta da primeira antes de fazer a segunda)' : ''}. Pule o que ela já tiver respondido.\n${perguntas.map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
+export const textoDoRecado = (pergunta: string) => `Recado do seu supervisor, que acompanha a conversa sem a pessoa saber. Não comente o recado, não agradeça e não diga que foi orientada. Não interrompa: se a pessoa ainda estiver falando ou pensando, espere ela concluir. Se ela parou só para tirar uma dúvida com você e ainda estava contando o processo, responda e devolva a palavra a ela; guarde esta pergunta para quando ela terminar de contar. Na sua próxima vez de falar, depois de reagir em poucas palavras ao que ela disse, faça esta pergunta, e só ela, com as palavras da pessoa. Se ela já tiver respondido, deixe para lá.\nPergunta: ${pergunta}`;
 
 const CONHECIDOS = new Set(['session.started', 'session.input_transcript.delta', 'session.output_transcript.delta', 'session.usage.updated', 'session.closed', 'session.delegation.created', 'session.thinking.appended', 'session.commentary.appended', 'session.instructions.appended', 'session.updated', 'error']);
 
@@ -134,16 +137,20 @@ export class MotorEntrevista {
   private revisandoTimer: ReturnType<typeof setTimeout> | null = null; // a despedida sem conferência só é segurada uma vez
   private alguemFalando = false;
   // O supervisor silencioso (decisão 245): o Claude olha a conversa enquanto ela acontece e manda, quando vale, um
-  // recado com até duas perguntas. O recado espera aqui até a pessoa terminar de falar (um por vez: o novo substitui o
-  // que ainda não foi entregue). A Maia não avisa a pessoa, não toca som e a tela não muda.
+  // recado com uma pergunta. As perguntas esperam numa fila até a pessoa terminar de falar, e chegam uma por vez.
+  // A Maia não avisa a pessoa, não toca som e a tela não muda.
   private temAcompanhamento = false;
   private falhasSeguidas = 0;
-  private recadoNaoAntesDe = 0; // performance.now(): o resultado de uma consulta acabou de chegar
   private acompanhando = false; // uma chamada em andamento
   private acompanhouEm = 0; // performance.now() da última chamada (ou do começo da sessão)
   private vezAcompanhada: { inicio: number; duracao: number } | null = null; // a fala da pessoa que disparou a última chamada
   private palavrasAcompanhadas = 0; // palavras da pessoa na conversa quando a última chamada saiu
-  private recado: { perguntas: string[]; em: number } | null = null;
+  private fila: { pergunta: string; em: number }[] = []; // as perguntas esperando a vez (`em`: quando o supervisor a confirmou pela última vez)
+  private recadoEm = 0; // performance.now() do último recado entregue
+  // Depois de um recado ou de uma consulta, o próximo recado espera a pessoa falar de novo: um aviso por vez. Guarda o
+  // instante (no tempo da sessão) a partir do qual uma fala dela conta: um pedaço de transcrição atrasado, de antes, não.
+  private aguardaPessoaDesde: number | null = null;
+  private falouDepois_ms = 0; // quanto ela já falou desde então (um "tá" ou "aham" dela não conta como voltar a falar)
   private sugeridas: string[] = []; // as perguntas já entregues à Maia (o supervisor não repete)
   private pessoaFalouEm = 0; // performance.now() do último som do microfone acima do nível de voz
   private pessoaTranscritaEm = 0; // e do último pedaço de transcrição dela
@@ -246,11 +253,12 @@ export class MotorEntrevista {
     this.inicioSessao = performance.now();
     this.ultimaFala = this.inicioSessao;
     this.acompanhouEm = this.inicioSessao;
+    this.recadoEm = -Infinity;
     this.palavrasAcompanhadas = this.palavrasDaPessoa(this.conversa.turnos());
     this.conexaoMs = Math.round(this.inicioSessao - clique);
     // O GPT-Live não abre a conversa sozinho (nos quatro primeiros testes, só falou depois do pedido):
     // pede a abertura assim que a sessão começa, sem esperar.
-    if (!this.iaFalou) this.enviar({ type: 'session.commentary.append', delegation_id: null, content: complemento ? 'A pessoa voltou para completar a entrevista: cumprimente de volta em uma frase, diga que vocês vão fechar os pontos que ficaram em aberto e faça a primeira pergunta da lista.' : this.anteriores.length ? 'A pessoa voltou para continuar a entrevista: diga que bom que ela voltou, lembre em uma frase onde vocês pararam e siga com a próxima pergunta.' : 'Apresente-se e faça a primeira pergunta da entrevista.' });
+    if (!this.iaFalou) this.enviar({ type: 'session.commentary.append', delegation_id: null, content: complemento ? 'A pessoa voltou para completar a entrevista: cumprimente de volta em uma frase, diga que vocês vão fechar os pontos que ficaram em aberto e faça a primeira pergunta da lista.' : this.anteriores.some((t) => t.quem === 'pessoa') ? 'A pessoa voltou para continuar a entrevista: diga que bom que ela voltou, lembre em uma frase onde vocês pararam e siga com a próxima pergunta.' : 'Apresente-se e faça a primeira pergunta da entrevista.' });
     this.gravar(gravacao.stream);
     await this.ctx.resume();
     window.addEventListener('beforeunload', this.aoSair);
@@ -325,6 +333,8 @@ export class MotorEntrevista {
         if (m.delta) {
           this.ultimaFala = performance.now();
           this.pessoaTranscritaEm = this.ultimaFala;
+          // Ela voltou a falar de verdade: o próximo recado pode sair quando ela terminar.
+          if (this.aguardaPessoaDesde !== null && inicio > this.aguardaPessoaDesde && (this.falouDepois_ms += Math.max(200, fim - inicio)) >= ACOMPANHAMENTO.voltou_a_falar_ms) this.aguardaPessoaDesde = null;
           this.conversa.adicionar({ quem: 'pessoa', texto: m.delta, inicio_ms: inicio, fim_ms: fim });
         }
         break;
@@ -402,6 +412,7 @@ export class MotorEntrevista {
    */
   private async aoDelegar(delegation_id: string | null) {
     this.comecarSom(); // pelo evento da consulta, não pela frase dela
+    this.esperarAPessoa(); // a Maia vai consultar: nenhum recado antes de ela contar o resultado e a pessoa seguir
     try {
       if (this.temSupervisao && this.supervisao !== 'feita') {
         if (this.supervisao === 'nao') await new Promise((r) => setTimeout(r, 700));
@@ -476,7 +487,7 @@ export class MotorEntrevista {
     } finally {
       this.consultando--;
       this.ultimaFala = performance.now();
-      this.recadoNaoAntesDe = this.ultimaFala + ACOMPANHAMENTO.depois_da_consulta_ms; // um aviso por vez: primeiro ela conta o resultado
+      this.esperarAPessoa(); // um aviso por vez: primeiro ela conta o resultado e a pessoa segue
       this.cobrarResultado();
     }
   }
@@ -488,12 +499,17 @@ export class MotorEntrevista {
   }
 
   /**
-   * O acompanhamento vale até o fim da conversa começar: a conferência das anotações (dali em diante, quem cuida do que
-   * falta é ela) ou um aviso do app para ela conferir (o resumo ou a despedida vieram antes da hora). Dois avisos com
-   * ordens diferentes, um atrás do outro, confundiriam a Maia.
+   * O acompanhamento para enquanto a conferência das anotações está andando e enquanto vale um aviso do app para ela
+   * conferir (o resumo ou a despedida vieram antes da hora): dois avisos com ordens diferentes, um atrás do outro,
+   * confundiriam a Maia. Depois da conferência ele volta, só para assunto novo (decisão 247).
    */
   private acompanhamentoLigado() {
-    return this.ativo && !this.fimPedido && this.temAcompanhamento && this.supervisao === 'nao' && !this.avisoDoResumo && !this.travaUsada;
+    if (!this.ativo || this.fimPedido || !this.temAcompanhamento || this.supervisao === 'andando') return false;
+    return this.supervisao === 'feita' || (!this.avisoDoResumo && !this.travaUsada);
+  }
+  private esperarAPessoa() {
+    this.aguardaPessoaDesde = this.inicioSessao ? performance.now() - this.inicioSessao : 0;
+    this.falouDepois_ms = 0;
   }
   private olhadas() {
     return this.consultas.filter((c) => c.acompanhamento).length;
@@ -502,7 +518,7 @@ export class MotorEntrevista {
   /**
    * Uma vez por segundo: é hora de o Claude olhar a conversa? Dois gatilhos: a pessoa está falando há muito tempo sem
    * parar (a chamada sai durante a fala, para o recado estar pronto quando ela terminar) ou faz tempo que ninguém olha
-   * e há conversa nova.
+   * e há conversa nova. Depois da conferência das anotações só vale o primeiro: a pessoa trouxe assunto novo.
    */
   private verificarAcompanhamento() {
     if (!this.acompanhamentoLigado() || this.acompanhando || this.olhadas() >= ACOMPANHAMENTO.max) return;
@@ -517,55 +533,63 @@ export class MotorEntrevista {
     const mesma = this.vezAcompanhada?.inicio === inicio;
     const falaLonga = falando && duracao >= ACOMPANHAMENTO.fala_longa_ms && (!mesma || duracao - this.vezAcompanhada!.duracao >= ACOMPANHAMENTO.de_novo_ms);
     const palavras = this.palavrasDaPessoa(turnos);
-    const porTempo = agora - this.acompanhouEm >= ACOMPANHAMENTO.periodo_ms && palavras - this.palavrasAcompanhadas >= ACOMPANHAMENTO.palavras_novas;
+    const depoisDaConferencia = this.supervisao === 'feita';
+    const porTempo = !depoisDaConferencia && agora - this.acompanhouEm >= ACOMPANHAMENTO.periodo_ms && palavras - this.palavrasAcompanhadas >= ACOMPANHAMENTO.palavras_novas;
     if (!falaLonga && !porTempo) return;
     this.vezAcompanhada = { inicio, duracao };
     this.palavrasAcompanhadas = palavras;
-    void this.acompanhar(turnos);
+    void this.acompanhar(turnos, depoisDaConferencia);
   }
 
-  /** Manda a conversa até agora ao Claude. Se voltar pergunta, ela entra na fila; se não voltar, o recado antigo sai da fila. */
-  private async acompanhar(turnos: Turno[]) {
+  /**
+   * Manda a conversa até agora ao Claude, com o que ele já sugeriu e o que ainda espera na fila. O que volta é a fila
+   * nova: ele devolve de novo a pergunta pendente que continua valendo e deixa de fora a que a pessoa já respondeu.
+   */
+  private async acompanhar(turnos: Turno[], depoisDaConferencia: boolean) {
     this.acompanhando = true;
     this.acompanhouEm = performance.now();
     const inicio = this.acompanhouEm;
     const registrar = (c: Partial<Consulta>) => this.consultas.push({ acompanhamento: true, pergunta: 'Acompanhamento do supervisor', resposta: '', demora_ms: Math.round(performance.now() - inicio), custo_usd: 0, ...c });
     try {
-      const r = await acompanharEntrevista(this.id, turnos, this.sugeridas.slice(-30));
-      const perguntas = r.perguntas.map((p) => p.pergunta);
+      const r = await acompanharEntrevista(this.id, turnos, { ja_sugeridas: this.sugeridas.slice(-30), na_fila: this.fila.map((f) => f.pergunta), depois_da_conferencia: depoisDaConferencia });
+      const perguntas = r.perguntas.map((p) => p.pergunta).slice(0, ACOMPANHAMENTO.max_na_fila);
       registrar({ lacunas: perguntas.length, resposta: (perguntas.map((p, i) => `${i + 1}. ${p}`).join(' ') || 'Nada a acrescentar.').slice(0, 1500), custo_usd: r.custo_usd });
       this.falhasSeguidas = 0;
       if (!this.acompanhamentoLigado()) return;
-      this.recado = perguntas.length ? { perguntas, em: performance.now() } : null;
+      const agora = performance.now();
+      this.fila = perguntas.map((pergunta) => ({ pergunta, em: agora }));
     } catch (e) {
-      // Falhou: a entrevista segue como estava (o recado que esperava continua valendo). A Maia nem fica sabendo.
+      // Falhou: a entrevista segue como estava (o que esperava na fila continua valendo). A Maia nem fica sabendo.
       const texto = e instanceof Error ? e.message : String(e);
       registrar({ resposta: texto.slice(0, 300), falhou: true });
       // Três falhas seguidas (sem chave, desligado no servidor, rede): para de tentar nesta sessão.
-      if (++this.falhasSeguidas >= ACOMPANHAMENTO.falhas_seguidas) { this.temAcompanhamento = false; this.recado = null; this.registrarErro(`Acompanhamento desligado nesta sessão depois de ${this.falhasSeguidas} falhas seguidas: ${texto}`); }
+      if (++this.falhasSeguidas >= ACOMPANHAMENTO.falhas_seguidas) { this.temAcompanhamento = false; this.fila = []; this.registrarErro(`Acompanhamento desligado nesta sessão depois de ${this.falhasSeguidas} falhas seguidas: ${texto}`); }
     } finally {
       this.acompanhando = false;
     }
   }
 
   /**
-   * A fila do recado: ele só chega à Maia quando a pessoa terminou de falar (o microfone quieto e nenhum pedaço de
-   * transcrição dela há um instante) e nenhuma consulta está andando. Recado velho, ou que ficou para depois da
-   * conferência, é descartado.
+   * A fila do recado: uma pergunta por vez. Ela só chega à Maia quando a pessoa terminou de falar (o microfone quieto e
+   * nenhum pedaço de transcrição dela há um instante), nenhuma consulta está andando, o recado anterior já teve tempo
+   * de virar pergunta e resposta, e a pessoa falou de novo depois dele (ou depois do resultado de uma consulta).
+   * Pergunta velha é descartada.
    */
   private entregarRecado() {
-    const r = this.recado;
-    if (!r) return;
+    if (!this.fila.length) return;
     const agora = performance.now();
-    if (!this.acompanhamentoLigado() || agora - r.em > ACOMPANHAMENTO.validade_ms) { this.recado = null; return; }
-    if (this.consultando || agora < this.recadoNaoAntesDe) return;
+    if (!this.acompanhamentoLigado()) { this.fila = []; return; }
+    this.fila = this.fila.filter((f) => agora - f.em <= ACOMPANHAMENTO.validade_ms);
+    if (!this.fila.length || this.consultando || this.aguardaPessoaDesde !== null || agora - this.recadoEm < ACOMPANHAMENTO.entre_recados_ms) return;
     // O ruído de fundo pode manter o microfone acima do nível: sem transcrição dela há 4 s, ela não está falando.
     const semTranscricao = agora - this.pessoaTranscritaEm;
     const calada = semTranscricao > ACOMPANHAMENTO.sem_transcricao_ms && (agora - this.pessoaFalouEm > ACOMPANHAMENTO.silencio_ms || semTranscricao > 4000);
     if (!calada) return;
-    this.recado = null;
-    this.sugeridas.push(...r.perguntas);
-    this.enviar({ type: 'session.commentary.append', delegation_id: null, content: textoDoRecado(r.perguntas) });
+    const { pergunta } = this.fila.shift()!;
+    this.sugeridas.push(pergunta);
+    this.recadoEm = agora;
+    this.esperarAPessoa();
+    this.enviar({ type: 'session.commentary.append', delegation_id: null, content: textoDoRecado(pergunta) });
   }
 
   /**
