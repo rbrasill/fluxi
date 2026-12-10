@@ -2400,6 +2400,16 @@ O desenho da decisão 244 virou código, numa primeira versão para testar com v
 
 **Não conferido: a voz.** Não foi possível fazer uma ligação de teste. Falta ver, numa entrevista de verdade: se a Maia fala por cima da pessoa quando o recado chega numa pausa curta; se ela lê o recado em voz alta ou diz que foi orientada; se as perguntas do supervisor são boas ou demais; a demora e o custo reais. O primeiro teste deve ser uma entrevista nossa, no preview, antes de uma com colaborador.
 
+## 246. Skills do Superpowers no repositório (10/12/2026)
+
+**Pedido.** Instalar o Superpowers (https://github.com/obra/superpowers), um conjunto de skills de método de trabalho para agentes de código: brainstorming antes de construir, plano escrito, execução do plano, TDD, depuração sistemática, verificação antes de dar por pronto, pedir e receber revisão de código, trabalho em paralelo com subagentes, fechamento de branch e escrita de skills.
+
+**Decisão.** As 15 skills da versão 7.0.2 (commit 22f0b46, licença MIT) foram copiadas sem alteração para `.claude/skills`, ao lado da ui-ux-pro-max e da ux-writing, e valem para toda sessão futura neste repositório. A origem, a versão e a licença ficam em `.claude/skills/SUPERPOWERS.md`.
+
+**O que ficou de fora, por escolha.** O gancho de início de sessão do plugin, que obriga a consultar as skills antes de qualquer resposta. As skills ficam disponíveis e são usadas quando o assunto pede ou quando alguém chama uma pelo nome; as regras de trabalho deste projeto (não publicar processo ou POP sozinho, não apagar dados sem confirmação, migrações aplicadas por quem cuida do banco) continuam valendo acima delas.
+
+**Para saber.** As skills se citam como "superpowers:<nome>"; aqui o nome é só "<nome>". O companheiro visual do brainstorming carrega um logotipo do site do autor, com a versão em uso; a variável `SUPERPOWERS_DISABLE_TELEMETRY` desliga isso. Para atualizar, copiar de novo a pasta `skills/` de uma versão nova.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
