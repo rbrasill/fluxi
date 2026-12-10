@@ -2305,6 +2305,32 @@ Revisão de tudo o que entrou em 09/12 (decisões 224 a 239), com testes de tela
 
 **Decisão.** Os dois viram "Criar fluxograma", que abre o diálogo com "Desenhar" marcado; a pessoa escolhe ali como começar. No To Be, "Copiar do As Is" continua ao lado. "Gerar de novo com IA", de quem já tem fluxograma, não muda: é outra ação.
 
+## 242. A Maia em reunião: pesquisa e plano, sem construir ainda (10/12/2026)
+
+**Pergunta.** Dá para a Maia participar de uma reunião com várias pessoas, falando só quando fizer sentido?
+
+**O que a pesquisa mostrou.**
+- **Google Meet:** a API oficial de áudio em tempo real (Meet Media API) está em pré-lançamento, com inscrições fechadas, e exige que todos os participantes estejam inscritos. Só entra por robô de terceiros.
+- **Robôs de reunião:** Recall.ai (US$ 0,50 a 0,65 por hora de robô, pelo que os comparativos dizem), Meeting BaaS (US$ 0,35 a 0,80 por hora), Telnyx (US$ 1,20 por hora). Foram descartados: custo, dependência de fornecedor, audio da call passando por terceiros e a fila de admissão que o Meet passou a aplicar a robôs desde 2026.
+- **Telefone (Twilio ligando para o número do Meet):** US$ 1,62 por hora, áudio misturado, sem nomes, e depende da edição do Workspace do cliente. Descartado.
+- **Extensão do Chrome** lendo quem está falando na tela do Meet: descartada por decisão.
+- **Quem fala numa conversa em grupo é a parte difícil.** Pesquisas de 2026 mostram que os modelos atuais erram muito a decisão de falar ou não em grupo, e só cerca de 20% das falas dizem a quem são dirigidas. A regra de falar tem de ser nossa, não do modelo de voz.
+
+**Decisão (direção, ainda sem código).** Fornecedores só da OpenAI (GPT), AssemblyAI e Claude.
+
+1. **Sala da Maia, dentro do INCFlow, só de áudio.** Quem conduz cria a sala e manda o link; cada pessoa abre, informa o nome e libera o microfone. O navegador liga as pessoas entre si (WebRTC) e a Maia é mais um participante. Cada voz chega por um canal próprio, já com o nome: não há separação de vozes a fazer. O cancelamento de eco do navegador tira do microfone o que toca na própria página, então não vaza som entre microfones e fone deixa de ser necessário.
+2. **Transcrição por pessoa**, com a OpenAI (cobra pelo áudio enviado; cada aba só envia quando o dono fala) ou a AssemblyAI (cobra pelo tempo de conexão aberta, por sessão). A escolha sai da prova de conceito.
+3. **Claude como maestro:** junta as transcrições numa conversa só, mantém o mapa do processo (etapas, responsáveis, divergências) e decide se a Maia fala e o que diz.
+4. **GPT como voz** (a mesma da Maia de hoje), com a resposta automática desligada: fala só quando o maestro pede e para se alguém falar por cima.
+5. **Modos:** Ouvinte (só fala se chamada pelo nome; é o padrão), Assistente (pede licença numa pausa longa, se houver dúvida pendente) e Facilitadora (conduz o roteiro). Nunca interrompe, pergunta sempre a alguém pelo nome, registra divergências com o autor de cada versão.
+6. **Custo estimado** de uma hora de reunião: US$ 1,20 a 1,40, quase igual para 3 ou 10 pessoas.
+
+**Limites assumidos.** Só áudio no começo (sem vídeo nem compartilhamento de tela), até 6 a 8 pessoas com conexão direta, e redes de empresa fechadas podem exigir um servidor de retransmissão (coturn, no Coolify). Só Chrome e Edge no computador no começo.
+
+**Ordem de construção.** (1) Prova de conceito: sala de 3 pessoas em redes diferentes, qualidade do áudio, eco e cobrança real da transcrição. (2) Maia Ouvinte: transcrição por pessoa e o resultado final no formato da entrevista. (3) Fala quando chamada. (4) Assistente e Facilitadora.
+
+**Preços citados são de comparativos e páginas de fornecedores; confirmar antes de orçar.**
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
