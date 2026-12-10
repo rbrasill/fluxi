@@ -2331,6 +2331,32 @@ Revisão de tudo o que entrou em 09/12 (decisões 224 a 239), com testes de tela
 
 **Preços citados são de comparativos e páginas de fornecedores; confirmar antes de orçar.**
 
+## 243. A Maia no Google Meet: plano em quatro fases, para uma melhoria futura (10/12/2026)
+
+**Contexto.** A decisão 242 propôs a Sala da Maia dentro do INCFlow. Depois, a escolha mudou: partir do Google Meet, com custo baixo ou zero, desempenho em primeiro lugar e só OpenAI, AssemblyAI e Claude como fornecedores. É uma melhoria futura, **ainda sem código**. A Sala da Maia fica como plano B, e o coturn fica de fora por agora (só entraria com a Sala).
+
+**Como a Maia sabe quem fala.** A identidade vem do canal de áudio de cada participante, não da voz. É assim que o Teams faz com participantes remotos; só em sala com várias pessoas num microfone ele recorre ao perfil de voz, com "Speaker 1, 2" como rótulo padrão e correção pela própria pessoa.
+
+**Robô: Attendee (código aberto, Elastic License 2.0).**
+- Cada robô é um Chrome que entra no Meet, então não roda na Vercel: precisa de uma máquina à parte (Docker, Postgres e Redis). O INCFlow continua na Vercel e fala com ele por HTTP, webhook ou websocket.
+- Licença: uso interno é permitido; oferecê-lo como serviço a terceiros não. Confirmar se o nosso caso cabe.
+- Defeito reproduzido: o decodificador do Attendee sobrescreve campos de mensagem repetidos em vez de mesclá-los, e o áudio de quem some da lista de participantes é descartado. Um teste sintético mostrou só o último participante sobrevivendo; com a mesclagem (cerca de 20 linhas, a regra do protocolo), todos passam. A correção ficaria num fork nosso. Falta validar numa call real.
+- Limites que ficam: fala sobreposta perde alguém (o Teams também entrega só os 4 falantes mais ativos), e o Meet não tem API oficial para robô, então o Google pode quebrar o Attendee.
+- Reforços no fork, inspirados no Teams: registrar áudio de origem desconhecida, atribuí-lo a "Participante não identificado" em vez de descartar e ressincronizar a lista de participantes de tempos em tempos.
+- Alternativas: Vexa (Apache 2.0) como plano B de licença; Meeting BaaS (pago); Recall.ai descartado por custo. Teams seria uma segunda frente, porque lá a API de áudio por falante é oficial (exige .NET em Windows Server).
+
+**As quatro fases.**
+0. **Prova de conceito:** Attendee hospedado, reunião real de Meet com 3 ou 4 pessoas. Medir se o áudio por pessoa chega com o nome certo, o que ocorre na fala sobreposta e quando alguém entra ou sai, e o atraso até o texto. Gravar cerca de 30 pausas para escolher o modelo do maestro. Se o áudio por pessoa falhar demais, paramos aqui.
+1. **Maia depois da reunião:** buscar a transcrição oficial pela API do Meet (exige Workspace Business Standard ou superior; fica 30 dias) e analisar com o Opus 4.8. Custo quase zero e sem robô.
+2. **Maia ouvindo ao vivo:** Attendee em máquina nossa, com o fork; áudio por pessoa para o `gpt-realtime-whisper` (US$ 0,017 por minuto); painel com a conversa e o mapa do processo, consolidado pelo Sonnet 5.5 a cada poucos minutos. Ao entrar, a Maia se apresenta e avisa que transcreve (LGPD).
+3. **Maia falando:** maestro em duas velocidades, com regras antes do modelo (chamada pelo nome fala; sem dúvida pendente não fala) e um modelo rápido (Haiku 5.5 ou um modelo pequeno da OpenAI, escolhido nas pausas gravadas) com prazo de 1,5 s; passou do prazo, a Maia fica quieta. A voz sai da OpenAI em streaming contínuo pelo canal de áudio do robô, sem arquivos MP3, e para se alguém falar por cima (a conferir).
+
+**Metas de desempenho.** Até 2 s para a primeira palavra quando chamada, até 0,5 s para parar quando interrompida, painel no máximo 2 s atrás da conversa. **Custo estimado:** US$ 1,20 a 1,40 por hora de reunião em IA; a máquina do robô é à parte e ainda não foi medida.
+
+**Regra que não muda.** A Maia nunca publica processo ou POP: quem publica é sempre o usuário.
+
+**Em aberto, a confirmar na Fase 0.** Horas grátis e preço da versão hospedada do Attendee (a cifra de US$ 0,50 por hora veio de um concorrente); se a OpenAI cobra o silêncio na transcrição; a interrupção da fala da Maia; custo e tamanho da máquina do robô; limite de pessoas com perfil de voz no Teams, se algum dia entrar.
+
 ## Em aberto
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
