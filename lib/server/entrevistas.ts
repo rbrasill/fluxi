@@ -605,7 +605,7 @@ export async function painel() {
   return {
     configuracao: {
       nome: NOME_IA, apresentacao: `Eu sou a ${NOME_IA}, trabalho ${COM_QUEM}`, modelo_voz: MODELO_VOZ, voz: VOZ, preco_voz_usd_min: PRECO_VOZ_USD_MIN,
-      modelo_consulta: MODELO_CONSULTA, modelo_supervisor: MODELO_SUPERVISOR, modelo_analise: MODELO_ANALISE, frase_final: FRASE_FINAL, frase_pausa: FRASE_PAUSA, ...LIMITES_ENTREVISTA,
+      modelo_consulta: MODELO_CONSULTA, modelo_supervisor: MODELO_SUPERVISOR, modelo_acompanhamento: process.env.INCFLOW_ACOMPANHAMENTO !== '0' ? MODELO_ACOMPANHAMENTO : null, modelo_analise: MODELO_ANALISE, frase_final: FRASE_FINAL, frase_pausa: FRASE_PAUSA, ...LIMITES_ENTREVISTA,
       // As duas finalidades da entrevista (decisão 89): cada uma com os assuntos que a Maia cobre.
       finalidades: FINALIDADES.map((f) => ({ ...f, topicos: (f.id === 'regras' ? TOPICOS_REGRAS : TOPICOS).map((t) => t.nome), ligada: f.id === 'processo' || regrasLigadas })),
     },

@@ -36,11 +36,13 @@ const SOM_SEM_CORTE_MS = 2500; // o som da consulta não sai com o que ela diz l
 // O supervisor silencioso (decisão 245): quando o app pede ao Claude que olhe a conversa, e a fila do recado.
 export const ACOMPANHAMENTO = {
   fala_longa_ms: 40_000, // a pessoa fala há esse tempo sem parar: a chamada sai ainda durante a fala
-  de_novo_ms: 60_000, // a mesma fala cresceu mais isso: olha de novo
+  de_novo_ms: 45_000, // a mesma fala cresceu mais isso: olha de novo (o recado do fim da fala não fica velho)
   periodo_ms: 180_000, // sem nenhuma chamada nesse tempo (e com conversa nova): olha
   intervalo_ms: 45_000, // o mínimo entre duas chamadas
   palavras_novas: 60, // o mínimo de palavras novas da pessoa para a chamada por tempo
-  max: 12, // por sessão (custo)
+  max: 20, // por sessão (custo): numa conversa de 30 a 45 minutos, 12 acabavam na metade
+  falhas_seguidas: 3, // depois disso o acompanhamento se desliga nesta sessão (chave ausente, desligado no servidor)
+  depois_da_consulta_ms: 10_000, // o resultado de uma consulta acabou de chegar: o recado espera ela contar
   validade_ms: 120_000, // recado que esperou mais que isso não é entregue
   silencio_ms: 600, // o microfone quieto há esse tempo
   sem_transcricao_ms: 1200, // e nenhum pedaço de transcrição dela nesse tempo: ela terminou de falar
@@ -135,7 +137,8 @@ export class MotorEntrevista {
   // recado com até duas perguntas. O recado espera aqui até a pessoa terminar de falar (um por vez: o novo substitui o
   // que ainda não foi entregue). A Maia não avisa a pessoa, não toca som e a tela não muda.
   private temAcompanhamento = false;
-  private acompanhamentos: Consulta[] = [];
+  private falhasSeguidas = 0;
+  private recadoNaoAntesDe = 0; // performance.now(): o resultado de uma consulta acabou de chegar
   private acompanhando = false; // uma chamada em andamento
   private acompanhouEm = 0; // performance.now() da última chamada (ou do começo da sessão)
   private vezAcompanhada: { inicio: number; duracao: number } | null = null; // a fala da pessoa que disparou a última chamada
@@ -458,7 +461,7 @@ export class MotorEntrevista {
   /** Pergunta ao Claude o que a IA quer verificar e entrega a resposta para ela falar (o GPT-Live parafraseia). */
   private async consultar(delegation_id: string | null) {
     const responder = (content: string) => this.enviar({ type: 'session.commentary.append', delegation_id, content });
-    if (this.consultas.length >= MAX_CONSULTAS) return responder('Não dá para consultar mais nada nesta conversa. Diga isso em uma frase e siga a entrevista.');
+    if (this.consultas.filter((c) => !c.acompanhamento).length >= MAX_CONSULTAS) return responder('Não dá para consultar mais nada nesta conversa. Diga isso em uma frase e siga a entrevista.');
     const inicio = performance.now();
     this.consultando++;
     try {
@@ -473,6 +476,7 @@ export class MotorEntrevista {
     } finally {
       this.consultando--;
       this.ultimaFala = performance.now();
+      this.recadoNaoAntesDe = this.ultimaFala + ACOMPANHAMENTO.depois_da_consulta_ms; // um aviso por vez: primeiro ela conta o resultado
       this.cobrarResultado();
     }
   }
@@ -483,9 +487,16 @@ export class MotorEntrevista {
     return turnos.reduce((n, t) => (t.quem === 'pessoa' ? n + contarPalavras(t.texto) : n), 0);
   }
 
-  /** O acompanhamento vale até a conferência das anotações começar: dali em diante, quem cuida do que falta é ela. */
+  /**
+   * O acompanhamento vale até o fim da conversa começar: a conferência das anotações (dali em diante, quem cuida do que
+   * falta é ela) ou um aviso do app para ela conferir (o resumo ou a despedida vieram antes da hora). Dois avisos com
+   * ordens diferentes, um atrás do outro, confundiriam a Maia.
+   */
   private acompanhamentoLigado() {
-    return this.ativo && !this.fimPedido && this.temAcompanhamento && this.supervisao === 'nao';
+    return this.ativo && !this.fimPedido && this.temAcompanhamento && this.supervisao === 'nao' && !this.avisoDoResumo && !this.travaUsada;
+  }
+  private olhadas() {
+    return this.consultas.filter((c) => c.acompanhamento).length;
   }
 
   /**
@@ -494,7 +505,7 @@ export class MotorEntrevista {
    * e há conversa nova.
    */
   private verificarAcompanhamento() {
-    if (!this.acompanhamentoLigado() || this.acompanhando || this.acompanhamentos.length >= ACOMPANHAMENTO.max) return;
+    if (!this.acompanhamentoLigado() || this.acompanhando || this.olhadas() >= ACOMPANHAMENTO.max) return;
     const agora = performance.now();
     if (agora - this.acompanhouEm < ACOMPANHAMENTO.intervalo_ms) return;
     const turnos = this.conversa.turnos();
@@ -518,18 +529,20 @@ export class MotorEntrevista {
     this.acompanhando = true;
     this.acompanhouEm = performance.now();
     const inicio = this.acompanhouEm;
-    const registrar = (c: Partial<Consulta>) => this.acompanhamentos.push({ acompanhamento: true, pergunta: 'Acompanhamento do supervisor', resposta: '', demora_ms: Math.round(performance.now() - inicio), custo_usd: 0, ...c });
+    const registrar = (c: Partial<Consulta>) => this.consultas.push({ acompanhamento: true, pergunta: 'Acompanhamento do supervisor', resposta: '', demora_ms: Math.round(performance.now() - inicio), custo_usd: 0, ...c });
     try {
       const r = await acompanharEntrevista(this.id, turnos, this.sugeridas.slice(-30));
       const perguntas = r.perguntas.map((p) => p.pergunta);
       registrar({ lacunas: perguntas.length, resposta: (perguntas.map((p, i) => `${i + 1}. ${p}`).join(' ') || 'Nada a acrescentar.').slice(0, 1500), custo_usd: r.custo_usd });
+      this.falhasSeguidas = 0;
       if (!this.acompanhamentoLigado()) return;
       this.recado = perguntas.length ? { perguntas, em: performance.now() } : null;
     } catch (e) {
       // Falhou: a entrevista segue como estava (o recado que esperava continua valendo). A Maia nem fica sabendo.
       const texto = e instanceof Error ? e.message : String(e);
       registrar({ resposta: texto.slice(0, 300), falhou: true });
-      if (this.acompanhamentos.filter((c) => c.falhou).length <= 2) this.registrarErro(`Acompanhamento: ${texto}`);
+      // Três falhas seguidas (sem chave, desligado no servidor, rede): para de tentar nesta sessão.
+      if (++this.falhasSeguidas >= ACOMPANHAMENTO.falhas_seguidas) { this.temAcompanhamento = false; this.recado = null; this.registrarErro(`Acompanhamento desligado nesta sessão depois de ${this.falhasSeguidas} falhas seguidas: ${texto}`); }
     } finally {
       this.acompanhando = false;
     }
@@ -545,7 +558,7 @@ export class MotorEntrevista {
     if (!r) return;
     const agora = performance.now();
     if (!this.acompanhamentoLigado() || agora - r.em > ACOMPANHAMENTO.validade_ms) { this.recado = null; return; }
-    if (this.consultando) return;
+    if (this.consultando || agora < this.recadoNaoAntesDe) return;
     // O ruído de fundo pode manter o microfone acima do nível: sem transcrição dela há 4 s, ela não está falando.
     const semTranscricao = agora - this.pessoaTranscritaEm;
     const calada = semTranscricao > ACOMPANHAMENTO.sem_transcricao_ms && (agora - this.pessoaFalouEm > ACOMPANHAMENTO.silencio_ms || semTranscricao > 4000);
@@ -638,7 +651,7 @@ export class MotorEntrevista {
       eventos: somar(this.metricasAnteriores.eventos, this.eventos), // de todas as sessões (as sessões fechadas aparecem em session.closed)
       desconhecidos: this.desconhecidos,
       erros: [...(this.metricasAnteriores.erros ?? []), ...this.erros].slice(-30),
-      consultas: [...(this.metricasAnteriores.consultas ?? []), ...this.consultas, ...this.acompanhamentos].slice(-60),
+      consultas: [...(this.metricasAnteriores.consultas ?? []), ...this.consultas].slice(-60), // as olhadas do supervisor entram aqui, na ordem em que aconteceram
       conexao_ms: this.conexaoMs ?? this.metricasAnteriores.conexao_ms,
       conexao_etapas: this.conexaoMs !== undefined ? this.conexaoEtapas : this.metricasAnteriores.conexao_etapas,
       abertura_ms: this.aberturaMs ?? this.metricasAnteriores.abertura_ms,

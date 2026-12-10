@@ -127,6 +127,7 @@ function ConteudoPainel() {
           <dt>Nome e apresentação</dt><dd>{c.apresentacao}. O nome da empresa é dito como se fala: “Ínqui”.</dd>
           <dt>Voz</dt><dd>{c.modelo_voz} (OpenAI), voz “{c.voz}” · {usd(c.preco_voz_usd_min)} por minuto de ligação, cobrado por segundo, com ou sem alguém falando.</dd>
           <dt>Consultas durante a conversa</dt><dd>{c.modelo_consulta} (Anthropic), quando ela diz “deixa eu ver aqui” · até {c.max_consultas} por sessão.</dd>
+          {c.modelo_acompanhamento && <><dt>Supervisor durante a conversa</dt><dd>{c.modelo_acompanhamento} (Anthropic): acompanha a conversa de mapeamento sem a pessoa perceber e, quando vale, manda à Maia uma ou duas perguntas · a Maia recebe o recado quando a pessoa termina de falar.</dd></>}
           <dt>Conferência antes do resumo</dt><dd>{c.modelo_supervisor} (Anthropic): lê a conversa inteira e devolve à Maia o que ainda falta perguntar · uma vez por conversa de mapeamento.</dd>
           <dt>Análise no fim</dt><dd>{c.modelo_analise} (Anthropic): no mapeamento, a descrição do processo, a ficha e o que ficou em aberto; nas regras de negócio, as regras sugeridas, com o trecho de cada uma.</dd>
           {(c.finalidades ?? []).map((f) => (

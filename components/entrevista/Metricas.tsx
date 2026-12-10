@@ -50,10 +50,10 @@ export function DetalhesMetricas({ m }: { m: Metricas }) {
 /** O que a Maia foi verificar durante a conversa, a resposta que recebeu e quanto a pessoa esperou. */
 export function Consultas({ lista, aberto = false }: { lista: Consulta[]; aberto?: boolean }) {
   return (
-    <details className="diagnostico" open={aberto}><summary>Consultas da Maia durante a conversa ({lista.length})</summary>
+    <details className="diagnostico" open={aberto}><summary>Consultas da Maia e recados do supervisor ({lista.length})</summary>
       <ul className="ficha-lista">
         {lista.map((c, i) => (
-          <li key={i}>{c.falhou ? <><strong>Não deu certo:</strong> {c.resposta}</> : <><strong>{c.pergunta}</strong> {c.resposta}</>} <small>({seg(c.demora_ms)}{c.falhou ? '' : ` · ${usd(c.custo_usd)}`})</small></li>
+          <li key={i}>{c.falhou ? <><strong>{c.acompanhamento ? 'Supervisor sem resposta:' : 'Não deu certo:'}</strong> {c.resposta}</> : <><strong>{c.pergunta}</strong> {c.resposta}</>} <small>({seg(c.demora_ms)}{c.falhou ? '' : ` · ${usd(c.custo_usd)}`})</small></li>
         ))}
       </ul>
     </details>

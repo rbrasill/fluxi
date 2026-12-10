@@ -5,7 +5,7 @@ import { ErroCliente } from './fluxogramas';
 
 export type ConfiguracaoMaia = {
   nome: string; apresentacao: string; modelo_voz: string; voz: string; preco_voz_usd_min: number;
-  modelo_consulta: string; modelo_supervisor: string; modelo_analise: string; frase_final: string; frase_pausa: string;
+  modelo_consulta: string; modelo_supervisor: string; modelo_acompanhamento?: string | null; modelo_analise: string; frase_final: string; frase_pausa: string;
   sessao_min: number; inatividade_min: number; max_consultas: number;
   /** As finalidades da entrevista (decisão 89), com os assuntos que a Maia cobre em cada uma; `ligada`: já disponível neste ambiente. */
   finalidades: { id: Finalidade; rotulo: string; resumo: string; topicos: string[]; ligada: boolean }[];
