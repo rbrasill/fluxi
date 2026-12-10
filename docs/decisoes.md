@@ -2333,7 +2333,7 @@ Revisão de tudo o que entrou em 09/12 (decisões 224 a 239), com testes de tela
 
 ## 243. A Maia no Google Meet: plano em quatro fases, para uma melhoria futura (10/12/2026)
 
-**Contexto.** A decisão 242 propôs a Sala da Maia dentro do INCFlow. Depois, a escolha mudou: partir do Google Meet, com custo baixo ou zero, desempenho em primeiro lugar e só OpenAI, AssemblyAI e Claude como fornecedores. É uma melhoria futura, **ainda sem código**. A Sala da Maia fica como plano B, e o coturn fica de fora por agora (só entraria com a Sala).
+**Contexto.** A decisão 242 propôs a Sala da Maia dentro do INCFlow. Depois, a escolha mudou: partir do Google Meet, com custo baixo ou zero, desempenho em primeiro lugar e só OpenAI, AssemblyAI e Claude como fornecedores. É uma melhoria futura, **ainda sem código**. A Sala da Maia fica como plano B, e o coturn faz parte desse plano B: é o servidor de retransmissão que a Sala usa para quem está em rede de empresa fechada (se o servidor da sala escolhido, como o LiveKit, não trouxer TURN embutido, ou se preferirmos um TURN gerenciado como o da Cloudflare). No plano principal, com o Meet, ele não entra: o robô só precisa de saída para a internet e a OpenAI tem endereço público.
 
 **Como a Maia sabe quem fala.** A identidade vem do canal de áudio de cada participante, não da voz. É assim que o Teams faz com participantes remotos; só em sala com várias pessoas num microfone ele recorre ao perfil de voz, com "Speaker 1, 2" como rótulo padrão e correção pela própria pessoa.
 
