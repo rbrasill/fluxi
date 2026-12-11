@@ -2489,10 +2489,20 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 
 **Simulação:** 47 verificações do motor e do som, 11 das instruções. Nenhuma entrevista real ainda com as decisões 247 a 251.
 
+## 252. Maia: o supervisor lembra o que já sugeriu quando a ligação é retomada (11/12/2026)
+
+**Problema.** As perguntas que o supervisor silencioso já tinha feito chegar à Maia ficavam só na memória da ligação. Se a ligação caísse ou fosse pausada, a sessão seguinte começava sem essa lista e o supervisor podia mandar a mesma pergunta de novo.
+
+**Decisão.** As perguntas entregues passam a ser guardadas com as métricas da entrevista (`recados`, as 60 mais recentes), que já são salvas a cada 15 segundos e no fim de cada sessão. Ao retomar, a lista volta e vai no pedido ao supervisor como "já sugeridas"; o que já chegou à Maia também não volta para a fila. Vale para o mapeamento e para as regras.
+
+**Sem migração:** as métricas são um campo livre da entrevista. Entrevistas antigas, sem a lista, seguem como antes.
+
+**Conferido** na simulação do motor (51 verificações): o recado entregue fica nas métricas, a sessão nova leva a lista ao supervisor e a pergunta antiga não volta para a fila.
+
 ## Em aberto
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
 - Maia, sinais de escuta (decisão 247): 9 por minuto de fala da pessoa nas duas entrevistas de 10/12, contra o pedido de um a cada vinte segundos. Medir na próxima entrevista com a linha nova das instruções; se não baixar, a saída documentada do GPT-Live é desligar os sinais
-- Maia, para depois (decisão 247): ela se despediu quatro vezes e usou uma consulta ao Claude para montar um resumo que a pessoa pediu; a pergunta já sugerida pelo supervisor se perde quando a ligação é retomada
+- Maia, para depois (decisão 247): ela se despediu quatro vezes e usou uma consulta ao Claude para montar um resumo que a pessoa pediu
 - Maia no Google Meet (decisão 243): melhoria futura, sem código; começa pela prova de conceito com o Attendee
 - Maia, entrevista de regras (decisão 250): validar o supervisor silencioso nas regras com uma entrevista de teste sobre um processo conhecido, comparando as regras extraídas com as que se sabe que existem
 - Para um ajuste futuro (decisão 250 e `docs/maia-ideias-em-avaliacao.md`): ficha de regra com mais campos, escondidos num "ver detalhes"; nota de maturidade por processo

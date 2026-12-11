@@ -171,6 +171,8 @@ export class MotorEntrevista {
     // A conferência vale para a entrevista inteira (decisão 174): se já foi feita numa sessão anterior (a ligação
     // caiu ou foi pausada), não é pedida de novo nem segura a despedida.
     if ((this.metricasAnteriores.consultas ?? []).some((c) => c.supervisao && !c.falhou)) this.supervisao = 'feita';
+    // O que o supervisor já fez a Maia perguntar numa sessão anterior continua valendo como "já sugerido" (decisão 252).
+    this.sugeridas = [...(this.metricasAnteriores.recados ?? [])];
   }
 
   /** Desliga ou religa o microfone durante a ligação (decisão 86): com ele desligado, a Maia não ouve nada. */
@@ -684,6 +686,7 @@ export class MotorEntrevista {
       abertura_ms: this.aberturaMs ?? this.metricasAnteriores.abertura_ms,
       pausas: (this.metricasAnteriores.pausas ?? 0) + (this.pausou ? 1 : 0),
       lembretes: (this.metricasAnteriores.lembretes ?? 0) + this.lembretes,
+      recados: this.sugeridas.slice(-60), // já inclui os das sessões anteriores
     };
   }
 

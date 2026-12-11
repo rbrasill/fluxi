@@ -144,6 +144,7 @@ export type Metricas = {
   // entrevista refaz o resultado; decisão 57); `vezes` conta quantas foram; modelo e demora são os da última.
   analise?: { modelo: string; entrada_tokens: number; saida_tokens: number; cache_tokens?: number; custo_usd: number; demora_ms?: number; vezes?: number };
   lembretes?: number; // vezes em que o resultado da consulta chegou e ela só contou depois de um lembrete (decisão 206)
+  recados?: string[]; // as perguntas do supervisor que já chegaram à Maia (decisão 252): ao retomar a ligação, ele não repete
   consultas?: Consulta[]; // o que a IA foi verificar durante a conversa (Claude), com demora e custo
   sessoes?: number;
   // Onde cada sessão de voz começa na linha do tempo da conversa (uma por sessão, na ordem): serve para achar,
