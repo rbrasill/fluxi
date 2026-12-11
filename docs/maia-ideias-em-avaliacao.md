@@ -1,100 +1,134 @@
-# Maia no mapeamento de processos: ideias em avaliação
+# Maia: ideias em avaliação
 
-Lista de trabalho, aberta em 11/12/2026. Reúne o que apareceu na leitura de materiais de referência e ainda **não foi
-decidido nem implementado**. Quando o Rafael decidir o que entra, cada item vira decisão em `docs/decisoes.md` e sai daqui.
+Lista de trabalho, aberta em 11/12/2026 e consolidada no mesmo dia com as observações do Rafael. Reúne o que apareceu na
+leitura de cinco materiais e ainda **não foi decidido nem implementado**. Quando um item for decidido, ele vira decisão
+em `docs/decisoes.md` e sai daqui.
 
-## Princípio pedido pelo Rafael (vale para tudo abaixo)
+## O princípio que vale para tudo
 
 A entrevista de processo não pode virar levantamento de tarefa. A Maia não precisa saber como entrar no sistema, qual
-tela ou botão, o caminho de um arquivo ou de uma planilha, nem a sequência de cliques dentro de uma etapa: isso é do POP.
+tela ou botão, o caminho de um arquivo ou de uma planilha, nem a sequência de cliques dentro de uma etapa. Isso é do POP.
 
 - **É do processo:** quem faz cada etapa, o que ela recebe e entrega, como o trabalho passa de mão, onde há decisão,
   aprovação ou espera, e o sistema usado, só pelo nome.
-- **Teste:** se o detalhe mudar, o fluxograma muda? Se não muda, é do POP e não vira pergunta.
-- **Se a pessoa descer ao detalhe sozinha:** a Maia não corta; deixa terminar a ideia e volta ao nível do processo
+- **O teste:** se o detalhe mudar, o fluxograma muda? Se não muda, é do POP e não vira pergunta.
+- **Quando a pessoa desce ao detalhe sozinha:** a Maia não corta. Deixa terminar a ideia e volta ao nível do processo
   ("entendi como você faz. E depois disso, para quem vai?"). A gravação guarda o detalhe para um POP futuro; ele não
   entra na ficha do processo.
 - **Hoje:** as instruções da entrevista de processo não têm esse limite (dizem que "quem executa conta o passo a
-  passo"); a de regras tem uma linha parecida. A regra de 10/12 ("volte etapa por etapa perguntando quem faz, em que
-  sistema, o que sai dela") precisa ganhar o limite. O supervisor também.
+  passo"). A regra de 10/12 ("volte etapa por etapa perguntando quem faz, em que sistema, o que sai dela") precisa
+  ganhar o limite, e o supervisor também.
 
-## A. Eu aproveitaria (instrução da Maia, do supervisor ou da análise)
+Como evitar que a entrevista fique longa: os itens marcados com (S) não viram pergunta obrigatória. O supervisor cobra
+quando faltam.
 
-Fonte: "Fundamentos do mapeamento de processos" (SAP Signavio, 2025).
+---
 
-1. **Como a pessoa fica sabendo que é a vez dela.** Além de entradas e saídas, perguntar o aviso entre uma etapa e a
-   seguinte (onde aparecem WhatsApp, e-mail, "alguém me chama").
-2. **O que anda em paralelo.** Hoje a Maia só pede a ordem; falta perguntar o que acontece ao mesmo tempo. Muda o
-   desenho do fluxograma.
-3. **Esperas como parte do processo.** A cada passagem de mão, se há espera e por quem; hoje só aparece quando a pessoa
-   reclama.
-4. **Uma etapa, um responsável.** Na análise: etapa feita por duas pessoas vira duas etapas; trabalho que ninguém faz
-   não é etapa.
-5. **Onde o processo termina.** Perguntar cedo como a pessoa sabe que o processo acabou (o evento final).
-6. **Verbos vagos no nome da etapa.** Na análise: evitar "gerenciar", "fazer", "processar", "administrar".
+## 1. Entrevista de processo: proposta para implementar
 
-Fonte: "A comprehensive guide to process mining" (SAP Signavio, 2025). O guia diz que entrevista é enviesada: as
-pessoas subestimam quantas vezes a exceção acontece e não contam os atalhos. Os itens abaixo são o que a Maia pode fazer
-para diminuir esse viés.
+Só instrução da Maia, do supervisor ou da análise. Não mexe em banco nem em tela.
 
-14. **Quantas vezes a exceção acontece.** Quando a pessoa citar uma exceção ou um "às vezes", pedir a frequência
-    ("de cada dez, quantos?", "quantas vezes no mês?") e um caso recente. Sem isso, a exceção entra no fluxograma com o
-    mesmo peso do caminho normal, ou nem entra.
-15. **O jeito oficial e o jeito real.** Perguntar se o que ela contou é como acontece na prática ou como deveria ser, e
-    o que se faz quando o caminho oficial trava. O guia cita os atalhos que mais aparecem: pular uma etapa, mudar um dado
-    depois da aprovação, alguém fazer o que não é da função dele e registrar depois o que foi feito antes. Hoje a pergunta
-    extra "atalhos" cobre só planilha e anotação, e só quando quem convida marca.
-16. **Cada um faz de um jeito?** Perguntar se todo mundo da equipe faz igual ou se cada um tem o seu jeito. É onde o
-    guia acha a diferença entre quem tem resultado melhor e o conhecimento que se perde quando alguém sai.
-17. **Passagem de mão como ponto de falha.** O exemplo do guia (9% das visitas técnicas inúteis, por falha na passagem
-    entre duas equipes) reforça o item 1: perguntar o que costuma se perder quando o trabalho muda de mão.
+| # | O que | Como a Maia faz | Por quê | De onde veio |
+|---|---|---|---|---|
+| 1.1 | Limite de detalhe | O princípio acima | A conversa fica no nível do fluxograma | Rafael |
+| 1.2 | Como a pessoa fica sabendo que é a vez dela (S) | Na passagem de uma etapa para a outra: "como você fica sabendo que chegou para você?" | É onde aparecem os avisos informais (WhatsApp, e-mail, "alguém me chama") e onde mais se perde trabalho | Signavio, fundamentos; process mining (9% das visitas técnicas inúteis por falha na passagem entre duas equipes) |
+| 1.3 | O que anda em paralelo (S) | "Isso espera aquilo terminar, ou acontece ao mesmo tempo?" | Muda o desenho do fluxograma | Signavio, fundamentos |
+| 1.4 | Esperas (S) | Na passagem de mão: se há espera, de quanto tempo e por quem | Hoje a espera só aparece quando a pessoa reclama | Signavio, fundamentos |
+| 1.5 | Onde o processo termina | Cedo na conversa: "como você sabe que o processo acabou?" | Na entrevista de teste de 10/12, o fim só apareceu porque a conferência perguntou | Signavio, fundamentos |
+| 1.6 | Frequência da exceção | Quando a pessoa disser "às vezes": "de cada dez, quantos?" e um caso recente | As pessoas subestimam quantas vezes a exceção acontece; sem o número, a exceção entra no fluxograma com o mesmo peso do caminho normal, ou nem entra | Process mining |
+| 1.7 | Jeito oficial e jeito real (exceção informal) | "Isso é como acontece na prática ou como deveria ser? E quando o caminho oficial trava, o que vocês fazem?" | É onde aparecem os atalhos: pular etapa, mudar um dado depois da aprovação, alguém fazer o que não é da função, registrar depois o que já foi feito | Process mining |
+| 1.8 | Cada um faz de um jeito? (S) | "Todo mundo da equipe faz igual?" | Mostra variação entre pessoas e o conhecimento que se perde quando alguém sai | Process mining |
+| 1.9 | Quem recebe o resultado (peso baixo) | Uma pergunta só, perto do fim: quem recebe o que o processo entrega e do que costuma reclamar | Aponta onde o processo falha. **Pedido do Rafael: não pode ter peso no mapeamento.** Não vira etapa nem pendência; a resposta vai para "dificuldades" só se a pessoa contar um problema | Process mining |
+| 1.10 | Uma etapa, um responsável | Na análise: etapa feita por duas pessoas vira duas; trabalho que ninguém faz não é etapa | Fluxograma com raias corretas | Signavio, fundamentos |
+| 1.11 | Nome da etapa sem verbo vago | Na análise: evitar "gerenciar", "fazer", "processar", "administrar" | Nome que diz o resultado da etapa | Signavio, fundamentos |
 
-Para não alongar a entrevista: os itens 1 a 3 seriam coisas que o supervisor cobra quando faltam, não perguntas
-obrigatórias a cada etapa.
+## 2. Entrevista de regras de negócio: proposta para implementar
 
-## B. Para o Rafael decidir (mudança de produto ou de escopo)
+| # | O que | Como a Maia faz | Por quê | De onde veio |
+|---|---|---|---|---|
+| 2.1 | Exceção informal | Depois de fechar uma regra: "na prática, alguém contorna essa regra? Quem deixa?" | É onde aparecem a exceção que não está escrita e a alçada informal (quem libera sem ter a alçada) | Process mining |
 
-7. **Valor, desperdício e opcional por etapa** (Signavio, fundamentos): marcar na ficha o tipo de desperdício que a
-   pessoa relatou (espera, retrabalho, transporte, burocracia) e o que é opcional. Ajuda o To Be; pede campo novo.
-8. **Objetivo de negócio do mapeamento** (Signavio, 5 etapas): registrar no convite por que este processo está sendo
-   mapeado agora e que resultado se espera, para a Maia saber o que priorizar na conversa. Hoje existe só a observação
-   livre de quem convida.
-9. **Indicadores do processo** (Signavio, 5 etapas): perguntar como a pessoa sabe se o processo vai bem (o que ela
-   mede ou acompanha: tempo de ciclo, volume, atraso). Hoje a Maia só pega números quando marcados nas perguntas extras.
-10. **Variantes do processo** (Signavio, 5 etapas): quando o processo muda conforme o tipo de caso, registrar as
-    variantes de forma explícita. Hoje a Maia pergunta "o que muda nos outros tipos", mas a ficha não separa.
-11. **Mais de uma voz por processo** (Signavio, 5 etapas e fundamentos): o guia insiste em ouvir quem executa, quem
-    é dono e quem recebe o resultado. O INCFlow já permite várias entrevistas por processo; a ideia seria a Maia
-    sugerir, no fim, quem mais ouvir (hoje isso só sai como "pendência para outra pessoa").
-12. **Ficha de regra mais completa** (Alura, decisão 249): gatilho, exemplo, documento de origem, regras relacionadas,
-    desdobramentos (RN1.1) e responsável.
-13. **Lembrete de revisão das regras confirmadas** (Zeev, decisão 248).
+Já implementado para regras, pelas mesmas leituras: separação de funções e gatilhos (decisão 248); regras que mudam com
+a situação do caso, dupla negação e desejo de sistema que não é regra (decisão 249).
 
-18. **Quem recebe o resultado** (process mining, visão de fora para dentro): perguntar quem recebe o que o processo
-    entrega (cliente, outra área) e do que essa pessoa costuma reclamar. Hoje a Maia não pergunta isso, e a reclamação
-    de quem recebe é muitas vezes o melhor sinal de onde o processo falha.
-19. **Candidatos a automação** (process mining, "otimizar antes de automatizar"): a análise marcar, entre as etapas,
-    as repetitivas e as que mais dão erro, como candidatas a automação depois de o processo ser corrigido. Pede campo
-    novo na ficha ou um bloco na análise.
-20. **Atalhos nas regras de negócio** (process mining): na entrevista de regras, perguntar o que as pessoas fazem na
-    prática para contornar uma regra e quem deixa. É onde aparecem a exceção informal e a alçada que não está escrita.
-21. **Maturidade do processo** (process mining, figura das cinco fases: ad hoc, básico, gerenciado, avançado,
-    líder): uma nota de maturidade por processo no INCFlow. É produto, não entrevista.
+---
 
-## C. Não aproveitaria
+## 3. Para o Rafael decidir: mudanças de produto
 
-- Workshop com post-its e equipamentos (Signavio, fundamentos): não cabe numa entrevista por voz.
-- "Função não é cargo" (Signavio, fundamentos): na entrevista as pessoas dizem cargo ou área, e é isso que gravamos.
-- Mineração de processos, monitoramento contínuo e painéis por função (Signavio, 5 etapas): dependem de dados de
-  sistemas, outro tipo de produto.
-- Mineração de processos a partir de dados de sistema (process mining): o INCFlow não tem acesso aos registros dos
-  sistemas dos clientes. Seria um produto à parte.
-- Formatos "se... então / senão" e pseudocódigo para escrever regra (Zeev e Alura): a frase simples serve melhor.
+Pedem campo novo, tela ou banco.
+
+### 3.1 Candidatos a automação
+
+**O que é.** Na análise do fim da entrevista, o Claude marcaria as etapas que valeria automatizar depois. Uma etapa é
+candidata quando a conversa mostra que ela é:
+- **repetitiva e sem decisão:** copiar dados de um sistema para outro, montar a mesma planilha todo dia, mandar o mesmo
+  e-mail, conferir um valor contra uma tabela;
+- **feita à mão onde costuma dar erro:** a Sara contou que os atendentes simulam a renegociação na calculadora e no
+  Excel porque o Mega não simula, e que alguém precisa conferir tudo depois porque não há trava;
+- **uma espera por alguém que só repassa:** o trabalho para porque precisa passar por uma pessoa que só encaminha.
+
+**O que apareceria.** Na ficha do processo, um selo "candidata a automação" na etapa, com o motivo em uma frase e o
+trecho da conversa. Não é recomendação de ferramenta, só a indicação de onde olhar.
+
+**O cuidado do guia:** primeiro corrigir o processo, depois automatizar. Automatizar uma etapa que nem deveria existir
+só faz o erro andar mais rápido. Por isso o selo seria uma sugestão para o To Be, nunca uma conclusão.
+
+**Hoje.** A análise já guarda as "melhorias" que a pessoa citou e os números dela (retrabalho, espera). O selo
+acrescenta a leitura do Claude sobre as etapas, inclusive quando a pessoa não pediu.
+
+### 3.2 Nota de maturidade por processo
+
+**O que é.** Um nível de 1 a 5 para cada processo, mostrado na página dele e no painel, dizendo quão bem documentado
+e controlado ele está. A escala vem do guia de process mining (ad hoc, básico, gerenciado, avançado, líder), adaptada ao
+que o INCFlow consegue verificar.
+
+**Pedido do Rafael: critérios e orientações claros.** Proposta: cada nível tem critérios objetivos, a maior parte
+calculada pelo próprio INCFlow, e a nota mostra o que falta para subir.
+
+| Nível | Nome | Critérios (todos os do nível e dos anteriores) | Quem verifica |
+|---|---|---|---|
+| 1 | Ad hoc | Processo cadastrado, sem descrição ou sem fluxograma | INCFlow |
+| 2 | Básico | Descrição preenchida; fluxograma As Is publicado; dono do processo definido | INCFlow |
+| 3 | Documentado | Responsável em cada etapa do fluxograma; pelo menos um POP publicado; pelo menos uma entrevista concluída com a Maia; pendências abertas da entrevista resolvidas ou encaminhadas | INCFlow |
+| 4 | Gerenciado | Regras de negócio confirmadas; ao menos um indicador definido e acompanhado (tempo, volume ou erro); revisão do processo nos últimos 12 meses | INCFlow, com o indicador informado por quem cuida do processo |
+| 5 | Otimizado | To Be desenhado e melhorias implantadas; indicador com meta e histórico mostrando o efeito | Quem cuida do processo, com aprovação do gestor |
+
+**Orientações que acompanham a nota:**
+- A nota diz o que falta para o próximo nível, em lista, com o link para fazer.
+- Os níveis 1 a 3 são calculados sozinhos; 4 e 5 dependem de informação que alguém declara, e o INCFlow mostra quem
+  declarou e quando.
+- A nota cai quando um critério deixa de valer (por exemplo, a revisão passou de 12 meses).
+- A nota não compara pessoas nem áreas. Serve para saber onde investir.
+
+**Pontos em aberto para você decidir:** se o nível 4 exige indicador (hoje o INCFlow não guarda indicadores); se a
+revisão é de 12 meses ou outro prazo; se a nota aparece para todos ou só para gestores.
+
+### 3.3 Outras ideias de produto
+
+| # | Ideia | O que pede | De onde veio |
+|---|---|---|---|
+| 3.3.1 | Valor, desperdício e opcional por etapa: marcar o tipo de desperdício que a pessoa relatou (espera, retrabalho, transporte, burocracia) | Campo na ficha | Signavio, fundamentos |
+| 3.3.2 | Objetivo do mapeamento no convite: por que este processo está sendo mapeado agora e que resultado se espera | Campo no convite | Signavio, 5 etapas |
+| 3.3.3 | Indicadores do processo: perguntar como a pessoa sabe se o processo vai bem | Pergunta da Maia e campo para guardar (liga com o nível 4 da maturidade) | Signavio, 5 etapas |
+| 3.3.4 | Variantes do processo: quando muda conforme o tipo de caso, registrar cada variante separada | Mudança na ficha | Signavio, 5 etapas |
+| 3.3.5 | Quem mais ouvir: a Maia sugerir no fim quem mais entrevistar (quem é dono, quem recebe o resultado) | Bloco no resultado | Signavio, 5 etapas e fundamentos |
+| 3.3.6 | Ficha de regra mais completa: gatilho, exemplo, documento de origem, regras relacionadas, desdobramentos (RN1.1), responsável | Campos na regra | Alura |
+| 3.3.7 | Lembrete de revisão das regras confirmadas | Aviso periódico | Zeev |
+
+---
+
+## 4. Fora, com o motivo
+
+- Workshop com post-its: não cabe numa entrevista por voz.
+- "Função não é cargo": na entrevista as pessoas dizem cargo ou área, e é isso que gravamos.
+- Mineração de processos a partir dos registros dos sistemas: o INCFlow não tem acesso a esses dados. Seria outro produto.
+- Monitoramento contínuo e painéis por função: dependem de dados de sistema.
+- Formatos "se... então / senão" e pseudocódigo para escrever regra: a frase simples serve melhor a quem lê.
 
 ## Materiais lidos
 
 - Zeev, "Regras de Negócio: o que são e como aplicar?" (virou a decisão 248).
 - Alura, "O que são regras de negócio?" (virou a decisão 249).
 - SAP Signavio, "Fundamentos do mapeamento de processos" (2025).
-- SAP Signavio, "A comprehensive guide to process mining" (2025).
 - SAP Signavio, "Guia de 5 etapas para alcançar a excelência em processos com o SAP Business AI" (2026).
+- SAP Signavio, "A comprehensive guide to process mining" (2025).
