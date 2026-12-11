@@ -2442,6 +2442,17 @@ O desenho da decisão 244 virou código, numa primeira versão para testar com v
 
 **Não conferido.** São mudanças de instrução: valem a partir da próxima entrevista de regras (a última foi em 27/11).
 
+## 249. Regras de negócio: situação do caso, dupla negação e desejo de sistema (11/12/2026)
+
+**Origem.** Leitura do artigo "O que são regras de negócio?" (Alura, Juliana Amoasei, 13/03/2023), escrito para quem desenvolve software. Boa parte já está no INCFlow: regra de uma coisa só, frase direta começando por quem ou pelo quê ela vale, identificador (RN-01), o que acontece quando a regra não é cumprida, origem legal ou interna, separação de funções e gatilhos (decisão 248). Três pontos acrescentam:
+- **Regras que mudam com a situação do caso** (o exemplo do artigo é a assinatura: paga, pendente, vencida há alguns dias): o tipo "Condições e critérios", que a Maia usa para ampliar a conversa, passa a lembrar de perguntar o que muda conforme a situação em que o caso está (em dia, pendente, vencido, cancelado).
+- **Dupla negação:** a redação das regras na análise proíbe ("não pode deixar de" vira "deve").
+- **Regra não é requisito de sistema:** o que a pessoa gostaria que um sistema fizesse ("se o sistema travasse acordo fora da regra", como na entrevista de 10/12) é ideia de melhoria, não regra. O que um sistema já faz hoje para garantir uma regra (bloqueia, valida, avisa) continua fazendo parte dela.
+
+**Fica como ideia, sem decisão.** O artigo propõe uma ficha por regra com evento ou gatilho, exemplo, documento de origem (lei, contrato), regras relacionadas, desdobramentos (RN1.1) e responsável. Hoje a regra do INCFlow tem o texto, o código, o tipo, o trecho da fala, o POP e o conflito. Acrescentar campos é mudança de produto e de banco.
+
+**Fica de fora.** Os formatos "se... então / senão" e o pseudocódigo como forma de escrever a regra (a frase simples serve melhor a quem lê), motores de regras e a classificação por caso de uso (compliance, aprovação, assinatura, compras, cadeia de decisões, cálculos), que os tipos do INCFlow já cobrem.
+
 ## Em aberto
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
 - Maia, sinais de escuta (decisão 247): 9 por minuto de fala da pessoa nas duas entrevistas de 10/12, contra o pedido de um a cada vinte segundos. Medir na próxima entrevista com a linha nova das instruções; se não baixar, a saída documentada do GPT-Live é desligar os sinais

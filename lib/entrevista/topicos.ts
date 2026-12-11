@@ -66,7 +66,7 @@ export const rotuloDaFinalidade = (f: Finalidade | null | undefined) => (f === '
 
 /** O que a entrevista de regras de negócio precisa descobrir (decisão 89). */
 export const TOPICOS_REGRAS = [
-  { id: 'condicoes', nome: 'Condições e critérios', o_que: 'quando pode e quando não pode; o que precisa ser verdade para seguir, aprovar ou recusar' },
+  { id: 'condicoes', nome: 'Condições e critérios', o_que: 'quando pode e quando não pode; o que precisa ser verdade para seguir, aprovar ou recusar; o que muda conforme a situação em que o caso está (em dia, pendente, vencido, cancelado)' },
   { id: 'termos', nome: 'Termos', o_que: 'o que querem dizer as palavras de que as regras dependem ("estratégico", "urgente", "cliente especial")' },
   { id: 'limites', nome: 'Limites e alçadas', o_que: 'valores, quantidades e percentuais máximos ou mínimos, e quem pode autorizar o quê' },
   { id: 'prazos', nome: 'Prazos', o_que: 'até quando, de quanto em quanto tempo, o que vence e o que acontece quando vence' },
