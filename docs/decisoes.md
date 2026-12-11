@@ -2431,6 +2431,17 @@ O desenho da decisão 244 virou código, numa primeira versão para testar com v
 
 **Conferido.** Simulação do motor (40 verificações), incluindo a reprise dos tempos reais do teste: 5 olhadas, 4 recados com pelo menos 40 segundos entre eles, uma pergunta em cada, e nenhum recado entre a pergunta sobre o sistema e a pessoa voltar a falar. **Não conferido:** a voz. O próximo teste é outra entrevista nossa.
 
+## 248. Regras de negócio: separação de funções, gatilhos e o teste de uma coisa só (11/12/2026)
+
+**Origem.** Leitura do artigo "Regras de Negócio: o que são e como aplicar?" (Zeev, atualizado em 22/03/2025). É um texto introdutório: a lista de tipos de regra do INCFlow (decisão 89) já cobre mais do que ele, e a redação das regras, o código (RN-01), o trecho que sustenta cada uma, o aviso de conflito e a confirmação por uma pessoa já existem. Três pontos acrescentam:
+- **Separação de funções** ("nenhum funcionário pode aprovar sua própria despesa"): entra no tipo "Proibições", que a Maia usa para ampliar a conversa, e na definição de regra da análise.
+- **Gatilhos**, as regras do tipo "quando acontece X, faz-se Y" ("quando o pagamento atrasa, o cliente é avisado"): viram um tipo de regra novo, entre "Proibições" e "Cálculos", e entram na definição de regra da análise.
+- **Uma coisa só por regra:** a análise ganha um teste simples para separar regras: se a frase exige, permite ou proíbe uma coisa só. Duas exigências que podem ser cumpridas uma sem a outra são duas regras. O que completa uma regra (quem autoriza, a quem se aplica) continua na mesma frase.
+
+**Fica de fora.** A classificação por finalidade do artigo (operacionais, estratégicas, de processo, de decisão), por ser vaga para conduzir uma conversa; os formatos "se... então / senão / somente se / quando" como forma de escrever a regra, porque a frase simples é mais fácil para quem lê; e sistemas que executam regras (BRMS), que são outro produto. Um lembrete de revisão periódica das regras confirmadas fica como ideia, sem decisão.
+
+**Não conferido.** São mudanças de instrução: valem a partir da próxima entrevista de regras (a última foi em 27/11).
+
 ## Em aberto
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
 - Maia, sinais de escuta (decisão 247): 9 por minuto de fala da pessoa nas duas entrevistas de 10/12, contra o pedido de um a cada vinte segundos. Medir na próxima entrevista com a linha nova das instruções; se não baixar, a saída documentada do GPT-Live é desligar os sinais
