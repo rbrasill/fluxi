@@ -32,9 +32,10 @@ quando faltam.
   nada, fica registrado "não acompanha", sem virar pendência. **Implementado na decisão 250.**
 - **Supervisor silencioso na entrevista de regras: agora. Implementado na decisão 250.** O resultado para validar
   continua sendo só as regras; a Maia pode explorar para entender.
-- **Ficha de regra mais completa (3.3.6): aprovada, mas ainda não feita.** Falta o Rafael confirmar os seis campos
-  (origem, documento de referência, exemplo, quando se aplica, responsável, regras relacionadas), já que ele pediu
-  que o resultado para validar seja só a regra. Pede migração no banco.
+- **Ficha de regra mais completa (3.3.6): fica para um ajuste futuro.** Não é preciso para o teste da entrevista de
+  regras. Quando entrar: seis campos opcionais (origem, documento de referência, exemplo, quando se aplica,
+  responsável, regras relacionadas), escondidos num "ver detalhes" para que quem valida continue vendo só a regra;
+  a análise preenche só o que a pessoa disse e as regras relacionadas ficam com quem revisa. Pede migração no banco.
 - **Nota de maturidade (3.2): futura.**
 - **Demais ideias de produto (3.3.1, 3.3.2, 3.3.4, 3.3.5, 3.3.7): não agora;** ficam na lista.
 

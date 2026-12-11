@@ -2470,7 +2470,7 @@ O desenho da decisão 244 virou código, numa primeira versão para testar com v
 - **O jeito real da regra:** para as regras mais importantes, uma pergunta sobre quem contorna a regra na prática e quem deixa.
 - **Devolver a palavra:** a regra do mapeamento (decisão 247) passa a valer aqui também.
 
-**Não feito.** A ficha de regra com mais campos espera a confirmação do Rafael. A nota de maturidade fica para uma implementação futura.
+**Não feito, para um ajuste futuro.** A ficha de regra com mais campos (origem, documento de referência, exemplo, quando se aplica, responsável e regras relacionadas, escondidos num "ver detalhes" para que quem valida continue vendo só a regra) e a nota de maturidade.
 
 **Conferido.** As instruções das duas entrevistas são montadas sem erro e trazem os trechos novos (11 verificações); o pedido ao supervisor de regras leva as regras confirmadas, as dúvidas, o que já foi sugerido e a fila; o código compila. **Não conferido:** nenhuma entrevista real com essas mudanças. A de regras, em especial, não tem conversa desde 27/11: vale uma entrevista de teste sobre um processo conhecido, comparando as regras extraídas com as que se sabe que existem.
 
@@ -2479,6 +2479,8 @@ O desenho da decisão 244 virou código, numa primeira versão para testar com v
 - Maia, sinais de escuta (decisão 247): 9 por minuto de fala da pessoa nas duas entrevistas de 10/12, contra o pedido de um a cada vinte segundos. Medir na próxima entrevista com a linha nova das instruções; se não baixar, a saída documentada do GPT-Live é desligar os sinais
 - Maia, para depois (decisão 247): ela se despediu quatro vezes e usou uma consulta ao Claude para montar um resumo que a pessoa pediu; a pergunta já sugerida pelo supervisor se perde quando a ligação é retomada
 - Maia no Google Meet (decisão 243): melhoria futura, sem código; começa pela prova de conceito com o Attendee
+- Maia, entrevista de regras (decisão 250): validar o supervisor silencioso nas regras com uma entrevista de teste sobre um processo conhecido, comparando as regras extraídas com as que se sabe que existem
+- Para um ajuste futuro (decisão 250 e `docs/maia-ideias-em-avaliacao.md`): ficha de regra com mais campos, escondidos num "ver detalhes"; nota de maturidade por processo
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
 - Importar fluxograma (decisão 220): validar em produção com arquivos reais do Bizagi (o diálogo foi testado fora da produção, com arquivos públicos); a prévia depende do visualizador do draw.io (`viewer.diagrams.net`) estar no ar e, sem ele, o diálogo avisa e deixa importar
