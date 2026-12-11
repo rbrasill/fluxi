@@ -2453,6 +2453,27 @@ O desenho da decisão 244 virou código, numa primeira versão para testar com v
 
 **Fica de fora.** Os formatos "se... então / senão" e o pseudocódigo como forma de escrever a regra (a frase simples serve melhor a quem lê), motores de regras e a classificação por caso de uso (compliance, aprovação, assinatura, compras, cadeia de decisões, cálculos), que os tipos do INCFlow já cobrem.
 
+## 250. Maia: entrevista de processo no nível do processo, automação, indicadores e supervisor nas regras (11/12/2026)
+
+**Origem.** Leitura de cinco materiais (dois artigos sobre regras de negócio e três guias da SAP Signavio) e as decisões do Rafael sobre a lista em `docs/maia-ideias-em-avaliacao.md`.
+
+**Entrevista de processo.**
+- **Nível do processo, não da tarefa (pedido do Rafael).** A Maia quer saber quem faz cada etapa, o que ela recebe e entrega, como o trabalho passa de mão e onde há decisão, aprovação ou espera; o sistema, só pelo nome. Como entrar no sistema, tela, botão, caminho de pasta ou planilha e sequência de cliques são do POP: ela não pergunta. O teste: se o detalhe mudar, o desenho do processo muda? Se a pessoa descer ao detalhe sozinha, a Maia deixa terminar e volta ao processo. A mesma regra vale para o supervisor silencioso, para a conferência do fim e para a análise.
+- **Perguntas novas:** como quem recebe fica sabendo que chegou a vez dela, se o trabalho espera ali e se anda em paralelo (nas passagens de mão que importam); onde o processo termina; quantas vezes a exceção acontece ("de cada dez, quantos?"); se o que foi contado é o jeito real ou o oficial, e o que se faz quando o caminho oficial trava; se todo mundo faz igual; o que se acompanha para saber se o processo vai bem; e, perto do fim, uma pergunta só sobre quem recebe o resultado e do que reclama, sem peso no mapeamento (não vira etapa nem pendência).
+- **Análise:** uma etapa, um responsável (duas pessoas, duas etapas); nome da etapa sem verbo vago; modo de executar fora das etapas.
+- **Indicadores:** o resultado ganha o bloco "Indicadores do processo", com o que a pessoa ou a área acompanha. Quando ela diz que não acompanha nada, fica registrado "não acompanha", sem pendência.
+- **Candidatas a automação:** a análise marca as etapas repetitivas e sem decisão, as feitas à mão em que a pessoa relatou erro e as paradas em que alguém só repassa o trabalho, com o motivo e a fala. É sugestão para o redesenho ("primeiro corrija o processo; depois automatize"); etapa com decisão de pessoa não entra.
+
+**Entrevista de regras de negócio.**
+- **Supervisor silencioso próprio.** Até aqui a entrevista de regras não tinha o Claude acompanhando. Agora o supervisor silencioso (decisões 245 e 247) vale também para ela, com instruções próprias: regra sem valor, prazo ou condição; número sem base; grupo citado sem a lista; palavra sem definição; exceção sem quem autoriza; regra sem alcance; regra que saiu de um caso; contradição, inclusive com as regras já confirmadas do processo (que ele recebe do banco); conversa presa num assunto só; e as dúvidas marcadas para esclarecer. A fila, a pergunta única e os gatilhos são os mesmos do mapeamento. A entrevista de regras continua sem a conferência anunciada do fim.
+- **Explorar para entender (pedido do Rafael).** A Maia pode perguntar como algo funciona, o que acontece numa situação e por que é assim, sempre que isso ajudar a achar a regra; não precisa pedir licença a cada vez. Explorar não é mapear: sem passo a passo e sem "quem faz cada etapa". O que sai da conversa para validar continua sendo só as regras.
+- **O jeito real da regra:** para as regras mais importantes, uma pergunta sobre quem contorna a regra na prática e quem deixa.
+- **Devolver a palavra:** a regra do mapeamento (decisão 247) passa a valer aqui também.
+
+**Não feito.** A ficha de regra com mais campos espera a confirmação do Rafael. A nota de maturidade fica para uma implementação futura.
+
+**Conferido.** As instruções das duas entrevistas são montadas sem erro e trazem os trechos novos (11 verificações); o pedido ao supervisor de regras leva as regras confirmadas, as dúvidas, o que já foi sugerido e a fila; o código compila. **Não conferido:** nenhuma entrevista real com essas mudanças. A de regras, em especial, não tem conversa desde 27/11: vale uma entrevista de teste sobre um processo conhecido, comparando as regras extraídas com as que se sabe que existem.
+
 ## Em aberto
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
 - Maia, sinais de escuta (decisão 247): 9 por minuto de fala da pessoa nas duas entrevistas de 10/12, contra o pedido de um a cada vinte segundos. Medir na próxima entrevista com a linha nova das instruções; se não baixar, a saída documentada do GPT-Live é desligar os sinais

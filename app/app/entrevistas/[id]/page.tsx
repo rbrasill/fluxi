@@ -568,6 +568,25 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
                 {r.ficha.dificuldades.length > 0 && (
                   <div className="ficha-caixa fc-excecao"><span className="ficha-rotulo">Dificuldades relatadas</span><ul className="ficha-lista">{r.ficha.dificuldades.map((d, i) => <li key={i}>{d}</li>)}</ul></div>
                 )}
+                {/* Indicadores (decisão 250): o que a pessoa ou a área acompanha; "não acompanha" também fica registrado. */}
+                {r.ficha.indicadores && r.ficha.indicadores.acompanha !== 'nao_dito' && (
+                  <div className="ficha-caixa fc-numeros">
+                    <span className="ficha-rotulo">Indicadores do processo</span>
+                    {r.ficha.indicadores.acompanha === 'sim' && r.ficha.indicadores.itens.length > 0
+                      ? <ul className="ficha-lista">{r.ficha.indicadores.itens.map((x, i) => <li key={i}><strong>{x.nome}</strong>{x.como ? `: ${x.como}` : ''}</li>)}</ul>
+                      : <p className="sem-margem">Não acompanha: a pessoa disse que hoje nada é medido neste processo.</p>}
+                  </div>
+                )}
+                {/* Candidatas a automação (decisão 250): sugestão para o redesenho, com o motivo e a fala. */}
+                {(r.ficha.automacao?.length ?? 0) > 0 && (
+                  <div className="ficha-caixa fc-melhoria">
+                    <span className="ficha-rotulo">Etapas candidatas a automação</span>
+                    <ul className="ficha-lista">
+                      {r.ficha.automacao!.map((x, i) => <li key={i}><strong>{x.etapa}</strong>: {x.motivo}{x.trecho && <small> “{x.trecho}”</small>}</li>)}
+                    </ul>
+                    <p className="notice sem-margem">Sugestão da Maia para quando o processo for redesenhado. Primeiro corrija o processo; depois automatize.</p>
+                  </div>
+                )}
                 {(r.ficha.melhorias?.length ?? 0) > 0 && (
                   <div className="ficha-caixa fc-melhoria"><span className="ficha-rotulo">Melhorias sugeridas pela pessoa</span><ul className="ficha-lista">{r.ficha.melhorias!.map((d, i) => <li key={i}>{d}</li>)}</ul></div>
                 )}

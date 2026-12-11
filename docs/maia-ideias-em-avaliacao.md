@@ -26,11 +26,15 @@ quando faltam.
 
 ## Decisões do Rafael (11/12/2026)
 
-- **Seções 1 e 2 (instruções da Maia, do supervisor e da análise): aprovadas, todas.**
-- **Candidatos a automação (3.1): agora.**
+- **Seções 1 e 2 (instruções da Maia, do supervisor e da análise): aprovadas, todas. Implementadas na decisão 250.**
+- **Candidatos a automação (3.1): agora. Implementado na decisão 250.**
 - **Indicadores do processo (3.3.3): agora**, num bloco próprio no resultado da entrevista. Quando a pessoa não acompanha
-  nada, fica registrado "não acompanha", sem virar pendência.
-- **Ficha de regra mais completa (3.3.6): agora.** Pede migração no banco (aplicada pelo Rafael).
+  nada, fica registrado "não acompanha", sem virar pendência. **Implementado na decisão 250.**
+- **Supervisor silencioso na entrevista de regras: agora. Implementado na decisão 250.** O resultado para validar
+  continua sendo só as regras; a Maia pode explorar para entender.
+- **Ficha de regra mais completa (3.3.6): aprovada, mas ainda não feita.** Falta o Rafael confirmar os seis campos
+  (origem, documento de referência, exemplo, quando se aplica, responsável, regras relacionadas), já que ele pediu
+  que o resultado para validar seja só a regra. Pede migração no banco.
 - **Nota de maturidade (3.2): futura.**
 - **Demais ideias de produto (3.3.1, 3.3.2, 3.3.4, 3.3.5, 3.3.7): não agora;** ficam na lista.
 
