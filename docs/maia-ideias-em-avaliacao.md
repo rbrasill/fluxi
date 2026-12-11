@@ -59,6 +59,8 @@ Pedem campo novo, tela ou banco.
 
 ### 3.1 Candidatos a automação
 
+**Decisão do Rafael (11/12/2026): fazer agora.**
+
 **O que é.** Na análise do fim da entrevista, o Claude marcaria as etapas que valeria automatizar depois. Uma etapa é
 candidata quando a conversa mostra que ela é:
 - **repetitiva e sem decisão:** copiar dados de um sistema para outro, montar a mesma planilha todo dia, mandar o mesmo
@@ -112,7 +114,7 @@ revisão é de 12 meses ou outro prazo; se a nota aparece para todos ou só para
 |---|---|---|---|
 | 3.3.1 | Valor, desperdício e opcional por etapa: marcar o tipo de desperdício que a pessoa relatou (espera, retrabalho, transporte, burocracia) | Campo na ficha | Signavio, fundamentos |
 | 3.3.2 | Objetivo do mapeamento no convite: por que este processo está sendo mapeado agora e que resultado se espera | Campo no convite | Signavio, 5 etapas |
-| 3.3.3 | Indicadores do processo: perguntar como a pessoa sabe se o processo vai bem | Pergunta da Maia e campo para guardar (liga com o nível 4 da maturidade) | Signavio, 5 etapas |
+| 3.3.3 | **Decisão do Rafael (11/12/2026): fazer agora.** Indicadores do processo: perguntar como a pessoa sabe se o processo vai bem | Pergunta da Maia e campo para guardar (liga com o nível 4 da maturidade) | Signavio, 5 etapas |
 | 3.3.4 | Variantes do processo: quando muda conforme o tipo de caso, registrar cada variante separada | Mudança na ficha | Signavio, 5 etapas |
 | 3.3.5 | Quem mais ouvir: a Maia sugerir no fim quem mais entrevistar (quem é dono, quem recebe o resultado) | Bloco no resultado | Signavio, 5 etapas e fundamentos |
 | 3.3.6 | Ficha de regra mais completa: gatilho, exemplo, documento de origem, regras relacionadas, desdobramentos (RN1.1), responsável | Campos na regra | Alura |
