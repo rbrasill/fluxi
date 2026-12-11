@@ -24,6 +24,16 @@ quando faltam.
 
 ---
 
+## Decisões do Rafael (11/12/2026)
+
+- **Seções 1 e 2 (instruções da Maia, do supervisor e da análise): aprovadas, todas.**
+- **Candidatos a automação (3.1): agora.**
+- **Indicadores do processo (3.3.3): agora**, num bloco próprio no resultado da entrevista. Quando a pessoa não acompanha
+  nada, fica registrado "não acompanha", sem virar pendência.
+- **Ficha de regra mais completa (3.3.6): agora.** Pede migração no banco (aplicada pelo Rafael).
+- **Nota de maturidade (3.2): futura.**
+- **Demais ideias de produto (3.3.1, 3.3.2, 3.3.4, 3.3.5, 3.3.7): não agora;** ficam na lista.
+
 ## 1. Entrevista de processo: proposta para implementar
 
 Só instrução da Maia, do supervisor ou da análise. Não mexe em banco nem em tela.
