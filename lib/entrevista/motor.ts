@@ -552,10 +552,13 @@ export class MotorEntrevista {
     const registrar = (c: Partial<Consulta>) => this.consultas.push({ acompanhamento: true, pergunta: 'Acompanhamento do supervisor', resposta: '', demora_ms: Math.round(performance.now() - inicio), custo_usd: 0, ...c });
     try {
       const r = await acompanharEntrevista(this.id, turnos, { ja_sugeridas: this.sugeridas.slice(-30), na_fila: this.fila.map((f) => f.pergunta), depois_da_conferencia: depoisDaConferencia });
-      const perguntas = r.perguntas.map((p) => p.pergunta).slice(0, ACOMPANHAMENTO.max_na_fila);
+      // Um recado pode ter saído enquanto o Claude olhava: a pergunta foi no pedido como "na fila" e ele pode devolvê-la
+      // de novo. O que já chegou à Maia não volta para a fila.
+      const perguntas = r.perguntas.map((p) => p.pergunta).filter((p) => !this.sugeridas.includes(p)).slice(0, ACOMPANHAMENTO.max_na_fila);
       registrar({ lacunas: perguntas.length, resposta: (perguntas.map((p, i) => `${i + 1}. ${p}`).join(' ') || 'Nada a acrescentar.').slice(0, 1500), custo_usd: r.custo_usd });
       this.falhasSeguidas = 0;
-      if (!this.acompanhamentoLigado()) return;
+      // A conferência das anotações começou e terminou enquanto o Claude olhava: a resposta é de antes dela e não vale mais.
+      if (!this.acompanhamentoLigado() || (this.supervisao === 'feita') !== depoisDaConferencia) return;
       const agora = performance.now();
       this.fila = perguntas.map((pergunta) => ({ pergunta, em: agora }));
     } catch (e) {

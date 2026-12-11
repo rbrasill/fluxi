@@ -2474,6 +2474,21 @@ O desenho da decisão 244 virou código, numa primeira versão para testar com v
 
 **Conferido.** As instruções das duas entrevistas são montadas sem erro e trazem os trechos novos (11 verificações); o pedido ao supervisor de regras leva as regras confirmadas, as dúvidas, o que já foi sugerido e a fila; o código compila. **Não conferido:** nenhuma entrevista real com essas mudanças. A de regras, em especial, não tem conversa desde 27/11: vale uma entrevista de teste sobre um processo conhecido, comparando as regras extraídas com as que se sabe que existem.
 
+## 251. Maia: revisão dos ajustes de 10 e 11/12 (11/12/2026)
+
+Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, nível do processo, indicadores, automação e supervisor nas regras). Seis correções:
+
+- **Recado repetido.** Se um recado saísse enquanto o Claude olhava a conversa, a pergunta ia no pedido como "na fila" e ele podia devolvê-la; ela voltava para a fila e chegava à Maia duas vezes. O que já chegou à Maia não volta para a fila.
+- **Resposta de antes da conferência.** Se a conferência das anotações começasse e terminasse enquanto o Claude olhava, a resposta, feita sem saber dela, enchia a fila com perguntas que a conferência já cobre. Ela é descartada.
+- **Teclado.** Um segundo pedido do som logo depois do primeiro (a consulta e a conferência juntas) subia o volume em 0,2 s e anulava a entrada devagar da decisão 247. Agora só volta rápido ao volume quando o som estava saindo.
+- **Indicadores na tela.** Se a análise marcasse "acompanha" sem listar nada, a tela dizia "não acompanha". Nesse caso o bloco não aparece.
+- **Regra contornada.** A Maia passou a perguntar quem contorna a regra na prática (decisão 250), mas a análise não sabia o que fazer com a resposta e podia registrar o contorno como regra. Agora a regra continua sendo a que a pessoa disse que vale; o contorno só entra como exceção quando ela disse quem autoriza; sem isso, vai para "Ficou em aberto" e para as pendências.
+- **Texto do pedido ao supervisor.** A descrição do campo da pergunta falava em "etapa" também na entrevista de regras; ficou neutra.
+
+**Conferido e sem mudança.** A entrevista de regras não ganhou nenhum comportamento do mapeamento além do supervisor silencioso (segue sem a conferência anunciada e sem a trava da despedida). A volta para completar segue sem supervisor. As instruções das duas entrevistas cabem no limite do modelo de voz (cerca de 20 e 24 mil caracteres, mais as regras confirmadas). Resultados antigos, sem indicadores nem automação, abrem como antes. Permissões: 101 rotas com regra.
+
+**Simulação:** 47 verificações do motor e do som, 11 das instruções. Nenhuma entrevista real ainda com as decisões 247 a 251.
+
 ## Em aberto
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
 - Maia, sinais de escuta (decisão 247): 9 por minuto de fala da pessoa nas duas entrevistas de 10/12, contra o pedido de um a cada vinte segundos. Medir na próxima entrevista com a linha nova das instruções; se não baixar, a saída documentada do GPT-Live é desligar os sinais

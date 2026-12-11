@@ -55,9 +55,9 @@ export class SomDeConsulta {
       if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
       const agora = ctx.currentTime;
       if (this.fonte && this.ganho) {
-        // Já está tocando: se estava saindo, volta ao volume sem recomeçar o áudio.
-        if (this.desligar) { clearTimeout(this.desligar); this.desligar = null; }
-        this.rampa(this.ganho.gain, VOLUME, agora);
+        // Já está tocando: se estava saindo, volta ao volume sem recomeçar o áudio. Se não estava saindo, não mexe no
+        // volume: um segundo pedido logo depois do primeiro (a consulta e a conferência juntas) cortaria a entrada devagar.
+        if (this.desligar) { clearTimeout(this.desligar); this.desligar = null; this.rampa(this.ganho.gain, VOLUME, agora); }
         this.armarLimite();
         return;
       }

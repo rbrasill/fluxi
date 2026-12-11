@@ -1114,7 +1114,7 @@ const temAcompanhamento = (_l: Pick<Linha, 'finalidade'>, complemento: boolean) 
 
 const AcompanhamentoSchema = z.object({
   perguntas: z.array(z.object({
-    pergunta: z.string().describe('Uma frase curta para a consultora dizer em voz alta, citando a etapa, a pessoa ou a decisão a que se refere'),
+    pergunta: z.string().describe('Uma frase curta para a consultora dizer em voz alta, citando aquilo a que se refere'),
     motivo: z.string().describe('O que foi dito e o que faltou, em uma frase'),
   })).describe('No máximo duas; vazia quando a conversa está indo bem, que é o caso mais comum'),
 });
