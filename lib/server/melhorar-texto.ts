@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { termosAlterados } from '@/lib/pop/termos-protegidos';
 import { lerTexto, mapearTrechos, normalizarHtml, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { chaveRef } from '@/lib/referencias';
-import { completarJson } from './groq';
+import { completarJson } from './ia-texto';
 import { ErroApi } from './http';
 
 // Revisão de texto com IA: um passo ou o objetivo do POP, ou a descrição do processo. Corrige e
@@ -11,7 +11,7 @@ import { ErroApi } from './http';
 // sugestão e decide se usa (decisão 30).
 
 export type PedidoMelhoria = {
-  campo: 'passo' | 'objetivo' | 'descricao';
+  campo: 'passo' | 'objetivo' | 'descricao' | 'atividades';
   texto: string;
   processo?: string; // nome do processo (descrição)
   area?: string; // área do processo (descrição)
@@ -46,11 +46,16 @@ const REGRAS_CAMPO = {
   passo: `É a instrução de UM passo do procedimento. O passo acompanha um print da tela, que você não vê.
 - Escreva como instrução direta. Se o autor usa imperativo ("Acesse", "Clique") ou infinitivo ("Acessar", "Clicar"), mantenha a forma dele e a dos passos vizinhos. Texto narrado ("acessamos", "seguimos", "iremos coletar") ou na voz passiva ("deverá ser realizada a conferência") vira instrução direta nessa mesma forma; se não houver forma definida, use o imperativo.
 - Uma ação por frase, na ordem em que acontecem.
-- Itens numerados ("1 -", "1.", "4.") costumam corresponder aos números marcados no print ou continuar a numeração do passo anterior: mantenha os mesmos números, a mesma ordem e a mesma quantidade de itens, um por linha, no formato que o autor usou. Não renumere, não junte nem divida itens e não crie numeração onde não havia.
+- Sequência lógica (decisão 236): o autor nem sempre escreve na ordem em que as coisas são feitas. Leia o passo inteiro e confira se a ordem faz sentido para quem vai executar: abrir ou acessar antes de preencher, preencher antes de salvar ou enviar, conferir antes de aprovar, a condição ("se o valor for maior que…") junto da ação que ela controla. Quando a ordem estiver trocada ou confusa, reorganize as frases na ordem de execução, sem mudar o que cada uma diz. Se a ordem já faz sentido, não mexa.
+- Listas do editor (<ol> ou <ul> com <li>) entram nessa revisão: os números de uma <ol> são gerados sozinhos, então você pode trocar a ordem dos <li> quando a sequência estiver errada (cada item continua com o mesmo conteúdo e a lista com a mesma quantidade de itens). Ao trocar itens de uma <ol>, acrescente em "mudancas" a frase "Atenção: se os números da lista correspondem a marcas no print, confira o print."
+- Números digitados no próprio texto (parágrafos que começam com "1 -", "1.", "4.") são a exceção: apontam marcas no print, então a ordem deles fica como está, mesmo que pareça estranha.
+- Não leve nada para outro passo nem traga nada dos vizinhos: o passo anterior e o seguinte servem para manter a continuidade (não repetir o que o anterior já fez, não antecipar o que o seguinte fará, usar os mesmos nomes de tela e a mesma forma verbal). Se este passo parecer fora de lugar na sequência (ex.: salva algo que só é preenchido no passo seguinte), não mude por isso; avise em "mudancas" com uma frase que comece por "Atenção:".
+- Números digitados no texto ("1 -", "1.", "4.") costumam corresponder aos números marcados no print ou continuar a numeração do passo anterior: mantenha os mesmos números, a mesma ordem e a mesma quantidade de itens, um por linha, no formato que o autor usou. Não renumere, não junte nem divida itens e não crie numeração onde não havia.
 - Títulos e subtítulos dentro do texto (ex.: "Validação da Assinatura Digital", "Resultado da Validação") continuam em linha própria; se o texto começa com um título, deixe-o em negrito.
 - Referências ao print ("na tela abaixo", "ícones destacados", "na aba sinalizada") continuam no texto.`,
-  objetivo: `É o OBJETIVO do processo: para que serve o procedimento e qual resultado ele garante. Escreva em frases completas, sem descrever os passos. Não resuma nem encurte um objetivo longo: só corrija e deixe mais claro. Se for só um título ou um fragmento, transforme numa frase completa com as mesmas informações.`,
-  descricao: `É a DESCRIÇÃO de um PROCESSO (não de um POP): o que o processo é, para que serve, onde começa e onde termina, os sistemas e as áreas envolvidos e o resultado. Escreva em frases completas e bem pontuadas; se for uma frase longa demais, divida em frases menores na mesma ordem. Não transforme em lista de passos, não resuma nem encurte: só corrija e deixe mais claro. Se for só um título ou um fragmento, transforme numa frase completa com as mesmas informações.`,
+  objetivo: `É o OBJETIVO do processo: para que serve o procedimento e qual resultado ele garante. Escreva em frases completas, sem descrever os passos. Não resuma nem encurte um objetivo longo e não perca nenhuma informação: reescreva para ficar claro e bem escrito. Se for só um título ou um fragmento, transforme numa frase completa com as mesmas informações.`,
+  atividades: `É o texto em que UMA PESSOA conta o que faz no trabalho, com as palavras dela, no perfil dela (decisão 84). Mantenha a primeira pessoa ("mapeio", "reviso", "atendo") e o jeito dela de falar; corrija e reescreva para ficar mais claro, em frases curtas. Não invente atividades, sistemas, áreas nem responsabilidades que ela não escreveu, não transforme em lista se ela escreveu em frases e não use tom de currículo.`,
+  descricao: `É a DESCRIÇÃO de um PROCESSO (não de um POP): o que o processo é, para que serve, onde começa e onde termina, os sistemas e as áreas envolvidos e o resultado. Escreva em frases completas e bem pontuadas; se for uma frase longa demais, divida em frases menores na mesma ordem. Não transforme em lista de passos, não resuma nem encurte e não perca nenhuma informação: reescreva para ficar claro e bem escrito. Se for só um título ou um fragmento, transforme numa frase completa com as mesmas informações.`,
 };
 
 const EXEMPLOS = `Exemplos (antes → depois):
@@ -59,7 +64,11 @@ const EXEMPLOS = `Exemplos (antes → depois):
 <p>1 - Faça a pesquisa pelo seu nome dos itens  aprovados.</p><p>2 - Selecione o box</p><p>3 - Clique em aplicar</p>
 → <p>1 - Pesquise pelo seu nome os itens aprovados.</p><p>2 - Selecione o box.</p><p>3 - Clique em Aplicar.</p>
 <p>4.	Clique em Sistemas Gerais e Portais.</p><p>5.	Selecione a opção Fluig.</p>
-→ igual (já está bom; a numeração continua a do passo anterior).`;
+→ igual (já está bom; a numeração continua a do passo anterior).
+<p>O pedido de pagamento quando chega no financeiro, que confere se esta tudo certo com a nota e se o valor bate com o contrato e depois que confere ele manda pra aprovação.</p>
+→ <p>Quando o pedido de pagamento chega ao Financeiro, confira se a nota está correta e se o valor bate com o contrato. Depois da conferência, envie o pedido para aprovação.</p>
+<p>Clique em Salvar. Antes disso preencha o campo Data de Vencimento e escolha o Centro de Custo. Acesse a tela Lançamentos no RM.</p>
+→ <p>Acesse a tela Lançamentos no RM. Preencha o campo Data de Vencimento e escolha o Centro de Custo. Clique em Salvar.</p> (mudancas: "Reorganizei as ações na ordem de execução: acessar a tela, preencher os campos e salvar.")`;
 
 const curto = (s: string | undefined, n = 400) => {
   const t = textoPuro(s ?? '');
@@ -109,14 +118,15 @@ ${REGRAS_CAMPO[p.campo]}
 
 Regras:
 - Corrija ortografia, acentuação, gramática, concordância e pontuação.
-- Deixe mais claro e objetivo: frases curtas, linguagem simples e profissional, sem gírias. Português do Brasil.
+- Melhore o texto de verdade, não só a ortografia: reescreva frases confusas, truncadas ou cheias de rodeios para que quem lê entenda de primeira; corte repetições e palavras que não acrescentam nada; ponha as ideias na ordem em que fazem sentido; troque palavras vagas ou informais por termos profissionais e simples. Frases curtas, uma ideia por frase, sem gírias. Português do Brasil.
+- Melhorar é reescrever a forma, nunca o conteúdo: toda informação do texto original tem de continuar no texto novo, e nada pode ser acrescentado.
 - NÃO invente nada: nada de passos, campos, valores, prazos, nomes ou regras que não estejam no texto. Não remova informação.
 - Mantenha exatamente como estão: nomes de sistemas e portais (ex.: RM, TOTVS, Fluig, Agidesk, eSocial, Approvo, Gov.br), telas, abas, menus, botões, campos e opções; siglas e códigos (ex.: ASO, CID, S-2220, B31, NR-7, "02 - Alteração de Função"); textos em MAIÚSCULAS ou entre aspas (costumam ser o nome exato na tela: não mude nem a acentuação); links, caminhos de pasta (ex.: Z:\\Pasta\\Arquivo) e de menu (ex.: "Administração de Pessoal > Funcionário", "A → B").
 - Texto muito curto ou que é só uma referência ao print (ex.: "2", "caminho pasta"): devolva igual.
-- Mantenha a estrutura: títulos, linhas em branco (<p></p>) e a ordem do conteúdo.
+- Mantenha a estrutura: títulos e linhas em branco (<p></p>). A ordem do conteúdo só muda para deixar a sequência lógica, como dito acima, e o que estava sob um título continua sob ele.
 - Mantenha a formatação: devolva HTML usando só estas tags: <p>, <br>, <strong>, <em>, <u>, <s>, <ul>, <ol>, <li>, <table>, <tbody>, <tr>, <th>, <td>, <span style="color: #RRGGBB"> e <mark data-color="#RRGGBB">. Trechos em negrito, coloridos ou marcados continuam assim; listas continuam listas; tabelas mantêm as linhas e colunas.
 ${comReferencias ? '- Os marcadores [[REF1]], [[REF2]]… são referências a outros documentos: mantenha cada um exatamente uma vez, escrito igual, no mesmo ponto da frase.\n' : ''}- Se o texto já estiver bom, devolva-o igual e "mudancas" vazio.
-- Em "mudancas", diga em até 5 frases curtas o que mudou (ex.: "Corrigi a concordância em 'os campos obrigatório'").
+- Em "mudancas", diga em até 5 frases curtas o que mudou (ex.: "Corrigi a concordância em 'os campos obrigatório'"). Se mudou a ordem, diga o que foi para antes do quê (ex.: "Passei 'Preencha a data' para antes de 'Clique em Salvar'").
 
 ${EXEMPLOS}
 ${contexto ? `\nContexto:\n${contexto}\n` : ''}
@@ -139,12 +149,13 @@ export async function melhorarTexto(p: PedidoMelhoria) {
       // Mesmo instruído, o modelo às vezes deforma um nome ("Fluig" → "FluFlig"): descarta e tenta o próximo.
       const alterados = termosAlterados(textoPuro(html), textoPuro(texto));
       if (alterados.length) {
-        throw new ErroApi(422, `A IA alterou ${alterados.length > 1 ? 'termos que precisam ficar iguais' : 'um termo que precisa ficar igual'} (${alterados.slice(0, 3).join('; ')}) e a sugestão foi descartada. Tente de novo.`);
+        throw new ErroApi(422, `A IA alterou ${alterados.length > 1 ? 'termos que precisam ficar iguais' : 'um termo que precisa ficar igual'} (${alterados.slice(0, 3).join('; ')}) e a sugestão foi descartada. Se for erro de digitação no seu texto, corrija lá e peça de novo; senão, tente de novo.`);
       }
       return { texto: restaurarReferencias(texto, refs), mudancas: r.mudancas.map((m) => m.trim()).filter(Boolean).slice(0, 6) };
     },
   );
-  // Quando volta igual, a IA às vezes ainda descreve uma "mudança" (ex.: um ponto final que já existia).
+  // Quando volta igual, a IA às vezes ainda descreve uma "mudança" (ex.: um ponto final que já existia): essas saem.
+  // Ficam só os avisos ("Atenção: …", decisão 236), que valem mesmo sem mudança no texto.
   const igual = textoPuro(resultado.texto) === textoPuro(original);
-  return { texto: resultado.texto, mudancas: igual ? [] : resultado.mudancas, igual, modelo };
+  return { texto: resultado.texto, mudancas: igual ? resultado.mudancas.filter((m) => /^aten[çc][ãa]o\b/i.test(m)) : resultado.mudancas, igual, modelo };
 }

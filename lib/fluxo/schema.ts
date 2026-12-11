@@ -50,3 +50,12 @@ export const FluxoSchema = z.object({
 
 export type Fluxo = z.infer<typeof FluxoSchema>;
 export type TipoNo = (typeof TIPOS_NO)[number];
+
+// O importador de fluxogramas de outras ferramentas (decisão 222) desenha também eventos intermediários e mensagens
+// entre pools, que a IA não devolve: ficam fora do FluxoSchema e entram só no que o desenho aceita.
+export const TIPOS_NO_IMPORTADO = ['evento_tempo', 'evento_mensagem', 'evento_mensagem_envio', 'evento_intermediario'] as const;
+export type TipoNoDesenho = TipoNo | (typeof TIPOS_NO_IMPORTADO)[number];
+export type FluxoDesenho = Omit<Fluxo, 'nos' | 'conexoes'> & {
+  nos: (Omit<Fluxo['nos'][number], 'tipo'> & { tipo: TipoNoDesenho })[];
+  conexoes: (Fluxo['conexoes'][number] & { mensagem?: boolean })[];
+};

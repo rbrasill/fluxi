@@ -1,11 +1,15 @@
 'use client';
+import { Trilha } from '@/components/Trilha';
+import { BotaoDeAcessos } from '@/components/acesso/DialogoDeAcessos';
+import { useAcesso } from '@/lib/acessos';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { BotaoVoltar } from '@/components/BotaoVoltar';
 import { Icone } from '@/components/Icone';
 import { confirmar } from '@/components/Dialogos';
+import { ListaDeProcessos } from '@/components/ListaDeProcessos';
 import { NovoProcesso } from '@/components/NovoProcesso';
-import { PastaProcesso } from '@/components/PastaProcesso';
 import { atualizarArea, excluirArea, obterArea, type Area } from '@/lib/areas';
 import { restaurarProcesso } from '@/lib/processos';
 
@@ -17,6 +21,8 @@ export default function AreaPage() {
   const [novo, setNovo] = useState(false);
   const [erro, setErro] = useState('');
   const [aba, setAba] = useState<'ativos' | 'arquivados'>('ativos');
+  const acesso = useAcesso('area', id);
+  const organiza = acesso.pode('organizar'); // criar, renomear, excluir e restaurar (decisão 178)
 
   const carregar = () => obterArea(id).then((d) => { setA(d); setNome(d.nome); }).catch(() => setA(null));
   useEffect(() => { void carregar(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -46,41 +52,45 @@ export default function AreaPage() {
 
   return (
     <div className="page">
+      {/* Voltar um nível (para a organização) e o caminho até a área. */}
+      <div className="topo-voltar">
+        <BotaoVoltar destino={a.organizacao ? `/app/organizacoes/${a.organizacao.id}` : '/app/organizacoes'} rotulo={a.organizacao ? 'a organização' : 'as organizações'} />
+        <Trilha niveis={[
+          ...(a.organizacao ? [{ tipo: 'organizacao' as const, nome: a.organizacao.nome, href: `/app/organizacoes/${a.organizacao.id}` }] : []),
+          { tipo: 'area', nome: a.nome },
+        ]} />
+      </div>
       <div className="page-head">
         <div>
-          <nav className="migalha" aria-label="Caminho">
-            <Link href="/app/organizacoes">Organizações</Link><span>›</span>
-            {a.organizacao && <Link href={`/app/organizacoes/${a.organizacao.id}`}>{a.organizacao.nome}</Link>}
-          </nav>
-          <input className="titulo-editavel" value={nome} onChange={(e) => setNome(e.target.value)} onBlur={renomear} aria-label="Nome da área" />
+          <input className="titulo-editavel" value={nome} onChange={(e) => setNome(e.target.value)} onBlur={renomear} aria-label="Nome da área" readOnly={!organiza} />
           <p className="page-meta">{ativos.length} {ativos.length === 1 ? 'processo' : 'processos'}{arquivados.length ? ` · ${arquivados.length} ${arquivados.length === 1 ? 'arquivado' : 'arquivados'}` : ''}</p>
         </div>
         <div className="actions">
-          <button className="btn btn-ghost btn-icon" aria-label="Excluir área" title="Excluir área" onClick={excluir}><Icone nome="lixo" tamanho={16} /></button>
-          <button className="btn btn-primary" onClick={() => setNovo(true)}><Icone nome="mais" />Novo processo</button>
+          <BotaoDeAcessos recurso="area" id={a.id} nome={a.nome} />
+          {organiza && <button className="btn btn-ghost btn-icon" aria-label="Excluir área" title="Excluir área" onClick={excluir}><Icone nome="lixo" tamanho={16} /></button>}
+          {organiza && <button className="btn btn-primary" onClick={() => setNovo(true)}><Icone nome="mais" />Novo processo</button>}
         </div>
       </div>
       {erro && <div className="aviso erro">{erro}</div>}
 
-      {arquivados.length > 0 && (
-        <div className="segmented abas-arquivo" role="tablist" aria-label="Processos">
-          <button type="button" role="tab" aria-selected={abaAtual === 'ativos'} onClick={() => setAba('ativos')}>Ativos <span className="conta-aba">{ativos.length}</span></button>
-          <button type="button" role="tab" aria-selected={abaAtual === 'arquivados'} onClick={() => setAba('arquivados')}>Arquivados <span className="conta-aba">{arquivados.length}</span></button>
-        </div>
-      )}
-
       {a.processos.length === 0 && (
         <div className="empty">
           <h2>Nenhum processo nesta área</h2>
-          <p>Crie o processo e, dentro dele, desenhe o fluxograma e escreva os POPs.</p>
-          <button className="btn btn-primary" onClick={() => setNovo(true)}><Icone nome="mais" />Criar o primeiro</button>
+          {organiza && <p>Crie o processo e, dentro dele, desenhe o fluxograma e escreva os POPs.</p>}
+          {organiza && <button className="btn btn-primary" onClick={() => setNovo(true)}><Icone nome="mais" />Criar o primeiro</button>}
         </div>
       )}
-      {a.processos.length > 0 && lista.length === 0 && <p className="notice">{abaAtual === 'ativos' ? 'Todos os processos desta área estão arquivados.' : 'Nenhum processo arquivado.'}</p>}
-
-      <div className="pastas-processos">
-        {lista.map((p) => <PastaProcesso key={p.id} processo={p} aoRestaurar={p.arquivado_em ? () => restaurar(p.id) : undefined} />)}
-      </div>
+      {/* Busca, ordem e pastas ou lista, como nas áreas (decisão 127); as abas de arquivo ficam entre a barra e a lista. */}
+      {a.processos.length > 0 && (
+        <ListaDeProcessos titulo="Processos" processos={lista} aoRestaurar={organiza ? restaurar : undefined}
+          entre={arquivados.length > 0 && (
+            <div className="segmented abas-arquivo" role="tablist" aria-label="Processos">
+              <button type="button" role="tab" aria-selected={abaAtual === 'ativos'} onClick={() => setAba('ativos')}>Ativos <span className="conta-aba">{ativos.length}</span></button>
+              <button type="button" role="tab" aria-selected={abaAtual === 'arquivados'} onClick={() => setAba('arquivados')}>Arquivados <span className="conta-aba">{arquivados.length}</span></button>
+            </div>
+          )}
+          vazio={<p className="notice">{abaAtual === 'ativos' ? 'Todos os processos desta área estão arquivados.' : 'Nenhum processo arquivado.'}</p>} />
+      )}
       {novo && <NovoProcesso areaId={a.id} aoFechar={() => setNovo(false)} />}
     </div>
   );

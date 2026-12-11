@@ -1,8 +1,10 @@
+import { exigirEm } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
 import { textoParaFluxograma } from '@/lib/server/entrevistas';
-import { criar } from '@/lib/server/fluxogramas';
+import { contextoDoProcesso } from '@/lib/server/contexto-do-processo';
+import { BIBLIOTECAS, TIPOS, criar } from '@/lib/server/fluxogramas';
 import { ErroApi, responder } from '@/lib/server/http';
 import { extrairFluxo } from '@/lib/server/ia';
 
@@ -17,19 +19,25 @@ const Pedido = z.object({
   origem: z.enum(['descricao', 'transcricao', 'entrevista']),
   processo_id: z.string().uuid().optional(),
   substituir: z.boolean().optional(), // o processo já tem fluxograma: troca o desenho
+  tipo: z.enum(TIPOS).optional(), // As Is (o padrão) ou To Be (decisão 207)
+  biblioteca: z.enum(BIBLIOTECAS).optional(), // a do INCFlow (o padrão) ou nenhuma: muda o visual do desenho gerado (decisão 223)
 });
 
 export const POST = (req: Request) =>
   responder(async () => {
     const p = Pedido.parse(await req.json());
+    // Sem processo, só administradores (como em criar um fluxograma): o desenho ficaria solto, sem ninguém para abrir.
+    await exigirEm('processo', p.processo_id, 'editar');
     let texto: string;
+    let contexto = ''; // o bloco <processo>; nas conversas com a Maia ele já vem dentro do texto
     if (p.origem === 'entrevista') {
       if (!p.processo_id || !p.entrevistas?.length) throw new ErroApi(400, 'Escolha pelo menos uma conversa com a Maia deste processo.');
       texto = await textoParaFluxograma(p.processo_id, p.entrevistas);
     } else {
       if ((p.texto ?? '').length < 30) throw new ErroApi(400, 'Descreva o processo com mais detalhes.');
       texto = p.texto!;
+      if (p.processo_id) contexto = await contextoDoProcesso(p.processo_id);
     }
-    const fluxo = await extrairFluxo(texto, p.origem);
-    return criar({ nome: p.nome || fluxo.titulo, xml: gerarXml(fluxo), origem: 'ia', schema: fluxo, processo_id: p.processo_id, substituir: p.substituir });
+    const fluxo = await extrairFluxo(texto, p.origem, contexto);
+    return criar({ nome: p.nome || fluxo.titulo, xml: gerarXml(fluxo, { biblioteca: p.biblioteca }), origem: 'ia', schema: fluxo, processo_id: p.processo_id, substituir: p.substituir, tipo: p.tipo, biblioteca: p.biblioteca });
   });

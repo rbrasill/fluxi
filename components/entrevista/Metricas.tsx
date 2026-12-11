@@ -19,6 +19,8 @@ export function PainelMetricas({ metricas }: { metricas: Metricas }) {
       <div><dt>Tempo de fala</dt><dd title="Quanto do tempo falado foi da pessoa e quanto foi da Maia">{pct(r.participacao_pessoa)} pessoa<small>{mmss(metricas.tempo_pessoa_s ?? 0)} pessoa · {mmss(metricas.tempo_ia_s ?? 0)} Maia</small></dd></div>
       <div><dt>Sinais de escuta</dt><dd title='"aham", "sei", "uhum" da Maia enquanto a pessoa explicava'>{r.apoios}<small>maior silêncio {seg(r.silencio_max_ms)}</small></dd></div>
       <div><dt>Consultas da Maia</dt><dd title='Vezes em que a Maia foi verificar algo ("deixa eu ver aqui"): quanto a pessoa esperou pela resposta (mediana) e o custo'>{r.consultas}{r.consultas > 0 && <small>{seg(r.consulta_mediana_ms)} · {usd(r.custo_consultas_usd)}</small>}</dd></div>
+      {r.conferencia && <div><dt>Conferência das anotações</dt><dd title="Antes do resumo final, o Claude lê a conversa inteira e devolve à Maia o que ainda falta perguntar: quantas perguntas, quanto a pessoa esperou e o custo (já somado nas consultas)">{r.conferencia.falhou ? 'não ficou pronta' : r.conferencia.lacunas === 1 ? '1 pergunta' : `${r.conferencia.lacunas} perguntas`}<small>{seg(r.conferencia.demora_ms)} · {usd(r.conferencia.custo_usd)}</small></dd></div>}
+      {r.acompanhamento && <div><dt>Recados do supervisor</dt><dd title="Durante a conversa, o Claude olha o que já foi dito e, quando vale, manda à Maia uma ou duas perguntas, sem a pessoa perceber: quantos recados, em quantas vezes que olhou, o tempo de cada olhada (mediana) e o custo (já somado nas consultas)">{r.acompanhamento.recados === 1 ? '1 recado' : `${r.acompanhamento.recados} recados`}<small>{r.acompanhamento.perguntas === 1 ? '1 pergunta' : `${r.acompanhamento.perguntas} perguntas`} · olhou {r.acompanhamento.vezes} {r.acompanhamento.vezes === 1 ? 'vez' : 'vezes'}{r.acompanhamento.falhas ? ` (${r.acompanhamento.falhas} sem resposta)` : ''} · {seg(r.acompanhamento.demora_ms)} · {usd(r.acompanhamento.custo_usd)}</small></dd></div>}
       <div><dt>Custo da voz</dt><dd title="GPT-Live: US$ 0,05 por minuto de sessão, cobrado por segundo">{usd(r.custo_voz_usd)}<small>{mmss(metricas.duracao_s ?? 0)} · {metricas.sessoes ?? 1} {(metricas.sessoes ?? 1) === 1 ? 'sessão' : 'sessões'}</small></dd></div>
       <div><dt>Custo da análise</dt><dd title="Claude, no fim: a descrição, a ficha e as pendências">{metricas.analise ? usd(r.custo_analise_usd) : '—'}{metricas.analise && <small>{(metricas.analise.vezes ?? 1) > 1 ? `${metricas.analise.vezes} análises · ` : ''}{(metricas.analise.entrada_tokens / 1000).toFixed(1).replace('.', ',')}k + {(metricas.analise.saida_tokens / 1000).toFixed(1).replace('.', ',')}k tokens</small>}</dd></div>
       <div><dt>Custo total</dt><dd title="Voz + consultas + análise">{usd(r.custo_total_usd)}</dd></div>
@@ -48,10 +50,10 @@ export function DetalhesMetricas({ m }: { m: Metricas }) {
 /** O que a Maia foi verificar durante a conversa, a resposta que recebeu e quanto a pessoa esperou. */
 export function Consultas({ lista, aberto = false }: { lista: Consulta[]; aberto?: boolean }) {
   return (
-    <details className="diagnostico" open={aberto}><summary>Consultas da Maia durante a conversa ({lista.length})</summary>
+    <details className="diagnostico" open={aberto}><summary>Consultas da Maia e recados do supervisor ({lista.length})</summary>
       <ul className="ficha-lista">
         {lista.map((c, i) => (
-          <li key={i}>{c.falhou ? <><strong>Não deu certo:</strong> {c.resposta}</> : <><strong>{c.pergunta}</strong> {c.resposta}</>} <small>({seg(c.demora_ms)}{c.falhou ? '' : ` · ${usd(c.custo_usd)}`})</small></li>
+          <li key={i}>{c.falhou ? <><strong>{c.acompanhamento ? 'Supervisor sem resposta:' : 'Não deu certo:'}</strong> {c.resposta}</> : <><strong>{c.pergunta}</strong> {c.resposta}</>} <small>({seg(c.demora_ms)}{c.falhou ? '' : ` · ${usd(c.custo_usd)}`})</small></li>
         ))}
       </ul>
     </details>

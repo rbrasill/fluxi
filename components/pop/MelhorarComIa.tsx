@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Icone } from '@/components/Icone';
+import { IconeIa } from '@/components/IconeIa';
 import { normalizarHtml } from '@/lib/pop/texto-rico';
 import { melhorarTextoComIa, type PedidoMelhoria, type SugestaoIa } from '@/lib/pops';
 
@@ -9,8 +10,6 @@ import { melhorarTextoComIa, type PedidoMelhoria, type SugestaoIa } from '@/lib/
 // (decisão 30).
 
 type Estado = { fase: 'carregando' } | { fase: 'pronto'; sugestao: SugestaoIa } | { fase: 'erro'; mensagem: string };
-
-const NOME_MODELO: Record<string, string> = { 'openai/gpt-oss-120b': 'GPT-OSS 120B', 'openai/gpt-oss-20b': 'GPT-OSS 20B (reserva)' };
 
 export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', rotulo }: {
   /** Monta o pedido na hora do clique (com o texto atual). */
@@ -65,16 +64,16 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
   const titulo = vazio ? 'Escreva o texto para a IA revisar' : `Melhorar com IA: ${rotulo}`;
   return (
     <>
-      <button type="button" className={variante === 'icone' ? 'btn btn-ghost btn-icon btn-ia' : 'btn btn-ghost btn-ia'} onClick={abrir} disabled={vazio}
+      <button type="button" className={variante === 'icone' ? 'btn btn-ghost btn-icon btn-ia btn-ia-grad' : 'btn btn-ghost btn-ia btn-ia-grad'} onClick={abrir} disabled={vazio}
         title={titulo} aria-label={titulo}>
-        <Icone nome="ia" tamanho={variante === 'icone' ? 18 : 16} />{variante === 'botao' && 'Melhorar com IA'}
+        <IconeIa tipo="texto" tamanho={variante === 'icone' ? 20 : 18} />{variante === 'botao' && 'Melhorar com IA'}
       </button>
 
       {aberto && (
         <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="ia-titulo" onClick={() => estado.fase !== 'carregando' && fechar()}>
           <div className="dialog dialog-lg dialogo-ia" onClick={(e) => e.stopPropagation()}>
             <div className="ia-cabecalho">
-              <span className="ia-selo"><Icone nome="ia" tamanho={18} /></span>
+              <span className="ia-selo"><IconeIa tipo="texto" tamanho={20} /></span>
               <div>
                 <h2 id="ia-titulo">Sugestão da IA · {rotulo}</h2>
                 <p className="notice">Corrige e deixa o texto mais claro, sem inventar informação. Confira antes de usar.</p>
@@ -115,12 +114,12 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
                 )}
                 {estado.sugestao.mudancas.length > 0 && (
                   <div className="ia-mudancas">
-                    <span className="ia-rotulo">O que mudou</span>
+                    <span className="ia-rotulo">{estado.sugestao.igual ? 'Para conferir' : 'O que mudou'}</span>
                     <ul>{estado.sugestao.mudancas.map((m, i) => <li key={i}>{m}</li>)}</ul>
                   </div>
                 )}
                 <div className="dialog-actions ia-acoes">
-                  <span className="notice">{NOME_MODELO[estado.sugestao.modelo] ?? estado.sugestao.modelo} · Groq</span>
+                  <span className="notice">{estado.sugestao.modelo}</span>
                   <button type="button" className="btn btn-ghost" onClick={() => void pedir()}>Gerar outra</button>
                   <button type="button" className="btn" onClick={fechar}>{estado.sugestao.igual ? 'Fechar' : 'Manter o meu'}</button>
                   {!estado.sugestao.igual && (

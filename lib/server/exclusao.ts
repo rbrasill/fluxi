@@ -1,4 +1,5 @@
 import 'server-only';
+import * as entrevistas from './entrevistas';
 import * as fluxogramas from './fluxogramas';
 import * as gravacoes from './gravacoes';
 import { ErroApi } from './http';
@@ -16,16 +17,19 @@ export async function excluirProcesso(id: string) {
   if (!p) throw new ErroApi(404, 'Processo não encontrado');
   if (!p.arquivado_em) throw new ErroApi(409, 'Arquive o processo antes de excluir.');
 
-  const [o, g, f] = await Promise.all([
+  const [o, g, f, c] = await Promise.all([
     db.from('pops').select('id').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id),
     db.from('gravacoes').select('id').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id),
     db.from('fluxogramas').select('id').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id),
+    db.from('entrevistas').select('id').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id),
   ]);
-  for (const r of [o, g, f]) if (r.error) throw r.error;
+  for (const r of [o, g, f, c]) if (r.error) throw r.error;
   // Os arquivos ficam no Storage: cada exclusão apaga a pasta do item antes da linha.
   for (const x of o.data ?? []) await pops.excluirDefinitivo(x.id);
   for (const x of g.data ?? []) await gravacoes.excluir(x.id, { preservarTelas: false });
   for (const x of f.data ?? []) await fluxogramas.excluir(x.id);
+  // As conversas com a Maia saem com o processo (cascata no banco); as gravações delas, não: apaga aqui.
+  for (const x of c.data ?? []) await entrevistas.apagarArquivos(x.id);
   const { error: e } = await db.from('processos').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id);
   if (e) throw e;
   await removerDoIndice({ tipo: 'processo', id });
