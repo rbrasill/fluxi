@@ -78,6 +78,9 @@ acrescenta a leitura do Claude sobre as etapas, inclusive quando a pessoa não p
 
 ### 3.2 Nota de maturidade por processo
 
+**Decisão do Rafael (11/12/2026): fica para uma implementação futura, não para agora.** O desenho abaixo fica
+guardado como ponto de partida.
+
 **O que é.** Um nível de 1 a 5 para cada processo, mostrado na página dele e no painel, dizendo quão bem documentado
 e controlado ele está. A escala vem do guia de process mining (ad hoc, básico, gerenciado, avançado, líder), adaptada ao
 que o INCFlow consegue verificar.
