@@ -2509,6 +2509,10 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 - Decisão com um caminho não explicado continua sendo desenhada só com o caminho conhecido, agora sem o alerta. O que a pessoa só comentou, sem dizer em que ponto acontece, fica fora do desenho.
 - Com mais de quatro processos de um lado do Mapa de conexões, desenha os quatro primeiros, sem a nota com os demais.
 
+**Dois ajustes da revisão, aplicados em seguida (Rafael).**
+- Nível do processo: nas conversas com a Maia, passos de execução seguidos da mesma área, sem decisão nem passagem de mão no meio, viram uma etapa só. O desenho mais recente tinha 32 nós em 5 raias.
+- Raia vazia: a raia que a IA cria e não usa em nenhum nó é retirada antes de desenhar (aconteceu em 1 dos 14 fluxogramas). Vale para todas as origens geradas por IA.
+
 **O que não muda.** Fluxograma gerado de descrição ou de transcrição de reunião e fluxograma importado de outra ferramenta continuam podendo ter anotações. Fluxogramas já gerados ficam como estão; "Refazer no padrão INC" neles redesenha com as anotações antigas, que podem ser apagadas à mão.
 
 **Conferido:** `tsc` sem erros. Sem teste com a IA neste ambiente (não há chave da Anthropic aqui).

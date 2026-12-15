@@ -153,6 +153,7 @@ const INTRO_ENTREVISTA = `Conversas de mapeamento do processo, feitas por voz: a
 - O que foi dito depois vale sobre o que foi dito antes, inclusive quando a pessoa voltou à ligação para completar (está marcado na transcrição).
 - As raias são as áreas ou os papéis que a pessoa citou como responsáveis por cada etapa. A área da própria pessoa entrevistada ajuda a saber de quem é cada raia quando ela diz "a gente" ou "eu".
 - Com mais de uma conversa, junte tudo num fluxograma só. Se as pessoas se contradisserem, desenhe o que a maioria descreveu.
+- Fique no nível do processo, não da tarefa: cada nó é uma etapa que muda o estado do trabalho ou passa ele de mão. Passos de execução seguidos, feitos pela mesma área sem decisão nem passagem no meio (entrar no sistema, abrir uma tela, preencher campos, salvar, anexar um arquivo), viram uma etapa só, com o nome do que ela entrega. Não junte etapas de áreas diferentes, nem etapas separadas por uma decisão ou por uma espera.
 - Sem caixas de comentário: o desenho traz só raias, nós e conexões. Deixe "anotacoes" vazio, sem "nota" e sem "alerta", mesmo onde as regras gerais pedem uma. Regras, prazos, detalhes de sistema, dificuldades, números, ideias de melhoria e dúvidas ficam registrados na conversa e não entram no desenho, nem como anotação nem dentro do texto de um nó ou de um rótulo, que continuam curtos.
 - Pontos em aberto e perguntas para outra pessoa: nunca invente a resposta. Se a decisão existe mas um dos caminhos não foi explicado (o que acontece quando é negado, por exemplo), desenhe a decisão só com o caminho conhecido.
 - Etapa marcada no resumo como "[corrigida por uma pessoa depois da conversa]" foi revisada por alguém que conhece o processo: ela vale sobre a transcrição e sobre o resto do resumo, como está.
@@ -187,7 +188,11 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
     if (resposta.stop_reason === 'max_tokens') throw new ErroApi(422, 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
     if (!resposta.parsed_output) throw new ErroApi(502, 'A IA devolveu uma resposta inválida. Tente novamente.');
     // Das conversas com a Maia o desenho sai sem caixas de comentário (decisão 253): o que a IA mandar mesmo assim é descartado.
-    return origem === 'entrevista' ? { ...resposta.parsed_output, anotacoes: [] } : resposta.parsed_output;
+    const fluxo = origem === 'entrevista' ? { ...resposta.parsed_output, anotacoes: [] } : resposta.parsed_output;
+    // Raia que a IA criou e não usou em nenhum nó sairia desenhada em branco.
+    const usadas = new Set(fluxo.nos.map((n) => n.raia));
+    const raias = fluxo.raias.filter((r) => usadas.has(r.id));
+    return raias.length ? { ...fluxo, raias } : fluxo;
   } catch (e) {
     if (e instanceof ErroApi) throw e;
     if (e instanceof Anthropic.AuthenticationError) throw new ErroApi(500, 'Chave da Anthropic inválida ou ausente (ANTHROPIC_API_KEY).');
