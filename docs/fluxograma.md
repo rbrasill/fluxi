@@ -26,7 +26,7 @@ A IA não gera estilos nem coordenadas. As descrições (tooltips) da biblioteca
 - **Cabeçalho:** logo do tenant, nome do processo, descrição curta, caixa com o código do processo, botão "Acessar Documentação" (link para o POP) e selo de versão ("Atual").
 - **Raias (pools horizontais):** uma por **área** ou papel que executa atividades, sem cabeçalho, de cantos arredondados e com a etiqueta azul da área no canto (como na biblioteca).
 - **Tarefas:** retângulo arredondado branco, borda `#A9BCD0`. Pode levar etiqueta de responsável quando executada por outra área dentro da raia.
-- **Anotações:** caixas de apoio ligadas por linha tracejada (ex.: "Análise — Retorno entre 45 minutos e 3 horas"), alertas (ex.: "Obrigatório anexar tela...") e logos de sistemas utilizados (ex.: CV CRM).
+- **Anotações:** não entram no fluxograma gerado das conversas com a Maia (decisão 253); nas outras origens, caixas de apoio ligadas por linha tracejada (ex.: "Análise — Retorno entre 45 minutos e 3 horas"), alertas (ex.: "Obrigatório anexar tela...") e logos de sistemas utilizados (ex.: CV CRM).
 - **Conectores:** ortogonais; sólidos e tracejados.
 
 ## Catálogo de elementos (biblioteca)

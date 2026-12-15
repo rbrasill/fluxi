@@ -152,15 +152,15 @@ const INTRO_ENTREVISTA = `Conversas de mapeamento do processo, feitas por voz: a
 - Use todo esse material. A transcrição é a fonte; o resumo organiza o que foi dito e ajuda a não esquecer etapas, responsáveis e caminhos. Desenhe só o que a pessoa disse ou confirmou; o que o entrevistador explicou por conta própria é conhecimento geral, não etapa do processo.
 - O que foi dito depois vale sobre o que foi dito antes, inclusive quando a pessoa voltou à ligação para completar (está marcado na transcrição).
 - As raias são as áreas ou os papéis que a pessoa citou como responsáveis por cada etapa. A área da própria pessoa entrevistada ajuda a saber de quem é cada raia quando ela diz "a gente" ou "eu".
-- Com mais de uma conversa, junte tudo num fluxograma só. Se as pessoas se contradisserem, desenhe o que a maioria descreveu e registre um "alerta" no nó, dizendo a diferença.
-- Pontos em aberto e perguntas para outra pessoa: nunca invente a resposta. Quando o ponto é sobre uma etapa ou uma decisão do desenho, registre um "alerta" no nó a que ele se refere, com a pergunta em poucas palavras. Se a decisão existe mas um dos caminhos não foi explicado (o que acontece quando é negado, por exemplo), desenhe a decisão com o caminho conhecido e o alerta nela. Ponto em aberto que não muda o desenho não vira anotação.
-- Dificuldades relatadas viram "nota" curta no nó em que acontecem.
-- Etapa marcada no resumo como "[corrigida por uma pessoa depois da conversa]" foi revisada por alguém que conhece o processo: ela vale sobre a transcrição e sobre o resto do resumo, sem alerta de divergência.
-- Fora isso, se o resumo e a transcrição divergirem (quem faz uma etapa, a ordem, uma regra), vale a transcrição: confira no que a pessoa disse cada etapa e cada responsável do resumo antes de desenhar. Quando a própria pessoa disse duas coisas diferentes (por exemplo, atribuiu a mesma ação a responsáveis diferentes em momentos da conversa), vale a mais recente. Nos dois casos, o "alerta" no nó é obrigatório, com a divergência em poucas palavras, para alguém confirmar.
-- Quando a pessoa diz que uma etapa só vale para parte dos casos ("só nos setores administrativos", "só acima de certo valor"), isso é uma decisão: desenhe um "gateway_exclusivo" com a pergunta e o caminho conhecido, e ponha no gateway o "alerta" sobre o caminho que não foi explicado. Não deixe a restrição só como anotação.
-- Só desenhe decisão ou caminho de exceção quando a pessoa disse em que ponto da sequência ele acontece. O que ela só comentou que fazem quando algo dá errado, ou que acontece antes do gatilho (um reagendamento antes do primeiro dia, por exemplo), fica como "nota" no nó mais próximo, sem criar caminho.
-- Ponto em aberto sobre uma etapa que a pessoa citou mas não explicou (quem faz, em que momento) também vira "alerta", no nó mais próximo de onde essa etapa aconteceria.
-- No máximo um "alerta" e uma "nota" por nó. Cada anotação vai no nó a que o assunto pertence; se dois pontos caírem no mesmo nó, junte num texto só, curto.
+- Com mais de uma conversa, junte tudo num fluxograma só. Se as pessoas se contradisserem, desenhe o que a maioria descreveu.
+- Sem caixas de comentário: o desenho traz só raias, nós e conexões. Deixe "anotacoes" vazio, sem "nota" e sem "alerta", mesmo onde as regras gerais pedem uma. Regras, prazos, detalhes de sistema, dificuldades, números, ideias de melhoria e dúvidas ficam registrados na conversa e não entram no desenho, nem como anotação nem dentro do texto de um nó ou de um rótulo, que continuam curtos.
+- Pontos em aberto e perguntas para outra pessoa: nunca invente a resposta. Se a decisão existe mas um dos caminhos não foi explicado (o que acontece quando é negado, por exemplo), desenhe a decisão só com o caminho conhecido.
+- Etapa marcada no resumo como "[corrigida por uma pessoa depois da conversa]" foi revisada por alguém que conhece o processo: ela vale sobre a transcrição e sobre o resto do resumo, como está.
+- Fora isso, se o resumo e a transcrição divergirem (quem faz uma etapa, a ordem, uma regra), vale a transcrição: confira no que a pessoa disse cada etapa e cada responsável do resumo antes de desenhar. Quando a própria pessoa disse duas coisas diferentes (por exemplo, atribuiu a mesma ação a responsáveis diferentes em momentos da conversa), vale a mais recente.
+- Quando a pessoa diz que uma etapa só vale para parte dos casos ("só nos setores administrativos", "só acima de certo valor"), isso é uma decisão: desenhe um "gateway_exclusivo" com a pergunta e o caminho conhecido.
+- Só desenhe decisão ou caminho de exceção quando a pessoa disse em que ponto da sequência ele acontece. O que ela só comentou que fazem quando algo dá errado, ou que acontece antes do gatilho (um reagendamento antes do primeiro dia, por exemplo), fica fora do desenho.
+- Etapa que a pessoa citou mas não explicou (quem faz, em que momento) também fica fora do desenho.
+- Com mais de quatro processos de um lado do Mapa de conexões, desenhe só os quatro primeiros.
 - O nome da empresa se escreve INC (na transcrição pode aparecer "Ínqui", que é como se fala).`;
 
 /** `contexto`: o bloco <processo> (área, descrição e Mapa de conexões), quando o texto ainda não o traz. */
@@ -186,7 +186,8 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
     if (resposta.stop_reason === 'refusal') throw new ErroApi(422, 'A IA não conseguiu processar este texto.');
     if (resposta.stop_reason === 'max_tokens') throw new ErroApi(422, 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
     if (!resposta.parsed_output) throw new ErroApi(502, 'A IA devolveu uma resposta inválida. Tente novamente.');
-    return resposta.parsed_output;
+    // Das conversas com a Maia o desenho sai sem caixas de comentário (decisão 253): o que a IA mandar mesmo assim é descartado.
+    return origem === 'entrevista' ? { ...resposta.parsed_output, anotacoes: [] } : resposta.parsed_output;
   } catch (e) {
     if (e instanceof ErroApi) throw e;
     if (e instanceof Anthropic.AuthenticationError) throw new ErroApi(500, 'Chave da Anthropic inválida ou ausente (ANTHROPIC_API_KEY).');
