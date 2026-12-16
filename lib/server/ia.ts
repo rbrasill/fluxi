@@ -7,6 +7,8 @@ import { ErroApi } from './http';
 
 // Decisão 7: Claude Sonnet 5.5 via API da Anthropic.
 const MODELO = 'claude-sonnet-5-5';
+// O fluxograma (decisão 255): Opus 5.5 com esforço alto. O padrão do Opus 5.5 é médio, por isso o esforço vai explícito.
+export const MODELO_FLUXO = process.env.INCFLOW_MODELO_FLUXO || 'claude-opus-5-5';
 
 const SISTEMA = `Você é especialista em mapeamento de processos e notação BPMN.
 Recebe a descrição de um processo ou a transcrição de uma reunião em que pessoas explicam como trabalham, e devolve a estrutura do fluxograma.
@@ -148,7 +150,7 @@ export async function analisarGravacao(transcricao: string, telas: { id: string;
 }
 
 // Conversas com a Maia (decisão 63): o resumo orienta, a transcrição é a fonte.
-const INTRO_ENTREVISTA = `Conversas de mapeamento do processo, feitas por voz: a Maia (entrevistadora, uma IA) perguntou e quem executa o processo respondeu. De cada conversa vem tudo o que foi gerado: quem é a pessoa, o resumo que a Maia escreveu no fim (a descrição do processo, as etapas com quem faz, ferramentas, entradas, saídas, regras e exceções, as dificuldades relatadas, o que ficou em aberto e as perguntas para outra pessoa) e a transcrição inteira.
+const INTRO_ENTREVISTA = `Conversas sobre o processo, feitas por voz: a Maia (entrevistadora, uma IA) perguntou e quem executa o processo respondeu. Cada conversa diz o seu tipo: "mapeamento do processo" ou "regras de negócio". Das conversas de mapeamento vem tudo o que foi gerado: quem é a pessoa, o resumo que a Maia escreveu no fim (a descrição do processo, as etapas com quem faz, ferramentas, entradas, saídas, regras e exceções, as dificuldades relatadas, o que ficou em aberto e as perguntas para outra pessoa) e a transcrição inteira.
 - Use todo esse material. A transcrição é a fonte; o resumo organiza o que foi dito e ajuda a não esquecer etapas, responsáveis e caminhos. Desenhe só o que a pessoa disse ou confirmou; o que o entrevistador explicou por conta própria é conhecimento geral, não etapa do processo.
 - O que foi dito depois vale sobre o que foi dito antes, inclusive quando a pessoa voltou à ligação para completar (está marcado na transcrição).
 - As raias são as áreas ou os papéis que a pessoa citou como responsáveis por cada etapa. A área da própria pessoa entrevistada ajuda a saber de quem é cada raia quando ela diz "a gente" ou "eu".
@@ -162,6 +164,7 @@ const INTRO_ENTREVISTA = `Conversas de mapeamento do processo, feitas por voz: a
 - Só desenhe decisão ou caminho de exceção quando a pessoa disse em que ponto da sequência ele acontece. O que ela só comentou que fazem quando algo dá errado, ou que acontece antes do gatilho (um reagendamento antes do primeiro dia, por exemplo), fica fora do desenho.
 - Etapa que a pessoa citou mas não explicou (quem faz, em que momento) também fica fora do desenho.
 - Com mais de quatro processos de um lado do Mapa de conexões, desenhe só os quatro primeiros.
+- Conversas de regras de negócio (tipo "regras de negócio"): trazem as regras que saíram da conversa, cada uma com a situação (confirmada por uma pessoa ou ainda sugerida), e a transcrição. Elas não descrevem a sequência do trabalho: as etapas, a ordem e os responsáveis saem só das conversas de mapeamento. Use as regras para acertar as decisões do desenho: a pergunta do gateway, os rótulos das saídas e o caminho de uma decisão que o mapeamento citou sem detalhar. Crie uma decisão a partir de uma regra só quando ela diz claramente que o caminho se divide numa etapa que existe no mapeamento, e para onde vai cada lado. Regra que não muda o caminho (prazo, documento exigido, cálculo, definição) não entra no desenho. Não crie etapa, raia nem responsável que só aparece na conversa de regras. Se uma regra e o mapeamento se contradisserem, desenhe o que o mapeamento descreveu.
 - O nome da empresa se escreve INC (na transcrição pode aparecer "Ínqui", que é como se fala).`;
 
 /** `contexto`: o bloco <processo> (área, descrição e Mapa de conexões), quando o texto ainda não o traz. */
@@ -173,7 +176,7 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
       : 'Descrição do processo:';
   try {
     const resposta = await claude().beta.messages.parse({
-      model: MODELO,
+      model: MODELO_FLUXO,
       // Se o modelo recusar por engano (filtro de segurança), a API refaz com um modelo alternativo.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',

@@ -530,21 +530,31 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
   if (linhas.length !== unicos.length) throw new ErroApi(404, 'Conversa não encontrada neste processo.');
   const nomes = await nomesDasPessoas(linhas.map((l) => l.entrevistado_id as string | null));
   const lista = (rotulo: string, itens: string[] | undefined) => (itens?.length ? `; ${rotulo}: ${itens.join(', ')}` : '');
+  // As conversas de regras de negócio ajudam nas decisões, mas a sequência sai do mapeamento: sem ele não há o que desenhar.
+  if (linhas.every((l) => finalidadeDe(l) === 'regras')) throw new ErroApi(422, 'Marque pelo menos uma conversa de mapeamento do processo: as conversas de regras de negócio ajudam nas decisões, mas não descrevem as etapas.', 'so_regras');
+  const regrasPorConversa = new Map<string, { texto: string; situacao: string }[]>();
+  const idsDeRegras = linhas.filter((l) => finalidadeDe(l) === 'regras').map((l) => l.id as string);
+  if (idsDeRegras.length) {
+    const { data: rs, error: eR } = await db.from('regras').select('entrevista_id, texto, situacao').eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).in('entrevista_id', idsDeRegras).in('situacao', ['sugerida', 'confirmada']).order('criado_em');
+    if (eR) throw eR;
+    for (const x of (rs ?? []) as { entrevista_id: string; texto: string; situacao: string }[]) regrasPorConversa.set(x.entrevista_id, [...(regrasPorConversa.get(x.entrevista_id) ?? []), x]);
+  }
   const blocos = linhas.map((l, i) => {
     const turnos = (l.turnos as Turno[] | null) ?? [];
     const quem = nomes.get(l.entrevistado_id as string) ?? 'pessoa entrevistada';
-    // A conversa de regras de negócio (decisão 89) não descreve as etapas: não serve para desenhar o fluxograma.
-    if (finalidadeDe(l) === 'regras') throw new ErroApi(422, `A conversa de ${quem} é de regras de negócio: o fluxograma sai das conversas de mapeamento do processo.`, 'regras');
+    const deRegras = finalidadeDe(l) === 'regras';
     if (l.arquivado_em) throw new ErroApi(409, `A conversa de ${quem} está arquivada. Restaure a entrevista para usar no fluxograma.`, 'arquivada');
     if (emLigacao({ status: l.status as string, em_ligacao_ate: l.em_ligacao_ate as string | null })) throw new ErroApi(409, `${quem} está conversando com a Maia agora. A conversa entra no fluxograma quando a ligação terminar.`, 'em_ligacao');
     if (!turnos.some((t) => t.quem !== 'ia' && !t.apoio)) throw new ErroApi(422, `A conversa de ${quem} ainda não tem falas para virar fluxograma.`);
     const r = (l.resultado as ResultadoEntrevista | null) ?? null;
     const f = r?.ficha;
-    const falta = etapasAConfirmar(f?.etapas);
+    const falta = deRegras ? 0 : etapasAConfirmar(f?.etapas);
     if (falta) throw new ErroApi(409, `A conversa de ${quem} tem ${falta === 1 ? '1 etapa' : `${falta} etapas`} a confirmar. Abra a conversa e confirme as etapas para gerar o fluxograma.`, 'etapas_a_confirmar');
     const perfil = perfilDe(r);
     const descricao = r?.descricao ? textoPuro(r.descricao).replace(/\s+/g, ' ').trim() : '';
-    const resumo = !f ? '' : [
+    // Conversa de regras de negócio (decisão 255): em vez da ficha, as regras que saíram dela, com a situação de cada uma.
+    const regrasDela = regrasPorConversa.get(l.id as string) ?? [];
+    const resumo = deRegras ? (regrasDela.length ? `Regras de negócio que saíram desta conversa:\n${regrasDela.map((x) => `- [${x.situacao === 'confirmada' ? 'confirmada' : 'sugerida'}] ${x.texto}`).join('\n')}` : '') : !f ? '' : [
       perfil && `Quem é a pessoa: ${[perfil.area && `área ${perfil.area}`, perfil.funcao].filter(Boolean).join('; ')}`,
       descricao && `Descrição do processo: ${descricao}`,
       f.objetivo && `Objetivo: ${f.objetivo}`,
@@ -563,7 +573,7 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
       ? `${transcricaoDaConversa(turnos.slice(0, volta))}\n[A pessoa voltou à ligação para responder pontos que tinham ficado em aberto. O que ela disse daqui em diante vale sobre o que disse antes.]\n${transcricaoDaConversa(turnos.slice(volta))}`
       : transcricaoDaConversa(turnos);
     const data = new Date((l.iniciada_em ?? l.criado_em) as string).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-    return `<conversa numero="${i + 1}" entrevistado="${quem.replace(/"/g, "'")}" data="${data}">\n${resumo ? `<resumo_da_maia>\n${resumo}\n</resumo_da_maia>\n` : ''}<transcricao>\n${transcricao}\n</transcricao>\n</conversa>`;
+    return `<conversa numero="${i + 1}" tipo="${deRegras ? 'regras de negócio' : 'mapeamento do processo'}" entrevistado="${quem.replace(/"/g, "'")}" data="${data}">\n${resumo ? `<resumo_da_maia>\n${resumo}\n</resumo_da_maia>\n` : ''}<transcricao>\n${transcricao}\n</transcricao>\n</conversa>`;
   });
   // O bloco <processo> (nome, área, descrição e Mapa de conexões) vem antes das conversas (decisão 163).
   return `${await contextoDoProcesso(processoId)}\n\n${blocos.join('\n\n')}`;

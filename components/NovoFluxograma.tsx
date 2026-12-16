@@ -77,7 +77,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   // As conversas já vêm todas marcadas (até o limite): o fluxograma do processo junta o que cada pessoa contou.
   useEffect(() => {
     listarEntrevistasDoProcesso(processoId)
-      .then((l) => { const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em && x.finalidade !== 'regras'); const prontas = comResultado.filter((x) => !x.etapas_a_confirmar); setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0)); /* as conversas de regras de negócio não descrevem as etapas (decisão 89) */ /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ setConversas(prontas); setMarcadas(prontas.slice(0, MAX_CONVERSAS_FLUXO).map((x) => x.id)); })
+      .then((l) => { const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em); /* as de mapeamento primeiro: as de regras de negócio só ajudam nas decisões (decisão 255) */ const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras')); setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0)); /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ setConversas(prontas); setMarcadas(prontas.slice(0, MAX_CONVERSAS_FLUXO).map((x) => x.id)); })
       .catch(() => setConversas([]));
   }, [processoId]);
   const alternar = (id: string) => setMarcadas((m) => (m.includes(id) ? m.filter((x) => x !== id) : m.length < MAX_CONVERSAS_FLUXO ? [...m, id] : m));
@@ -158,7 +158,9 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
     }
   }
 
-  const podeEnviar = modo === 'importar' ? !!importado : modo !== 'ia' || (fonte === 'maia' ? marcadas.length > 0 : fonte === 'audio' ? !!audio : texto.trim().length >= 30);
+  // A sequência do processo sai das conversas de mapeamento: só com as de regras de negócio não há o que desenhar.
+  const temMapeamento = !!conversas?.some((c) => marcadas.includes(c.id) && c.finalidade !== 'regras');
+  const podeEnviar = modo === 'importar' ? !!importado : modo !== 'ia' || (fonte === 'maia' ? temMapeamento : fonte === 'audio' ? !!audio : texto.trim().length >= 30);
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="novo-titulo" onClick={() => !ocupado && aoFechar()}>
@@ -263,14 +265,14 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
                 {conversas?.length === 0 && aConfirmar.length === 0 && <p className="notice">Este processo ainda não tem conversa concluída com a Maia. Convide quem executa o processo na seção “Entrevistas com a Maia”; quando a conversa terminar, ela aparece aqui.</p>}
                 {conversas && conversas.length > 0 && (
                   <>
-                    <p className="notice">A IA lê o que cada pessoa contou à Maia (a conversa inteira e o resumo) e desenha o fluxograma. {conversas.length > 1 ? `Com mais de uma conversa marcada, junta tudo num desenho só (até ${MAX_CONVERSAS_FLUXO}).` : ''}</p>
+                    {marcadas.length > 0 && !temMapeamento && <p className="notice">Marque pelo menos uma conversa de mapeamento do processo. As conversas de regras de negócio ajudam nas decisões, mas não descrevem as etapas.</p>}
                     <div className="lista-pessoas conversas-fluxo" role="group" aria-label="Conversas com a Maia deste processo">
                       {conversas.map((c) => {
                         const marcada = marcadas.includes(c.id);
                         return (
                           <label key={c.id} className={`pessoa-opcao${marcada ? ' marcada' : ''}`}>
                             <input type="checkbox" checked={marcada} disabled={ocupado || (!marcada && marcadas.length >= MAX_CONVERSAS_FLUXO)} onChange={() => alternar(c.id)} />
-                            <span className="pessoa-opcao-nome">{c.entrevistado ?? 'Pessoa entrevistada'}<small>{quandoFoiAEntrevista(c)}{c.duracao_s ? ` · ${duracao(c.duracao_s)}` : ''}{c.falas ? ` · ${c.falas} falas` : ''}</small></span>
+                            <span className="pessoa-opcao-nome"><span>{c.entrevistado ?? 'Pessoa entrevistada'}{c.finalidade === 'regras' && <span className="chip-regra chip-maia chip-finalidade">Regras de negócio</span>}</span><small>{quandoFoiAEntrevista(c)}{c.duracao_s ? ` · ${duracao(c.duracao_s)}` : ''}</small></span>
                             {c.pendencias > 0 && <span className="pessoa-opcao-aviso">{c.pendencias} em aberto</span>}
                           </label>
                         );
@@ -319,7 +321,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
               {comInc
                 ? modo === 'importar' && importado?.ferramenta === 'visio'
                   ? 'O desenho do Visio não muda. O painel do editor abre com a Biblioteca de Processos, para o que você desenhar depois.'
-                  : 'Formas, cores e fonte do padrão INC. Desmarque para usar as formas padrão do draw.io e aplicar a identidade da sua organização.'
+                  : 'Desmarque esta opção para utilizar as formas padrão e personalizar os diagramas com a identidade visual da sua organização.'
                 : modo === 'importar'
                   ? importado?.avisos.some((a) => a.includes('organizado automaticamente'))
                     ? 'O desenho é organizado com as formas BPMN padrão, em preto e branco, e o painel do editor mostra só as formas do draw.io.'
