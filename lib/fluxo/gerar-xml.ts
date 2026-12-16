@@ -279,7 +279,7 @@ export function gerarXml(fluxo: FluxoDesenho, opcoes: { biblioteca?: 'inc' | 'ne
     // Subindo pelo corredor ao lado do losango, o rótulo fica à direita da linha. Se o nó seguinte da trilha é outro
     // losango, a pergunta dele ocupa essa altura (até duas linhas, 36 acima do topo): o rótulo sobe para além dela.
     const seguinte = ocupante.get(cel(raiaDe(s.de), col.get(s.de)! + 1, trilha.get(s.de)!));
-    const subida = seguinte && no.get(seguinte)!.tipo.startsWith('gateway') ? 72 : 34;
+    const subida = seguinte && no.get(seguinte)!.tipo.startsWith('gateway') && no.get(seguinte)!.texto.trim() ? 72 : 34;
     const [dx, dy] = saida === 'baixo' ? [6, 4] : vira ? [pontos[0][0] - xSaida + 4, pontos[1][1] < yu ? -h - subida : 34] : [4, -h - 4];
     rotulos.push({ s, texto, tipo, w, h, dx: saida === 'baixo' ? dx - ESTILO_NO[no.get(s.de)!.tipo].w / 2 : dx, dy: saida === 'baixo' ? dy + ESTILO_NO[no.get(s.de)!.tipo].h / 2 : dy, naChegada: false });
   }

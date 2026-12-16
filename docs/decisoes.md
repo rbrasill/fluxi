@@ -2534,6 +2534,13 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 - **Pelo menos uma conversa de mapeamento.** Só com conversas de regras não há o que desenhar: o botão fica desligado, com um aviso, e o servidor recusa.
 - **Tela.** Saem o texto explicativo acima da lista e a contagem de falas de cada conversa. O texto da opção da biblioteca passa a ser "Desmarque esta opção para utilizar as formas padrão e personalizar os diagramas com a identidade visual da sua organização."
 
+**Ajustes da revisão (16/12/2026).**
+- Regras de acesso restrito não vão para a IA do fluxograma: o desenho é visto por todo o processo e pode ser publicado. A busca das regras passou para `regrasParaOFluxograma`, em `lib/server/regras.ts`, que também não quebra em ambiente sem a tabela de regras.
+- Só as regras da lista valem. O que a pessoa disse na conversa de regras e não está na lista (regra descartada na revisão ou restrita) não entra no desenho. Regra ainda sugerida só ajuda a redigir uma decisão que o mapeamento já mostra; não cria decisão.
+- O rótulo de saída só sobe (decisão 254) quando o losango vizinho tem pergunta escrita; ao lado de um gateway paralelo, sem texto, fica na altura normal.
+- A mensagem de espera da geração passou de "até 1 minuto" para "alguns minutos", porque o Opus 5.5 com esforço alto demora mais.
+- Conferido com dados reais, só leitura: uma conversa de mapeamento e uma de regras do mesmo processo montam o material com os dois tipos marcados e 9 regras listadas; só a conversa de regras é recusada com o aviso.
+
 **Estimativa de custo (minha, não medida):** cerca de US$ 0,50 por fluxograma com o Opus 5.5, contra cerca de US$ 0,25 com o Sonnet 5.5. Preços de 16/12/2026: Opus 5.5 US$ 4 / 20 por milhão de tokens (entrada / saída), Sonnet 5.5 US$ 2 / 10.
 
 **Alternativa avaliada e descartada: GPT.** Preços da OpenAI lidos na página oficial em 16/12/2026: GPT-6.3 Astra US$ 8 / 40, GPT-6.2 Sol US$ 2 / 10, GPT-6.1 Terra US$ 1 / 5, GPT-6 Luna US$ 0,10 / 0,50. Todos têm 1 milhão de tokens de contexto, saída estruturada e esforço de raciocínio. Em cada faixa há um Claude com o mesmo preço, a OpenAI não tem um modelo na faixa do Opus 5.5, e não achei comparação pública que mostre vantagem do GPT para montar fluxograma. Trocar também misturaria dois fornecedores numa cadeia que hoje é toda Claude.

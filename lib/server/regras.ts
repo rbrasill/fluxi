@@ -591,6 +591,25 @@ export type RegrasParaAMaia = {
 };
 
 /** As regras já confirmadas do processo e as dúvidas a esclarecer, para a Maia e para a análise. */
+/**
+ * As regras que saíram de cada conversa de regras de negócio, para a IA do fluxograma (decisão 255). Só as
+ * sugeridas e as confirmadas; as de acesso restrito ficam de fora, porque o fluxograma é visto por todo o
+ * processo e pode ser publicado.
+ */
+export async function regrasParaOFluxograma(processoId: string, entrevistas: string[]) {
+  const porConversa = new Map<string, { texto: string; confirmada: boolean }[]>();
+  if (!entrevistas.length || !(await bancoTemRegras())) return porConversa;
+  const restricao = await bancoTemRestricao();
+  const { data, error } = await supabase().from('regras').select(`entrevista_id, texto, situacao${restricao ? ', restrita' : ''}`)
+    .eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).in('entrevista_id', entrevistas).in('situacao', ['sugerida', 'confirmada']).order('criado_em');
+  if (error) throw error;
+  for (const x of (data ?? []) as unknown as { entrevista_id: string; texto: string; situacao: string; restrita?: boolean }[]) {
+    if (x.restrita) continue;
+    porConversa.set(x.entrevista_id, [...(porConversa.get(x.entrevista_id) ?? []), { texto: x.texto, confirmada: x.situacao === 'confirmada' }]);
+  }
+  return porConversa;
+}
+
 export async function regrasParaAMaia(processoId: string): Promise<RegrasParaAMaia> {
   const { data, error } = await supabase().from('regras').select(CAMPOS).eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).in('situacao', ['sugerida', 'confirmada']).order('criado_em');
   if (error) throw error;

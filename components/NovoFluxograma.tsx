@@ -140,7 +140,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         return aoCriar(f.id);
       }
       if (fonte === 'maia') {
-        setEtapa(`A IA está lendo ${marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando o fluxograma… (pode levar até 1 minuto)`);
+        setEtapa(`A IA está lendo ${marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando o fluxograma… (pode levar alguns minutos)`);
         const f = await gerarComIa({ entrevistas: marcadas, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
         return aoCriar(f.id);
       }
@@ -149,7 +149,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         if (!audio) throw new Error('Escolha um arquivo de áudio ou vídeo.');
         conteudo = await transcreverAudio(audio, setEtapa);
       }
-      setEtapa('A IA está montando o fluxograma… (pode levar até 1 minuto)');
+      setEtapa('A IA está montando o fluxograma… (pode levar alguns minutos)');
       const f = await gerarComIa({ texto: conteudo, origem: fonte === 'descricao' ? 'descricao' : 'transcricao', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
       aoCriar(f.id);
     } catch (e) {

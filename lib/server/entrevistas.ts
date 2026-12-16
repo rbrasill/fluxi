@@ -9,7 +9,7 @@ import { ErroApi } from './http';
 import { chamarEstruturado, type UsoIa } from './ia';
 import { emProducao, type Pessoa } from './login';
 import { perfilParaAMaia } from './perfil';
-import { AnaliseRegrasSchema, ConferenciaDePendenciasSchema, INSTRUCAO_CONFERENCIA, SISTEMA_REGRAS, pendenciasConferidas, bancoTemRegras, contextoDaAnalise, guardarSugestoes, montarPedidoRegras, regrasParaAMaia, type RegrasParaAMaia } from './regras';
+import { AnaliseRegrasSchema, ConferenciaDePendenciasSchema, INSTRUCAO_CONFERENCIA, SISTEMA_REGRAS, pendenciasConferidas, bancoTemRegras, contextoDaAnalise, guardarSugestoes, montarPedidoRegras, regrasParaAMaia, regrasParaOFluxograma, type RegrasParaAMaia } from './regras';
 import { TENANT_PADRAO, supabase } from './supabase';
 
 // Entrevista por voz com a Maia, só com o GPT-Live da OpenAI (decisão 41). Nasce dentro do processo, por
@@ -532,13 +532,7 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
   const lista = (rotulo: string, itens: string[] | undefined) => (itens?.length ? `; ${rotulo}: ${itens.join(', ')}` : '');
   // As conversas de regras de negócio ajudam nas decisões, mas a sequência sai do mapeamento: sem ele não há o que desenhar.
   if (linhas.every((l) => finalidadeDe(l) === 'regras')) throw new ErroApi(422, 'Marque pelo menos uma conversa de mapeamento do processo: as conversas de regras de negócio ajudam nas decisões, mas não descrevem as etapas.', 'so_regras');
-  const regrasPorConversa = new Map<string, { texto: string; situacao: string }[]>();
-  const idsDeRegras = linhas.filter((l) => finalidadeDe(l) === 'regras').map((l) => l.id as string);
-  if (idsDeRegras.length) {
-    const { data: rs, error: eR } = await db.from('regras').select('entrevista_id, texto, situacao').eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).in('entrevista_id', idsDeRegras).in('situacao', ['sugerida', 'confirmada']).order('criado_em');
-    if (eR) throw eR;
-    for (const x of (rs ?? []) as { entrevista_id: string; texto: string; situacao: string }[]) regrasPorConversa.set(x.entrevista_id, [...(regrasPorConversa.get(x.entrevista_id) ?? []), x]);
-  }
+  const regrasPorConversa = await regrasParaOFluxograma(processoId, linhas.filter((l) => finalidadeDe(l) === 'regras').map((l) => l.id as string));
   const blocos = linhas.map((l, i) => {
     const turnos = (l.turnos as Turno[] | null) ?? [];
     const quem = nomes.get(l.entrevistado_id as string) ?? 'pessoa entrevistada';
@@ -554,7 +548,7 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
     const descricao = r?.descricao ? textoPuro(r.descricao).replace(/\s+/g, ' ').trim() : '';
     // Conversa de regras de negócio (decisão 255): em vez da ficha, as regras que saíram dela, com a situação de cada uma.
     const regrasDela = regrasPorConversa.get(l.id as string) ?? [];
-    const resumo = deRegras ? (regrasDela.length ? `Regras de negócio que saíram desta conversa:\n${regrasDela.map((x) => `- [${x.situacao === 'confirmada' ? 'confirmada' : 'sugerida'}] ${x.texto}`).join('\n')}` : '') : !f ? '' : [
+    const resumo = deRegras ? `Regras de negócio que saíram desta conversa:\n${regrasDela.length ? regrasDela.map((x) => `- [${x.confirmada ? 'confirmada' : 'sugerida'}] ${x.texto}`).join('\n') : '(nenhuma regra na lista)'}` : !f ? '' : [
       perfil && `Quem é a pessoa: ${[perfil.area && `área ${perfil.area}`, perfil.funcao].filter(Boolean).join('; ')}`,
       descricao && `Descrição do processo: ${descricao}`,
       f.objetivo && `Objetivo: ${f.objetivo}`,
