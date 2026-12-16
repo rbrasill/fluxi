@@ -276,7 +276,11 @@ export function gerarXml(fluxo: FluxoDesenho, opcoes: { biblioteca?: 'inc' | 'ne
     const yu = cy(raiaDe(s.de), trilha.get(s.de)!);
     const xSaida = cx(col.get(s.de)!) + ESTILO_NO[no.get(s.de)!.tipo].w / 2;
     const vira = saida === 'direita' && pontos.length > 1 && pontos[0][1] === yu && pontos[1][1] !== yu && pontos[0][0] < cx(col.get(s.de)!) + NO_W / 2 + folga[col.get(s.de)!];
-    const [dx, dy] = saida === 'baixo' ? [6, 4] : vira ? [pontos[0][0] - xSaida + 4, pontos[1][1] < yu ? -h - 34 : 34] : [4, -h - 4];
+    // Subindo pelo corredor ao lado do losango, o rótulo fica à direita da linha. Se o nó seguinte da trilha é outro
+    // losango, a pergunta dele ocupa essa altura (até duas linhas, 36 acima do topo): o rótulo sobe para além dela.
+    const seguinte = ocupante.get(cel(raiaDe(s.de), col.get(s.de)! + 1, trilha.get(s.de)!));
+    const subida = seguinte && no.get(seguinte)!.tipo.startsWith('gateway') ? 72 : 34;
+    const [dx, dy] = saida === 'baixo' ? [6, 4] : vira ? [pontos[0][0] - xSaida + 4, pontos[1][1] < yu ? -h - subida : 34] : [4, -h - 4];
     rotulos.push({ s, texto, tipo, w, h, dx: saida === 'baixo' ? dx - ESTILO_NO[no.get(s.de)!.tipo].w / 2 : dx, dy: saida === 'baixo' ? dy + ESTILO_NO[no.get(s.de)!.tipo].h / 2 : dy, naChegada: false });
   }
   // Duas saídas do mesmo nó que partem pelo mesmo trecho (as duas descem, ou as duas sobem pelo mesmo corredor)
