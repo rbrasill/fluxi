@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { avisar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
@@ -124,6 +125,18 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
     if (modo === 'importar' && arquivo.current && importado?.ferramenta !== 'visio') void escolherArquivo(arquivo.current, usar ? 'inc' : 'nenhuma');
   }
 
+  // O desenho gerado abre no editor; decisão que veio com um caminho só é avisada por cima dele (decisão 259).
+  function abrirGerado(f: { id: string; decisoes_incompletas?: string[] }) {
+    aoCriar(f.id);
+    const d = f.decisoes_incompletas ?? [];
+    if (!d.length) return;
+    const perguntas = d.map((p) => `"${p}"`).join(', ');
+    void avisar(
+      d.length === 1 ? 'Uma decisão ficou com um caminho só' : `${d.length} decisões ficaram com um caminho só`,
+      d.length === 1 ? `Complete no desenho o outro caminho da decisão ${perguntas}` : `Complete no desenho o outro caminho destas decisões: ${perguntas}`,
+    );
+  }
+
   async function confirmar(e: React.FormEvent) {
     e.preventDefault();
     setErro('');
@@ -142,7 +155,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
       if (fonte === 'maia') {
         setEtapa(`A Maia está lendo ${marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando o fluxograma… (pode levar alguns minutos)`);
         const f = await gerarComIa({ entrevistas: marcadas, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
-        return aoCriar(f.id);
+        return abrirGerado(f);
       }
       let conteudo = texto;
       if (fonte === 'audio') {
@@ -151,7 +164,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
       }
       setEtapa('A Maia está montando o fluxograma… (pode levar alguns minutos)');
       const f = await gerarComIa({ texto: conteudo, origem: fonte === 'descricao' ? 'descricao' : 'transcricao', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
-      aoCriar(f.id);
+      abrirGerado(f);
     } catch (e) {
       setEtapa('');
       setErro(e instanceof Error ? e.message : 'Algo deu errado.');

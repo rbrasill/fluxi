@@ -57,7 +57,7 @@ export const excluir = (id: string) => api<{ ok: true }>(`/api/fluxogramas/${id}
 /** `substituir`: o processo já tem fluxograma e o desenho atual é trocado pelo gerado. */
 /** Gera o fluxograma com IA: de um texto (descrição ou transcrição) ou de conversas com a Maia do processo (decisão 63). */
 export const gerarComIa = (p: ({ texto: string; origem: 'descricao' | 'transcricao' } | { entrevistas: string[]; origem: 'entrevista' }) & { nome?: string; processo_id?: string; substituir?: boolean; tipo?: TipoDeFluxograma; biblioteca?: BibliotecaDeFormas }) =>
-  api<FluxogramaResumo>('/api/ia/fluxograma', { method: 'POST', body: JSON.stringify(p) });
+  api<FluxogramaResumo & { decisoes_incompletas?: string[] }>('/api/ia/fluxograma', { method: 'POST', body: JSON.stringify(p) });
 
 const LIMITE_AUDIO_BYTES = 50 * 1024 * 1024; // limite por arquivo do armazenamento
 const ESPERA_MAXIMA_MS = 30 * 60 * 1000;

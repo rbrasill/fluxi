@@ -20,7 +20,7 @@ export const TIPOS_NO = [
 export const FluxoSchema = z.object({
   titulo: z.string().describe('Nome curto do processo'),
   raias: z
-    .array(z.object({ id: z.string(), area: z.string().describe('Área ou papel responsável, ex.: Comercial') }))
+    .array(z.object({ id: z.string(), area: z.string().describe('Área, cargo ou papel responsável, ex.: Comercial. Nunca o nome de uma pessoa') }))
     .describe('Uma raia por área envolvida, na ordem em que aparecem no processo'),
   nos: z.array(
     z.object({
