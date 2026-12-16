@@ -23,6 +23,10 @@ const GATEWAY =
   AMARELO + 'fontColor=#B88A00;fontSize=11;' + FONTE;
 // O gateway exclusivo com o "X": só um caminho é seguido, entre várias alternativas.
 export const ESTILO_GATEWAY_X = GATEWAY + 'outline=none;symbol=none;gwType=exclusive;';
+// A legenda dos dois gateways menos conhecidos: um texto curto, pequeno e cinza ao lado do losango, no estilo das
+// legendas da folha da biblioteca, para quem lê o fluxograma saber o que o símbolo quer dizer.
+export const ESTILO_LEGENDA = 'text;html=1;whiteSpace=wrap;rounded=0;strokeColor=none;fillColor=none;fontColor=#7B8CA4;fontSize=10;spacing=0;' + FONTE;
+export const LEGENDA_DO_GATEWAY = { alternativas: 'Apenas um caminho é seguido', evento: 'Vale o evento que ocorrer primeiro' };
 // A pergunta do gateway: a "Condição do gateway" da biblioteca, um texto solto ao lado do losango.
 export const ESTILO_PERGUNTA = 'text;html=1;whiteSpace=wrap;rounded=0;strokeColor=none;fillColor=none;fontColor=#1F1D5C;fontSize=12;fontStyle=1;spacing=0;' + FONTE;
 
@@ -105,6 +109,7 @@ export type Visual = {
   /** O losango com o "X", da escolha entre alternativas (o simples, de sim ou não, é o `gateway_exclusivo` de ESTILO_NO). */
   ESTILO_GATEWAY_X: string;
   ESTILO_PERGUNTA: string;
+  ESTILO_LEGENDA: string;
   ESTILO_NOTA: string;
   ESTILO_ALERTA: string;
   ESTILO_ALERTA_ICONE: string;
@@ -123,7 +128,7 @@ const CAIXA_PB = 'rounded=0;whiteSpace=wrap;html=1;fontSize=11;align=left;spacin
 
 const VISUAL_INC: Visual = {
   ESTILO_NO, CIRCULO: { inicio: 'Início', fim: 'Fim' }, ESTILO_TEXTO_EVENTO, COR_TEXTO_EVENTO, COR_TEXTO_PADRAO: '#52637A', ESTILO_RAIA, ESTILO_RAIA_NOME,
-  ESTILO_SETA, ESTILO_SETA_SECUNDARIA, ESTILO_MENSAGEM, ESTILO_INDICADOR, ESTILO_EVENTO_OCORRIDO, ESTILO_ROTULO, ESTILO_GATEWAY_X, ESTILO_PERGUNTA, ESTILO_NOTA, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_LIGACAO_NOTA,
+  ESTILO_SETA, ESTILO_SETA_SECUNDARIA, ESTILO_MENSAGEM, ESTILO_INDICADOR, ESTILO_EVENTO_OCORRIDO, ESTILO_ROTULO, ESTILO_GATEWAY_X, ESTILO_PERGUNTA, ESTILO_LEGENDA, ESTILO_NOTA, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_LIGACAO_NOTA,
 };
 const VISUAL_PADRAO: Visual = {
   ESTILO_NO: {
@@ -159,6 +164,7 @@ const VISUAL_PADRAO: Visual = {
   // Nas formas padrão do draw.io, o gateway exclusivo leva sempre o "X" (como antes).
   ESTILO_GATEWAY_X: GATEWAY_PB + 'outline=none;symbol=none;gwType=exclusive;',
   ESTILO_PERGUNTA: 'text;html=1;whiteSpace=wrap;rounded=0;strokeColor=none;fillColor=none;fontColor=#000000;fontSize=12;spacing=0;',
+  ESTILO_LEGENDA: 'text;html=1;whiteSpace=wrap;rounded=0;strokeColor=none;fillColor=none;fontColor=#808080;fontSize=10;spacing=0;',
   ESTILO_NOTA: CAIXA_PB,
   ESTILO_ALERTA: CAIXA_PB.replace('spacingLeft=8', 'spacingLeft=30') + 'verticalAlign=middle;',
   ESTILO_ALERTA_ICONE,

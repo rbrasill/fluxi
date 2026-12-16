@@ -4,7 +4,7 @@
 // 2. coluna = maior distância desde o início, então toda seta de ida aponta para a direita;
 // 3. cada nó ocupa uma trilha (linha) da sua raia: o caminho principal segue reto e os desvios descem;
 // 4. as setas passam pelos corredores entre colunas e entre trilhas, nunca por cima de uma caixa.
-import { ESTILO_INDICADOR as INDICADORES, VISUAIS } from './estilos';
+import { ESTILO_INDICADOR as INDICADORES, LEGENDA_DO_GATEWAY, VISUAIS } from './estilos';
 import type { Fluxo, FluxoDesenho } from './schema';
 
 const NO_W = 160;
@@ -56,7 +56,7 @@ export function gerarXml(fluxo: FluxoDesenho, opcoes: { biblioteca?: 'inc' | 'ne
   // No INCFlow, início e fim mostram a palavra no círculo, como na biblioteca; o texto vai embaixo.
   const {
     ESTILO_NO, CIRCULO, ESTILO_TEXTO_EVENTO, COR_TEXTO_EVENTO, COR_TEXTO_PADRAO, ESTILO_RAIA, ESTILO_RAIA_NOME, ESTILO_SETA, ESTILO_SETA_SECUNDARIA, ESTILO_MENSAGEM,
-    ESTILO_INDICADOR, ESTILO_EVENTO_OCORRIDO, ESTILO_ROTULO, ESTILO_GATEWAY_X, ESTILO_PERGUNTA, ESTILO_NOTA, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_LIGACAO_NOTA,
+    ESTILO_INDICADOR, ESTILO_EVENTO_OCORRIDO, ESTILO_ROTULO, ESTILO_GATEWAY_X, ESTILO_PERGUNTA, ESTILO_LEGENDA, ESTILO_NOTA, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_LIGACAO_NOTA,
   } = VISUAIS[opcoes.biblioteca ?? 'inc'];
   const raias = fluxo.raias.length ? fluxo.raias : [{ id: 'r1', area: 'Processo' }];
   const iRaia = new Map(raias.map((r, i) => [r.id, i]));
@@ -458,40 +458,61 @@ export function gerarXml(fluxo: FluxoDesenho, opcoes: { biblioteca?: 'inc' | 'ne
   // quando o losango é arrastado, mas pode ser movido sozinho, e deixa as quatro pontas livres para as setas.
   // Fica acima do losango; se uma seta usa a ponta de cima (ou algo já ocupa o lugar), vai para o canto mais livre.
   const todosOsTrechos = [...rotas.values()].flatMap((r) => r.trechos);
-  const perguntas: Caixa[] = [];
-  // Acima cabe a frase inteira; no canto, o que cabe até a caixa vizinha; mais afastada, quando o rótulo de uma
-  // saída por cima ou por baixo ocupa o canto.
-  const [W_PERGUNTA, W_CANTO, W_AFASTADA, LETRA] = [170, 110, 92, 6.6];
-  for (const n of nos) {
-    const texto = n.texto.trim();
-    if (!n.tipo.startsWith('gateway') || !texto) continue;
-    const [x, y] = centro(n.id), r = raiaDe(n.id);
-    const medida = (w: number) => ({ w, tw: Math.min(w, Math.ceil(texto.length * LETRA) + 4), h: Math.ceil((texto.length * LETRA) / (w - 10)) * 17 + 4 });
-    const cheia = medida(W_PERGUNTA);
-    type Lugar = { x: number; y: number; alinha: 'center' | 'left' | 'right'; vertical: 'bottom' | 'top'; m: typeof cheia };
-    const lugares: Lugar[] = [{ x: x - W_PERGUNTA / 2, y: y - 36 - cheia.h, alinha: 'center', vertical: 'bottom', m: cheia }];
-    for (const acima of [true, false]) for (const [w, afasta] of [[W_CANTO, 14], [W_AFASTADA, 34]]) {
-      const m = medida(w);
-      const yy = acima ? y - 20 - m.h : y + 20;
-      lugares.push({ x: x - afasta - w, y: yy, alinha: 'right', vertical: acima ? 'bottom' : 'top', m }, { x: x + afasta, y: yy, alinha: 'left', vertical: acima ? 'bottom' : 'top', m });
-    }
+  const textosSoltos: Caixa[] = []; // as perguntas e as legendas já postas: uma não cai em cima da outra
+  type Medida = { w: number; tw: number; h: number };
+  type Lugar = { x: number; y: number; alinha: 'center' | 'left' | 'right'; vertical: 'bottom' | 'top'; m: Medida };
+  /** A caixa de um texto de `n` letras numa largura `w`: quanto o texto ocupa de fato (`tw`) e a altura, pelas linhas. */
+  const medir = (n: number, w: number, letra: number, linha: number): Medida => ({ w, tw: Math.min(w, Math.ceil(n * letra) + 4), h: Math.ceil((n * letra) / (w - 10)) * linha + 4 });
+  /** Os quatro cantos do losango, perto e mais afastados (quando o rótulo de uma saída por cima ou por baixo ocupa o canto). */
+  const cantos = (x: number, y: number, medida: (w: number) => Medida, larguras: [number, number], ordem: ('acima-esq' | 'acima-dir' | 'abaixo-esq' | 'abaixo-dir')[]) =>
+    ([[larguras[0], 14], [larguras[1], 34]] as const).flatMap(([w, afasta]) => ordem.map((canto): Lugar => {
+      const m = medida(w), acima = canto.startsWith('acima'), esq = canto.endsWith('esq');
+      return { x: esq ? x - afasta - w : x + afasta, y: acima ? y - 20 - m.h : y + 20, alinha: esq ? 'right' : 'left', vertical: acima ? 'bottom' : 'top', m };
+    }));
+  /** Escolhe, entre os lugares (em ordem de preferência), o primeiro que não cai sobre seta, caixa, rótulo ou outro texto. */
+  function acomodar(id: string, lugares: Lugar[]) {
+    const r = raiaDe(id);
     const [limiteDeCima, limiteDeBaixo] = [topo[r] + 4, topo[r] + RAIA_TOPO + trilhas[r] * TRILHA_H + RAIA_BASE - 4];
-    let melhor: Lugar = lugares[0], menor = Infinity, justa: Caixa | null = null;
+    let melhor = lugares[0], menor = Infinity, justa: Caixa | null = null;
     lugares.forEach((l, i) => {
       // Só o pedaço da caixa que o texto ocupa de fato (ele encosta no losango, pelo alinhamento).
       const x1 = l.alinha === 'center' ? l.x + (l.m.w - l.m.tw) / 2 : l.alinha === 'right' ? l.x + l.m.w - l.m.tw : l.x;
       const c: Caixa = { x1, y1: l.y, x2: x1 + l.m.tw, y2: l.y + l.m.h };
       let custo = i;
       for (const t of todosOsTrechos) if (corta(t, c, 2)) custo += 100;
-      for (const o of [...caixas, ...caixasDosRotulos, ...perguntas]) if (o.dono !== n.id && c.x1 < o.x2 + 2 && o.x1 < c.x2 + 2 && c.y1 < o.y2 + 2 && o.y1 < c.y2 + 2) custo += 100;
+      for (const o of [...caixas, ...caixasDosRotulos, ...textosSoltos]) if (o.dono !== id && c.x1 < o.x2 + 2 && o.x1 < c.x2 + 2 && c.y1 < o.y2 + 2 && o.y1 < c.y2 + 2) custo += 100;
       if (c.y1 < limiteDeCima || c.y2 > limiteDeBaixo || c.x1 < 4 || c.x2 > largura - 4) custo += 100;
       if (custo < menor) { menor = custo; melhor = l; justa = c; }
     });
-    if (justa) perguntas.push(justa);
-    const e = ESTILO_NO[n.tipo];
+    if (justa) textosSoltos.push(justa);
+    return melhor;
+  }
+  const textoSolto = (id: string, prefixo: string, texto: string, estilo: string, l: Lugar) => {
+    const [x, y] = centro(id), e = ESTILO_NO[no.get(id)!.tipo];
     celulas.push(
-      `<mxCell id="q_${esc(n.id)}" value="${textoDaCelula(texto)}" style="${ESTILO_PERGUNTA}align=${melhor.alinha};verticalAlign=${melhor.vertical};" vertex="1" connectable="0" parent="n_${esc(n.id)}"><mxGeometry x="${melhor.x - (x - e.w / 2)}" y="${melhor.y - (y - e.h / 2)}" width="${melhor.m.w}" height="${melhor.m.h}" as="geometry"/></mxCell>`,
+      `<mxCell id="${prefixo}_${esc(id)}" value="${textoDaCelula(texto)}" style="${estilo}align=${l.alinha};verticalAlign=${l.vertical};" vertex="1" connectable="0" parent="n_${esc(id)}"><mxGeometry x="${l.x - (x - e.w / 2)}" y="${l.y - (y - e.h / 2)}" width="${l.m.w}" height="${l.m.h}" as="geometry"/></mxCell>`,
     );
+  };
+  // A pergunta: acima cabe a frase inteira (170); no canto, o que cabe até a caixa vizinha.
+  for (const n of nos) {
+    const texto = n.texto.trim();
+    if (!n.tipo.startsWith('gateway') || !texto) continue;
+    const [x, y] = centro(n.id);
+    const medida = (w: number) => medir(texto.length, w, 6.6, 17);
+    const cheia = medida(170);
+    textoSolto(n.id, 'q', texto, ESTILO_PERGUNTA, acomodar(n.id, [
+      { x: x - 85, y: y - 36 - cheia.h, alinha: 'center', vertical: 'bottom', m: cheia },
+      ...cantos(x, y, medida, [110, 92], ['acima-esq', 'acima-dir', 'abaixo-esq', 'abaixo-dir']),
+    ]));
+  }
+  // A legenda dos dois gateways menos conhecidos (decisão 258): um texto pequeno e cinza, num canto livre do losango,
+  // que diz em poucas palavras o que o símbolo significa. É um texto à parte, como a pergunta: pode ser movido ou apagado.
+  for (const n of nos) {
+    const legenda = n.tipo === 'gateway_evento' ? LEGENDA_DO_GATEWAY.evento : entreAlternativas(n) ? LEGENDA_DO_GATEWAY.alternativas : '';
+    if (!legenda) continue;
+    const [x, y] = centro(n.id);
+    const ordem = n.tipo === 'gateway_evento' ? ['acima-dir', 'acima-esq', 'abaixo-dir', 'abaixo-esq'] as const : ['abaixo-esq', 'abaixo-dir', 'acima-esq', 'acima-dir'] as const;
+    textoSolto(n.id, 'l', legenda, ESTILO_LEGENDA, acomodar(n.id, cantos(x, y, (w) => medir(legenda.length, w, 5.4, 13), [104, 92], [...ordem])));
   }
 
   // Anotações na célula reservada abaixo do nó, ligadas por linha tracejada (a linha fica atrás da caixa).
