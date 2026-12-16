@@ -10,7 +10,7 @@ Registro das decisões de arquitetura e produto tomadas durante o planejamento.
 | 4 | 2026-09-28 | Transcrição | AssemblyAI | Aceita |
 | 5 | 2026-09-28 | Fluxogramas | draw.io em modo embed via `embed.diagrams.net` | Aceita |
 | 6 | 2026-09-28 | POP | Modelo POP v3 como padrão da plataforma (ver `docs/modelo-pop.md`) | Aceita |
-| 7 | 2026-09-30 | LLM de extração | Claude Sonnet 5.5 (`claude-sonnet-5-5`) via API da Anthropic (antes: Sonnet 5) | Aceita |
+| 7 | 2026-09-30 | LLM de extração | Claude Sonnet 5.5 (`claude-sonnet-5-5`) via API da Anthropic (antes: Sonnet 5). Desde 16/12/2026 o fluxograma usa o Opus 5.5 com esforço alto (decisão 255) | Aceita |
 | 8 | 2026-09-28 | Fluxograma | XML do draw.io gerado direto, com a biblioteca de estilos BPMN (ver `docs/fluxograma.md`) | Aceita |
 | 9 | 2026-09-28 | Banco de dados | ~~MySQL~~ → PostgreSQL 17 na Absam (absam.io) | Aceita |
 | 10 | 2026-09-28 | Fluxograma | Todo fluxograma gerado é editável antes de publicar: editor draw.io, ajuste por instrução e versões (ver `docs/fluxograma.md`) | Aceita |
@@ -2533,6 +2533,12 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 - **Como a IA usa as regras.** A sequência, as etapas e os responsáveis saem só das conversas de mapeamento. As regras servem para acertar as decisões: a pergunta do losango, os rótulos e um caminho que o mapeamento citou sem detalhar. Regra que não muda o caminho não entra no desenho. Se a regra e o mapeamento se contradisserem, vale o mapeamento.
 - **Pelo menos uma conversa de mapeamento.** Só com conversas de regras não há o que desenhar: o botão fica desligado, com um aviso, e o servidor recusa.
 - **Tela.** Saem o texto explicativo acima da lista e a contagem de falas de cada conversa. O texto da opção da biblioteca passa a ser "Desmarque esta opção para utilizar as formas padrão e personalizar os diagramas com a identidade visual da sua organização."
+
+**Estimativa de custo (minha, não medida):** cerca de US$ 0,50 por fluxograma com o Opus 5.5, contra cerca de US$ 0,25 com o Sonnet 5.5. Preços de 16/12/2026: Opus 5.5 US$ 4 / 20 por milhão de tokens (entrada / saída), Sonnet 5.5 US$ 2 / 10.
+
+**Alternativa avaliada e descartada: GPT.** Preços da OpenAI lidos na página oficial em 16/12/2026: GPT-6.3 Astra US$ 8 / 40, GPT-6.2 Sol US$ 2 / 10, GPT-6.1 Terra US$ 1 / 5, GPT-6 Luna US$ 0,10 / 0,50. Todos têm 1 milhão de tokens de contexto, saída estruturada e esforço de raciocínio. Em cada faixa há um Claude com o mesmo preço, a OpenAI não tem um modelo na faixa do Opus 5.5, e não achei comparação pública que mostre vantagem do GPT para montar fluxograma. Trocar também misturaria dois fornecedores numa cadeia que hoje é toda Claude.
+
+**Para decidir depois, com dados:** gerar os mesmos 3 ou 4 processos com Sonnet 5.5, Opus 5.5 e GPT-6.2 Sol, todos com esforço alto, e comparar os desenhos. Para o teste com o GPT seria preciso adaptar a chamada (saída estruturada estrita não aceita campos opcionais, e o formato do fluxograma tem dois).
 
 **Conferido:** `tsc` sem erros. Sem teste com a IA neste ambiente (não há chave da Anthropic aqui).
 
