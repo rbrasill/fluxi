@@ -1,6 +1,6 @@
 // Cliente do Painel da Maia (decisão 52): só administradores. Custos, tempos e métricas das entrevistas e
 // a configuração da Maia, para acompanhar o uso sem mostrar nada disso a quem é entrevistado.
-import type { Finalidade, StatusEntrevista } from './entrevista/topicos';
+import type { Conducao, Finalidade, StatusEntrevista } from './entrevista/topicos';
 import { ErroCliente } from './fluxogramas';
 
 export type ConfiguracaoMaia = {
@@ -27,6 +27,8 @@ export type EntrevistaPainel = {
   voltou: boolean;
   /** Respostas da Maia medidas e quantas demoraram mais de 2 segundos. */
   respostas: number; respostas_lentas: number;
+  /** Como a Maia conduziu a conversa (decisão 267); nula nas entrevistas analisadas antes disso. */
+  conducao: Conducao | null;
 };
 export type CotacaoDoDolar = { hoje: { dia: string; brl: number } | null; indisponivel: boolean };
 export type PainelMaia = { configuracao: ConfiguracaoMaia; entrevistas: EntrevistaPainel[]; cotacao: CotacaoDoDolar };

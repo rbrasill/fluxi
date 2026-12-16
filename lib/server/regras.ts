@@ -645,6 +645,22 @@ export function pendenciasConferidas(r: { pendencias: string[]; conferencia_pend
   return c?.length ? c.filter((x) => x.falta.trim() && x.pergunta.trim()).map((x) => x.pergunta) : r.pendencias;
 }
 
+// --- Como a Maia conduziu a conversa (decisão 267): avaliado na mesma análise do fim, para os indicadores do painel ---
+
+export const PedidoConduzidoSchema = z.enum(['sim', 'em_parte', 'nao', 'sem_pedido']).describe('sim: perguntou sobre todos os pontos do "Pedido de quem convidou"; em_parte: sobre alguns; nao: sobre nenhum; sem_pedido: o bloco <processo> não traz pedido');
+export const RecadosFeitosSchema = z.array(z.object({
+  numero: z.number().int().describe('O número da pergunta em <recados>'),
+  feito: z.boolean().describe('Verdadeiro quando a entrevistadora fez essa pergunta à pessoa, com essas ou outras palavras'),
+})).describe('Uma entrada para cada pergunta de <recados>; vazio se não há o bloco');
+
+/** O pedido e os recados: valem para as duas finalidades. */
+export const INSTRUCAO_CONDUCAO = `"pedido": quando o bloco <processo> traz "Pedido de quem convidou", "sim" se a entrevistadora perguntou de forma direta sobre todos os pontos dele, "em_parte" se perguntou sobre alguns e "nao" se não perguntou sobre nenhum; sem pedido, "sem_pedido". Conta só o que ela perguntou ou pediu para a pessoa confirmar: o assunto que a pessoa trouxe sozinha, sem a entrevistadora voltar a ele, não conta. "recados": só quando vier o bloco <recados>, com as perguntas que um supervisor passou à entrevistadora durante a conversa; para cada uma, "feito" verdadeiro se ela fez a pergunta à pessoa, com essas ou outras palavras, e falso se não fez. Sem o bloco, "recados" fica vazio.`;
+
+/** As perguntas do supervisor que chegaram à Maia, numeradas, para a análise dizer quais ela fez (decisão 267). */
+export const blocoDosRecados = (recados: string[]) => (recados.length
+  ? `<recados>\nPerguntas que o supervisor passou à entrevistadora durante a conversa, sem a pessoa saber:\n${recados.map((r, i) => `${i + 1}. ${r.replace(/\s+/g, ' ').trim()}`).join('\n')}\n</recados>`
+  : '');
+
 export const AnaliseRegrasSchema = z.object({
   entrevistado: z.object({
     area: z.string().describe('A área ou o setor da pessoa entrevistada, como ela disse; vazio se ela não disse'),
@@ -673,6 +689,11 @@ export const AnaliseRegrasSchema = z.object({
     situacao: z.enum(['respondida', 'em_aberto', 'outra_pessoa']),
     quem_sabe: z.string(),
   })).describe('Uma entrada para cada pendência de <pendencias_anteriores>; vazio se não há o bloco'),
+  conducao: z.object({
+    pedido: PedidoConduzidoSchema,
+    comportamento: z.enum(['sim', 'nao']).describe('sim: a entrevistadora perguntou de forma direta sobre regras de comportamento; nao: não perguntou'),
+    recados: RecadosFeitosSchema,
+  }).describe('Como a entrevistadora conduziu a conversa'),
 });
 export type AnaliseRegras = z.infer<typeof AnaliseRegrasSchema>;
 
@@ -699,6 +720,7 @@ Produza, em português do Brasil:
    ${INSTRUCAO_CONFERENCIA}
    "pendencias_outra_pessoa": o que a pessoa disse não saber ou ser de outra área: a pergunta e "quem_sabe" (a área ou o cargo que saberia responder). O que vai para uma lista não vai para a outra.
 5. "entrevistado": a área ou o setor da pessoa e o que ela faz, só com o que ela contou sobre si na conversa ou com o que vier no bloco <pessoa>. O que ela não disse fica vazio.
+6. "conducao": como a entrevistadora conduziu a conversa, para acompanhar a qualidade das entrevistas. Não muda nada do que vai acima. ${INSTRUCAO_CONDUCAO} "comportamento": "sim" se a entrevistadora perguntou de forma direta sobre regras de comportamento (a atitude de quem executa: postura, comunicação com o cliente ou entre áreas, cuidado, sigilo); "nao" se não perguntou, mesmo que a pessoa tenha falado do assunto por conta própria.
 A conversa pode ter uma continuação, em que a pessoa voltou para responder pontos em aberto. Nesse caso vem o bloco <pendencias_anteriores>: preencha "situacao_pendencias" com a situação de cada uma (respondida: a pessoa respondeu, mesmo em poucas palavras; outra_pessoa: disse não saber ou ser de outra área, com "quem_sabe"; em_aberto: não houve resposta) e deixe "pendencias" vazio. Sem o bloco, "situacao_pendencias" fica vazio.
 Ruído: ignore falas soltas sem ligação com o assunto (outra conversa perto do microfone, frase cortada), saudações e desvios. O nome da empresa se escreve INC (na transcrição pode aparecer "Ínqui", que é como se fala): escreva sempre INC. O que a entrevistadora explicou por conta própria é conhecimento geral: serve para entender a conversa, não é regra do processo.`;
 
@@ -744,7 +766,7 @@ export async function contextoDaAnalise(processoId: string, entrevistaId: string
 const lista = (itens: string[]) => itens.map((x, i) => `${i + 1}. ${x}`).join('\n');
 
 /** O pedido da análise de regras: o processo, o que já existe de regra, as dúvidas e a conversa com as falas numeradas. */
-export function montarPedidoRegras(l: { tema: string; contexto: string; turnos: Turno[] }, c: ContextoDaAnalise, perfil?: PerfilEntrevistado | null, anteriores?: { pendencias: string[]; escolhidas: string[] } | null) {
+export function montarPedidoRegras(l: { tema: string; contexto: string; turnos: Turno[] }, c: ContextoDaAnalise, perfil?: PerfilEntrevistado | null, anteriores?: { pendencias: string[]; escolhidas: string[] } | null, recados: string[] = []) {
   const blocos = [
     `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>`,
     perfil && `<pessoa>\n${[perfil.area && `Área: ${perfil.area}`, perfil.funcao && `O que faz: ${perfil.funcao}`].filter(Boolean).join('\n')}\n</pessoa>`,
@@ -754,6 +776,7 @@ export function montarPedidoRegras(l: { tema: string; contexto: string; turnos: 
     c.descartadas.length > 0 && `<regras_descartadas>\nJá sugeridas e descartadas por quem revisa:\n${lista(c.descartadas)}\n</regras_descartadas>`,
     c.duvidas.length > 0 && `<duvidas>\nPontos que a entrevistadora ficou de esclarecer nesta conversa:\n${lista(c.duvidas.map((d) => `${d.texto}${d.conflito ? ` (dúvida: ${d.conflito})` : ''}`))}\n</duvidas>`,
     `<entrevista>\n${transcricaoNumerada(l.turnos)}\n</entrevista>`,
+    blocoDosRecados(recados),
     anteriores?.pendencias.length && `<pendencias_anteriores>\nA pessoa voltou à conversa para responder pontos em aberto. Estas eram as pendências; as marcadas com (escolhida) são as que ela veio responder.\n${anteriores.pendencias.map((p, i) => `${i + 1}. ${p}${anteriores.escolhidas.includes(p) ? ' (escolhida)' : ''}`).join('\n')}\n</pendencias_anteriores>`,
   ];
   return blocos.filter(Boolean).join('\n\n');

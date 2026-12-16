@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, EXTRAS_SOBRE_A_PESSOA, IDS_DAS_PERGUNTAS_EXTRAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, etapasAConfirmar, limparMarcasDeSom, linhaDasPerguntasExtras, perguntasExtrasDoContexto, semPerguntasExtras, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
+import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, EXTRAS_SOBRE_A_PESSOA, IDS_DAS_PERGUNTAS_EXTRAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, conducaoDaAnalise, etapasAConfirmar, limparMarcasDeSom, linhaDasPerguntasExtras, perguntasExtrasDoContexto, semPerguntasExtras, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { armazenamento, conferirTamanho } from './armazenamento';
 import { contextoDoProcesso } from './contexto-do-processo';
@@ -9,7 +9,7 @@ import { ErroApi } from './http';
 import { chamarEstruturado, type UsoIa } from './ia';
 import { emProducao, type Pessoa } from './login';
 import { perfilParaAMaia } from './perfil';
-import { AnaliseRegrasSchema, ConferenciaDePendenciasSchema, INSTRUCAO_CONFERENCIA, SISTEMA_REGRAS, pendenciasConferidas, bancoTemRegras, contextoDaAnalise, guardarSugestoes, montarPedidoRegras, regrasParaAMaia, regrasParaOFluxograma, type RegrasParaAMaia } from './regras';
+import { AnaliseRegrasSchema, ConferenciaDePendenciasSchema, INSTRUCAO_CONDUCAO, INSTRUCAO_CONFERENCIA, PedidoConduzidoSchema, RecadosFeitosSchema, blocoDosRecados, SISTEMA_REGRAS, pendenciasConferidas, bancoTemRegras, contextoDaAnalise, guardarSugestoes, montarPedidoRegras, regrasParaAMaia, regrasParaOFluxograma, type RegrasParaAMaia } from './regras';
 import { TENANT_PADRAO, supabase } from './supabase';
 
 // Entrevista por voz com a Maia, só com o GPT-Live da OpenAI (decisão 41). Nasce dentro do processo, por
@@ -645,6 +645,7 @@ export async function painel(id?: string) {
         etapas: res?.ficha?.etapas?.length ?? 0, pendencias: res?.pendencias?.length ?? 0,
         regras: regrasDe.get(e.id as string) ?? { total: 0, confirmadas: 0, descartadas: 0, em_revisao: 0 },
         voltou: !!complemento, respostas: reacoes.length, respostas_lentas: reacoes.filter((x) => x > RESPOSTA_LENTA_MS).length,
+        conducao: res?.conducao ?? null, // como a Maia conduziu (decisão 267); as anteriores não têm
         ...e, finalidade: finalidadeDe(e), arquivada: !!e.arquivado_em, em_ligacao: emLigacao({ status: e.status as string, em_ligacao_ate: em_ligacao_ate as string | null }), entrevistado: nomes.get(entrevistado_id as string) ?? null, processo: (processo as unknown as ProcessoEmbutido)?.nome ?? null, falas: ((turnos as Turno[] | null) ?? []).length,
         duracao_s: m.duracao_s ?? 0, sessoes: m.sessoes ?? (m.duracao_s ? 1 : 0), pausas: m.pausas ?? 0, consultas: r.consultas,
         reacao_mediana_ms: r.reacao_mediana_ms ?? null, conexao_ms: m.conexao_ms ?? null,
@@ -1408,6 +1409,7 @@ const ResultadoSchema = z.object({
     pergunta: z.string().describe('A pergunta, curta'),
     quem_sabe: z.string().describe('A área ou o cargo que saberia responder, como a pessoa disse ou como fica claro na conversa (ex.: "Financeiro")'),
   })).describe('O que a pessoa entrevistada disse não saber, não ter acesso ou ser de outra área'),
+  conducao: z.object({ pedido: PedidoConduzidoSchema, recados: RecadosFeitosSchema }).describe('Como o entrevistador conduziu a conversa'),
 });
 
 // A análise depois que a pessoa voltou para completar (decisão 66): além do resultado refeito, a situação de cada
@@ -1437,6 +1439,7 @@ Produza, em português do Brasil:
 6. Indicadores e automação, dentro de "ficha": "indicadores" traz o que a pessoa disse que ela ou a área acompanha para saber se o processo vai bem (um prazo, uma quantidade, um índice de erro, um relatório), com "acompanha": "sim"; se ela disse que não acompanha nada, "nao" e a lista vazia; se a conversa não tratou disso, "nao_dito" e a lista vazia. Nenhum dos três casos vira pendência. "automacao" traz as etapas que a conversa mostra serem candidatas a automação: trabalho repetitivo e sem decisão (copiar dados de um sistema para outro, montar sempre a mesma planilha ou mensagem, conferir um valor contra uma tabela); trabalho feito à mão em que a pessoa relatou erro ou conferência só para pegar erro; ou uma parada em que alguém só repassa o trabalho, sem decidir nada. Para cada uma, o motivo em uma frase e a fala que mostra isso. É uma sugestão para quando o processo for redesenhado, não uma conclusão: só entra o que a pessoa contou, sem deduzir, e etapa com decisão de pessoa (aprovar, negociar, avaliar um caso) não é candidata. Sem sinal na conversa, a lista fica vazia.
 7. Números e melhorias, dentro de "ficha": "numeros" traz só os números que a pessoa disse sobre o próprio trabalho (quanto volta para corrigir, quanto tempo espera alguém, quanto tempo de trabalho leva uma tarefa sem as esperas, quantas tarefas estão aguardando com ela, volumes), cada um com o valor como ela disse e a que se refere; não calcule, não converta e não estime: sem número dito, não há entrada. Tarefas aguardando e esperas que ela relatou como problema entram também em "dificuldades". "melhorias" traz o que ela disse que mudaria no processo e as atividades que ela considera desnecessárias ou que poderiam ser simplificadas, uma frase por ideia, nas palavras dela. O que costuma faltar para ela trabalhar (informações, recursos) e a etapa que depende de uma única pessoa ou área para avançar entram em "dificuldades", quando ela apontou algum ("nada" ou "não tem" não entra). Cada dificuldade diz em que etapa acontece, quando a conversa mostra: comece pela etapa ("Na conferência dos documentos: ..."). Planilhas, anotações e atalhos próprios entram nas "ferramentas" da etapa em que são usados, com "(controle próprio)" depois do nome. O que acontece quando a pessoa falta ou sai de férias entra nas "excecoes" da etapa correspondente; se ninguém assume e o trabalho para, entra também em "dificuldades". As perguntas extras de quem convidou vêm no bloco <processo>, em "Perguntas extras de quem convidou": a que o entrevistador não chegou a fazer vira pendência, com "tarefa" trocada pelo nome que a pessoa usa para a unidade de trabalho dela; a que ele fez e ela respondeu, mesmo com "não sei" ou "nada", está respondida.
 8. "entrevistado": a área ou o setor da pessoa e o que ela faz (cargo e atividades), só com o que ela contou sobre si na conversa ou com o que vier no bloco <pessoa> (dito por ela em outra conversa). Não deduza do processo nem do bloco <processo>; o que ela não disse fica vazio, e isso não vira pendência.
+9. "conducao": como o entrevistador (a entrevistadora) conduziu a conversa, para acompanhar a qualidade das entrevistas. Não muda nada do que vai acima. ${INSTRUCAO_CONDUCAO}
 Ruído: a transcrição pode trazer falas soltas que não respondem à pergunta e não têm ligação com o processo (outra conversa perto do microfone, a pessoa falando com alguém ao lado, frase cortada). Ignore essas falas: não viram etapa, regra, dificuldade nem pendência.
 A conversa pode ter uma continuação, em que a pessoa voltou para responder pontos que ficaram em aberto: integre essas respostas ao processo como as demais (elas valem mais que o que foi dito antes sobre o mesmo ponto). Nesse caso vem o bloco <pendencias_anteriores>: preencha "situacao_pendencias" com a situação de cada uma e não crie pendências novas; a lista de pendências sai dessa situação.
 Ignore saudações, desvios de assunto e o que não descreve o processo. O nome da empresa se escreve INC (na transcrição pode aparecer "Ínqui", que é como se fala): escreva sempre INC. O que o entrevistador explicou por conta própria (por exemplo, o que é um sistema, depois de verificar) é conhecimento geral: use para entender a conversa, mas registre como fato do processo só o que a pessoa disse ou confirmou.`;
@@ -1446,7 +1449,7 @@ Ignore saudações, desvios de assunto e o que não descreve o processo. O nome 
  * as pendências do resultado anterior, quando a pessoa voltou para completar (decisão 66), com as que ela escolheu
  * responder marcadas.
  */
-export function montarPedidoAnalise(l: Pick<Linha, 'tema' | 'contexto' | 'turnos'>, perfil?: PerfilEntrevistado | null, anteriores?: { pendencias: string[]; escolhidas: string[]; corrigidas?: Etapa[] } | null) {
+export function montarPedidoAnalise(l: Pick<Linha, 'tema' | 'contexto' | 'turnos'>, perfil?: PerfilEntrevistado | null, anteriores?: { pendencias: string[]; escolhidas: string[]; corrigidas?: Etapa[] } | null, recados: string[] = []) {
   const pessoa = perfil ? `<pessoa>\n${[perfil.area && `Área: ${perfil.area}`, perfil.funcao && `O que faz: ${perfil.funcao}`].filter(Boolean).join('\n')}\n</pessoa>\n\n` : '';
   const antes = anteriores?.pendencias.length
     ? `\n\n<pendencias_anteriores>\nA pessoa voltou à conversa para responder pontos em aberto. Estas eram as pendências; as marcadas com (escolhida) são as que ela veio responder.\n${anteriores.pendencias.map((p, i) => `${i + 1}. ${p}${anteriores.escolhidas.includes(p) ? ' (escolhida)' : ''}`).join('\n')}\n</pendencias_anteriores>`
@@ -1455,7 +1458,8 @@ export function montarPedidoAnalise(l: Pick<Linha, 'tema' | 'contexto' | 'turnos
   const corrigidas = anteriores?.corrigidas?.length
     ? `\n\n<etapas_corrigidas>\nDepois da análise anterior, uma pessoa corrigiu estas etapas da ficha. Elas valem sobre o que está na conversa: mantenha cada uma na ficha nova com o mesmo nome e o mesmo conteúdo, na posição em que ela acontece; só acrescente o que a pessoa disse de novo na continuação, sem contradizer a correção.\n${anteriores.corrigidas.map((e) => `- ${e.nome}${e.responsavel ? ` (quem faz: ${e.responsavel})` : ''}${e.descricao ? `: ${e.descricao}` : ''}${[['ferramentas', e.ferramentas], ['entradas', e.entradas], ['saídas', e.saidas], ['regras', e.regras], ['exceções', e.excecoes]].filter(([, v]) => (v as string[]).length).map(([k, v]) => `; ${k}: ${(v as string[]).join(', ')}`).join('')}`).join('\n')}\n</etapas_corrigidas>`
     : '';
-  return `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>\n\n${pessoa}<entrevista>\n${transcricaoDaConversa(l.turnos)}\n</entrevista>${antes}${corrigidas}`;
+  const bloco = blocoDosRecados(recados);
+  return `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>\n\n${pessoa}<entrevista>\n${transcricaoDaConversa(l.turnos)}\n</entrevista>${bloco ? `\n\n${bloco}` : ''}${antes}${corrigidas}`;
 }
 
 const mesmaPergunta = (a: string, b: string) => a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
@@ -1539,17 +1543,20 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
       });
     // As dúvidas que alguém descartou (decisão 205) continuam guardadas quando o resultado é refeito.
     const descartadas = anterior?.pendencias_descartadas?.length ? { pendencias_descartadas: anterior.pendencias_descartadas } : {};
+    // Para a condução (decisão 267): se o convite trouxe pedido e que perguntas do supervisor chegaram à Maia.
+    const temPedido = !!partesDoContexto(linha.contexto ?? '').pedido;
+    const recados = (linha.metricas?.recados ?? []).filter((x) => x.trim()).slice(-60);
     let resultado: ResultadoEntrevista;
     if (finalidadeDe(linha) === 'regras' && linha.processo_id) {
       // Entrevista de regras de negócio (decisão 89): a análise sugere as regras, com o trecho de cada uma, e
       // elas ficam na aba do processo à espera de confirmação. O resultado da entrevista guarda só o resumo.
       const contexto = await contextoDaAnalise(linha.processo_id, id);
-      const r = await chamarEstruturado(AnaliseRegrasSchema, SISTEMA_REGRAS, montarPedidoRegras(linha, contexto, conhecido, antes), opcoes);
+      const r = await chamarEstruturado(AnaliseRegrasSchema, SISTEMA_REGRAS, montarPedidoRegras(linha, contexto, conhecido, antes, recados), opcoes);
       const sugeridas = await guardarSugestoes({ id, processo_id: linha.processo_id, turnos: linha.turnos }, r, contexto);
       const perfil = perfilDe({ entrevistado: r.entrevistado }) ?? perfilDe(anterior) ?? conhecido;
-      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.resumo), ficha: { objetivo: '', gatilho: '', resultado: '', etapas: [], dificuldades: [] }, ...fecharPendencias(r), ...descartadas, regras: { sugeridas } };
+      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.resumo), ficha: { objetivo: '', gatilho: '', resultado: '', etapas: [], dificuldades: [] }, ...fecharPendencias(r), ...descartadas, regras: { sugeridas }, conducao: conducaoDaAnalise(r.conducao, temPedido, recados.length) };
     } else {
-      const pedido = montarPedidoAnalise(linha, conhecido, antes);
+      const pedido = montarPedidoAnalise(linha, conhecido, antes, recados);
       const r = anterior ? await chamarEstruturado(ReanaliseSchema, SISTEMA_ANALISE, pedido, opcoes) : { ...(await chamarEstruturado(ResultadoSchema, SISTEMA_ANALISE, pedido, opcoes)), situacao_pendencias: [] };
       // Quem é a pessoa (decisão 67): o que ela disse nesta conversa; se não disse, o que já tinha contado antes.
       const perfil = perfilDe({ entrevistado: r.entrevistado }) ?? perfilDe(anterior) ?? conhecido;
@@ -1558,7 +1565,7 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
       const ficha = corrigidas.length
         ? { ...r.ficha, etapas: r.ficha.etapas.map((et) => { const c = corrigidas.find((x) => mesmoNome(x.nome, et.nome)); const igual = anterior?.ficha.etapas.find((x) => x.confirmada && conteudoDaEtapa(x) === conteudoDaEtapa(et)); return { ...et, ...(c ? { corrigida: c.corrigida } : {}), ...(igual ? { confirmada: igual.confirmada } : {}) }; }) }
         : r.ficha;
-      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.descricao), ficha, ...fecharPendencias(r), ...descartadas };
+      resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.descricao), ficha, ...fecharPendencias(r), ...descartadas, conducao: conducaoDaAnalise(r.conducao, temPedido, recados.length) };
     }
     // O custo da análise entra nas métricas (relidas: o navegador pode ter salvado a versão final da conversa enquanto isso).
     const metricas = (await carregar(id)).metricas ?? {};

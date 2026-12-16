@@ -51,6 +51,8 @@ type Totais = {
   // O que as entrevistas produziram e como correram (decisão 266).
   regras: EntrevistaPainel['regras']; etapas: number; mapeamentos: number; pendencias: number; voltaram: number; emPartes: number;
   pessoas: number; processos: number; custoDasRegras: Dinheiro; custoDosMapeamentos: Dinheiro;
+  // Como a Maia conduziu (decisão 267): só as entrevistas analisadas depois que a análise passou a avaliar isso.
+  conducao: { avaliadas: number; regras: number; pedido: { sim: number; em_parte: number; nao: number }; comportamento: number; recados: { feitos: number; total: number; conversas: number } };
 };
 function totaisDe(lista: EntrevistaPainel[]): Totais {
   const t: Totais = {
@@ -58,6 +60,7 @@ function totaisDe(lista: EntrevistaPainel[]): Totais {
     regras: { total: 0, confirmadas: 0, descartadas: 0, em_revisao: 0 }, etapas: 0, mapeamentos: 0, pendencias: 0, voltaram: 0, emPartes: 0,
     pessoas: new Set(lista.map((x) => x.entrevistado_id).filter(Boolean)).size, processos: new Set(lista.map((x) => x.processo_id).filter(Boolean)).size,
     custoDasRegras: ZERO, custoDosMapeamentos: ZERO,
+    conducao: { avaliadas: 0, regras: 0, pedido: { sim: 0, em_parte: 0, nao: 0 }, comportamento: 0, recados: { feitos: 0, total: 0, conversas: 0 } },
   };
   for (const x of lista) {
     const custo = emDinheiro(x.custo_total_usd, x.cotacao);
@@ -67,6 +70,13 @@ function totaisDe(lista: EntrevistaPainel[]): Totais {
     t.pendencias += x.pendencias;
     if (x.voltou) t.voltaram++;
     if (x.sessoes > 1) t.emPartes++;
+    const c = x.conducao, tc = t.conducao;
+    if (c) {
+      tc.avaliadas++;
+      if (c.pedido) tc.pedido[c.pedido]++;
+      if (c.comportamento) { tc.regras++; if (c.comportamento === 'sim') tc.comportamento++; }
+      if (c.recados) { tc.recados.feitos += c.recados.feitos; tc.recados.total += c.recados.total; tc.recados.conversas++; }
+    }
     if (x.status === 'concluida') t.concluidas++;
     t.voz_s += x.duracao_s;
     t.consultas += x.consultas;
@@ -141,7 +151,6 @@ function ConteudoPainel() {
   const t = totaisDe(doPeriodo);
   // Os meses em que houve entrevista, do mais recente para o mais antigo.
   const meses = [...new Set(doPeriodo.map((x) => x.dia.slice(0, 7)))].sort().reverse().map((chave) => ({ chave, ...mesDe(chave), ...totaisDe(doPeriodo.filter((x) => x.dia.slice(0, 7) === chave)) }));
-  const maiorMes = Math.max(0, ...meses.map((m) => m.total.usd));
   const mesAtual = dia(new Date()).slice(0, 7);
   const totalDePaginas = Math.max(1, Math.ceil(encontradas.length / POR_PAGINA));
   const atual = Math.min(pagina, totalDePaginas);
@@ -199,6 +208,8 @@ function ConteudoPainel() {
         </section>
       )}
 
+      {t.n > 0 && <ConducaoDaMaia c={t.conducao} n={t.n} />}
+
       {meses.length > 0 && (
         <section className="pm-cartao" aria-labelledby="pm-meses">
           <div className="pm-cartao-topo">
@@ -225,7 +236,7 @@ function ConteudoPainel() {
                     <td className="col-num">{valor(m.voz)}</td>
                     <td className="col-num">{valor(m.apoio)}</td>
                     <td className="col-num">{valor(m.analise)}</td>
-                    <td className="col-num"><strong>{valor(m.total)}</strong><span className="pm-barra" aria-hidden="true"><i style={{ width: `${maiorMes ? Math.max(4, (m.total.usd / maiorMes) * 100) : 0}%` }} /></span></td>
+                    <td className="col-num"><strong>{valor(m.total)}</strong></td>
                   </tr>
                 ))}
               </tbody>
@@ -361,5 +372,39 @@ function ConteudoPainel() {
         </details>
       </section>
     </div>
+  );
+}
+
+/**
+ * Como a Maia conduziu as conversas (decisão 267): se perguntou sobre o pedido de quem convidou, se fez a pergunta
+ * de comportamento nas conversas de regras e quantas perguntas do supervisor levou à pessoa. Quem avalia é a análise
+ * do fim da conversa; as entrevistas analisadas antes disso ficam de fora da conta.
+ */
+function ConducaoDaMaia({ c, n }: { c: Totais['conducao']; n: number }) {
+  const comPedido = c.pedido.sim + c.pedido.em_parte + c.pedido.nao;
+  const de = (x: number, total: number) => (total > 0 ? <>{x}<small> de {total}</small></> : '—');
+  return (
+    <section className="pm-grupo" aria-labelledby="pm-conducao">
+      <h2 id="pm-conducao">Como a Maia conduziu</h2>
+      <Indicadores>
+        <Indicador rotulo="Pedido de quem convidou perguntado" icone="alvo" valor={de(c.pedido.sim, comPedido)}>
+          {comPedido > 0 ? <>{c.pedido.em_parte} em parte · {plural(c.pedido.nao, 'não perguntado', 'não perguntados')}</> : 'Nenhuma conversa avaliada com pedido no convite'}
+        </Indicador>
+        <Indicador rotulo="Pergunta de comportamento feita" icone="pessoas" valor={de(c.comportamento, c.regras)}>
+          {c.regras > 0 ? 'Nas conversas de regras de negócio' : 'Nenhuma conversa de regras avaliada'}
+        </Indicador>
+        <Indicador rotulo="Perguntas do supervisor feitas" icone="conversa" valor={de(c.recados.feitos, c.recados.total)}>
+          {c.recados.conversas > 0 ? <>Em {plural(c.recados.conversas, 'conversa com recado', 'conversas com recado')}</> : 'Nenhum recado nas conversas avaliadas'}
+        </Indicador>
+      </Indicadores>
+      {c.avaliadas < n && (
+        <p className="pm-nota pm-nota-solta">
+          <Icone nome="info" tamanho={15} />
+          {c.avaliadas === 0
+            ? 'Estes números começam a aparecer com as próximas entrevistas. As já analisadas não têm essa avaliação.'
+            : <>Avaliado em {c.avaliadas} de {plural(n, 'entrevista', 'entrevistas')}. As analisadas antes desta medição ficam de fora.</>}
+        </p>
+      )}
+    </section>
   );
 }

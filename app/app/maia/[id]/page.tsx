@@ -82,10 +82,10 @@ export default function MaiaEntrevistaPage() {
         <div className="pm-cartao-topo">
           <div>
             <h2 id="pm-conversa">Como foi a conversa</h2>
-            <p>Os tempos de resposta, as falas e o apoio que a Maia recebeu.</p>
+            <p>Como a Maia conduziu, os tempos de resposta, as falas e o apoio que ela recebeu.</p>
           </div>
         </div>
-        <IndicadoresDaConversa metricas={m} voltou={!!doPainel?.voltou} />
+        <IndicadoresDaConversa metricas={m} voltou={!!doPainel?.voltou} conducao={doPainel?.conducao ?? null} />
       </section>
 
       <section className="pm-cartao" aria-labelledby="pm-tecnico">

@@ -3275,8 +3275,6 @@ a.custos-nome:hover { text-decoration: underline; }
 .pm-mes { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
 .pm-mes svg { color: var(--neutro-rotulo); }
 .pm-suave { font-weight: 400; color: var(--neutro-rotulo); }
-.pm-barra { display: block; width: 68px; height: 3px; margin: 6px 0 0 auto; border-radius: 999px; background: var(--neutro-fundo); overflow: hidden; }
-.pm-barra i { display: block; height: 100%; border-radius: 999px; background: var(--indigo-500); }
 .pm-ordenar { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0; border: 0; background: transparent; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
 .pm-ordenar:hover { color: var(--ink); }
 .pm-abrir { width: 1%; }

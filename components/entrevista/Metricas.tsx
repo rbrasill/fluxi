@@ -4,7 +4,7 @@ import { Icone } from '@/components/Icone';
 import { Etiqueta, Indicador, Indicadores } from '@/components/maia/Indicador';
 import { dividir, dolares, emDinheiro, emDolar, valor } from '@/lib/dinheiro';
 import { nomeDoModelo } from '@/lib/maia';
-import { PRECO_VOZ_USD_MIN, resumoMetricas, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
+import { PRECO_VOZ_USD_MIN, resumoMetricas, type Conducao, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
 
 // Indicadores, custos e diagnóstico de uma entrevista (decisão 52): aparecem só no Painel da Maia, para
 // administradores. Quem é entrevistado vê a ligação e o resultado, sem número nenhum.
@@ -71,14 +71,31 @@ export function CustosDaEntrevista({ metricas, cotacao, resultado }: { metricas:
   );
 }
 
+const PEDIDO: Record<'sim' | 'em_parte' | 'nao', { valor: string; apoio: string }> = {
+  sim: { valor: 'Perguntado', apoio: 'A Maia tratou todos os pontos do convite' },
+  em_parte: { valor: 'Em parte', apoio: 'A Maia tratou só alguns pontos do convite' },
+  nao: { valor: 'Não perguntado', apoio: 'A Maia não tratou os pontos do convite' },
+};
+
+/** Como a Maia conduziu (decisão 267): o pedido de quem convidou, a pergunta de comportamento e os recados que ela usou. */
+function medidasDaConducao(c: Conducao) {
+  const medidas: { rotulo: string; valor: string; apoio?: string; explica: string }[] = [
+    { rotulo: 'Pedido de quem convidou', valor: c.pedido ? PEDIDO[c.pedido].valor : 'Sem pedido', apoio: c.pedido ? PEDIDO[c.pedido].apoio : 'O convite não trouxe pontos para abordar', explica: 'Se a Maia perguntou sobre os pontos que quem convidou pediu para abordar' },
+  ];
+  if (c.comportamento) medidas.push({ rotulo: 'Pergunta de comportamento', valor: c.comportamento === 'sim' ? 'Feita' : 'Não feita', apoio: 'Postura, comunicação, cuidado e sigilo de quem executa', explica: 'Se a Maia perguntou sobre as regras de comportamento do processo' });
+  if (c.recados) medidas.push({ rotulo: 'Perguntas do supervisor feitas', valor: `${c.recados.feitos} de ${c.recados.total}`, apoio: 'Das que chegaram à Maia, quantas ela levou à pessoa', explica: 'O supervisor manda perguntas à Maia durante a conversa; aqui, quantas ela de fato fez' });
+  return medidas;
+}
+
 /** Como a conversa correu (os indicadores da especificação de voz full duplex): tempos, falas e apoio do supervisor. */
-export function IndicadoresDaConversa({ metricas, voltou = false }: { metricas: Metricas; voltou?: boolean }) {
+export function IndicadoresDaConversa({ metricas, voltou = false, conducao = null }: { metricas: Metricas; voltou?: boolean; conducao?: Conducao | null }) {
   const r = resumoMetricas(metricas);
   const pct = (x?: number) => (x === undefined ? '—' : `${Math.round(x * 100)}%`);
   const reacoes = metricas.reacao_ms ?? [];
   const lentas = reacoes.filter((x) => x > RESPOSTA_LENTA_S * 1000).length;
   const sessoes = metricas.sessoes ?? 1;
   const medidas: { rotulo: string; valor: string; apoio?: string; explica: string }[] = [
+    ...(conducao ? medidasDaConducao(conducao) : []),
     // A mediana da reação dá zero em quase toda conversa: o que informa é quantas respostas demoraram (decisão 266).
     { rotulo: 'Respostas lentas da Maia', valor: reacoes.length ? `${lentas} de ${reacoes.length}` : '—', apoio: r.reacao_max_ms !== undefined ? `Acima de ${RESPOSTA_LENTA_S} s · maior espera: ${seg(r.reacao_max_ms)}` : undefined, explica: 'Do fim da fala da pessoa ao início da resposta da Maia, sem contar os sinais de escuta' },
     { rotulo: 'Sessões de voz', valor: String(sessoes), apoio: [metricas.pausas ? tantos(metricas.pausas, 'pausa', 'pausas') : '', voltou ? 'voltou para completar' : '', sessoes > 1 && !metricas.pausas && !voltou ? 'a ligação caiu ou foi retomada' : '', sessoes <= 1 ? 'sem pausa nem queda' : ''].filter(Boolean).join(' · '), explica: 'Quantas ligações a conversa teve: mais de uma quando houve pausa, queda ou retorno para completar' },

@@ -212,7 +212,26 @@ export type ResultadoEntrevista = {
   // Só na entrevista de regras de negócio (decisão 89): quantas regras a Maia sugeriu. A descrição traz o resumo
   // da conversa e a ficha vem vazia; as regras em si ficam na tabela `regras`, à espera de confirmação.
   regras?: { sugeridas: number };
+  /** Como a Maia conduziu a conversa (decisão 267), avaliado pela análise do fim; resultados anteriores não têm. */
+  conducao?: Conducao;
 };
+
+/**
+ * Como a Maia conduziu a conversa (decisão 267). `pedido`: se ela perguntou sobre o pedido de quem convidou (null
+ * quando o convite não trouxe pedido). `comportamento`: só nas conversas de regras, se ela perguntou sobre regras de
+ * comportamento. `recados`: as perguntas do supervisor que chegaram a ela e quantas ela fez (sem recado, não vem).
+ */
+export type Conducao = { pedido: 'sim' | 'em_parte' | 'nao' | null; comportamento?: 'sim' | 'nao'; recados?: { total: number; feitos: number } };
+
+/** O que a análise respondeu sobre a condução, conferido com o que o servidor sabe: se havia pedido e quantos recados chegaram. */
+export function conducaoDaAnalise(a: { pedido: 'sim' | 'em_parte' | 'nao' | 'sem_pedido'; comportamento?: 'sim' | 'nao'; recados: { numero: number; feito: boolean }[] }, temPedido: boolean, recados: number): Conducao {
+  const feitos = new Set(a.recados.filter((x) => x.feito && x.numero >= 1 && x.numero <= recados).map((x) => x.numero));
+  return {
+    pedido: !temPedido ? null : a.pedido === 'sem_pedido' ? 'nao' : a.pedido,
+    ...(a.comportamento ? { comportamento: a.comportamento } : {}),
+    ...(recados > 0 ? { recados: { total: recados, feitos: feitos.size } } : {}),
+  };
+}
 
 const mmss = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 
