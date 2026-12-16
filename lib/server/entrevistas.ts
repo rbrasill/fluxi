@@ -599,13 +599,34 @@ export async function listarDoProcesso(processoId: string, pessoa?: Pessoa | nul
 }
 
 /** Painel da Maia (decisão 52, só administradores): como ela está configurada e cada entrevista com tempos, métricas e custos. */
-export async function painel() {
-  const { data, error } = await supabase().from('entrevistas').select(await comFinalidade('id, tema, status, turnos, metricas, entrevistado_id, em_ligacao_ate, arquivado_em, criado_em, iniciada_em, encerrado_em, processo:processos(id, nome)'))
-    .eq('tenant_id', TENANT_PADRAO).order('criado_em', { ascending: false });
+/** Resposta da Maia que demorou mais do que isto conta como lenta nos indicadores (decisão 266). */
+const RESPOSTA_LENTA_MS = 2000;
+
+/** `id`: só uma entrevista (o painel dela); sem ele, todas. */
+export async function painel(id?: string) {
+  const consulta = supabase().from('entrevistas').select(await comFinalidade('id, tema, status, turnos, metricas, resultado, complemento, entrevistado_id, processo_id, em_ligacao_ate, arquivado_em, criado_em, iniciada_em, encerrado_em, processo:processos(id, nome)'))
+    .eq('tenant_id', TENANT_PADRAO);
+  const { data, error } = await (id ? consulta.eq('id', id) : consulta).order('criado_em', { ascending: false });
   if (error) throw error;
   const linhas = (data ?? []) as unknown as Record<string, unknown>[];
   const nomes = await nomesDasPessoas(linhas.map((l) => l.entrevistado_id as string | null));
   const regrasLigadas = await bancoTemRegras();
+  // O que cada conversa de regras rendeu (decisão 266): as regras que saíram dela, pela situação de hoje.
+  const regrasDe = new Map<string, { total: number; confirmadas: number; descartadas: number; em_revisao: number }>();
+  if (regrasLigadas) {
+    const q = supabase().from('regras').select('entrevista_id, situacao').eq('tenant_id', TENANT_PADRAO).not('entrevista_id', 'is', null);
+    const { data: regras, error: e2 } = await (id ? q.eq('entrevista_id', id) : q).limit(5000);
+    if (e2) throw e2;
+    for (const r of (regras ?? []) as { entrevista_id: string; situacao: string }[]) {
+      const x = regrasDe.get(r.entrevista_id) ?? { total: 0, confirmadas: 0, descartadas: 0, em_revisao: 0 };
+      x.total++;
+      // A regra arquivada foi confirmada antes: conta como aproveitada.
+      if (r.situacao === 'confirmada' || r.situacao === 'arquivada') x.confirmadas++;
+      else if (r.situacao === 'descartada') x.descartadas++;
+      else x.em_revisao++;
+      regrasDe.set(r.entrevista_id, x);
+    }
+  }
   return {
     configuracao: {
       nome: NOME_IA, ativa: !!process.env.OPENAI_API_KEY, apresentacao: `Eu sou a ${NOME_IA}, trabalho ${COM_QUEM}`, modelo_voz: MODELO_VOZ, voz: VOZ, preco_voz_usd_min: PRECO_VOZ_USD_MIN,
@@ -613,10 +634,17 @@ export async function painel() {
       // As duas finalidades da entrevista (decisão 89): cada uma com os assuntos que a Maia cobre.
       finalidades: FINALIDADES.map((f) => ({ ...f, topicos: (f.id === 'regras' ? TOPICOS_REGRAS : TOPICOS).map((t) => t.nome), ligada: f.id === 'processo' || regrasLigadas })),
     },
-    entrevistas: linhas.map(({ turnos, metricas, entrevistado_id, processo, em_ligacao_ate, ...e }) => {
+    entrevistas: linhas.map(({ turnos, metricas, resultado, complemento, entrevistado_id, processo, em_ligacao_ate, ...e }) => {
       const m = (metricas as Metricas | null) ?? {};
       const r = resumoMetricas(m);
+      const res = resultado as ResultadoEntrevista | null;
+      const reacoes = m.reacao_ms ?? [];
       return {
+        entrevistado_id: (entrevistado_id as string | null) ?? null,
+        // O que a conversa produziu e como correu (decisão 266).
+        etapas: res?.ficha?.etapas?.length ?? 0, pendencias: res?.pendencias?.length ?? 0,
+        regras: regrasDe.get(e.id as string) ?? { total: 0, confirmadas: 0, descartadas: 0, em_revisao: 0 },
+        voltou: !!complemento, respostas: reacoes.length, respostas_lentas: reacoes.filter((x) => x > RESPOSTA_LENTA_MS).length,
         ...e, finalidade: finalidadeDe(e), arquivada: !!e.arquivado_em, em_ligacao: emLigacao({ status: e.status as string, em_ligacao_ate: em_ligacao_ate as string | null }), entrevistado: nomes.get(entrevistado_id as string) ?? null, processo: (processo as unknown as ProcessoEmbutido)?.nome ?? null, falas: ((turnos as Turno[] | null) ?? []).length,
         duracao_s: m.duracao_s ?? 0, sessoes: m.sessoes ?? (m.duracao_s ? 1 : 0), pausas: m.pausas ?? 0, consultas: r.consultas,
         reacao_mediana_ms: r.reacao_mediana_ms ?? null, conexao_ms: m.conexao_ms ?? null,

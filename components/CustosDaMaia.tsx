@@ -1,14 +1,15 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Icone } from '@/components/Icone';
 import { Indicador, Indicadores } from '@/components/maia/Indicador';
-import { NOME_DO_RECURSO, obterCustos, type CustosDaMaia as Custos, type NivelDeCusto } from '@/lib/custos';
+import { NOME_DO_RECURSO, obterCustos, type CustosDaMaia as Custos, type NivelDeCusto, type RecursoDeCusto } from '@/lib/custos';
 import { cotacaoEmReais, emDolar, valor } from '@/lib/dinheiro';
 
 // Custos da Maia (decisão 257): o mesmo painel nos três níveis. Na organização, a soma de todas as áreas; na área,
 // a soma dos processos dela; no processo, só o que foi usado nele. Só administradores abrem. O desenho é o dos
-// painéis de custo (decisão 264): o total em destaque e as listas em cartões.
+// painéis de custo (decisão 264): o total em destaque e as listas em tabela, com a participação de cada linha no
+// total no lugar da barra, que não dizia nada (decisão 266).
 
 const NIVEL: Record<NivelDeCusto, string> = { organizacao: 'Organização', area: 'Área', processo: 'Processo' };
 const FILHOS: Record<NivelDeCusto, { titulo: string; rota: string } | null> = {
@@ -34,6 +35,9 @@ function datasDe(p: Periodo): { de?: string; ate?: string } {
   return {};
 }
 
+const ICONE_DO_RECURSO: Record<RecursoDeCusto, string> = { entrevistas: 'conversa', fluxograma: 'fluxo', texto: 'texto', ordem: 'lista', transcricao: 'audio', outros: 'ia' };
+/** Quanto do total: a participação em porcentagem diz o que a barra não dizia (decisão 266). */
+const parte = (usd: number, total: number) => { if (!total || !usd) return '—'; const p = (usd / total) * 100; return p < 1 ? '< 1%' : `${Math.round(p)}%`; };
 const usos = (recurso: string, n: number) => (recurso === 'entrevistas' ? `${n} ${n === 1 ? 'entrevista' : 'entrevistas'}` : `${n} ${n === 1 ? 'uso' : 'usos'}`);
 
 export function CustosDaMaia({ nivel, id, nome, aoFechar }: { nivel: NivelDeCusto; id: string; nome: string; aoFechar: () => void }) {
@@ -59,8 +63,6 @@ export function CustosDaMaia({ nivel, id, nome, aoFechar }: { nivel: NivelDeCust
   }, [aoFechar]);
 
   const c = estado.fase === 'pronto' ? estado.custos : null;
-  const maior = c ? Math.max(0, ...c.recursos.map((r) => r.usd)) : 0;
-  const maiorFilho = c ? Math.max(0, ...c.filhos.map((f) => f.usd)) : 0;
   const filhos = FILHOS[nivel];
 
   return (
@@ -95,43 +97,55 @@ export function CustosDaMaia({ nivel, id, nome, aoFechar }: { nivel: NivelDeCust
 
             {c.recursos.length > 0 && (
               <section className="pm-cartao" aria-labelledby="custos-recursos">
-                <h3 id="custos-recursos">Por recurso</h3>
-                <ul className="custos-lista">
-                  {c.recursos.map((r) => (
-                    <li key={r.recurso}>
-                      <div className="custos-linha">
-                        <span className="custos-nome">{NOME_DO_RECURSO[r.recurso]}<small>{usos(r.recurso, r.usos)}</small></span>
-                        <b>{valor(r)}</b>
-                      </div>
-                      <span className="custos-barra" aria-hidden="true"><i style={{ width: `${maior ? Math.max(2, (r.usd / maior) * 100) : 0}%` }} /></span>
-                      {r.partes && (
-                        <p className="custos-partes">Voz {valor(r.partes.voz)} · Análise {valor(r.partes.analise)} · Consultas e supervisão {valor(r.partes.apoio)}</p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <table className="pm-tabela custos-tabela">
+                  <thead>
+                    <tr><th scope="col" id="custos-recursos">Por recurso</th><th scope="col" className="col-num">Participação</th><th scope="col" className="col-num">Valor</th></tr>
+                  </thead>
+                  <tbody>
+                    {c.recursos.map((r) => (
+                      <Fragment key={r.recurso}>
+                        <tr>
+                          <th scope="row"><span className="custos-recurso"><span className="pm-indicador-icone"><Icone nome={ICONE_DO_RECURSO[r.recurso]} tamanho={16} /></span><span>{NOME_DO_RECURSO[r.recurso]}<small>{usos(r.recurso, r.usos)}</small></span></span></th>
+                          <td className="col-num">{parte(r.usd, c.total.usd)}</td>
+                          <td className="col-num"><strong>{valor(r)}</strong></td>
+                        </tr>
+                        {r.partes && ([['Voz', r.partes.voz], ['Análise ao final', r.partes.analise], ['Consultas e supervisão', r.partes.apoio]] as const).filter(([, v]) => v.usd > 0).map(([nome, v]) => (
+                          <tr key={nome} className="custos-sub">
+                            <th scope="row">{nome}</th>
+                            <td className="col-num">{parte(v.usd, c.total.usd)}</td>
+                            <td className="col-num">{valor(v)}</td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    ))}
+                  </tbody>
+                </table>
               </section>
             )}
 
             {filhos && (c.filhos.length > 0 || c.sem_processo) && (
               <section className="pm-cartao" aria-labelledby="custos-filhos">
-                <h3 id="custos-filhos">{filhos.titulo}</h3>
-                <ul className="custos-lista">
-                  {c.filhos.map((f) => (
-                    <li key={f.id}>
-                      <div className="custos-linha">
-                        <Link className="custos-nome" href={`${filhos.rota}${f.id}`} onClick={aoFechar}>{f.nome}</Link>
-                        <b>{valor(f)}</b>
-                      </div>
-                      <span className="custos-barra" aria-hidden="true"><i style={{ width: `${maiorFilho ? Math.max(2, (f.usd / maiorFilho) * 100) : 0}%` }} /></span>
-                    </li>
-                  ))}
-                  {c.sem_processo && (
-                    <li>
-                      <div className="custos-linha"><span className="custos-nome">Sem processo</span><b>{valor(c.sem_processo)}</b></div>
-                    </li>
-                  )}
-                </ul>
+                <table className="pm-tabela custos-tabela">
+                  <thead>
+                    <tr><th scope="col" id="custos-filhos">{filhos.titulo}</th><th scope="col" className="col-num">Participação</th><th scope="col" className="col-num">Valor</th></tr>
+                  </thead>
+                  <tbody>
+                    {c.filhos.map((f) => (
+                      <tr key={f.id}>
+                        <th scope="row"><Link className="custos-nome" href={`${filhos.rota}${f.id}`} onClick={aoFechar}>{f.nome}<Icone nome="avancar" tamanho={14} /></Link></th>
+                        <td className="col-num">{parte(f.usd, c.total.usd)}</td>
+                        <td className="col-num"><strong>{valor(f)}</strong></td>
+                      </tr>
+                    ))}
+                    {c.sem_processo && (
+                      <tr>
+                        <th scope="row">Sem processo<small>Usos fora de um processo, como o texto do perfil</small></th>
+                        <td className="col-num">{parte(c.sem_processo.usd, c.total.usd)}</td>
+                        <td className="col-num"><strong>{valor(c.sem_processo)}</strong></td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </section>
             )}
 

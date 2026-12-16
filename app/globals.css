@@ -3186,19 +3186,25 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .custos-topo > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .custos-onde { margin: 0; font-size: 14px; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
 .custos-total { font-variant-numeric: tabular-nums; }
-/* As listas em cartões, no desenho dos painéis de custo (decisão 264). */
-.custos .pm-cartao h3 { margin: 0; padding: 12px 20px; background: var(--neutro-fundo); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--neutro-rotulo); }
-.custos-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.custos-lista li { display: flex; flex-direction: column; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); }
-.custos-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.custos-linha b { flex: none; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.custos-nome { min-width: 0; font-size: 15px; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
-.custos-nome small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--neutro-texto-2); }
-a.custos-nome { text-decoration: none; }
+/* As listas em tabela, no desenho dos painéis de custo (decisões 264 e 266): o nome, a participação no total e o valor. */
+.custos-tabela th, .custos-tabela td { padding: 12px 10px; }
+.custos-tabela th:first-child, .custos-tabela td:first-child { padding-left: 20px; }
+.custos-tabela th:last-child, .custos-tabela td:last-child { padding-right: 20px; }
+.custos-tabela thead th { border-top: 0; }
+.custos-tabela tbody th { white-space: normal; font-weight: 500; }
+.custos-tabela tbody th small { display: block; margin-top: 2px; }
+.custos-tabela :is(th, td).col-num { width: 112px; }
+.custos-tabela td.col-num:nth-child(2) { color: var(--neutro-rotulo); }
+.custos-recurso { display: flex; align-items: center; gap: 12px; }
+.custos-recurso > span:last-child { min-width: 0; }
+/* As partes de um recurso (voz, análise, consultas): recuadas, mais leves e sem linha entre elas. */
+.custos-tabela tr.custos-sub :is(th, td) { padding-top: 6px; padding-bottom: 6px; border-top: 0; font-size: 13px; font-weight: 400; color: var(--neutro-texto-2); }
+.custos-tabela tr.custos-sub th { padding-left: 62px; }
+.custos-tabela tr.custos-sub:is(:last-child, :has(+ tr:not(.custos-sub))) :is(th, td) { padding-bottom: 16px; }
+.custos-tabela tbody tr.custos-sub:hover { background: transparent; }
+a.custos-nome { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; color: var(--ink); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+a.custos-nome svg { flex: none; color: var(--neutro-rotulo); }
 a.custos-nome:hover { text-decoration: underline; }
-.custos-barra { display: block; height: 4px; border-radius: 999px; background: var(--neutro-fundo); overflow: hidden; }
-.custos-barra i { display: block; height: 100%; border-radius: 999px; background: var(--indigo-500); }
-.custos-partes { margin: 0; font-size: 13px; color: var(--neutro-texto-2); font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) {
   .custos .segmented button { flex: 1 1 auto; font-size: 12px; padding: 0 6px; white-space: nowrap; }
   .custos-total strong { font-size: 26px; }
@@ -3334,9 +3340,16 @@ a.custos-nome:hover { text-decoration: underline; }
 .pm-medidas dd { margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .pm-medidas dd strong { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--ink); }
 .pm-medidas dd span { font-size: 12px; color: var(--neutro-rotulo); font-variant-numeric: tabular-nums; }
-.pm-detalhes { padding: 16px 24px 20px; border-top: 1px solid var(--line); }
-.pm-detalhes .notice { margin: 0; line-height: 1.6; }
-@media (max-width: 560px) { .pm-medidas > div, .pm-detalhes { padding-left: 16px; padding-right: 16px; } }
+/* Detalhes técnicos de uma entrevista em linhas (decisão 266): o rótulo à esquerda, o conteúdo à direita. */
+.pm-tecnicos { margin: 0; }
+.pm-tecnicos > div { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 6px 24px; padding: 16px 24px; border-top: 1px solid var(--line); }
+.pm-tecnicos dt { font-size: 13px; font-weight: 500; color: var(--neutro-rotulo); }
+.pm-tecnicos dd { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: var(--neutro-texto-2); font-variant-numeric: tabular-nums; }
+.pm-tecnicos dd b { font-weight: 600; color: var(--ink); }
+.pm-tecnicos dd small { font-size: 12px; color: var(--neutro-rotulo); }
+.pm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 640px) { .pm-tecnicos > div { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .pm-medidas > div, .pm-tecnicos > div { padding-left: 16px; padding-right: 16px; } }
 /* Consultas e recados de uma entrevista (decisão 265): um item por vez, com o tipo, o conteúdo, o tempo e o custo. */
 .pm-filtro { flex: none; }
 .pm-filtro button { padding: 0 14px; }
@@ -3356,3 +3369,6 @@ a.custos-nome:hover { text-decoration: underline; }
   .pm-apoios > li { grid-template-columns: minmax(0, 1fr) auto; padding: 16px; }
   .pm-apoio-corpo { grid-column: 1 / -1; order: 3; }
 }
+/* Segundo grupo de indicadores do Painel da Maia (decisão 266). */
+.pm-grupo { display: flex; flex-direction: column; gap: 12px; }
+.pm-grupo > h2 { margin: 4px 0 0; font-size: 15px; font-weight: 600; color: var(--ink); }

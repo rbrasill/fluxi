@@ -17,17 +17,19 @@ export type EntrevistaPainel = {
   custo_voz_usd: number; custo_consultas_usd: number; custo_analise_usd: number; custo_total_usd: number; erros: number;
   /** O dia em que o custo conta (quando a entrevista terminou) e a cotação do dólar desse dia; nula sem cotação (decisão 264). */
   dia: string; cotacao: number | null;
+  // O que a conversa produziu e como correu (decisão 266).
+  entrevistado_id: string | null; processo_id: string | null;
+  /** Etapas do mapeamento e perguntas que ficaram em aberto. */
+  etapas: number; pendencias: number;
+  /** As regras que saíram da conversa, pela situação de hoje. */
+  regras: { total: number; confirmadas: number; descartadas: number; em_revisao: number };
+  /** A pessoa voltou para completar a entrevista. */
+  voltou: boolean;
+  /** Respostas da Maia medidas e quantas demoraram mais de 2 segundos. */
+  respostas: number; respostas_lentas: number;
 };
 export type CotacaoDoDolar = { hoje: { dia: string; brl: number } | null; indisponivel: boolean };
 export type PainelMaia = { configuracao: ConfiguracaoMaia; entrevistas: EntrevistaPainel[]; cotacao: CotacaoDoDolar };
-
-/** A cotação do dólar de um dia, para o painel de uma entrevista. */
-export async function obterCotacaoDoDia(dia: string): Promise<{ dia: string; brl: number | null } & CotacaoDoDolar> {
-  const r = await fetch(`/api/custos/cotacao?dia=${dia}`);
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ErroCliente(j.erro || `Erro ${r.status}`, r.status, j.codigo);
-  return j;
-}
 
 export async function obterPainelDaMaia(): Promise<PainelMaia> {
   const r = await fetch('/api/maia');
@@ -35,3 +37,19 @@ export async function obterPainelDaMaia(): Promise<PainelMaia> {
   if (!r.ok) throw new ErroCliente(j.erro || `Erro ${r.status}`, r.status, j.codigo);
   return j as PainelMaia;
 }
+
+/** Os números de uma entrevista só (custos, resultado e cotação do dia), para o painel dela. */
+export async function obterEntrevistaDoPainel(id: string): Promise<{ entrevista: EntrevistaPainel; cotacao: CotacaoDoDolar }> {
+  const r = await fetch(`/api/maia?entrevista=${id}`);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ErroCliente(j.erro || `Erro ${r.status}`, r.status, j.codigo);
+  return j;
+}
+
+// "claude-opus-4-8" vira "Claude Opus 4.8"; "gpt-live-1.1", "GPT Live 1.1".
+export const nomeDoModelo = (id: string) => {
+  const partes = id.split('-');
+  const numeros = partes.filter((p) => /^[\d.]+$/.test(p)).join('.');
+  const nomes = partes.filter((p) => !/^[\d.]+$/.test(p)).map((p) => (p === 'gpt' ? 'GPT' : p.charAt(0).toUpperCase() + p.slice(1)));
+  return [...nomes, numeros].filter(Boolean).join(' ');
+};

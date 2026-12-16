@@ -7,9 +7,9 @@ import { Icone } from '@/components/Icone';
 import { ConversaEmLigacao } from '@/components/entrevista/ConversaEmLigacao';
 import { souEu, useEu } from '@/lib/auth/eu';
 import { useAcompanharEntrevista } from '@/lib/entrevista/acompanhar';
-import { ConsultasERecados, CustosDaEntrevista, DetalhesMetricas, Diagnostico, IndicadoresDaConversa } from '@/components/entrevista/Metricas';
-import { cotacaoEmReais, diaDoCusto } from '@/lib/dinheiro';
-import { obterCotacaoDoDia } from '@/lib/maia';
+import { ConsultasERecados, CustosDaEntrevista, DetalhesTecnicos, Diagnostico, IndicadoresDaConversa } from '@/components/entrevista/Metricas';
+import { cotacaoEmReais } from '@/lib/dinheiro';
+import { obterEntrevistaDoPainel, type EntrevistaPainel } from '@/lib/maia';
 import { ROTULO_STATUS } from '@/lib/entrevista/topicos';
 import { obterEntrevista, type Entrevista } from '@/lib/entrevistas';
 
@@ -25,15 +25,16 @@ export default function MaiaEntrevistaPage() {
   const [e, setE] = useState<Entrevista | null | undefined>(undefined);
   const eu = useEu();
   useEffect(() => { obterEntrevista(id).then(setE).catch(() => setE(null)); }, [id]);
-  // A cotação do dia da entrevista: sem ela (a API fora do ar e nada guardado), os valores ficam em dólar.
-  const [cotacao, setCotacao] = useState<{ dia: string; brl: number | null } | null>(null);
-  const diaDaEntrevista = e ? diaDoCusto({ criado_em: e.criado_em, encerrado_em: e.encerrado_em, iniciada_em: e.iniciada_em }) : null;
+  // Os números do Painel da Maia para esta entrevista: a cotação do dia dela e o que ela produziu (decisões 264 e 266).
+  // `undefined`: buscando; `null`: não veio (os valores ficam em dólar e o resultado, sem número).
+  const [doPainel, setDoPainel] = useState<EntrevistaPainel | null | undefined>(undefined);
+  const encerrada = e?.encerrado_em ?? null;
   useEffect(() => {
-    if (!diaDaEntrevista) return;
     let vivo = true;
-    obterCotacaoDoDia(diaDaEntrevista).then((c) => { if (vivo) setCotacao({ dia: c.dia, brl: c.brl }); }).catch(() => { if (vivo) setCotacao({ dia: diaDaEntrevista, brl: null }); });
+    obterEntrevistaDoPainel(id).then((r) => { if (vivo) setDoPainel(r.entrevista); }).catch(() => { if (vivo) setDoPainel(null); });
     return () => { vivo = false; };
-  }, [diaDaEntrevista]);
+  }, [id, encerrada]);
+  const cotacao = doPainel === undefined ? null : { dia: doPainel?.dia ?? '', brl: doPainel?.cotacao ?? null };
   useAcompanharEntrevista(id, e, !!e && eu !== null && !souEu(eu, e.entrevistado_id), () => obterEntrevista(id).then(setE).catch(() => {}));
 
   if (e === undefined) return <div className="page"><p className="notice">Carregando…</p></div>;
@@ -69,7 +70,7 @@ export default function MaiaEntrevistaPage() {
         </div>
       </div>
 
-      <CustosDaEntrevista metricas={m} cotacao={cotacao?.brl ?? null} />
+      <CustosDaEntrevista metricas={m} cotacao={cotacao?.brl ?? null} resultado={doPainel ? { finalidade: doPainel.finalidade, etapas: doPainel.etapas, pendencias: doPainel.pendencias, regras: doPainel.regras } : doPainel === null ? { finalidade: e.finalidade, etapas: 0, pendencias: 0, regras: { total: 0, confirmadas: 0, descartadas: 0, em_revisao: 0 } } : null} />
       <p className="pm-nota pm-nota-solta">
         <Icone nome="info" tamanho={15} />
         {cotacao === null ? 'Buscando a cotação do dólar…'
@@ -84,8 +85,17 @@ export default function MaiaEntrevistaPage() {
             <p>Os tempos de resposta, as falas e o apoio que a Maia recebeu.</p>
           </div>
         </div>
-        <IndicadoresDaConversa metricas={m} />
-        <div className="pm-detalhes"><DetalhesMetricas m={m} /></div>
+        <IndicadoresDaConversa metricas={m} voltou={!!doPainel?.voltou} />
+      </section>
+
+      <section className="pm-cartao" aria-labelledby="pm-tecnico">
+        <div className="pm-cartao-topo">
+          <div>
+            <h2 id="pm-tecnico">Detalhes técnicos</h2>
+            <p>O consumo da análise, as sessões de voz e a abertura da ligação.</p>
+          </div>
+        </div>
+        <DetalhesTecnicos m={m} />
       </section>
 
       {m.consultas?.length ? <ConsultasERecados lista={m.consultas} cotacao={cotacao?.brl ?? null} /> : null}

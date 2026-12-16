@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { Icone } from '@/components/Icone';
 import { Etiqueta, Indicador, Indicadores } from '@/components/maia/Indicador';
-import { dolares, emDinheiro, emDolar, valor } from '@/lib/dinheiro';
+import { dividir, dolares, emDinheiro, emDolar, valor } from '@/lib/dinheiro';
+import { nomeDoModelo } from '@/lib/maia';
 import { PRECO_VOZ_USD_MIN, resumoMetricas, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
 
 // Indicadores, custos e diagnóstico de uma entrevista (decisão 52): aparecem só no Painel da Maia, para
@@ -11,44 +12,76 @@ import { PRECO_VOZ_USD_MIN, resumoMetricas, type Consulta, type Metricas } from 
 export const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const seg = (ms?: number | null) => (ms === undefined || ms === null ? '—' : `${(ms / 1000).toFixed(1).replace('.', ',')} s`);
 
-const mil = (n: number) => `${(n / 1000).toFixed(1).replace('.', ',')} mil`;
+/** Resposta da Maia que demora mais do que isto conta como lenta. */
+const RESPOSTA_LENTA_S = 2;
 const tantos = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/** Os custos da entrevista em cartões (decisão 264): em reais, pela cotação do dólar no dia da entrevista. */
-export function CustosDaEntrevista({ metricas, cotacao }: { metricas: Metricas; cotacao: number | null }) {
+/** O que a conversa produziu, como o Painel da Maia devolve (decisão 266). */
+export type ResultadoDaConversa = { finalidade: 'processo' | 'regras'; etapas: number; pendencias: number; regras: { total: number; confirmadas: number; descartadas: number; em_revisao: number } };
+
+/**
+ * Os custos da entrevista em cartões (decisão 264), em reais pela cotação do dólar no dia da entrevista, e o que
+ * ela produziu (decisão 266): o custo total vem com o custo por resultado e por minuto de conversa.
+ */
+export function CustosDaEntrevista({ metricas, cotacao, resultado }: { metricas: Metricas; cotacao: number | null; resultado?: ResultadoDaConversa | null }) {
   const r = resumoMetricas(metricas);
   const total = emDinheiro(r.custo_total_usd, cotacao);
   const sessoes = metricas.sessoes ?? 1;
   const a = metricas.analise;
+  const minutos = (metricas.duracao_s ?? 0) / 60;
   const apoio = [
     tantos(r.consultas, 'consulta', 'consultas'),
     r.conferencia ? '1 conferência' : '',
     r.acompanhamento ? tantos(r.acompanhamento.recados, 'recado do supervisor', 'recados do supervisor') : '',
   ].filter(Boolean).join(' · ');
+  const deRegras = !!resultado && resultado.regras.total > 0;
+  // O custo por resultado: por regra confirmada; sem nenhuma confirmada ainda, por regra sugerida; no mapeamento, por etapa.
+  const porResultado = !resultado ? null
+    : resultado.regras.confirmadas > 0 ? { por: 'por regra confirmada', n: resultado.regras.confirmadas }
+    : resultado.regras.total > 0 ? { por: 'por regra sugerida', n: resultado.regras.total }
+    : resultado.etapas > 0 ? { por: 'por etapa mapeada', n: resultado.etapas } : null;
   return (
-    <Indicadores colunas={2}>
-      <Indicador rotulo="Custo total" icone="moeda" destaque valor={valor(total)}>
-        Voz, consultas e análise{emDolar(total) && <> · {emDolar(total)}</>}
-      </Indicador>
-      <Indicador rotulo="Custo de voz" icone="onda" valor={valor(emDinheiro(r.custo_voz_usd, cotacao))}>
-        {mmss(metricas.duracao_s ?? 0)} · {tantos(sessoes, 'sessão', 'sessões')} <Etiqueta>{dolares(PRECO_VOZ_USD_MIN)} / min</Etiqueta>
-      </Indicador>
-      <Indicador rotulo="Consultas e supervisão" icone="livro" valor={valor(emDinheiro(r.custo_consultas_usd, cotacao))}>
-        {apoio}
-      </Indicador>
-      <Indicador rotulo="Análise ao final" icone="documento" valor={a ? valor(emDinheiro(r.custo_analise_usd, cotacao)) : '—'}>
-        {a ? <>{(a.vezes ?? 1) > 1 ? `${a.vezes} análises · ` : ''}{mil(a.entrada_tokens)} de entrada e {mil(a.saida_tokens)} de saída, em tokens</> : 'A análise ainda não rodou'}
-      </Indicador>
-    </Indicadores>
+    <>
+      <Indicadores colunas={2}>
+        <Indicador rotulo="Custo total" icone="moeda" destaque valor={valor(total)}>
+          {porResultado && <><b>{valor(dividir(total, porResultado.n))}</b> {porResultado.por} · </>}
+          {minutos >= 1 && <>{valor(dividir(total, minutos))} por minuto</>}
+          {emDolar(total) && <> · {emDolar(total)}</>}
+        </Indicador>
+        <Indicador rotulo="Resultado da conversa" icone={deRegras ? 'balanca' : 'fluxo'}
+          valor={!resultado ? '—' : deRegras ? <>{resultado.regras.total}<small> {resultado.regras.total === 1 ? 'regra sugerida' : 'regras sugeridas'}</small></> : resultado.etapas > 0 ? <>{resultado.etapas}<small> {resultado.etapas === 1 ? 'etapa mapeada' : 'etapas mapeadas'}</small></> : '—'}>
+          {!resultado ? 'Buscando o resultado…'
+            : deRegras ? <><b className="pm-ok">{tantos(resultado.regras.confirmadas, 'confirmada', 'confirmadas')}</b> · {tantos(resultado.regras.descartadas, 'descartada', 'descartadas')} · {resultado.regras.em_revisao} em revisão</>
+            : resultado.etapas > 0 ? <>{tantos(resultado.pendencias, 'pendência em aberto', 'pendências em aberto')}</>
+            : resultado.finalidade === 'regras' ? 'A conversa não sugeriu regras' : 'O resultado ainda não foi gerado'}
+        </Indicador>
+      </Indicadores>
+      <Indicadores colunas={3}>
+        <Indicador rotulo="Custo de voz" icone="onda" valor={valor(emDinheiro(r.custo_voz_usd, cotacao))}>
+          {mmss(metricas.duracao_s ?? 0)} · {tantos(sessoes, 'sessão', 'sessões')} <Etiqueta>{dolares(PRECO_VOZ_USD_MIN)} / min</Etiqueta>
+        </Indicador>
+        <Indicador rotulo="Consultas e supervisão" icone="livro" valor={valor(emDinheiro(r.custo_consultas_usd, cotacao))}>
+          {apoio}
+        </Indicador>
+        <Indicador rotulo="Análise ao final" icone="documento" valor={a ? valor(emDinheiro(r.custo_analise_usd, cotacao)) : '—'}>
+          {a ? ((a.vezes ?? 1) > 1 ? `${a.vezes} análises` : '1 análise') : 'A análise ainda não rodou'}
+        </Indicador>
+      </Indicadores>
+    </>
   );
 }
 
 /** Como a conversa correu (os indicadores da especificação de voz full duplex): tempos, falas e apoio do supervisor. */
-export function IndicadoresDaConversa({ metricas }: { metricas: Metricas }) {
+export function IndicadoresDaConversa({ metricas, voltou = false }: { metricas: Metricas; voltou?: boolean }) {
   const r = resumoMetricas(metricas);
   const pct = (x?: number) => (x === undefined ? '—' : `${Math.round(x * 100)}%`);
+  const reacoes = metricas.reacao_ms ?? [];
+  const lentas = reacoes.filter((x) => x > RESPOSTA_LENTA_S * 1000).length;
+  const sessoes = metricas.sessoes ?? 1;
   const medidas: { rotulo: string; valor: string; apoio?: string; explica: string }[] = [
-    { rotulo: 'Reação da Maia', valor: seg(r.reacao_mediana_ms), apoio: r.reacao_max_ms !== undefined ? `Maior espera: ${seg(r.reacao_max_ms)}` : undefined, explica: 'Do fim da fala da pessoa ao início da resposta da Maia (mediana)' },
+    // A mediana da reação dá zero em quase toda conversa: o que informa é quantas respostas demoraram (decisão 266).
+    { rotulo: 'Respostas lentas da Maia', valor: reacoes.length ? `${lentas} de ${reacoes.length}` : '—', apoio: r.reacao_max_ms !== undefined ? `Acima de ${RESPOSTA_LENTA_S} s · maior espera: ${seg(r.reacao_max_ms)}` : undefined, explica: 'Do fim da fala da pessoa ao início da resposta da Maia, sem contar os sinais de escuta' },
+    { rotulo: 'Sessões de voz', valor: String(sessoes), apoio: [metricas.pausas ? tantos(metricas.pausas, 'pausa', 'pausas') : '', voltou ? 'voltou para completar' : '', sessoes > 1 && !metricas.pausas && !voltou ? 'a ligação caiu ou foi retomada' : '', sessoes <= 1 ? 'sem pausa nem queda' : ''].filter(Boolean).join(' · '), explica: 'Quantas ligações a conversa teve: mais de uma quando houve pausa, queda ou retorno para completar' },
     { rotulo: 'Falas por cima da Maia', valor: `${r.sobreposicoes} de ${r.falas_pessoa}`, apoio: tantos(r.falas_ia, 'resposta da Maia', 'respostas da Maia'), explica: 'Vezes em que a pessoa falou enquanto a Maia falava ou numa pausa curta dela' },
     { rotulo: 'Tempo de fala da pessoa', valor: pct(r.participacao_pessoa), apoio: `${mmss(metricas.tempo_pessoa_s ?? 0)} da pessoa · ${mmss(metricas.tempo_ia_s ?? 0)} da Maia`, explica: 'Quanto do tempo falado foi da pessoa' },
     { rotulo: 'Sinais de escuta', valor: String(r.apoios), apoio: `Maior silêncio: ${seg(r.silencio_max_ms)}`, explica: 'O “aham”, “sei”, “certo” da Maia enquanto a pessoa explicava' },
@@ -68,22 +101,54 @@ export function IndicadoresDaConversa({ metricas }: { metricas: Metricas }) {
   );
 }
 
-/** Os detalhes em prosa: a análise, as sessões, as etapas da conexão e os sinais de escuta. */
-export function DetalhesMetricas({ m }: { m: Metricas }) {
+/**
+ * Os detalhes técnicos em linhas (decisão 266): a análise com os tokens, as sessões de voz, a abertura da ligação
+ * etapa por etapa e os sinais de escuta. Antes era um parágrafo só.
+ */
+export function DetalhesTecnicos({ m }: { m: Metricas }) {
   const a = m.analise;
   const c = m.conexao_etapas;
   const sinais = Object.entries(m.apoios_por_sinal ?? {}).sort((x, y) => y[1] - x[1]);
   const sessoes = m.sessoes ?? 1;
   const fechadas = m.eventos?.['session.closed'];
+  const numero = (n: number) => n.toLocaleString('pt-BR');
+  const etapas = c ? [['Microfone', c.microfone_ms], ['Conexão', c.oferta_ms], ['Servidor', c.servidor_ms], ['OpenAI', c.openai_ms], ['Início da sessão', c.inicio_ms]].filter((x): x is [string, number] => typeof x[1] === 'number') : [];
+  if (!a && m.conexao_ms === undefined && !sinais.length) return null;
   return (
-    <p className="notice">
-      {a ? `Análise com ${a.modelo}: ${a.entrada_tokens.toLocaleString('pt-BR')} tokens de entrada, ${a.saida_tokens.toLocaleString('pt-BR')} de saída${(a.vezes ?? 1) > 1 ? `, somando ${a.vezes} análises (o resultado foi refeito ao completar a entrevista; a última levou ${Math.round((a.demora_ms ?? 0) / 1000)} s)` : a.demora_ms ? `, em ${Math.round(a.demora_ms / 1000)} s` : ''}. ` : ''}
-      {sessoes > 1 ? `A conversa teve ${sessoes} sessões de voz${m.pausas ? ` (${m.pausas} ${m.pausas === 1 ? 'pausa' : 'pausas'})` : ''}. ` : ''}
-      {fechadas !== undefined ? `Sessões desligadas com confirmação da OpenAI: ${fechadas} de ${sessoes}. ` : ''}
-      {m.conexao_ms !== undefined ? `Abertura${sessoes > 1 ? ' (última sessão)' : ''}: a voz conectou ${seg(m.conexao_ms)} depois do clique${c ? ` (microfone ${seg(c.microfone_ms)}, conexão ${seg(c.oferta_ms)}, servidor ${seg(c.servidor_ms)}${c.openai_ms !== undefined ? `, dos quais OpenAI ${seg(c.openai_ms)}` : ''}, início da sessão ${seg(c.inicio_ms)})` : ''}${m.abertura_ms !== undefined ? ` e a Maia começou a falar ${seg(m.abertura_ms)} depois` : ''}. ` : ''}
-      {sinais.length ? `Sinais de escuta: ${sinais.map(([k, n]) => `"${k}" ${n}`).join(', ')}. ` : ''}
-      Reação: do fim da fala da pessoa ao início da resposta da Maia, sem contar os sinais de escuta.
-    </p>
+    <dl className="pm-tecnicos">
+      {a && (
+        <div>
+          <dt>Análise ao final</dt>
+          <dd>
+            <span className="pm-chips"><Etiqueta>{nomeDoModelo(a.modelo)}</Etiqueta></span>
+            <span><b>{numero(a.entrada_tokens)}</b> tokens de entrada · <b>{numero(a.saida_tokens)}</b> de saída{a.demora_ms ? <> · pronta em {Math.round(a.demora_ms / 1000)} s</> : null}</span>
+            {(a.vezes ?? 1) > 1 && <small>Soma de {a.vezes} análises: o resultado foi refeito quando a entrevista foi completada. O tempo é o da última.</small>}
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt>Sessões de voz</dt>
+        <dd>
+          <span><b>{sessoes}</b> {sessoes === 1 ? 'sessão' : 'sessões'}{m.pausas ? <> · {tantos(m.pausas, 'pausa', 'pausas')}</> : null}</span>
+          {fechadas !== undefined && <small>{fechadas} de {sessoes} desligadas com confirmação da OpenAI</small>}
+        </dd>
+      </div>
+      {m.conexao_ms !== undefined && (
+        <div>
+          <dt>Abertura da ligação{sessoes > 1 ? ' (última sessão)' : ''}</dt>
+          <dd>
+            <span>A voz conectou <b>{seg(m.conexao_ms)}</b> depois do clique{m.abertura_ms !== undefined ? <> e a Maia começou a falar <b>{seg(m.abertura_ms)}</b> depois</> : null}</span>
+            {etapas.length > 0 && <span className="pm-chips">{etapas.map(([nome, ms]) => <Etiqueta key={nome}>{nome} {seg(ms)}</Etiqueta>)}</span>}
+          </dd>
+        </div>
+      )}
+      {sinais.length > 0 && (
+        <div>
+          <dt>Sinais de escuta</dt>
+          <dd><span className="pm-chips">{sinais.map(([k, n]) => <Etiqueta key={k}>“{k}” {n}</Etiqueta>)}</span></dd>
+        </div>
+      )}
+    </dl>
   );
 }
 

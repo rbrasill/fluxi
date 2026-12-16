@@ -9,7 +9,7 @@ import { ROTULO_STATUS } from '@/lib/entrevista/topicos';
 import { SoAdministradores } from '@/components/SoAdministradores';
 import { useAcompanharEntrevistas } from '@/lib/entrevista/acompanhar';
 import { ZERO, cotacaoEmReais, dividir, dolares, emDinheiro, emDolar, somar, valor, type Dinheiro } from '@/lib/dinheiro';
-import { obterPainelDaMaia, type EntrevistaPainel, type PainelMaia } from '@/lib/maia';
+import { nomeDoModelo, obterPainelDaMaia, type EntrevistaPainel, type PainelMaia } from '@/lib/maia';
 
 // Painel da Maia (decisão 52, layout da decisão 264), só administradores: os indicadores do período, o resumo por
 // mês, o custo de cada entrevista e como a Maia está configurada. Os valores aparecem em reais, pela cotação do
@@ -42,21 +42,31 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: 
 const minutos = (s: number) => Math.round(s / 60);
 const horasEMinutos = (s: number) => { const m = minutos(s); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`; };
 const mesDe = (chave: string) => { const d = new Date(`${chave}-15T12:00:00`); const nome = d.toLocaleDateString('pt-BR', { month: 'long' }); return { nome: nome.charAt(0).toUpperCase() + nome.slice(1), ano: d.getFullYear() }; };
-// "claude-opus-4-8" vira "Claude Opus 4.8"; "gpt-live-1.1", "GPT Live 1.1".
-const nomeDoModelo = (id: string) => {
-  const partes = id.split('-');
-  const numeros = partes.filter((p) => /^[\d.]+$/.test(p)).join('.');
-  const nomes = partes.filter((p) => !/^[\d.]+$/.test(p)).map((p) => (p === 'gpt' ? 'GPT' : p.charAt(0).toUpperCase() + p.slice(1)));
-  return [...nomes, numeros].filter(Boolean).join(' ');
-};
 // "Em andamento" é só com a pessoa na ligação (decisão 69); fora dela, a entrevista aberta está pausada.
 const situacao = (x: EntrevistaPainel) => (x.status === 'em_andamento' ? (x.em_ligacao ? 'Em andamento' : 'Pausada') : ROTULO_STATUS[x.status]);
 const CLASSE_DO_SELO: Record<string, string> = { convidada: 'selo-convidada', em_andamento: 'selo-andamento', processando: 'selo-processando', concluida: 'selo-concluida', erro: 'selo-erro' };
 
-type Totais = { n: number; concluidas: number; voz_s: number; consultas: number; voz: Dinheiro; apoio: Dinheiro; analise: Dinheiro; total: Dinheiro };
+type Totais = {
+  n: number; concluidas: number; voz_s: number; consultas: number; voz: Dinheiro; apoio: Dinheiro; analise: Dinheiro; total: Dinheiro;
+  // O que as entrevistas produziram e como correram (decisão 266).
+  regras: EntrevistaPainel['regras']; etapas: number; mapeamentos: number; pendencias: number; voltaram: number; emPartes: number;
+  pessoas: number; processos: number; custoDasRegras: Dinheiro; custoDosMapeamentos: Dinheiro;
+};
 function totaisDe(lista: EntrevistaPainel[]): Totais {
-  const t: Totais = { n: lista.length, concluidas: 0, voz_s: 0, consultas: 0, voz: ZERO, apoio: ZERO, analise: ZERO, total: ZERO };
+  const t: Totais = {
+    n: lista.length, concluidas: 0, voz_s: 0, consultas: 0, voz: ZERO, apoio: ZERO, analise: ZERO, total: ZERO,
+    regras: { total: 0, confirmadas: 0, descartadas: 0, em_revisao: 0 }, etapas: 0, mapeamentos: 0, pendencias: 0, voltaram: 0, emPartes: 0,
+    pessoas: new Set(lista.map((x) => x.entrevistado_id).filter(Boolean)).size, processos: new Set(lista.map((x) => x.processo_id).filter(Boolean)).size,
+    custoDasRegras: ZERO, custoDosMapeamentos: ZERO,
+  };
   for (const x of lista) {
+    const custo = emDinheiro(x.custo_total_usd, x.cotacao);
+    t.regras = { total: t.regras.total + x.regras.total, confirmadas: t.regras.confirmadas + x.regras.confirmadas, descartadas: t.regras.descartadas + x.regras.descartadas, em_revisao: t.regras.em_revisao + x.regras.em_revisao };
+    if (x.finalidade === 'regras') t.custoDasRegras = somar(t.custoDasRegras, custo);
+    else if (x.etapas > 0) { t.etapas += x.etapas; t.mapeamentos++; t.custoDosMapeamentos = somar(t.custoDosMapeamentos, custo); }
+    t.pendencias += x.pendencias;
+    if (x.voltou) t.voltaram++;
+    if (x.sessoes > 1) t.emPartes++;
     if (x.status === 'concluida') t.concluidas++;
     t.voz_s += x.duracao_s;
     t.consultas += x.consultas;
@@ -163,6 +173,32 @@ function ConteudoPainel() {
         </Indicador>
       </Indicadores>
 
+      {t.n > 0 && (
+        <section className="pm-grupo" aria-labelledby="pm-resultado">
+          <h2 id="pm-resultado">O que as entrevistas produziram</h2>
+          <Indicadores>
+            <Indicador rotulo="Regras de negócio sugeridas" icone="balanca" valor={t.regras.total}>
+              {t.regras.total > 0 ? <><b className="pm-ok">{plural(t.regras.confirmadas, 'confirmada', 'confirmadas')}</b> · {plural(t.regras.descartadas, 'descartada', 'descartadas')} · {t.regras.em_revisao} em revisão</> : 'Nenhuma conversa de regras no período'}
+            </Indicador>
+            <Indicador rotulo="Etapas mapeadas" icone="fluxo" valor={t.etapas}>
+              {t.mapeamentos > 0 ? <>Média de {Math.round(t.etapas / t.mapeamentos)} por mapeamento · {plural(t.mapeamentos, 'mapeamento', 'mapeamentos')}</> : 'Nenhum mapeamento no período'}
+            </Indicador>
+            <Indicador rotulo="Custo por regra confirmada" icone="moeda" valor={t.regras.confirmadas > 0 ? valor(dividir(t.custoDasRegras, t.regras.confirmadas)) : '—'}>
+              {t.etapas > 0 ? <><b>{valor(dividir(t.custoDosMapeamentos, t.etapas))}</b> por etapa mapeada</> : 'Custo das conversas de regras dividido pelas regras confirmadas'}
+            </Indicador>
+            <Indicador rotulo="Pendências em aberto" icone="duvida" valor={t.pendencias}>
+              {t.voltaram} de {plural(t.n, 'entrevista teve', 'entrevistas tiveram')} retorno para completar
+            </Indicador>
+            <Indicador rotulo="Conversas em mais de uma sessão" icone="pausa" valor={<>{t.emPartes}<small> de {t.n}</small></>}>
+              Por pausa, queda da ligação ou retorno
+            </Indicador>
+            <Indicador rotulo="Cobertura" icone="pessoas" valor={<>{t.processos}<small> {t.processos === 1 ? 'processo' : 'processos'}</small></>}>
+              {plural(t.pessoas, 'pessoa entrevistada', 'pessoas entrevistadas')}
+            </Indicador>
+          </Indicadores>
+        </section>
+      )}
+
       {meses.length > 0 && (
         <section className="pm-cartao" aria-labelledby="pm-meses">
           <div className="pm-cartao-topo">
@@ -235,6 +271,7 @@ function ConteudoPainel() {
                       </button>
                     </th>
                     <th scope="col">Status</th>
+                    <th scope="col">Resultado</th>
                     <th scope="col" className="col-num">Duração</th><th scope="col" className="col-num">Voz</th><th scope="col" className="col-num">Consultas</th><th scope="col" className="col-num">Análise</th><th scope="col" className="col-num">Total</th>
                     <th scope="col"><span className="sr-only">Abrir</span></th>
                   </tr>
@@ -250,6 +287,11 @@ function ConteudoPainel() {
                       <td>
                         <span className={`selo-status ${x.em_ligacao ? 'selo-ao-vivo' : CLASSE_DO_SELO[x.status] ?? ''}`}>{situacao(x)}</span>
                         {x.arquivada || x.erros ? <small>{[x.arquivada ? 'Arquivada' : '', x.erros ? plural(x.erros, 'erro', 'erros') : ''].filter(Boolean).join(' · ')}</small> : null}
+                      </td>
+                      <td>
+                        {x.regras.total > 0 ? <>{plural(x.regras.total, 'regra', 'regras')}<small>{plural(x.regras.confirmadas, 'confirmada', 'confirmadas')}</small></>
+                          : x.etapas > 0 ? <>{plural(x.etapas, 'etapa', 'etapas')}<small>{plural(x.pendencias, 'pendência', 'pendências')}</small></>
+                          : '—'}
                       </td>
                       <td className="col-num">{x.duracao_s ? mmss(x.duracao_s) : '—'}<small>{plural(x.sessoes, 'sessão', 'sessões')}</small></td>
                       <td className="col-num">{valor(emDinheiro(x.custo_voz_usd, x.cotacao))}</td>

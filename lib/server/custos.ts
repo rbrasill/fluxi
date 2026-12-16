@@ -172,12 +172,6 @@ export async function comCotacoes<T extends { criado_em: string; encerrado_em?: 
   };
 }
 
-/** A cotação do dólar de um dia (ou a do dia anterior mais próximo), para o painel de uma entrevista. */
-export async function cotacaoDoDia(dia: string) {
-  const c = await cotacoesDesde(dia);
-  return { dia, brl: c.de(dia), hoje: c.hoje, indisponivel: c.indisponivel };
-}
-
 // --- O painel ---
 
 /** Lê todas as linhas de uma consulta, de mil em mil (o limite de cada resposta do banco). */
