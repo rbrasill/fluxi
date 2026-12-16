@@ -16,10 +16,13 @@ const EVENTO =
 const NO_MEIO = 'verticalLabelPosition=middle;labelPosition=center;verticalAlign=middle;';
 // Texto abaixo do evento, mais largo que o círculo.
 const ABAIXO = 'verticalLabelPosition=bottom;verticalAlign=top;labelWidth=150;whiteSpace=wrap;';
-// Pergunta do gateway acima do losango, no estilo da "Condição do gateway", para não disputar espaço com as saídas.
+// O losango não leva texto: a pergunta é um elemento à parte (ESTILO_PERGUNTA, decisão 258), para as quatro pontas
+// ficarem livres para as setas.
 const GATEWAY =
   'points=[[0.25,0.25,0],[0.5,0,0],[0.75,0.25,0],[1,0.5,0],[0.75,0.75,0],[0.5,1,0],[0.25,0.75,0],[0,0.5,0]];shape=mxgraph.bpmn.gateway2;html=1;perimeter=rhombusPerimeter;outlineConnect=0;aspect=fixed;strokeWidth=1.5;labelBackgroundColor=none;' +
-  AMARELO + 'verticalLabelPosition=top;verticalAlign=bottom;align=center;labelWidth=180;whiteSpace=wrap;fontColor=#1F1D5C;fontSize=12;fontStyle=1;' + FONTE;
+  AMARELO + 'fontColor=#B88A00;fontSize=11;' + FONTE;
+// A pergunta do gateway: a "Condição do gateway" da biblioteca, um texto solto ao lado do losango.
+export const ESTILO_PERGUNTA = 'text;html=1;whiteSpace=wrap;rounded=0;strokeColor=none;fillColor=none;fontColor=#1F1D5C;fontSize=12;fontStyle=1;spacing=0;' + FONTE;
 
 export const ESTILO_NO: Record<TipoNoDesenho, { estilo: string; w: number; h: number }> = {
   inicio: { estilo: EVENTO + VERDE + NO_MEIO + 'outline=standard;symbol=general;', w: 60, h: 60 },
@@ -31,7 +34,8 @@ export const ESTILO_NO: Record<TipoNoDesenho, { estilo: string; w: number; h: nu
   link_saida: { estilo: EVENTO + AZUL + ABAIXO + 'outline=throwing;symbol=link;', w: 60, h: 60 },
   // A tarefa é a "Caixa de texto" da biblioteca, com menos margem para o texto caber em 160 × 60.
   tarefa: { estilo: 'rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#A9BCD0;strokeWidth=1.5;fontColor=#52637A;fontSize=12;spacing=6;' + FONTE, w: 160, h: 60 },
-  gateway_exclusivo: { estilo: GATEWAY + 'outline=none;symbol=none;', w: 60, h: 60 },
+  // O exclusivo leva o "X" e o baseado em evento, o pentágono no círculo duplo: dá para saber o tipo só de olhar.
+  gateway_exclusivo: { estilo: GATEWAY + 'outline=none;symbol=none;gwType=exclusive;', w: 60, h: 60 },
   gateway_paralelo: { estilo: GATEWAY + 'outline=none;symbol=none;gwType=parallel;', w: 60, h: 60 },
   gateway_inclusivo: { estilo: GATEWAY + 'outline=end;symbol=general;', w: 60, h: 60 },
   gateway_evento: { estilo: GATEWAY + 'outline=catching;symbol=multiple;', w: 60, h: 60 },
@@ -95,6 +99,7 @@ export type Visual = {
   ESTILO_INDICADOR: Record<string, string>;
   ESTILO_EVENTO_OCORRIDO: string[];
   ESTILO_ROTULO: string;
+  ESTILO_PERGUNTA: string;
   ESTILO_NOTA: string;
   ESTILO_ALERTA: string;
   ESTILO_ALERTA_ICONE: string;
@@ -106,14 +111,14 @@ const EVENTO_PB =
   'points=[[0.145,0.145,0],[0.5,0,0],[0.855,0.145,0],[1,0.5,0],[0.855,0.855,0],[0.5,1,0],[0.145,0.855,0],[0,0.5,0]];shape=mxgraph.bpmn.event;html=1;perimeter=ellipsePerimeter;outlineConnect=0;aspect=fixed;fontSize=11;align=center;labelBackgroundColor=none;' + PB + ABAIXO;
 const GATEWAY_PB =
   'points=[[0.25,0.25,0],[0.5,0,0],[0.75,0.25,0],[1,0.5,0],[0.75,0.75,0],[0.5,1,0],[0.25,0.75,0],[0,0.5,0]];shape=mxgraph.bpmn.gateway2;html=1;perimeter=rhombusPerimeter;outlineConnect=0;aspect=fixed;labelBackgroundColor=none;' +
-  PB + 'verticalLabelPosition=top;verticalAlign=bottom;align=center;labelWidth=180;whiteSpace=wrap;fontSize=12;';
+  PB + 'fontSize=11;';
 const SETA_PB = 'edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=blockThin;endFill=1;jettySize=auto;orthogonalLoop=1;strokeColor=#000000;fontColor=#000000;fontSize=11;labelBackgroundColor=#FFFFFF;';
 const TEXTO_PB = 'text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontColor=#000000;fontSize=11;labelBackgroundColor=#FFFFFF;spacing=0;';
 const CAIXA_PB = 'rounded=0;whiteSpace=wrap;html=1;fontSize=11;align=left;spacingLeft=8;spacingRight=6;' + PB;
 
 const VISUAL_INC: Visual = {
   ESTILO_NO, CIRCULO: { inicio: 'Início', fim: 'Fim' }, ESTILO_TEXTO_EVENTO, COR_TEXTO_EVENTO, COR_TEXTO_PADRAO: '#52637A', ESTILO_RAIA, ESTILO_RAIA_NOME,
-  ESTILO_SETA, ESTILO_SETA_SECUNDARIA, ESTILO_MENSAGEM, ESTILO_INDICADOR, ESTILO_EVENTO_OCORRIDO, ESTILO_ROTULO, ESTILO_NOTA, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_LIGACAO_NOTA,
+  ESTILO_SETA, ESTILO_SETA_SECUNDARIA, ESTILO_MENSAGEM, ESTILO_INDICADOR, ESTILO_EVENTO_OCORRIDO, ESTILO_ROTULO, ESTILO_PERGUNTA, ESTILO_NOTA, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_LIGACAO_NOTA,
 };
 const VISUAL_PADRAO: Visual = {
   ESTILO_NO: {
@@ -146,6 +151,7 @@ const VISUAL_PADRAO: Visual = {
   ESTILO_INDICADOR: { sim: TEXTO_PB, não: TEXTO_PB, nao: TEXTO_PB },
   ESTILO_EVENTO_OCORRIDO: [TEXTO_PB],
   ESTILO_ROTULO: TEXTO_PB.replace('align=center', 'align=left'),
+  ESTILO_PERGUNTA: 'text;html=1;whiteSpace=wrap;rounded=0;strokeColor=none;fillColor=none;fontColor=#000000;fontSize=12;spacing=0;',
   ESTILO_NOTA: CAIXA_PB,
   ESTILO_ALERTA: CAIXA_PB.replace('spacingLeft=8', 'spacingLeft=30') + 'verticalAlign=middle;',
   ESTILO_ALERTA_ICONE,

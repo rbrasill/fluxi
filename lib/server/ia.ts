@@ -21,7 +21,7 @@ Elementos (Biblioteca de Processos da INC):
 - "fim": encerramento de um caminho. Texto: o resultado, em até 5 palavras. Pode haver mais de um.
 - "link_saida": o processo continua em outro processo (texto: nome desse processo). "link_entrada": o fluxo vem de outro processo.
 - "tarefa": atividade executada por uma área. Texto: verbo no infinitivo + objeto, até 8 palavras (ex.: "Analisar crédito do cliente").
-- "gateway_exclusivo": decisão em que só um caminho é seguido. Texto: pergunta curta terminada em "?"; saídas rotuladas "Sim"/"Não" (ou a condição).
+- "gateway_exclusivo": decisão em que só um caminho é seguido. Texto: pergunta curta terminada em "?". Há duas formas, e elas não se misturam: pergunta de sim ou não ("Termo está correto?"), com as saídas "Sim" e "Não"; ou escolha entre alternativas ("Qual a forma de pagamento?"), com cada saída levando o nome da alternativa ("Pix", "Boleto"). Nunca escreva pergunta de sim ou não com saídas que são alternativas ("Pagamento foi por Pix?" com "Pix" e "Boleto"): quando as saídas são alternativas, a pergunta é aberta.
 - "gateway_paralelo": todos os caminhos seguem ao mesmo tempo; use um para abrir e outro para juntar. Não é pergunta: deixe o texto vazio.
 - "gateway_inclusivo": um ou mais caminhos seguem, conforme as condições atendidas. Texto: pergunta curta; cada saída rotulada com a condição.
 - "gateway_evento": o caminho depende de qual evento acontece primeiro; cada saída rotulada com o evento.
