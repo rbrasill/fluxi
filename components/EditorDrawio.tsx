@@ -239,7 +239,8 @@ export function EditorDrawio({ id, voltar = null }: { id: string; voltar?: strin
     if (!fluxo?.schema) return;
     const comInc = fluxo.biblioteca !== 'nenhuma';
     if (!(await confirmar({ titulo: comInc ? 'Refazer no padrão INC?' : 'Refazer o desenho?', mensagem: 'O fluxograma é montado de novo a partir do que a Maia gerou. As mudanças feitas à mão neste fluxograma serão perdidas.', acao: 'Refazer', perigo: true }))) return;
-    const xml = gerarXml(fluxo.schema, { biblioteca: fluxo.biblioteca });
+    // O que a Maia gerou sai sem caixas de comentário (decisão 253): as anotações de um fluxograma antigo não voltam.
+    const xml = gerarXml(fluxo.origem === 'ia' ? { ...fluxo.schema, anotacoes: [] } : fluxo.schema, { biblioteca: fluxo.biblioteca });
     xmlAtual.current = xml;
     miniaturaAoCarregar.current = true;
     setStatus('salvando');

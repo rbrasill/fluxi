@@ -56,7 +56,7 @@ export function gerarXml(fluxo: FluxoDesenho, opcoes: { biblioteca?: 'inc' | 'ne
   // No INCFlow, início e fim mostram a palavra no círculo, como na biblioteca; o texto vai embaixo.
   const {
     ESTILO_NO, CIRCULO, ESTILO_TEXTO_EVENTO, COR_TEXTO_EVENTO, COR_TEXTO_PADRAO, ESTILO_RAIA, ESTILO_RAIA_NOME, ESTILO_SETA, ESTILO_SETA_SECUNDARIA, ESTILO_MENSAGEM,
-    ESTILO_INDICADOR, ESTILO_EVENTO_OCORRIDO, ESTILO_ROTULO, ESTILO_PERGUNTA, ESTILO_NOTA, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_LIGACAO_NOTA,
+    ESTILO_INDICADOR, ESTILO_EVENTO_OCORRIDO, ESTILO_ROTULO, ESTILO_GATEWAY_X, ESTILO_PERGUNTA, ESTILO_NOTA, ESTILO_ALERTA, ESTILO_ALERTA_ICONE, ESTILO_LIGACAO_NOTA,
   } = VISUAIS[opcoes.biblioteca ?? 'inc'];
   const raias = fluxo.raias.length ? fluxo.raias : [{ id: 'r1', area: 'Processo' }];
   const iRaia = new Map(raias.map((r, i) => [r.id, i]));
@@ -383,6 +383,10 @@ export function gerarXml(fluxo: FluxoDesenho, opcoes: { biblioteca?: 'inc' | 'ne
     );
   });
 
+  // O gateway exclusivo tem dois desenhos (decisão 258): o losango simples para a decisão de sim ou não, e o do "X"
+  // quando alguma saída leva o nome de uma alternativa ("Pix", "Boleto") em vez de "Sim" ou "Não".
+  const entreAlternativas = (n: FluxoDesenho['nos'][number]) =>
+    n.tipo === 'gateway_exclusivo' && (saidas.get(n.id) ?? []).some((s) => !!s.rotulo?.trim() && !ehIndicador(s.rotulo.trim()));
   for (const n of nos) {
     const e = ESTILO_NO[n.tipo];
     const texto = n.texto.trim();
@@ -392,7 +396,7 @@ export function gerarXml(fluxo: FluxoDesenho, opcoes: { biblioteca?: 'inc' | 'ne
     // O texto embaixo do início/fim é filho do círculo: move junto quando a pessoa arrasta.
     const circulo = CIRCULO[n.tipo];
     celulas.push(
-      `<mxCell id="${id}" value="${textoDaCelula(n.tipo.startsWith('gateway') ? '' : circulo ?? texto)}" style="${e.estilo}" vertex="1" parent="raia_${raiaDe(n.id)}"><mxGeometry x="${x}" y="${y}" width="${e.w}" height="${e.h}" as="geometry"/></mxCell>`,
+      `<mxCell id="${id}" value="${textoDaCelula(n.tipo.startsWith('gateway') ? '' : circulo ?? texto)}" style="${entreAlternativas(n) ? ESTILO_GATEWAY_X : e.estilo}" vertex="1" parent="raia_${raiaDe(n.id)}"><mxGeometry x="${x}" y="${y}" width="${e.w}" height="${e.h}" as="geometry"/></mxCell>`,
     );
     if (circulo && textoAbaixo(n.id))
       celulas.push(

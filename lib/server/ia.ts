@@ -21,7 +21,7 @@ Elementos (Biblioteca de Processos da INC):
 - "fim": encerramento de um caminho. Texto: o resultado, em até 5 palavras. Pode haver mais de um.
 - "link_saida": o processo continua em outro processo (texto: nome desse processo). "link_entrada": o fluxo vem de outro processo.
 - "tarefa": atividade executada por uma área. Texto: verbo no infinitivo + objeto, até 8 palavras (ex.: "Analisar crédito do cliente").
-- "gateway_exclusivo": decisão em que só um caminho é seguido. Texto: pergunta curta terminada em "?". Há duas formas, e elas não se misturam: pergunta de sim ou não ("Termo está correto?"), com as saídas "Sim" e "Não"; ou escolha entre alternativas ("Qual a forma de pagamento?"), com cada saída levando o nome da alternativa ("Pix", "Boleto"). Nunca escreva pergunta de sim ou não com saídas que são alternativas ("Pagamento foi por Pix?" com "Pix" e "Boleto"): quando as saídas são alternativas, a pergunta é aberta.
+- "gateway_exclusivo": decisão em que só um caminho é seguido. Texto: pergunta curta terminada em "?". Há duas formas, e elas não se misturam, porque cada uma tem o seu desenho. A condicional, de sim ou não ("Termo está correto?"): as saídas são "Sim" e "Não", e ela sai desenhada como o losango simples. A escolha entre alternativas ("Qual a forma de pagamento?"): cada saída leva o nome da alternativa ("Pix", "Boleto"), e ela sai desenhada como o losango com "X". Nunca escreva pergunta de sim ou não com saídas que são alternativas ("Pagamento foi por Pix?" com "Pix" e "Boleto"): quando as saídas são alternativas, a pergunta é aberta. Quando a decisão se resolve com sim ou não, use sempre "Sim" e "Não", e não outras palavras.
 - "gateway_paralelo": todos os caminhos seguem ao mesmo tempo; use um para abrir e outro para juntar. Não é pergunta: deixe o texto vazio.
 - "gateway_inclusivo": um ou mais caminhos seguem, conforme as condições atendidas. Texto: pergunta curta; cada saída rotulada com a condição.
 - "gateway_evento": o caminho depende de qual evento acontece primeiro; cada saída rotulada com o evento.
@@ -32,14 +32,15 @@ Regras:
 - Rótulos das saídas: no máximo 4 palavras.
 - Todo nó, exceto o início e o "link_entrada", precisa ter uma conexão de entrada; todo nó, exceto o fim e o "link_saida", uma de saída.
 - Ids curtos e únicos (r1, r2… para raias; n1, n2… para nós).
-- Em transcrições, ignore conversa que não descreve o processo (saudações, desvios). Não invente etapas que não foram ditas; quando algo ficar ambíguo, registre uma anotação do tipo "alerta" no nó.
+- Em transcrições, ignore conversa que não descreve o processo (saudações, desvios). Não invente etapas que não foram ditas; quando algo ficar ambíguo, desenhe só o que foi dito.
+- Sem caixas de comentário: o desenho traz só raias, nós e conexões. Deixe "anotacoes" vazio, sem "nota" e sem "alerta". Regras, prazos, detalhes de sistema, dificuldades e dúvidas não entram no desenho, nem como anotação nem dentro do texto de um nó ou de um rótulo, que continuam curtos.
 - Escreva tudo em português do Brasil.
 
 Contexto do processo (quando vier o bloco <processo>):
 - A área, a descrição e o Mapa de conexões são o que está cadastrado na plataforma. A descrição ajuda a entender o processo e os nomes usados, mas as etapas saem do texto ou das conversas: não desenhe etapa que só aparece na descrição cadastrada.
 - Processos anteriores do Mapa de conexões: desenhe um "link_entrada" para cada um (texto: o nome do processo), na raia da primeira etapa, ligado à primeira etapa depois do início. O evento de início continua existindo, com o gatilho.
 - Processos posteriores do Mapa de conexões: o caminho principal termina em "link_saida" (texto: o nome do processo) no lugar do "fim". Com mais de um, abra um "gateway_paralelo" depois da última etapa, com um "link_saida" para cada processo. Caminhos de exceção continuam terminando em "fim".
-- Com mais de quatro processos de um lado, desenhe os quatro primeiros e registre uma "nota" no primeiro deles com os nomes dos outros.
+- Com mais de quatro processos de um lado, desenhe só os quatro primeiros.
 - Lado marcado como "não possui": não desenhe link daquele lado.`;
 
 let cliente: Anthropic | null = null;
@@ -156,14 +157,13 @@ const INTRO_ENTREVISTA = `Conversas sobre o processo, feitas por voz: a Maia (en
 - As raias são as áreas ou os papéis que a pessoa citou como responsáveis por cada etapa. A área da própria pessoa entrevistada ajuda a saber de quem é cada raia quando ela diz "a gente" ou "eu".
 - Com mais de uma conversa, junte tudo num fluxograma só. Se as pessoas se contradisserem, desenhe o que a maioria descreveu.
 - Fique no nível do processo, não da tarefa: cada nó é uma etapa que muda o estado do trabalho ou passa ele de mão. Passos de execução seguidos, feitos pela mesma área sem decisão nem passagem no meio (entrar no sistema, abrir uma tela, preencher campos, salvar, anexar um arquivo), viram uma etapa só, com o nome do que ela entrega. Não junte etapas de áreas diferentes, nem etapas separadas por uma decisão ou por uma espera.
-- Sem caixas de comentário: o desenho traz só raias, nós e conexões. Deixe "anotacoes" vazio, sem "nota" e sem "alerta", mesmo onde as regras gerais pedem uma. Regras, prazos, detalhes de sistema, dificuldades, números, ideias de melhoria e dúvidas ficam registrados na conversa e não entram no desenho, nem como anotação nem dentro do texto de um nó ou de um rótulo, que continuam curtos.
+- Regras, prazos, detalhes de sistema, dificuldades, números, ideias de melhoria e dúvidas ficam registrados na conversa e não entram no desenho, nem como anotação nem dentro do texto de um nó ou de um rótulo, que continuam curtos.
 - Pontos em aberto e perguntas para outra pessoa: nunca invente a resposta. Se a decisão existe mas um dos caminhos não foi explicado (o que acontece quando é negado, por exemplo), desenhe a decisão só com o caminho conhecido.
 - Etapa marcada no resumo como "[corrigida por uma pessoa depois da conversa]" foi revisada por alguém que conhece o processo: ela vale sobre a transcrição e sobre o resto do resumo, como está.
 - Fora isso, se o resumo e a transcrição divergirem (quem faz uma etapa, a ordem, uma regra), vale a transcrição: confira no que a pessoa disse cada etapa e cada responsável do resumo antes de desenhar. Quando a própria pessoa disse duas coisas diferentes (por exemplo, atribuiu a mesma ação a responsáveis diferentes em momentos da conversa), vale a mais recente.
 - Quando a pessoa diz que uma etapa só vale para parte dos casos ("só nos setores administrativos", "só acima de certo valor"), isso é uma decisão: desenhe um "gateway_exclusivo" com a pergunta e o caminho conhecido.
 - Só desenhe decisão ou caminho de exceção quando a pessoa disse em que ponto da sequência ele acontece. O que ela só comentou que fazem quando algo dá errado, ou que acontece antes do gatilho (um reagendamento antes do primeiro dia, por exemplo), fica fora do desenho.
 - Etapa que a pessoa citou mas não explicou (quem faz, em que momento) também fica fora do desenho.
-- Com mais de quatro processos de um lado do Mapa de conexões, desenhe só os quatro primeiros.
 - Conversas de regras de negócio (tipo "regras de negócio"): trazem a lista das regras que saíram da conversa, cada uma com a situação (confirmada por uma pessoa ou ainda sugerida), e a transcrição. Só as regras da lista valem: a transcrição serve para entender o contexto delas, e o que a pessoa disse ali e não virou regra da lista (uma regra descartada na revisão ou de acesso restrito, por exemplo) não entra no desenho. Regra "sugerida" ainda não foi validada: use só para redigir melhor uma decisão que o mapeamento já mostra, nunca para criar uma decisão. Elas não descrevem a sequência do trabalho: as etapas, a ordem e os responsáveis saem só das conversas de mapeamento. Use as regras para acertar as decisões do desenho: a pergunta do gateway, os rótulos das saídas e o caminho de uma decisão que o mapeamento citou sem detalhar. Crie uma decisão a partir de uma regra só quando ela diz claramente que o caminho se divide numa etapa que existe no mapeamento, e para onde vai cada lado. Regra que não muda o caminho (prazo, documento exigido, cálculo, definição) não entra no desenho. Não crie etapa, raia nem responsável que só aparece na conversa de regras. Se uma regra e o mapeamento se contradisserem, desenhe o que o mapeamento descreveu.
 - O nome da empresa se escreve INC (na transcrição pode aparecer "Ínqui", que é como se fala).`;
 
@@ -191,8 +191,8 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
     if (resposta.stop_reason === 'max_tokens') throw new ErroApi(422, 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
     if (!resposta.parsed_output) throw new ErroApi(502, 'A Maia devolveu uma resposta inválida. Tente novamente.');
     aoUsar?.({ modelo: resposta.model, entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens, cache_leitura: resposta.usage.cache_read_input_tokens ?? 0, cache_escrita: resposta.usage.cache_creation_input_tokens ?? 0 });
-    // Das conversas com a Maia o desenho sai sem caixas de comentário (decisão 253): o que a IA mandar mesmo assim é descartado.
-    const fluxo = origem === 'entrevista' ? { ...resposta.parsed_output, anotacoes: [] } : resposta.parsed_output;
+    // O desenho gerado sai sem caixas de comentário, de qualquer origem (decisões 253 e 258): o que a IA mandar mesmo assim é descartado.
+    const fluxo = { ...resposta.parsed_output, anotacoes: [] };
     // Raia que a IA criou e não usou em nenhum nó sairia desenhada em branco.
     const usadas = new Set(fluxo.nos.map((n) => n.raia));
     const raias = fluxo.raias.filter((r) => usadas.has(r.id));
