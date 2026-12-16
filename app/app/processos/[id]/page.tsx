@@ -429,11 +429,11 @@ function ProcessoPage() {
                     <div className="proc-fluxo-corpo">
                       <div>
                         <h3>{f.nome}</h3>
-                        <p className="proc-fluxo-meta">{f.origem === 'ia' ? 'Gerado com IA' : 'Desenhado à mão'} · atualizado em {data(f.atualizado_em)}{ehToBe ? ' · não é publicado' : ''}</p>
+                        <p className="proc-fluxo-meta">{f.origem === 'ia' ? 'Gerado pela Maia' : 'Desenhado à mão'} · atualizado em {data(f.atualizado_em)}{ehToBe ? ' · não é publicado' : ''}</p>
                       </div>
                       <div className="proc-fluxo-acoes">
                         <Link href={`/app/fluxogramas/${f.id}`} className="btn btn-primary" title={semEdicao ? undefined : 'Abre o editor: mude o desenho, os textos e as setas; salva sozinho'}><Icone nome={semEdicao ? 'fluxo' : 'marcar'} tamanho={16} />{semEdicao ? 'Ver fluxograma' : 'Abrir fluxograma'}</Link>
-                        {!semEdicao && <button className="btn btn-ia" onClick={() => setFluxoDialogo({ modo: 'substituir', tipo })} title="A IA gera outro desenho no lugar do atual"><Icone nome="ia" tamanho={16} />Gerar de novo com IA</button>}
+                        {!semEdicao && <button className="btn btn-ia" onClick={() => setFluxoDialogo({ modo: 'substituir', tipo })} title="A Maia gera outro desenho no lugar do atual"><Icone nome="ia" tamanho={16} />Gerar de novo com a Maia</button>}
                         {!semEdicao && ehToBe && <button className="btn" disabled={ocupado} onClick={() => void tornarOToBeAsIs()} title="A melhoria foi implantada: o To Be passa a ser o processo atual"><Icone nome="check" tamanho={16} />Tornar o As Is</button>}
                         {!ehToBe && f.tem_svg && !arquivado && publicado && p.link_publico_ativo && <a className="link-acao" href={`/f/${f.link_publico}`} target="_blank" rel="noopener" title="Página pública só do fluxograma (o link do PDF)">Ver na página pública<Icone nome="externo" tamanho={15} /></a>}
                       </div>

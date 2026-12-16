@@ -73,7 +73,7 @@ async function chamar(m: Modelo, p: PedidoJson, chave: string): Promise<unknown>
  */
 export async function completarJson<T>(p: PedidoJson, validar: (bruto: unknown) => T): Promise<{ resultado: T; modelo: string }> {
   const disponiveis = MODELOS.filter((m) => process.env[m.chave]);
-  if (!disponiveis.length) throw new ErroApi(503, 'A IA de texto ainda não está configurada (falta OPENAI_API_KEY).');
+  if (!disponiveis.length) throw new ErroApi(503, 'A Maia ainda não está configurada para revisar textos (falta OPENAI_API_KEY).');
   let recusa: ErroApi | undefined; // `validar` recusou a resposta com um motivo para a pessoa
   const chaveRecusada = new Set<Provedor>();
   for (const [i, m] of disponiveis.entries()) {
@@ -90,5 +90,5 @@ export async function completarJson<T>(p: PedidoJson, validar: (bruto: unknown) 
       console.warn(`ia-texto: ${m.id} falhou (${e instanceof Error ? e.message : e})${proximo ? `; tentando ${proximo.id}` : ''}`);
     }
   }
-  throw recusa ?? new ErroApi(502, 'A IA não respondeu agora. Tente de novo em instantes.');
+  throw recusa ?? new ErroApi(502, 'A Maia não respondeu agora. Tente de novo em instantes.');
 }

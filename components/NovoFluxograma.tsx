@@ -140,7 +140,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         return aoCriar(f.id);
       }
       if (fonte === 'maia') {
-        setEtapa(`A IA está lendo ${marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando o fluxograma… (pode levar alguns minutos)`);
+        setEtapa(`A Maia está lendo ${marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando o fluxograma… (pode levar alguns minutos)`);
         const f = await gerarComIa({ entrevistas: marcadas, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
         return aoCriar(f.id);
       }
@@ -149,7 +149,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         if (!audio) throw new Error('Escolha um arquivo de áudio ou vídeo.');
         conteudo = await transcreverAudio(audio, setEtapa);
       }
-      setEtapa('A IA está montando o fluxograma… (pode levar alguns minutos)');
+      setEtapa('A Maia está montando o fluxograma… (pode levar alguns minutos)');
       const f = await gerarComIa({ texto: conteudo, origem: fonte === 'descricao' ? 'descricao' : 'transcricao', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
       aoCriar(f.id);
     } catch (e) {
@@ -165,10 +165,10 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="novo-titulo" onClick={() => !ocupado && aoFechar()}>
       <form className="dialog dialog-lg" onClick={(e) => e.stopPropagation()} onSubmit={confirmar}>
-        <h2 id="novo-titulo">{substituir ? 'Gerar o fluxograma de novo com IA' : 'Fluxograma do processo'}<span className={`fluxo-etiqueta etiqueta-no-titulo ${tipo === 'to_be' ? 'etiqueta-to-be' : 'etiqueta-as-is'}`}>{TIPOS_DE_FLUXOGRAMA[tipo].rotulo}</span></h2>
-        {substituir && <p className="aviso">O desenho atual será substituído pelo que a IA gerar. Se quiser só ajustar, abra o fluxograma e edite.</p>}
+        <h2 id="novo-titulo">{substituir ? 'Gerar o fluxograma de novo com a Maia' : 'Fluxograma do processo'}<span className={`fluxo-etiqueta etiqueta-no-titulo ${tipo === 'to_be' ? 'etiqueta-to-be' : 'etiqueta-as-is'}`}>{TIPOS_DE_FLUXOGRAMA[tipo].rotulo}</span></h2>
+        {substituir && <p className="aviso">O desenho atual será substituído pelo que a Maia gerar. Se quiser só ajustar, abra o fluxograma e edite.</p>}
         <label className="field">
-          Nome {modo === 'ia' && <span className="opcional">· opcional, a IA sugere</span>}{modo === 'importar' && <span className="opcional">· opcional, vem do arquivo</span>}
+          Nome {modo === 'ia' && <span className="opcional">· opcional, a Maia sugere</span>}{modo === 'importar' && <span className="opcional">· opcional, vem do arquivo</span>}
           <input autoFocus value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do fluxograma" disabled={ocupado} />
         </label>
 
@@ -178,8 +178,8 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
               <strong>Desenhar</strong><span>{comInc ? 'Do zero, com a Biblioteca de Processos.' : 'Do zero, com as formas padrão do draw.io.'}</span>
             </button>
             <button type="button" className="option" aria-pressed={modo === 'ia'} onClick={() => setModo('ia')} disabled={ocupado}>
-              <strong><Icone nome="ia" tamanho={14} /> Gerar com IA</strong>
-              <span>A partir de uma descrição, de uma reunião (transcrição ou áudio) ou das conversas com a Maia.</span>
+              <strong><Icone nome="ia" tamanho={14} /> Gerar com a Maia</strong>
+              <span>A partir de uma descrição, de uma reunião (transcrição ou áudio) ou das conversas com ela.</span>
             </button>
             <button type="button" className="option" aria-pressed={modo === 'importar'} onClick={() => setModo('importar')} disabled={ocupado}>
               <strong>Importar arquivo</strong><span>Um desenho pronto do Bizagi, do Visio ou em BPMN.</span>
@@ -195,7 +195,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
                 onClick={(e) => { e.currentTarget.value = ''; }} disabled={ocupado} />
               <Icone nome="fluxo" tamanho={28} />
               <strong>{importado ? importado.arquivo : 'Escolha o arquivo do fluxograma'}</strong>
-              <span>{importado ? `Arquivo de ${importado.origem}` : `Até ${LIMITE_IMPORTAR_MB} MB · convertido aqui no seu navegador, sem IA`}</span>
+              <span>{importado ? `Arquivo de ${importado.origem}` : `Até ${LIMITE_IMPORTAR_MB} MB · convertido aqui no seu navegador, sem passar pela Maia`}</span>
             </label>
             {!importado && (
               <div className="origens-aceitas" id="origens-aceitas">
@@ -327,7 +327,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
                     ? 'O desenho é organizado com as formas BPMN padrão, em preto e branco, e o painel do editor mostra só as formas do draw.io.'
                     : 'O painel do editor mostra só as formas padrão do draw.io. O desenho importado não muda.'
                   : modo === 'ia'
-                    ? 'A IA desenha com as formas BPMN padrão, em preto e branco, e o painel do editor mostra só as formas do draw.io.'
+                    ? 'A Maia desenha com as formas BPMN padrão, em preto e branco, e o painel do editor mostra só as formas do draw.io.'
                     : 'O painel do editor mostra só as formas padrão do draw.io, sem as cores e a fonte do INCFlow.'}
             </small>
           </span>

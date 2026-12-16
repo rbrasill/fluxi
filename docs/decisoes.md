@@ -2549,6 +2549,19 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 
 **Conferido:** `tsc` sem erros. Sem teste com a IA neste ambiente (não há chave da Anthropic aqui).
 
+## 256. UX Writing: a inteligência artificial da plataforma se chama Maia em todas as telas (16/12/2026)
+
+**Decisão (Rafael).** Toda mensagem que falava genericamente em "IA" passa a falar da Maia: "Gerar com a Maia", "Melhorar com a Maia", "A Maia está montando o fluxograma", "Sugestão da Maia", "Gerado pela Maia", e as mensagens de erro ("A Maia não respondeu agora"). A revisão foi feita por um agente dedicado só a isso: 36 linhas em 10 arquivos, só texto visível.
+
+**O que não mudou, de propósito.** As instruções enviadas aos modelos (onde a Maia é descrita como uma IA), nomes de código e rotas (`origem: 'ia'`, `/api/ia/...`), comentários, os nomes de provedores e modelos no Painel da Maia e nas métricas, e o ícone "Processador de IA" do seletor de ícones, que é o conceito genérico.
+
+**Pontos que ficaram para decidir.**
+- Nenhuma tela diz que a Maia é uma inteligência artificial; hoje isso só está na instrução de voz ("se perguntarem, diga que é uma inteligência artificial"). Com esta padronização a palavra "IA" some da interface. Vale incluir uma frase no "Como funciona" da entrevista e no e-mail de convite.
+- O ícone do "Melhorar com a Maia" traz as letras "AI" no desenho.
+- As cores separam o rosa "da Maia" do teal "das outras IAs" (decisões 75 e 97). Com tudo chamado Maia, as duas cores passam a conviver sob o mesmo nome.
+
+**Conferido:** `tsc` sem erros, 124 testes do importador e 101 rotas com regra. As telas não foram vistas renderizadas.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

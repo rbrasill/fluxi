@@ -38,7 +38,7 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }
     try {
       novo = { fase: 'pronto', sugestao: await revisarOrdemComIa({ pop: pop.slice(0, 300), etapa: etapa.slice(0, 300), passos: base.map((s) => ({ texto: s.texto.slice(0, 20_000), print: !!s.imagem_caminho })) }) };
     } catch (e) {
-      novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A IA não respondeu agora. Tente de novo.' };
+      novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A Maia não respondeu agora. Tente de novo.' };
     }
     if (minha === vez.current) setEstado(novo);
   }
@@ -70,7 +70,7 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }
     fechar();
   }
 
-  const titulo = pode ? `Revisar a ordem dos passos da etapa ${numeroEtapa} com IA` : 'Escreva pelo menos dois passos para a IA revisar a ordem';
+  const titulo = pode ? `Revisar a ordem dos passos da etapa ${numeroEtapa} com a Maia` : 'Escreva pelo menos dois passos para a Maia revisar a ordem';
   return (
     <>
       <button type="button" className="btn btn-ghost btn-icon btn-ia btn-ia-grad" onClick={abrir} disabled={!pode} title={titulo} aria-label={titulo}>
@@ -84,7 +84,7 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }
               <span className="ia-selo"><IconeIa tipo="etapa" tamanho={20} /></span>
               <div>
                 <h2 id="ordem-ia-titulo">Ordem dos passos · Etapa {numeroEtapa}{etapa ? `: ${etapa}` : ''}</h2>
-                <p className="notice">A IA confere se os passos estão na ordem em que são feitos. Ela não muda o texto: só sugere mover passos inteiros, com o print e os comentários.</p>
+                <p className="notice">A Maia confere se os passos estão na ordem em que são feitos. Ela não muda o texto: só sugere mover passos inteiros, com o print e os comentários.</p>
               </div>
               <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={fechar} title="Fechar (Esc)" aria-label="Fechar">
                 <Icone nome="fechar" tamanho={20} />
@@ -106,7 +106,7 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }
             {estado.fase === 'pronto' && (
               <>
                 {estado.sugestao.igual ? (
-                  <p className="aviso">Os passos já estão numa ordem que faz sentido: a IA não sugeriu mudanças.</p>
+                  <p className="aviso">Os passos já estão numa ordem que faz sentido: a Maia não sugeriu mudanças.</p>
                 ) : (
                   <>
                     {estado.sugestao.motivos.length > 0 && (

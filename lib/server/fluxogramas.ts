@@ -111,7 +111,7 @@ export async function criar(dados: { nome: string; xml?: string; origem?: Origem
   if (dados.processo_id) {
     const processo = await garantirProcesso(dados.processo_id);
     const atual = await doProcesso(dados.processo_id, tipo);
-    if (atual && !dados.substituir) throw new ErroApi(409, `Este processo já tem o fluxograma ${NOME_DO_TIPO[tipo]}. Abra o fluxograma para editar ou gere de novo com IA para substituir.`);
+    if (atual && !dados.substituir) throw new ErroApi(409, `Este processo já tem o fluxograma ${NOME_DO_TIPO[tipo]}. Abra o fluxograma para editar ou gere de novo com a Maia para substituir.`);
     if (atual) {
       // O SVG publicado era do desenho antigo: o editor gera o novo ao abrir (e a IA já abre o editor).
       await atualizar(atual.id, { nome: dados.nome, xml: dados.xml ?? '', origem: dados.origem ?? 'manual', schema: dados.schema ?? null, miniatura: null, svg: null, ...(dados.biblioteca ? { biblioteca: dados.biblioteca } : {}) });

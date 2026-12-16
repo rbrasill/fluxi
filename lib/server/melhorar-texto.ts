@@ -96,7 +96,7 @@ export function restaurarReferencias(html: string, refs: string[]) {
   const vistos = [...html.matchAll(MARCADOR)].map((m) => Number(m[1]));
   const faltando = refs.map((_, i) => i + 1).filter((n) => vistos.filter((v) => v === n).length !== 1);
   if (faltando.length || vistos.some((v) => v < 1 || v > refs.length)) {
-    throw new ErroApi(422, 'A IA mexeu nas referências a outros documentos e a sugestão foi descartada. Tente de novo.');
+    throw new ErroApi(422, 'A Maia mexeu nas referências a outros documentos e a sugestão foi descartada. Tente de novo.');
   }
   return refs.length ? normalizarHtml(html.replace(MARCADOR, (_, n) => refs[Number(n) - 1])) : html;
 }
@@ -149,7 +149,7 @@ export async function melhorarTexto(p: PedidoMelhoria) {
       // Mesmo instruído, o modelo às vezes deforma um nome ("Fluig" → "FluFlig"): descarta e tenta o próximo.
       const alterados = termosAlterados(textoPuro(html), textoPuro(texto));
       if (alterados.length) {
-        throw new ErroApi(422, `A IA alterou ${alterados.length > 1 ? 'termos que precisam ficar iguais' : 'um termo que precisa ficar igual'} (${alterados.slice(0, 3).join('; ')}) e a sugestão foi descartada. Se for erro de digitação no seu texto, corrija lá e peça de novo; senão, tente de novo.`);
+        throw new ErroApi(422, `A Maia alterou ${alterados.length > 1 ? 'termos que precisam ficar iguais' : 'um termo que precisa ficar igual'} (${alterados.slice(0, 3).join('; ')}) e a sugestão foi descartada. Se for erro de digitação no seu texto, corrija lá e peça de novo; senão, tente de novo.`);
       }
       return { texto: restaurarReferencias(texto, refs), mudancas: r.mudancas.map((m) => m.trim()).filter(Boolean).slice(0, 6) };
     },

@@ -119,7 +119,7 @@ function ListaPops() {
       {itens?.length === 0 && !erro && (
         <div className="empty">
           <h2>Nenhum POP ainda</h2>
-          <p>Cada POP pertence a um processo. Abra um processo e grave a tela narrando os passos: a IA escreve o POP para você.</p>
+          <p>Cada POP pertence a um processo. Abra um processo e grave a tela narrando os passos: a Maia escreve o POP para você.</p>
           <button className="btn btn-primary" onClick={abrirNovo}><Icone nome="mais" />Criar o primeiro</button>
         </div>
       )}
@@ -174,7 +174,7 @@ function ListaPops() {
               <input value={nomeNovo} onChange={(e) => setNomeNovo(e.target.value)} maxLength={200} required placeholder="Ex.: Criação de pedido de compra" />
             </label>
             <p className="notice">
-              O POP começa em branco. Para a IA escrever o POP a partir de uma gravação de tela, abra o processo e use <b>Gravar a tela</b>.
+              O POP começa em branco. Para a Maia escrever o POP a partir de uma gravação de tela, abra o processo e use <b>Gravar a tela</b>.
               {' '}O processo não existe ainda? <button type="button" className="link-sec" onClick={() => { setNovo(false); setNovoProcesso(true); }}>Criar processo</button>
             </p>
             {erro && <p className="form-erro" role="alert">{erro}</p>}

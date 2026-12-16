@@ -63,7 +63,7 @@ export type UsoIa = { modelo: string; entrada: number; saida: number; cache_leit
 
 /** Chama o Claude pedindo a resposta no formato do schema (Structured Outputs). */
 export async function chamarEstruturado<T extends z.ZodTypeAny>(schema: T, sistema: string, conteudo: string, opcoes: OpcoesIa = {}): Promise<z.infer<T>> {
-  if (!process.env.ANTHROPIC_API_KEY) throw new ErroApi(503, 'A geração por IA ainda não está configurada (falta ANTHROPIC_API_KEY). Crie manualmente por enquanto.');
+  if (!process.env.ANTHROPIC_API_KEY) throw new ErroApi(503, 'A geração pela Maia ainda não está configurada (falta ANTHROPIC_API_KEY). Crie manualmente por enquanto.');
   try {
     const modelo = opcoes.modelo ?? MODELO;
     // Troca de modelo no servidor quando o modelo recusa: só nos que têm esse recurso (Fable, Mythos, Opus 5 e 5.5,
@@ -79,18 +79,18 @@ export async function chamarEstruturado<T extends z.ZodTypeAny>(schema: T, siste
       system: [{ type: 'text', text: sistema, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: conteudo }],
     }, { timeout: opcoes.limiteMs ?? 290_000 }); // cabe no maxDuration (300 s) da rota
-    if (resposta.stop_reason === 'refusal') throw new ErroApi(422, 'A IA não conseguiu processar este conteúdo.');
+    if (resposta.stop_reason === 'refusal') throw new ErroApi(422, 'A Maia não conseguiu processar este conteúdo.');
     if (resposta.stop_reason === 'max_tokens') throw new ErroApi(422, 'O processo ficou grande demais para gerar de uma vez. Tente uma gravação menor.');
-    if (!resposta.parsed_output) throw new ErroApi(502, 'A IA devolveu uma resposta inválida. Tente novamente.');
+    if (!resposta.parsed_output) throw new ErroApi(502, 'A Maia devolveu uma resposta inválida. Tente novamente.');
     opcoes.aoUsar?.({ modelo: resposta.model, entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens, cache_leitura: resposta.usage.cache_read_input_tokens ?? 0, cache_escrita: resposta.usage.cache_creation_input_tokens ?? 0 });
     return resposta.parsed_output as z.infer<T>;
   } catch (e) {
     if (e instanceof ErroApi) throw e;
     if (e instanceof Anthropic.AuthenticationError) throw new ErroApi(500, 'Chave da Anthropic inválida (ANTHROPIC_API_KEY).');
-    if (e instanceof Anthropic.RateLimitError) throw new ErroApi(429, 'Muitas solicitações à IA agora. Tente em instantes.');
+    if (e instanceof Anthropic.RateLimitError) throw new ErroApi(429, 'Muitas solicitações à Maia agora. Tente em instantes.');
     if (e instanceof Anthropic.APIError) {
       console.error('Erro na API da Anthropic:', e.status, e.message);
-      throw new ErroApi(502, `Erro na IA (${e.status}). Tente novamente.`);
+      throw new ErroApi(502, `A Maia teve um erro (${e.status}). Tente novamente.`);
     }
     throw e;
   }
@@ -169,7 +169,7 @@ const INTRO_ENTREVISTA = `Conversas sobre o processo, feitas por voz: a Maia (en
 
 /** `contexto`: o bloco <processo> (área, descrição e Mapa de conexões), quando o texto ainda não o traz. */
 export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcricao' | 'entrevista', contexto = ''): Promise<Fluxo> {
-  if (!process.env.ANTHROPIC_API_KEY) throw new ErroApi(503, 'A geração por IA ainda não está configurada (falta ANTHROPIC_API_KEY). Crie o fluxograma manualmente por enquanto.');
+  if (!process.env.ANTHROPIC_API_KEY) throw new ErroApi(503, 'A geração pela Maia ainda não está configurada (falta ANTHROPIC_API_KEY). Crie o fluxograma manualmente por enquanto.');
   const intro =
     origem === 'entrevista' ? INTRO_ENTREVISTA
       : origem === 'transcricao' ? 'Transcrição da reunião de mapeamento do processo:'
@@ -187,9 +187,9 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
       system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: `${intro}\n\n${contexto ? `${contexto}\n\n` : ''}<texto>\n${texto}\n</texto>` }],
     }, { timeout: 290_000 }); // cabe no maxDuration (300 s) da rota
-    if (resposta.stop_reason === 'refusal') throw new ErroApi(422, 'A IA não conseguiu processar este texto.');
+    if (resposta.stop_reason === 'refusal') throw new ErroApi(422, 'A Maia não conseguiu processar este texto.');
     if (resposta.stop_reason === 'max_tokens') throw new ErroApi(422, 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
-    if (!resposta.parsed_output) throw new ErroApi(502, 'A IA devolveu uma resposta inválida. Tente novamente.');
+    if (!resposta.parsed_output) throw new ErroApi(502, 'A Maia devolveu uma resposta inválida. Tente novamente.');
     // Das conversas com a Maia o desenho sai sem caixas de comentário (decisão 253): o que a IA mandar mesmo assim é descartado.
     const fluxo = origem === 'entrevista' ? { ...resposta.parsed_output, anotacoes: [] } : resposta.parsed_output;
     // Raia que a IA criou e não usou em nenhum nó sairia desenhada em branco.
@@ -199,10 +199,10 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
   } catch (e) {
     if (e instanceof ErroApi) throw e;
     if (e instanceof Anthropic.AuthenticationError) throw new ErroApi(500, 'Chave da Anthropic inválida ou ausente (ANTHROPIC_API_KEY).');
-    if (e instanceof Anthropic.RateLimitError) throw new ErroApi(429, 'Muitas solicitações à IA agora. Tente em instantes.');
+    if (e instanceof Anthropic.RateLimitError) throw new ErroApi(429, 'Muitas solicitações à Maia agora. Tente em instantes.');
     if (e instanceof Anthropic.APIError) {
       console.error('Erro na API da Anthropic:', e.status, e.message);
-      throw new ErroApi(502, `Erro na IA (${e.status}). Tente novamente.`);
+      throw new ErroApi(502, `A Maia teve um erro (${e.status}). Tente novamente.`);
     }
     throw e;
   }

@@ -31,7 +31,7 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
     try {
       novo = { fase: 'pronto', sugestao: await melhorarTextoComIa(p) };
     } catch (e) {
-      novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A IA não respondeu agora. Tente de novo.' };
+      novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A Maia não respondeu agora. Tente de novo.' };
     }
     if (minha === vez.current) setEstado(novo);
   }
@@ -61,12 +61,12 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
     return () => window.removeEventListener('keydown', tecla, true);
   }, [aberto]);
 
-  const titulo = vazio ? 'Escreva o texto para a IA revisar' : `Melhorar com IA: ${rotulo}`;
+  const titulo = vazio ? 'Escreva o texto para a Maia revisar' : `Melhorar com a Maia: ${rotulo}`;
   return (
     <>
       <button type="button" className={variante === 'icone' ? 'btn btn-ghost btn-icon btn-ia btn-ia-grad' : 'btn btn-ghost btn-ia btn-ia-grad'} onClick={abrir} disabled={vazio}
         title={titulo} aria-label={titulo}>
-        <IconeIa tipo="texto" tamanho={variante === 'icone' ? 20 : 18} />{variante === 'botao' && 'Melhorar com IA'}
+        <IconeIa tipo="texto" tamanho={variante === 'icone' ? 20 : 18} />{variante === 'botao' && 'Melhorar com a Maia'}
       </button>
 
       {aberto && (
@@ -75,7 +75,7 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
             <div className="ia-cabecalho">
               <span className="ia-selo"><IconeIa tipo="texto" tamanho={20} /></span>
               <div>
-                <h2 id="ia-titulo">Sugestão da IA · {rotulo}</h2>
+                <h2 id="ia-titulo">Sugestão da Maia · {rotulo}</h2>
                 <p className="notice">Corrige e deixa o texto mais claro, sem inventar informação. Confira antes de usar.</p>
               </div>
               <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={fechar} title="Fechar (Esc)" aria-label="Fechar">
@@ -98,7 +98,7 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
             {estado.fase === 'pronto' && (
               <>
                 {estado.sugestao.igual ? (
-                  <p className="aviso">O texto já está bom: a IA não sugeriu mudanças.</p>
+                  <p className="aviso">O texto já está bom: a Maia não sugeriu mudanças.</p>
                 ) : (
                   <div className="ia-comparacao">
                     <div>
