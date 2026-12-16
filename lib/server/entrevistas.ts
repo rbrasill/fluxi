@@ -600,7 +600,7 @@ export async function listarDoProcesso(processoId: string, pessoa?: Pessoa | nul
 
 /** Painel da Maia (decisão 52, só administradores): como ela está configurada e cada entrevista com tempos, métricas e custos. */
 export async function painel() {
-  const { data, error } = await supabase().from('entrevistas').select(await comFinalidade('id, tema, status, turnos, metricas, entrevistado_id, em_ligacao_ate, arquivado_em, criado_em, encerrado_em, processo:processos(id, nome)'))
+  const { data, error } = await supabase().from('entrevistas').select(await comFinalidade('id, tema, status, turnos, metricas, entrevistado_id, em_ligacao_ate, arquivado_em, criado_em, iniciada_em, encerrado_em, processo:processos(id, nome)'))
     .eq('tenant_id', TENANT_PADRAO).order('criado_em', { ascending: false });
   if (error) throw error;
   const linhas = (data ?? []) as unknown as Record<string, unknown>[];
@@ -608,7 +608,7 @@ export async function painel() {
   const regrasLigadas = await bancoTemRegras();
   return {
     configuracao: {
-      nome: NOME_IA, apresentacao: `Eu sou a ${NOME_IA}, trabalho ${COM_QUEM}`, modelo_voz: MODELO_VOZ, voz: VOZ, preco_voz_usd_min: PRECO_VOZ_USD_MIN,
+      nome: NOME_IA, ativa: !!process.env.OPENAI_API_KEY, apresentacao: `Eu sou a ${NOME_IA}, trabalho ${COM_QUEM}`, modelo_voz: MODELO_VOZ, voz: VOZ, preco_voz_usd_min: PRECO_VOZ_USD_MIN,
       modelo_consulta: MODELO_CONSULTA, modelo_supervisor: MODELO_SUPERVISOR, modelo_acompanhamento: process.env.INCFLOW_ACOMPANHAMENTO !== '0' ? MODELO_ACOMPANHAMENTO : null, modelo_analise: MODELO_ANALISE, frase_final: FRASE_FINAL, frase_pausa: FRASE_PAUSA, ...LIMITES_ENTREVISTA,
       // As duas finalidades da entrevista (decisão 89): cada uma com os assuntos que a Maia cobre.
       finalidades: FINALIDADES.map((f) => ({ ...f, topicos: (f.id === 'regras' ? TOPICOS_REGRAS : TOPICOS).map((t) => t.nome), ligada: f.id === 'processo' || regrasLigadas })),

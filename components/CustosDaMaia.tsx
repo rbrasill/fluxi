@@ -2,10 +2,13 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Icone } from '@/components/Icone';
-import { NOME_DO_RECURSO, obterCustos, type CustosDaMaia as Custos, type NivelDeCusto, type Valor } from '@/lib/custos';
+import { Indicador, Indicadores } from '@/components/maia/Indicador';
+import { NOME_DO_RECURSO, obterCustos, type CustosDaMaia as Custos, type NivelDeCusto } from '@/lib/custos';
+import { cotacaoEmReais, emDolar, valor } from '@/lib/dinheiro';
 
 // Custos da Maia (decisão 257): o mesmo painel nos três níveis. Na organização, a soma de todas as áreas; na área,
-// a soma dos processos dela; no processo, só o que foi usado nele. Só administradores abrem.
+// a soma dos processos dela; no processo, só o que foi usado nele. Só administradores abrem. O desenho é o dos
+// painéis de custo (decisão 264): o total em destaque e as listas em cartões.
 
 const NIVEL: Record<NivelDeCusto, string> = { organizacao: 'Organização', area: 'Área', processo: 'Processo' };
 const FILHOS: Record<NivelDeCusto, { titulo: string; rota: string } | null> = {
@@ -31,11 +34,6 @@ function datasDe(p: Periodo): { de?: string; ate?: string } {
   return {};
 }
 
-const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const numero = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dolares = (v: number) => `US$ ${numero.format(v)}`;
-/** Em reais; sem cotação disponível, em dólar. */
-const valor = (v: Valor) => (v.brl === null ? dolares(v.usd) : reais.format(v.brl));
 const usos = (recurso: string, n: number) => (recurso === 'entrevistas' ? `${n} ${n === 1 ? 'entrevista' : 'entrevistas'}` : `${n} ${n === 1 ? 'uso' : 'usos'}`);
 
 export function CustosDaMaia({ nivel, id, nome, aoFechar }: { nivel: NivelDeCusto; id: string; nome: string; aoFechar: () => void }) {
@@ -89,15 +87,14 @@ export function CustosDaMaia({ nivel, id, nome, aoFechar }: { nivel: NivelDeCust
 
         {c && (
           <>
-            <div className="custos-total">
-              <strong>{valor(c.total)}</strong>
-              {c.total.brl !== null && c.total.usd > 0 && <span>{dolares(c.total.usd)}</span>}
-            </div>
-
-            {c.total.usd === 0 && <p className="notice">Nenhum uso da Maia no período.</p>}
+            <Indicadores colunas={1}>
+              <Indicador rotulo="Custo total" icone="moeda" destaque valor={<span className="custos-total">{valor(c.total)}</span>}>
+                {c.total.usd === 0 ? 'Nenhum uso da Maia no período' : <>{PERIODOS.find((x) => x.id === periodo)?.rotulo}{emDolar(c.total) && <> · {emDolar(c.total)}</>}</>}
+              </Indicador>
+            </Indicadores>
 
             {c.recursos.length > 0 && (
-              <section aria-labelledby="custos-recursos">
+              <section className="pm-cartao" aria-labelledby="custos-recursos">
                 <h3 id="custos-recursos">Por recurso</h3>
                 <ul className="custos-lista">
                   {c.recursos.map((r) => (
@@ -117,7 +114,7 @@ export function CustosDaMaia({ nivel, id, nome, aoFechar }: { nivel: NivelDeCust
             )}
 
             {filhos && (c.filhos.length > 0 || c.sem_processo) && (
-              <section aria-labelledby="custos-filhos">
+              <section className="pm-cartao" aria-labelledby="custos-filhos">
                 <h3 id="custos-filhos">{filhos.titulo}</h3>
                 <ul className="custos-lista">
                   {c.filhos.map((f) => (
@@ -138,10 +135,13 @@ export function CustosDaMaia({ nivel, id, nome, aoFechar }: { nivel: NivelDeCust
               </section>
             )}
 
-            <p className="notice custos-nota">
-              Estimativa pelo consumo de cada serviço{c.cotacao.hoje ? `, em reais pela cotação do dólar no dia de cada uso. Dólar em ${new Date(`${c.cotacao.hoje.dia}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: ${reais.format(c.cotacao.hoje.brl)}.` : '. A cotação do dólar não está disponível agora: os valores estão em dólar.'}
+            <p className="pm-nota pm-nota-solta">
+              <Icone nome="info" tamanho={15} />
+              <span>
+              Estimativa pelo consumo de cada serviço{c.cotacao.hoje ? `, em reais pela cotação do dólar no dia de cada uso. Dólar em ${new Date(`${c.cotacao.hoje.dia}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: ${cotacaoEmReais(c.cotacao.hoje.brl)}.` : '. A cotação do dólar não está disponível agora: os valores estão em dólar.'}
               {c.cotacao.hoje && c.cotacao.indisponivel ? ' A cotação de hoje não está disponível agora.' : ''}
               {!c.registro ? ' Por enquanto entram só as entrevistas: os outros usos passam a contar quando a migração 0047 for aplicada no banco.' : ''}
+              </span>
             </p>
           </>
         )}

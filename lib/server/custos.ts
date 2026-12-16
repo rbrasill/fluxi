@@ -153,6 +153,31 @@ export async function cotacoesDesde(desde: string): Promise<Cotacoes> {
   return { de, hoje: ultimoDia ? { dia: ultimoDia, brl: mapa.get(ultimoDia)! } : null, indisponivel };
 }
 
+// --- A cotação nas entrevistas (decisão 264) ---
+
+/** O dia em que o custo de uma entrevista conta: quando ela terminou ou, sem isso, quando começou ou foi criada. */
+export const diaDaEntrevista = (e: { criado_em: string; encerrado_em?: string | null; iniciada_em?: string | null }) => diaDe(e.encerrado_em ?? e.iniciada_em ?? e.criado_em);
+
+/**
+ * O Painel da Maia em reais: cada entrevista ganha o dia do custo e a cotação do dólar desse dia. Sem cotação
+ * (a API fora do ar e nada guardado), `cotacao` vem nula e a tela mostra em dólar.
+ */
+export async function comCotacoes<T extends { criado_em: string; encerrado_em?: string | null; iniciada_em?: string | null }>(entrevistas: T[]) {
+  const dias = entrevistas.map(diaDaEntrevista);
+  const primeiro = dias.reduce((a, d) => (d < a ? d : a), diaDe(new Date()));
+  const c = await cotacoesDesde(primeiro).catch(() => null);
+  return {
+    entrevistas: entrevistas.map((e, i) => ({ ...e, dia: dias[i], cotacao: c?.de(dias[i]) ?? null })),
+    cotacao: { hoje: c?.hoje ?? null, indisponivel: c ? c.indisponivel : true },
+  };
+}
+
+/** A cotação do dólar de um dia (ou a do dia anterior mais próximo), para o painel de uma entrevista. */
+export async function cotacaoDoDia(dia: string) {
+  const c = await cotacoesDesde(dia);
+  return { dia, brl: c.de(dia), hoje: c.hoje, indisponivel: c.indisponivel };
+}
+
 // --- O painel ---
 
 /** Lê todas as linhas de uma consulta, de mil em mil (o limite de cada resposta do banco). */

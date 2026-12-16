@@ -1,29 +1,66 @@
-import { resumoMetricas, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
+import { Etiqueta, Indicador, Indicadores } from '@/components/maia/Indicador';
+import { dolares, emDinheiro, emDolar, valor } from '@/lib/dinheiro';
+import { PRECO_VOZ_USD_MIN, resumoMetricas, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
 
 // Indicadores, custos e diagnóstico de uma entrevista (decisão 52): aparecem só no Painel da Maia, para
 // administradores. Quem é entrevistado vê a ligação e o resultado, sem número nenhum.
 
 export const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const seg = (ms?: number | null) => (ms === undefined || ms === null ? '—' : `${(ms / 1000).toFixed(1).replace('.', ',')} s`);
-// Centavos; abaixo de um centavo (as consultas custam frações), quatro casas.
-export const usd = (v: number) => `US$ ${v.toFixed(v > 0 && v < 0.01 ? 4 : 2).replace('.', ',')}`;
 
-/** Indicadores da conversa (os da especificação de voz full duplex) e os custos. */
-export function PainelMetricas({ metricas }: { metricas: Metricas }) {
+const mil = (n: number) => `${(n / 1000).toFixed(1).replace('.', ',')} mil`;
+const tantos = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Os custos da entrevista em cartões (decisão 264): em reais, pela cotação do dólar no dia da entrevista. */
+export function CustosDaEntrevista({ metricas, cotacao }: { metricas: Metricas; cotacao: number | null }) {
+  const r = resumoMetricas(metricas);
+  const total = emDinheiro(r.custo_total_usd, cotacao);
+  const sessoes = metricas.sessoes ?? 1;
+  const a = metricas.analise;
+  const apoio = [
+    tantos(r.consultas, 'consulta', 'consultas'),
+    r.conferencia ? '1 conferência' : '',
+    r.acompanhamento ? tantos(r.acompanhamento.recados, 'recado do supervisor', 'recados do supervisor') : '',
+  ].filter(Boolean).join(' · ');
+  return (
+    <Indicadores colunas={2}>
+      <Indicador rotulo="Custo total" icone="moeda" destaque valor={valor(total)}>
+        Voz, consultas e análise{emDolar(total) && <> · {emDolar(total)}</>}
+      </Indicador>
+      <Indicador rotulo="Custo de voz" icone="onda" valor={valor(emDinheiro(r.custo_voz_usd, cotacao))}>
+        {mmss(metricas.duracao_s ?? 0)} · {tantos(sessoes, 'sessão', 'sessões')} <Etiqueta>{dolares(PRECO_VOZ_USD_MIN)} / min</Etiqueta>
+      </Indicador>
+      <Indicador rotulo="Consultas e supervisão" icone="livro" valor={valor(emDinheiro(r.custo_consultas_usd, cotacao))}>
+        {apoio}
+      </Indicador>
+      <Indicador rotulo="Análise ao final" icone="documento" valor={a ? valor(emDinheiro(r.custo_analise_usd, cotacao)) : '—'}>
+        {a ? <>{(a.vezes ?? 1) > 1 ? `${a.vezes} análises · ` : ''}{mil(a.entrada_tokens)} de entrada e {mil(a.saida_tokens)} de saída, em tokens</> : 'A análise ainda não rodou'}
+      </Indicador>
+    </Indicadores>
+  );
+}
+
+/** Como a conversa correu (os indicadores da especificação de voz full duplex): tempos, falas e apoio do supervisor. */
+export function IndicadoresDaConversa({ metricas }: { metricas: Metricas }) {
   const r = resumoMetricas(metricas);
   const pct = (x?: number) => (x === undefined ? '—' : `${Math.round(x * 100)}%`);
+  const medidas: { rotulo: string; valor: string; apoio?: string; explica: string }[] = [
+    { rotulo: 'Reação da Maia', valor: seg(r.reacao_mediana_ms), apoio: r.reacao_max_ms !== undefined ? `Maior espera: ${seg(r.reacao_max_ms)}` : undefined, explica: 'Do fim da fala da pessoa ao início da resposta da Maia (mediana)' },
+    { rotulo: 'Falas por cima da Maia', valor: `${r.sobreposicoes} de ${r.falas_pessoa}`, apoio: tantos(r.falas_ia, 'resposta da Maia', 'respostas da Maia'), explica: 'Vezes em que a pessoa falou enquanto a Maia falava ou numa pausa curta dela' },
+    { rotulo: 'Tempo de fala da pessoa', valor: pct(r.participacao_pessoa), apoio: `${mmss(metricas.tempo_pessoa_s ?? 0)} da pessoa · ${mmss(metricas.tempo_ia_s ?? 0)} da Maia`, explica: 'Quanto do tempo falado foi da pessoa' },
+    { rotulo: 'Sinais de escuta', valor: String(r.apoios), apoio: `Maior silêncio: ${seg(r.silencio_max_ms)}`, explica: 'O “aham”, “sei”, “certo” da Maia enquanto a pessoa explicava' },
+    { rotulo: 'Consultas da Maia', valor: String(r.consultas), apoio: r.consultas > 0 ? `Espera de ${seg(r.consulta_mediana_ms)} em cada uma` : undefined, explica: 'Vezes em que a Maia foi verificar algo (“deixa eu ver aqui”)' },
+  ];
+  if (r.conferencia) medidas.push({ rotulo: 'Conferência das anotações', valor: r.conferencia.falhou ? 'Não ficou pronta' : tantos(r.conferencia.lacunas, 'pergunta', 'perguntas'), apoio: `Espera de ${seg(r.conferencia.demora_ms)}`, explica: 'Antes do resumo final, o Claude lê a conversa inteira e devolve à Maia o que ainda falta perguntar' });
+  if (r.acompanhamento) medidas.push({ rotulo: 'Recados do supervisor', valor: tantos(r.acompanhamento.recados, 'recado', 'recados'), apoio: `${tantos(r.acompanhamento.vezes, 'olhada', 'olhadas')} na conversa${r.acompanhamento.falhas ? ` · ${tantos(r.acompanhamento.falhas, 'falha', 'falhas')}` : ''}`, explica: 'Durante a conversa, o Claude olha o que já foi dito e, quando vale, manda uma pergunta à Maia, sem a pessoa perceber' });
   return (
-    <dl className="metricas-entrevista">
-      <div><dt>Reação da Maia</dt><dd title="Do fim da fala da pessoa ao início da resposta da Maia: mediana (e a maior)">{seg(r.reacao_mediana_ms)}{r.reacao_max_ms !== undefined && <small>máx. {seg(r.reacao_max_ms)}</small>}</dd></div>
-      <div><dt>Falas por cima da Maia</dt><dd title="Vezes em que a pessoa falou enquanto a Maia falava (ou numa pausa curta dela)">{r.sobreposicoes} de {r.falas_pessoa}<small>{r.falas_ia} respostas da Maia</small></dd></div>
-      <div><dt>Tempo de fala</dt><dd title="Quanto do tempo falado foi da pessoa e quanto foi da Maia">{pct(r.participacao_pessoa)} pessoa<small>{mmss(metricas.tempo_pessoa_s ?? 0)} pessoa · {mmss(metricas.tempo_ia_s ?? 0)} Maia</small></dd></div>
-      <div><dt>Sinais de escuta</dt><dd title='"aham", "sei", "uhum" da Maia enquanto a pessoa explicava'>{r.apoios}<small>maior silêncio {seg(r.silencio_max_ms)}</small></dd></div>
-      <div><dt>Consultas da Maia</dt><dd title='Vezes em que a Maia foi verificar algo ("deixa eu ver aqui"): quanto a pessoa esperou pela resposta (mediana) e o custo'>{r.consultas}{r.consultas > 0 && <small>{seg(r.consulta_mediana_ms)} · {usd(r.custo_consultas_usd)}</small>}</dd></div>
-      {r.conferencia && <div><dt>Conferência das anotações</dt><dd title="Antes do resumo final, o Claude lê a conversa inteira e devolve à Maia o que ainda falta perguntar: quantas perguntas, quanto a pessoa esperou e o custo (já somado nas consultas)">{r.conferencia.falhou ? 'não ficou pronta' : r.conferencia.lacunas === 1 ? '1 pergunta' : `${r.conferencia.lacunas} perguntas`}<small>{seg(r.conferencia.demora_ms)} · {usd(r.conferencia.custo_usd)}</small></dd></div>}
-      {r.acompanhamento && <div><dt>Recados do supervisor</dt><dd title="Durante a conversa, o Claude olha o que já foi dito e, quando vale, manda à Maia uma ou duas perguntas, sem a pessoa perceber: quantos recados, em quantas vezes que olhou, o tempo de cada olhada (mediana) e o custo (já somado nas consultas)">{r.acompanhamento.recados === 1 ? '1 recado' : `${r.acompanhamento.recados} recados`}<small>{r.acompanhamento.perguntas === 1 ? '1 pergunta' : `${r.acompanhamento.perguntas} perguntas`} · olhou {r.acompanhamento.vezes} {r.acompanhamento.vezes === 1 ? 'vez' : 'vezes'}{r.acompanhamento.falhas ? ` (${r.acompanhamento.falhas} sem resposta)` : ''} · {seg(r.acompanhamento.demora_ms)} · {usd(r.acompanhamento.custo_usd)}</small></dd></div>}
-      <div><dt>Custo da voz</dt><dd title="GPT-Live: US$ 0,05 por minuto de sessão, cobrado por segundo">{usd(r.custo_voz_usd)}<small>{mmss(metricas.duracao_s ?? 0)} · {metricas.sessoes ?? 1} {(metricas.sessoes ?? 1) === 1 ? 'sessão' : 'sessões'}</small></dd></div>
-      <div><dt>Custo da análise</dt><dd title="Claude, no fim: a descrição, a ficha e as pendências">{metricas.analise ? usd(r.custo_analise_usd) : '—'}{metricas.analise && <small>{(metricas.analise.vezes ?? 1) > 1 ? `${metricas.analise.vezes} análises · ` : ''}{(metricas.analise.entrada_tokens / 1000).toFixed(1).replace('.', ',')}k + {(metricas.analise.saida_tokens / 1000).toFixed(1).replace('.', ',')}k tokens</small>}</dd></div>
-      <div><dt>Custo total</dt><dd title="Voz + consultas + análise">{usd(r.custo_total_usd)}</dd></div>
+    <dl className="pm-medidas">
+      {medidas.map((m) => (
+        <div key={m.rotulo} title={m.explica}>
+          <dt>{m.rotulo}</dt>
+          <dd><strong>{m.valor}</strong>{m.apoio ? <span>{m.apoio}</span> : null}</dd>
+        </div>
+      ))}
     </dl>
   );
 }
@@ -42,18 +79,18 @@ export function DetalhesMetricas({ m }: { m: Metricas }) {
       {fechadas !== undefined ? `Sessões desligadas com confirmação da OpenAI: ${fechadas} de ${sessoes}. ` : ''}
       {m.conexao_ms !== undefined ? `Abertura${sessoes > 1 ? ' (última sessão)' : ''}: a voz conectou ${seg(m.conexao_ms)} depois do clique${c ? ` (microfone ${seg(c.microfone_ms)}, conexão ${seg(c.oferta_ms)}, servidor ${seg(c.servidor_ms)}${c.openai_ms !== undefined ? `, dos quais OpenAI ${seg(c.openai_ms)}` : ''}, início da sessão ${seg(c.inicio_ms)})` : ''}${m.abertura_ms !== undefined ? ` e a Maia começou a falar ${seg(m.abertura_ms)} depois` : ''}. ` : ''}
       {sinais.length ? `Sinais de escuta: ${sinais.map(([k, n]) => `"${k}" ${n}`).join(', ')}. ` : ''}
-      Reação: do fim da fala da pessoa ao início da resposta da Maia, sem contar os sinais de escuta. Custos pelas tabelas da OpenAI (US$ 0,05/min) e da Anthropic.
+      Reação: do fim da fala da pessoa ao início da resposta da Maia, sem contar os sinais de escuta.
     </p>
   );
 }
 
 /** O que a Maia foi verificar durante a conversa, a resposta que recebeu e quanto a pessoa esperou. */
-export function Consultas({ lista, aberto = false }: { lista: Consulta[]; aberto?: boolean }) {
+export function Consultas({ lista, aberto = false, cotacao = null }: { lista: Consulta[]; aberto?: boolean; cotacao?: number | null }) {
   return (
     <details className="diagnostico" open={aberto}><summary>Consultas da Maia e recados do supervisor ({lista.length})</summary>
       <ul className="ficha-lista">
         {lista.map((c, i) => (
-          <li key={i}>{c.falhou ? <><strong>{c.acompanhamento ? 'Supervisor sem resposta:' : 'Não deu certo:'}</strong> {c.resposta}</> : <><strong>{c.pergunta}</strong> {c.resposta}</>} <small>({seg(c.demora_ms)}{c.falhou ? '' : ` · ${usd(c.custo_usd)}`})</small></li>
+          <li key={i}>{c.falhou ? <><strong>{c.acompanhamento ? 'Supervisor sem resposta:' : 'Não deu certo:'}</strong> {c.resposta}</> : <><strong>{c.pergunta}</strong> {c.resposta}</>} <small>({seg(c.demora_ms)}{c.falhou ? '' : ` · ${valor(emDinheiro(c.custo_usd, cotacao))}`})</small></li>
         ))}
       </ul>
     </details>

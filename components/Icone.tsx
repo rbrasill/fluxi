@@ -103,6 +103,9 @@ const caminhos: Record<string, string> = {
   video: 'M4 6h11v12H4zM15 10l5-3v10l-5-3',
   audio: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   calendario: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
+  // Painel da Maia (decisão 264).
+  relogio: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500V12l3 2',
+  onda: 'M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3',
 };
 
 /** `traco`: a espessura do traço, para ícones mais leves (as abas de pessoas e grupos, decisão 181). */
