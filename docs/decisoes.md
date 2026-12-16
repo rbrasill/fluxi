@@ -2692,6 +2692,23 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 
 **Conferido.** Visto na tela local com os dados reais, só em leitura: 26 entrevistas, R$ 112,75 no total, igual ao que os Custos da Maia da organização somam para as entrevistas; busca, período, páginas e ordem por data; painel de uma entrevista com a cotação de 16/12; o diálogo nos três níveis; no computador e no celular, sem rolagem lateral e sem erro no console. O selo "Ativa" só aparece em produção, onde a chave da voz existe.
 
+## 265. Painel de uma entrevista: consultas e recados em lista organizada (16/12/2026)
+
+**Problema (Rafael).** No painel de uma entrevista, as consultas da Maia e os recados do supervisor apareciam em texto corrido: uma lista de marcadores com a pergunta em negrito, a resposta, o tempo e o custo na mesma linha, e as perguntas de cada recado emendadas numa frase só ("1. ... 2. ...").
+
+**Decisão.** O bloco vira o cartão "Consultas e recados", com um item por vez, na ordem da conversa:
+- **Tipo** numa etiqueta: Consulta, Recado ou Conferência.
+- **Consulta:** o que a Maia foi verificar, em destaque, e a resposta que recebeu, embaixo.
+- **Recado e conferência:** as perguntas separadas, uma por linha.
+- **Tempo e custo** de cada item à direita, em reais.
+- **Filtro** Tudo, Consultas e Recados, quando a conversa tem os dois.
+- As vezes em que o supervisor olhou a conversa e não mandou pergunta saem da lista e viram uma linha só no fim, com a contagem e o custo.
+- O que falhou aparece com a etiqueta em vermelho e o motivo.
+
+**O que não muda.** Os dados guardados e o diagnóstico da sessão de voz.
+
+**Conferido.** Na tela local, só em leitura, com a entrevista de regras da Renegociação (6 consultas, 4 recados e 2 olhadas sem recado) e com um mapeamento que tem a conferência das anotações; filtro, computador e celular, sem rolagem lateral e sem erro no console.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

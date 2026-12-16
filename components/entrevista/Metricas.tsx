@@ -1,3 +1,6 @@
+'use client';
+import { useState } from 'react';
+import { Icone } from '@/components/Icone';
 import { Etiqueta, Indicador, Indicadores } from '@/components/maia/Indicador';
 import { dolares, emDinheiro, emDolar, valor } from '@/lib/dinheiro';
 import { PRECO_VOZ_USD_MIN, resumoMetricas, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
@@ -84,16 +87,99 @@ export function DetalhesMetricas({ m }: { m: Metricas }) {
   );
 }
 
-/** O que a Maia foi verificar durante a conversa, a resposta que recebeu e quanto a pessoa esperou. */
-export function Consultas({ lista, aberto = false, cotacao = null }: { lista: Consulta[]; aberto?: boolean; cotacao?: number | null }) {
+/**
+ * As perguntas de um recado ou da conferência vêm numa frase só, numeradas ("1. ... 2. ..."): aqui viram uma lista.
+ * Só separa quando os números estão em sequência, para não cortar um "2." que faça parte da pergunta.
+ */
+export function perguntasDoRecado(texto: string): string[] {
+  const t = texto.trim();
+  if (!/^1\.\s/.test(t)) return t ? [t] : [];
+  const partes: string[] = [];
+  let resto = t.slice(2).trim();
+  for (let n = 2; ; n++) {
+    const i = resto.indexOf(` ${n}. `);
+    if (i < 0) break;
+    partes.push(resto.slice(0, i).trim());
+    resto = resto.slice(i + ` ${n}. `.length).trim();
+  }
+  partes.push(resto);
+  return partes.filter(Boolean);
+}
+
+type TipoDeApoio = 'consulta' | 'recado' | 'conferencia';
+const ROTULO_DO_APOIO: Record<TipoDeApoio, string> = { consulta: 'Consulta', recado: 'Recado', conferencia: 'Conferência' };
+const FILTROS = [{ id: 'tudo', rotulo: 'Tudo' }, { id: 'consulta', rotulo: 'Consultas' }, { id: 'recado', rotulo: 'Recados' }] as const;
+
+/**
+ * O apoio que a Maia teve durante a conversa (decisão 265), um item por vez e na ordem em que aconteceu: o que ela
+ * foi verificar e a resposta que recebeu; as perguntas que o supervisor mandou; e a conferência das anotações.
+ * As vezes em que o supervisor olhou a conversa e não mandou nada viram uma linha só, no fim.
+ */
+export function ConsultasERecados({ lista, cotacao = null }: { lista: Consulta[]; cotacao?: number | null }) {
+  const [filtro, setFiltro] = useState<(typeof FILTROS)[number]['id']>('tudo');
+  const tipoDe = (c: Consulta): TipoDeApoio => (c.supervisao ? 'conferencia' : c.acompanhamento ? 'recado' : 'consulta');
+  // Olhada sem recado: o supervisor leu a conversa e não tinha o que perguntar.
+  const semRecado = lista.filter((c) => c.acompanhamento && !c.falhou && !(c.lacunas ?? 0));
+  const itens = lista.filter((c) => !semRecado.includes(c));
+  const consultas = itens.filter((c) => tipoDe(c) === 'consulta').length;
+  const recados = itens.filter((c) => tipoDe(c) === 'recado').length;
+  const visiveis = itens.filter((c) => filtro === 'tudo' || tipoDe(c) === filtro);
+  const custo = (c: Consulta) => valor(emDinheiro(c.custo_usd, cotacao));
   return (
-    <details className="diagnostico" open={aberto}><summary>Consultas da Maia e recados do supervisor ({lista.length})</summary>
-      <ul className="ficha-lista">
-        {lista.map((c, i) => (
-          <li key={i}>{c.falhou ? <><strong>{c.acompanhamento ? 'Supervisor sem resposta:' : 'Não deu certo:'}</strong> {c.resposta}</> : <><strong>{c.pergunta}</strong> {c.resposta}</>} <small>({seg(c.demora_ms)}{c.falhou ? '' : ` · ${valor(emDinheiro(c.custo_usd, cotacao))}`})</small></li>
-        ))}
-      </ul>
-    </details>
+    <section className="pm-cartao" aria-labelledby="pm-apoio">
+      <div className="pm-cartao-topo">
+        <div>
+          <h2 id="pm-apoio">Consultas e recados<span className="pm-conta">{itens.length}</span></h2>
+          <p>O que a Maia foi verificar e as perguntas que o supervisor mandou, na ordem da conversa.</p>
+        </div>
+        {consultas > 0 && recados > 0 && (
+          <div className="segmented pm-filtro" role="tablist" aria-label="Mostrar">
+            {FILTROS.map((f) => <button key={f.id} type="button" role="tab" aria-selected={filtro === f.id} onClick={() => setFiltro(f.id)}>{f.rotulo}</button>)}
+          </div>
+        )}
+      </div>
+      {visiveis.length === 0 ? <p className="pm-vazio">Nada para mostrar aqui.</p> : (
+        <ol className="pm-apoios">
+          {visiveis.map((c, i) => {
+            const tipo = tipoDe(c);
+            const perguntas = tipo === 'consulta' || c.falhou ? [] : perguntasDoRecado(c.resposta);
+            return (
+              <li key={i} className={c.falhou ? 'pm-falhou' : undefined}>
+                <span className={`pm-etiqueta pm-apoio-${tipo}`}>{ROTULO_DO_APOIO[tipo]}</span>
+                <div className="pm-apoio-corpo">
+                  {c.falhou ? (
+                    <>
+                      <strong>{tipo === 'consulta' ? 'A consulta não deu certo' : tipo === 'recado' ? 'O supervisor não respondeu' : 'A conferência não ficou pronta'}</strong>
+                      <p>{c.resposta}</p>
+                    </>
+                  ) : tipo === 'consulta' ? (
+                    <>
+                      <strong>{c.pergunta}</strong>
+                      <p>{c.resposta}</p>
+                    </>
+                  ) : (
+                    <>
+                      <strong>{tipo === 'recado' ? (perguntas.length === 1 ? 'Pergunta enviada à Maia' : 'Perguntas enviadas à Maia') : (c.lacunas ? 'O que ainda faltava perguntar' : 'Não faltou nada')}</strong>
+                      {perguntas.length > 0 && (c.lacunas ?? 0) > 0 ? <ul>{perguntas.map((q, j) => <li key={j}>{q}</li>)}</ul> : null}
+                    </>
+                  )}
+                </div>
+                <span className="pm-apoio-meta">
+                  <span title={tipo === 'consulta' ? 'Quanto a pessoa esperou pela resposta' : 'Quanto tempo o Claude levou'}>{seg(c.demora_ms)}</span>
+                  {!c.falhou && <span>{custo(c)}</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {semRecado.length > 0 && filtro !== 'consulta' && (
+        <p className="pm-nota">
+          <Icone nome="info" tamanho={15} />
+          O supervisor olhou a conversa mais {tantos(semRecado.length, 'vez', 'vezes')} e não mandou pergunta ({valor(emDinheiro(semRecado.reduce((a, c) => a + (c.custo_usd || 0), 0), cotacao))}).
+        </p>
+      )}
+    </section>
   );
 }
 

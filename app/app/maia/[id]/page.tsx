@@ -7,7 +7,7 @@ import { Icone } from '@/components/Icone';
 import { ConversaEmLigacao } from '@/components/entrevista/ConversaEmLigacao';
 import { souEu, useEu } from '@/lib/auth/eu';
 import { useAcompanharEntrevista } from '@/lib/entrevista/acompanhar';
-import { Consultas, CustosDaEntrevista, DetalhesMetricas, Diagnostico, IndicadoresDaConversa } from '@/components/entrevista/Metricas';
+import { ConsultasERecados, CustosDaEntrevista, DetalhesMetricas, Diagnostico, IndicadoresDaConversa } from '@/components/entrevista/Metricas';
 import { cotacaoEmReais, diaDoCusto } from '@/lib/dinheiro';
 import { obterCotacaoDoDia } from '@/lib/maia';
 import { ROTULO_STATUS } from '@/lib/entrevista/topicos';
@@ -88,7 +88,7 @@ export default function MaiaEntrevistaPage() {
         <div className="pm-detalhes"><DetalhesMetricas m={m} /></div>
       </section>
 
-      {m.consultas?.length ? <div className="cartao"><Consultas lista={m.consultas} aberto cotacao={cotacao?.brl ?? null} /></div> : null}
+      {m.consultas?.length ? <ConsultasERecados lista={m.consultas} cotacao={cotacao?.brl ?? null} /> : null}
 
       <Diagnostico m={m} sessoes={e.sessoes} />
     </div>

@@ -3244,7 +3244,7 @@ a.custos-nome:hover { text-decoration: underline; }
 
 .pm-cartao { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--canto-g); background: var(--surface); overflow: hidden; }
 .pm-cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 20px 24px 16px; }
-.pm-cartao-topo > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pm-cartao-topo > div:first-child { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pm-cartao-topo h2 { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 17px; font-weight: 600; }
 .pm-cartao-topo p { margin: 0; font-size: 13px; color: var(--neutro-rotulo); }
 .pm-conta { padding: 1px 8px; border-radius: var(--canto-p); background: var(--neutro-fundo); border: 1px solid var(--line); font-size: 12px; font-weight: 500; color: var(--neutro-texto-2); font-variant-numeric: tabular-nums; }
@@ -3337,3 +3337,22 @@ a.custos-nome:hover { text-decoration: underline; }
 .pm-detalhes { padding: 16px 24px 20px; border-top: 1px solid var(--line); }
 .pm-detalhes .notice { margin: 0; line-height: 1.6; }
 @media (max-width: 560px) { .pm-medidas > div, .pm-detalhes { padding-left: 16px; padding-right: 16px; } }
+/* Consultas e recados de uma entrevista (decisão 265): um item por vez, com o tipo, o conteúdo, o tempo e o custo. */
+.pm-filtro { flex: none; }
+.pm-filtro button { padding: 0 14px; }
+.pm-apoios { list-style: none; margin: 0; padding: 0; }
+.pm-apoios > li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: start; gap: 6px 16px; padding: 18px 24px; border-top: 1px solid var(--line); }
+.pm-apoios .pm-etiqueta { justify-self: start; }
+.pm-apoio-consulta { background: var(--indigo-100); color: var(--indigo-700); }
+.pm-apoio-recado { background: var(--maia-100); color: var(--maia-700, #BE185D); }
+.pm-apoio-conferencia { background: var(--verde-100); color: var(--verde-700); }
+.pm-apoio-corpo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pm-apoio-corpo strong { font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--ink); }
+.pm-apoio-corpo p { margin: 0; max-width: 72ch; font-size: 14px; line-height: 1.55; color: var(--neutro-texto-2); }
+.pm-apoio-corpo ul { margin: 0; padding-left: 18px; max-width: 72ch; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.55; color: var(--neutro-texto-2); }
+.pm-apoio-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; white-space: nowrap; color: var(--neutro-rotulo); font-variant-numeric: tabular-nums; }
+.pm-falhou .pm-etiqueta { background: var(--vermelho-100); color: var(--vermelho-800); }
+@media (max-width: 640px) {
+  .pm-apoios > li { grid-template-columns: minmax(0, 1fr) auto; padding: 16px; }
+  .pm-apoio-corpo { grid-column: 1 / -1; order: 3; }
+}
