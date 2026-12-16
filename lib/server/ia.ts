@@ -168,7 +168,7 @@ const INTRO_ENTREVISTA = `Conversas sobre o processo, feitas por voz: a Maia (en
 - O nome da empresa se escreve INC (na transcrição pode aparecer "Ínqui", que é como se fala).`;
 
 /** `contexto`: o bloco <processo> (área, descrição e Mapa de conexões), quando o texto ainda não o traz. */
-export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcricao' | 'entrevista', contexto = ''): Promise<Fluxo> {
+export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcricao' | 'entrevista', contexto = '', aoUsar?: (uso: UsoIa) => void): Promise<Fluxo> {
   if (!process.env.ANTHROPIC_API_KEY) throw new ErroApi(503, 'A geração pela Maia ainda não está configurada (falta ANTHROPIC_API_KEY). Crie o fluxograma manualmente por enquanto.');
   const intro =
     origem === 'entrevista' ? INTRO_ENTREVISTA
@@ -190,6 +190,7 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
     if (resposta.stop_reason === 'refusal') throw new ErroApi(422, 'A Maia não conseguiu processar este texto.');
     if (resposta.stop_reason === 'max_tokens') throw new ErroApi(422, 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
     if (!resposta.parsed_output) throw new ErroApi(502, 'A Maia devolveu uma resposta inválida. Tente novamente.');
+    aoUsar?.({ modelo: resposta.model, entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens, cache_leitura: resposta.usage.cache_read_input_tokens ?? 0, cache_escrita: resposta.usage.cache_creation_input_tokens ?? 0 });
     // Das conversas com a Maia o desenho sai sem caixas de comentário (decisão 253): o que a IA mandar mesmo assim é descartado.
     const fluxo = origem === 'entrevista' ? { ...resposta.parsed_output, anotacoes: [] } : resposta.parsed_output;
     // Raia que a IA criou e não usou em nenhum nó sairia desenhada em branco.

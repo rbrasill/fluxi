@@ -1,4 +1,5 @@
 import 'server-only';
+import { custoDoTexto } from './custos';
 import { ErroApi } from './http';
 
 // IA para tarefas rápidas de texto (decisões 30 e 189): o "Melhorar com IA" dos POPs e processos.
@@ -32,7 +33,10 @@ class FalhaModelo extends Error {
   constructor(mensagem: string, readonly status?: number) { super(mensagem); }
 }
 
-async function chamar(m: Modelo, p: PedidoJson, chave: string): Promise<unknown> {
+/** O consumo de um pedido, somando as tentativas que chegaram a responder (o modelo de reserva também é cobrado). */
+export type GastoDoTexto = { provedor: string; modelo: string; entrada_tokens: number; saida_tokens: number; custo_usd: number };
+
+async function chamar(m: Modelo, p: PedidoJson, chave: string, aoUsar: (entrada: number, saida: number) => void): Promise<unknown> {
   const proprios = m.provedor === 'Groq'
     ? { temperature: p.temperatura ?? 0.4, include_reasoning: false } // só a resposta (o raciocínio viria em message.reasoning)
     : {};
@@ -54,8 +58,10 @@ async function chamar(m: Modelo, p: PedidoJson, chave: string): Promise<unknown>
   } catch (e) {
     throw new FalhaModelo(e instanceof Error && e.name === 'TimeoutError' ? 'demorou demais' : `sem conexão (${e instanceof Error ? e.message : e})`);
   }
-  const j = await r.json().catch(() => null) as { error?: { message?: string }; choices?: { finish_reason?: string; message?: { content?: string; refusal?: string } }[] } | null;
+  const j = await r.json().catch(() => null) as { error?: { message?: string }; usage?: { prompt_tokens?: number; completion_tokens?: number }; choices?: { finish_reason?: string; message?: { content?: string; refusal?: string } }[] } | null;
   if (!r.ok) throw new FalhaModelo(`${r.status} ${j?.error?.message ?? ''}`.trim(), r.status);
+  // Resposta cortada, recusada ou fora do formato também foi cobrada: o consumo conta antes de qualquer conferência.
+  aoUsar(j?.usage?.prompt_tokens ?? 0, j?.usage?.completion_tokens ?? 0);
   const escolha = j?.choices?.[0];
   if (escolha?.finish_reason === 'length') throw new FalhaModelo('resposta cortada no limite de tokens');
   if (escolha?.message?.refusal) throw new FalhaModelo('o modelo recusou o pedido');
@@ -70,16 +76,25 @@ async function chamar(m: Modelo, p: PedidoJson, chave: string): Promise<unknown>
  * Pede uma resposta em JSON e a valida com `validar`. Tenta os modelos em ordem até um responder bem;
  * se `validar` lançar erro, conta como falha daquele modelo; se todos falharem e algum `validar` lançou ErroApi,
  * é esse o erro devolvido (o motivo serve para a pessoa). Devolve o resultado e o nome do modelo que respondeu.
+ * `aoGastar` recebe o consumo do pedido (para o painel de custos), inclusive quando todos os modelos falham.
  */
-export async function completarJson<T>(p: PedidoJson, validar: (bruto: unknown) => T): Promise<{ resultado: T; modelo: string }> {
+export async function completarJson<T>(p: PedidoJson, validar: (bruto: unknown) => T, aoGastar?: (gasto: GastoDoTexto) => void | Promise<void>): Promise<{ resultado: T; modelo: string }> {
   const disponiveis = MODELOS.filter((m) => process.env[m.chave]);
   if (!disponiveis.length) throw new ErroApi(503, 'A Maia ainda não está configurada para revisar textos (falta OPENAI_API_KEY).');
   let recusa: ErroApi | undefined; // `validar` recusou a resposta com um motivo para a pessoa
   const chaveRecusada = new Set<Provedor>();
+  // O gasto leva o nome do último modelo que respondeu; os tokens e o custo somam todas as tentativas.
+  const gasto: GastoDoTexto = { provedor: '', modelo: '', entrada_tokens: 0, saida_tokens: 0, custo_usd: 0 };
+  const contar = (m: Modelo) => (entrada: number, saida: number) => {
+    gasto.provedor = m.provedor; gasto.modelo = m.id; gasto.entrada_tokens += entrada; gasto.saida_tokens += saida; gasto.custo_usd += custoDoTexto(m.id, entrada, saida);
+  };
+  const avisar = async () => { if (gasto.custo_usd > 0) await Promise.resolve(aoGastar?.(gasto)).catch(() => {}); };
   for (const [i, m] of disponiveis.entries()) {
     if (chaveRecusada.has(m.provedor)) continue; // a mesma chave já foi recusada: não adianta o outro modelo
     try {
-      return { resultado: validar(await chamar(m, p, process.env[m.chave]!)), modelo: `${m.nome} · ${m.provedor}` };
+      const resultado = validar(await chamar(m, p, process.env[m.chave]!, contar(m)));
+      await avisar();
+      return { resultado, modelo: `${m.nome} · ${m.provedor}` };
     } catch (e) {
       if (e instanceof FalhaModelo && (e.status === 401 || e.status === 403)) {
         chaveRecusada.add(m.provedor);
@@ -90,5 +105,6 @@ export async function completarJson<T>(p: PedidoJson, validar: (bruto: unknown) 
       console.warn(`ia-texto: ${m.id} falhou (${e instanceof Error ? e.message : e})${proximo ? `; tentando ${proximo.id}` : ''}`);
     }
   }
+  await avisar();
   throw recusa ?? new ErroApi(502, 'A Maia não respondeu agora. Tente de novo em instantes.');
 }

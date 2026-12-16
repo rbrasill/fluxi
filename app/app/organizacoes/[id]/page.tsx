@@ -6,6 +6,7 @@ import { useAcesso } from '@/lib/acessos';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { CustosDaMaia } from '@/components/CustosDaMaia';
 import { ListaDeAreas } from '@/components/ListaDeAreas';
 import { DialogoNome } from '@/components/DialogoNome';
 import { confirmar } from '@/components/Dialogos';
@@ -26,6 +27,7 @@ export default function OrganizacaoPage() {
   const [nova, setNova] = useState(false);
   const [erro, setErro] = useState('');
   const [menu, setMenu] = useState(false);
+  const [vendoCustos, setVendoCustos] = useState(false);
 
   useEffect(() => { obterOrganizacao(id).then((d) => { setO(d); setNome(d.nome); }).catch(() => setO(null)); }, [id]);
 
@@ -45,6 +47,7 @@ export default function OrganizacaoPage() {
   // O que a pessoa pode aqui (decisão 178): só administradores excluem a organização.
   const organiza = acesso.pode('organizar');
   const exclui = acesso.ativo ? acesso.admin : true;
+  const veCustos = acesso.admin; // os custos da Maia são só de administradores (decisão 257)
   const totalProcessos = o.areas.reduce((n, a) => n + a.total_processos, 0);
   const processos = (n: number) => `${n} ${n === 1 ? 'processo' : 'processos'}`;
 
@@ -62,11 +65,13 @@ export default function OrganizacaoPage() {
         </div>
         <div className="actions">
           <BotaoDeAcessos recurso="organizacao" id={o.id} nome={o.nome} />
-          {exclui && <div className="menu">
+          {(exclui || veCustos) && <div className="menu">
             <button className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={menu} onClick={() => setMenu((m) => !m)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(false); }}><Icone nome="mais-acoes" /></button>
             {menu && (
-              <div className="menu-list" role="menu">
-                <button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMenu(false); void excluir(); }} onBlur={() => setMenu(false)}><Icone nome="lixo" tamanho={16} />Excluir organização</button>
+              <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
+                {veCustos && <button type="button" role="menuitem" onClick={() => { setMenu(false); setVendoCustos(true); }}><Icone nome="moeda" tamanho={18} />Custos da Maia</button>}
+                {veCustos && exclui && <span className="menu-sep" role="separator" />}
+                {exclui && <button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMenu(false); void excluir(); }}><Icone nome="lixo" tamanho={18} />Excluir organização</button>}
               </div>
             )}
           </div>}
@@ -86,6 +91,7 @@ export default function OrganizacaoPage() {
           </div>
         </>
       )}
+      {vendoCustos && <CustosDaMaia nivel="organizacao" id={o.id} nome={o.nome} aoFechar={() => setVendoCustos(false)} />}
       {nova && (
         <DialogoNome titulo="Nova área" rotulo="Nome da área" exemplo="Nome da área" aoFechar={() => setNova(false)}
           aoCriar={async (n) => { const a = await criarArea({ nome: n, organizacao_id: o.id }); router.push(`/app/areas/${a.id}`); }} />

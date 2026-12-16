@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { termosAlterados } from '@/lib/pop/termos-protegidos';
 import { lerTexto, mapearTrechos, normalizarHtml, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { chaveRef } from '@/lib/referencias';
-import { completarJson } from './ia-texto';
+import { completarJson, type GastoDoTexto } from './ia-texto';
 import { ErroApi } from './http';
 
 // Revisão de texto com IA: um passo ou o objetivo do POP, ou a descrição do processo. Corrige e
@@ -134,7 +134,7 @@ Texto a revisar (HTML):
 ${html}`;
 }
 
-export async function melhorarTexto(p: PedidoMelhoria) {
+export async function melhorarTexto(p: PedidoMelhoria, aoGastar?: (gasto: GastoDoTexto) => void | Promise<void>) {
   const original = normalizarHtml(p.texto);
   if (!textoPuro(original)) throw new ErroApi(400, 'Escreva o texto antes de pedir a melhoria.');
   const { html, refs } = protegerReferencias(original);
@@ -153,6 +153,7 @@ export async function melhorarTexto(p: PedidoMelhoria) {
       }
       return { texto: restaurarReferencias(texto, refs), mudancas: r.mudancas.map((m) => m.trim()).filter(Boolean).slice(0, 6) };
     },
+    aoGastar,
   );
   // Quando volta igual, a IA às vezes ainda descreve uma "mudança" (ex.: um ponto final que já existia): essas saem.
   // Ficam só os avisos ("Atenção: …", decisão 236), que valem mesmo sem mudança no texto.

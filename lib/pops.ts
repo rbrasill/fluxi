@@ -89,12 +89,13 @@ export type PedidoMelhoria = {
   campo: 'passo' | 'objetivo' | 'descricao' | 'atividades'; texto: string;
   pop?: string; procedimento?: string; numero?: number; anterior?: string; seguinte?: string; // POP
   processo?: string; area?: string; organizacao?: string; // descrição do processo
+  processo_id?: string; // em que processo o texto está: só para o painel de custos da Maia
 };
 export const melhorarTextoComIa = (dados: PedidoMelhoria) =>
   api<SugestaoIa>('/api/ia/melhorar-texto', { method: 'POST', body: JSON.stringify(dados) });
 /** Ordem dos passos de uma etapa sugerida pela IA (decisão 237): números de 1 a n na ordem nova; só aplica se a pessoa escolher. */
 export type SugestaoOrdem = { ordem: number[]; motivos: string[]; igual: boolean; modelo: string };
-export const revisarOrdemComIa = (dados: { pop?: string; etapa?: string; passos: { texto: string; print: boolean }[] }) =>
+export const revisarOrdemComIa = (dados: { pop?: string; etapa?: string; passos: { texto: string; print: boolean }[]; processo_id?: string }) =>
   api<SugestaoOrdem>('/api/ia/ordem-da-etapa', { method: 'POST', body: JSON.stringify(dados) });
 export const urlPdf = (id: string) => `/api/pops/${id}/pdf`;
 

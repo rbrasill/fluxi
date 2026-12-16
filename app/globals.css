@@ -35,7 +35,7 @@
   --verde-900: #0F3D2E; --verde-700: #166534; --verde-500: #4C956C; --verde-300: #A8D5BA; --verde-100: #E6F2EA; --verde-50: #F9FCF8;
   /* A Maia tem cor própria (decisão 96): rosa, a partir do F472B6 (tom 400). O botão usa o 600 (texto branco legível),
      os textos escuros o 700 e o 800, fundos e bordas o 50 ao 200. Perigo e gravação passam a vermelho de verdade. */
-  /* As outras IAs (Melhorar com IA, Gerar com IA) continuam em teal (decisão 97): o rosa é só da Maia. */
+  /* Melhorar com a Maia e Gerar com a Maia também usam o rosa (decisão 257; antes, teal, decisão 97): tudo é a Maia. */
   --teal-900: #0F4C5C; --teal-700: #187C81; --teal-500: #2A9D8F; --teal-300: #A8DADC; --teal-100: #E0F7F4; --teal-50: #F7FFFD;
   --maia-50: #FDF2F8; --maia-100: #FCE7F3; --maia-200: #FBCFE8; --maia-300: #F9A8D4; --maia-400: #F472B6; --maia-500: #EC4899; --maia-600: #DB2777; --maia-700: #BE185D; --maia-800: #9D174D; --maia-900: #831843;
   --vermelho-600: #DC2626; --vermelho-700: #B91C1C; --vermelho-800: #991B1B; --vermelho-400: #F87171; --vermelho-100: #FEE2E2; --vermelho-50: #FEF2F2; --pessego: #FDBA74;
@@ -460,10 +460,10 @@ input.passo-num:focus { outline: none; border-color: var(--primary); background:
 .passo-img img { max-width: 100%; max-height: 260px; border: 1px solid var(--line); border-radius: var(--canto-p); }
 .passo-acoes { display: flex; align-items: center; gap: 2px; }
 
-/* Melhorar com IA e Gerar com IA: teal, a cor das IAs que não são a Maia (decisões 75 e 97) */
+/* Melhorar com a Maia e Gerar com a Maia: o rosa da Maia (decisão 257; antes, teal) */
 .sec-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.btn-ia { background: var(--teal-100); border-color: transparent; color: var(--teal-700); }
-.btn-ia:hover:not(:disabled) { background: var(--teal-300); color: var(--teal-900); }
+.btn-ia { background: var(--maia-100); border-color: transparent; color: var(--maia-700); }
+.btn-ia:hover:not(:disabled) { background: var(--maia-200); color: var(--maia-800); }
 .btn-ia:disabled { color: var(--muted); opacity: .45; }
 .dialogo-ia { gap: 14px; }
 .ia-cabecalho { display: flex; align-items: flex-start; gap: 12px; }
@@ -471,13 +471,13 @@ input.passo-num:focus { outline: none; border-color: var(--primary); background:
 .ia-cabecalho .notice { margin: 4px 0 0; }
 .dialog-fechar { flex: none; margin: -8px -8px 0 auto; color: var(--muted); }
 .dialog-fechar:hover { color: var(--ink); }
-.ia-selo { flex: none; width: 36px; height: 36px; border-radius: var(--canto); display: grid; place-items: center; color: var(--teal-700); background: var(--teal-100); }
+.ia-selo { flex: none; width: 36px; height: 36px; border-radius: var(--canto); display: grid; place-items: center; color: var(--maia-700); background: var(--maia-100); }
 /* minmax(0, …): link ou palavra longa quebra dentro da caixa em vez de alargar a coluna para fora do modal */
 .ia-comparacao { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ia-rotulo { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-.ia-rotulo-novo { color: var(--teal-700); }
+.ia-rotulo-novo { color: var(--maia-700); }
 .ia-texto { max-height: 46vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--canto); background: var(--bg); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
-.ia-texto-novo { background: var(--teal-50); border-color: var(--teal-300); }
+.ia-texto-novo { background: var(--maia-50); border-color: var(--maia-200); }
 .ia-texto p { margin: 0; }
 .ia-texto ul, .ia-texto ol { margin: 2px 0; padding-left: 22px; }
 .ia-texto table { width: 100%; border-collapse: collapse; margin: 6px 0; }
@@ -490,11 +490,11 @@ input.passo-num:focus { outline: none; border-color: var(--primary); background:
 /* Ordem dos passos sugerida pela IA (decisão 237): a lista nova, com o número antigo de quem mudou de lugar. */
 .ia-ordem { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; }
 .ia-ordem li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--canto); background: var(--bg); font-size: 14px; line-height: 1.45; }
-.ia-ordem li.mudou { background: var(--teal-50); border-color: var(--teal-300); }
+.ia-ordem li.mudou { background: var(--maia-50); border-color: var(--maia-200); }
 .ia-ordem-num { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); min-width: 2.6em; }
 .ia-ordem-texto { overflow-wrap: anywhere; color: var(--ink); }
 .ia-ordem-meta { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; font-size: 12px; }
-.ia-ordem-era { font-weight: 600; color: var(--teal-700); }
+.ia-ordem-era { font-weight: 600; color: var(--maia-700); }
 .passo-acoes select { height: 34px; max-width: 150px; border: 1px solid var(--line-strong); border-radius: var(--canto-p); font-size: 12px; background: #fff; } /* sem o limite, fica da largura do nome de etapa mais longo */
 .hist-cab, .hist-linha { display: grid; grid-template-columns: 140px 1fr 140px 40px; gap: 8px; align-items: center; }
 .hist-cab span { font-size: 12px; font-weight: 700; color: var(--muted); }
@@ -1551,7 +1551,7 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .pagina-pop input.passo-num:hover, .pagina-pop input.passo-num:focus { border-color: var(--indigo-300); background: var(--indigo-50); outline: none; text-align: center; padding-left: 0; }
 .pagina-pop .passo-acoes { gap: 4px; flex-wrap: wrap; }
 .pagina-pop .passo-acoes select { height: 34px; padding: 0 8px; border-color: var(--neutro-borda); border-radius: var(--canto-p); font: inherit; font-size: 13px; color: var(--neutro-texto-2); }
-.pagina-pop .passo-acoes .btn-ia { background: var(--teal-100); color: var(--teal-700); }
+.pagina-pop .passo-acoes .btn-ia { background: var(--maia-100); color: var(--maia-700); }
 .pagina-pop .passo-img { flex-direction: row; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
 .pagina-pop .passo-img img { flex: 0 1 300px; min-width: 0; max-width: min(100%, 300px); max-height: 220px; object-fit: contain; border-color: var(--neutro-borda); border-radius: var(--canto); background: var(--neutro-fundo); }
 .pagina-pop .passo-img-acoes { flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -3173,12 +3173,12 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 /* Botões de IA do POP com o ícone em degradê (decisão 238): fundo índigo bem claro e borda índigo, para o botão se destacar
    na linha do passo sem apagar o degradê.
    No fim do arquivo para vencer as regras de .btn-ia das listas de passos e da faixa da etapa. */
-.btn.btn-ia.btn-ia-grad { background: color-mix(in srgb, var(--indigo-100) 55%, #fff); border: 1px solid color-mix(in srgb, var(--indigo-300) 45%, var(--indigo-100)); color: var(--indigo-700); }
-.btn.btn-ia.btn-ia-grad:hover:not(:disabled) { background: var(--indigo-100); border-color: var(--indigo-300); color: var(--indigo-700); }
+.btn.btn-ia.btn-ia-grad { background: color-mix(in srgb, var(--maia-100) 55%, #fff); border: 1px solid var(--maia-200); color: var(--maia-700); }
+.btn.btn-ia.btn-ia-grad:hover:not(:disabled) { background: var(--maia-100); border-color: var(--maia-300); color: var(--maia-800); }
 .btn.btn-ia.btn-ia-grad:disabled { background: #fff; opacity: .55; }
 .btn.btn-ia.btn-ia-grad:disabled .icone-ia { filter: grayscale(1); }
 .etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad { background: #fff; border-color: #fff; } /* na faixa escura, branco destaca mais */
-.etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:hover:not(:disabled) { background: var(--indigo-50); border-color: var(--indigo-100); }
+.etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:hover:not(:disabled) { background: var(--maia-50); border-color: var(--maia-100); }
 .etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:disabled { background: rgba(255, 255, 255, .12); border-color: transparent; }
 .etapa-topo .btn.btn-icon.btn-ia.btn-ia-grad:disabled .icone-ia { filter: grayscale(1) brightness(1.8); opacity: .5; }
 .ia-selo { background: color-mix(in srgb, var(--indigo-100) 55%, #fff); border: 1px solid color-mix(in srgb, var(--indigo-300) 45%, var(--indigo-100)); }
@@ -3209,3 +3209,30 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 /* Em tela estreita, a barra deixa à direita o lugar dos botões de topo e fim (centrada, encostaria neles). */
 @media (max-width: 720px) { .barra-selecao { left: 12px; right: 68px; bottom: 12px; transform: none; animation: none; justify-content: space-between; font-size: 13px; } .barra-selecao select { min-width: 0; max-width: 140px; } }
 @media print { .barra-selecao, .passo-marca { display: none; } }
+
+/* Custos da Maia (decisão 257): o mesmo painel na organização, na área e no processo */
+.custos { gap: 20px; }
+.custos-topo { display: flex; align-items: flex-start; gap: 14px; }
+.custos-topo > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.custos-onde { margin: 0; font-size: 14px; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
+.custos-total { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.custos-total strong { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.custos-total span { font-size: 14px; color: var(--neutro-texto-2); font-variant-numeric: tabular-nums; }
+.custos section { display: flex; flex-direction: column; gap: 10px; }
+.custos h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--neutro-rotulo); }
+.custos-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.custos-lista li { display: flex; flex-direction: column; gap: 6px; }
+.custos-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.custos-linha b { flex: none; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.custos-nome { min-width: 0; font-size: 15px; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+.custos-nome small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--neutro-texto-2); }
+a.custos-nome { text-decoration: none; }
+a.custos-nome:hover { color: var(--primary); text-decoration: underline; }
+.custos-barra { display: block; height: 6px; border-radius: 999px; background: var(--neutro-fundo); overflow: hidden; }
+.custos-barra i { display: block; height: 100%; border-radius: 999px; background: var(--maia-400); }
+.custos-partes { margin: 0; font-size: 13px; color: var(--neutro-texto-2); font-variant-numeric: tabular-nums; }
+.custos-nota { margin: 0; line-height: 1.5; }
+@media (max-width: 560px) {
+  .custos .segmented button { flex: 1 1 auto; font-size: 12px; padding: 0 6px; white-space: nowrap; }
+  .custos-total strong { font-size: 26px; }
+}

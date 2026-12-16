@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
 import { ConexoesDoProcesso } from '@/components/ConexoesDoProcesso';
+import { CustosDaMaia } from '@/components/CustosDaMaia';
 import { Icone } from '@/components/Icone';
 import { CentralDeArquivos } from '@/components/arquivos/CentralDeArquivos';
 import { listarArquivosDoProcesso, type PopComArquivos } from '@/lib/anexos';
@@ -106,6 +107,7 @@ function ProcessoPage() {
   const [movendo, setMovendo] = useState(false);
   const [maisAcoes, setMaisAcoes] = useState(false); // o menu "Mais ações" do cabeçalho (decisão 192)
   const [vendoAcessos, setVendoAcessos] = useState(false);
+  const [vendoCustos, setVendoCustos] = useState(false); // custos da Maia neste processo (decisão 257): só administradores
   const [aba, setAba] = useState<Aba>('visao');
   const [entrevistas, setEntrevistas] = useState<number | null>(null); // quantas entrevistas ativas (vem da seção)
   const [pedidoDeConvite, setPedidoDeConvite] = useState(0);
@@ -354,13 +356,14 @@ function ProcessoPage() {
                   <Icone nome="enviar" tamanho={16} />{publicando ? 'Publicando…' : publicado ? 'Publicar alterações' : 'Publicar'}
                 </button>
               )}
-              {(gereAcessos || (!arquivado && organiza)) && (
+              {(gereAcessos || acesso.admin || (!arquivado && organiza)) && (
                 <div className="menu">
                   <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={maisAcoes}
                     onClick={() => setMaisAcoes((x) => !x)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}><Icone nome="mais-acoes" tamanho={20} traco={3} /></button>
                   {maisAcoes && (
                     <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMaisAcoes(false); }}>
                       {gereAcessos && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setVendoAcessos(true); }}><Icone nome="escudo" tamanho={18} />Acessos</button>}
+                      {acesso.admin && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setVendoCustos(true); }}><Icone nome="moeda" tamanho={18} />Custos da Maia</button>}
                       {!arquivado && organiza && <button type="button" role="menuitem" onClick={() => { setMaisAcoes(false); setMovendo(true); }} disabled={ocupado}><Icone nome="copiar" tamanho={18} />Mover ou copiar</button>}
                       {!arquivado && organiza && <><span className="menu-sep" role="separator" /><button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMaisAcoes(false); void arquivar(); }} disabled={ocupado}><Icone nome="arquivar" tamanho={18} />Arquivar</button></>}
                     </div>
@@ -373,6 +376,7 @@ function ProcessoPage() {
       </div>
 
       {vendoAcessos && <DialogoDeAcessos recurso="processo" id={p.id} nome={p.nome} aoFechar={() => setVendoAcessos(false)} />}
+      {vendoCustos && <CustosDaMaia nivel="processo" id={p.id} nome={p.nome} aoFechar={() => setVendoCustos(false)} />}
       {arquivado && <FaixaArquivado tipo="processo" desde={p.arquivado_em!} aoRestaurar={organiza ? restaurar : undefined} aoExcluir={organiza ? excluir : undefined} ocupado={ocupado} />}
 
       <div className="abas" role="tablist" aria-label="Seções do processo">
@@ -396,7 +400,7 @@ function ProcessoPage() {
               <h3 id="titulo-descricao">Descrição do processo</h3>
               {!semEdicao && (
                 <MelhorarComIa variante="botao" rotulo="Descrição do processo" vazio={!textoPuro(descricao)} aoAplicar={mudarDescricao}
-                  pedido={() => ({ campo: 'descricao', texto: descricao, processo: p.nome, area: p.area?.nome, organizacao: p.area?.organizacao?.nome })} />
+                  pedido={() => ({ campo: 'descricao', texto: descricao, processo_id: p.id, processo: p.nome, area: p.area?.nome, organizacao: p.area?.organizacao?.nome })} />
               )}
             </div>
             <TextoRico valor={descricao} aoMudar={mudarDescricao} rotulo="Descrição do processo" linhas={5}

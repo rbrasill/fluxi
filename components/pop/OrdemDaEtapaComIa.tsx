@@ -20,8 +20,10 @@ const resumo = (html: string) => {
   return t.length > 180 ? `${t.slice(0, 180)}…` : t;
 };
 
-export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }: {
+export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, processoId, passos, aoAplicar }: {
   etapa: string; numeroEtapa: number; pop: string; passos: Passo[];
+  /** O processo do POP: só para o painel de custos da Maia. */
+  processoId?: string;
   /** Recebe a ordem nova (índices a partir de 0 dos passos atuais). */
   aoAplicar: (ordem: number[]) => void;
 }) {
@@ -36,7 +38,7 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, passos, aoAplicar }
     setEstado({ fase: 'carregando' });
     let novo: Estado;
     try {
-      novo = { fase: 'pronto', sugestao: await revisarOrdemComIa({ pop: pop.slice(0, 300), etapa: etapa.slice(0, 300), passos: base.map((s) => ({ texto: s.texto.slice(0, 20_000), print: !!s.imagem_caminho })) }) };
+      novo = { fase: 'pronto', sugestao: await revisarOrdemComIa({ processo_id: processoId, pop: pop.slice(0, 300), etapa: etapa.slice(0, 300), passos: base.map((s) => ({ texto: s.texto.slice(0, 20_000), print: !!s.imagem_caminho })) }) };
     } catch (e) {
       novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A Maia não respondeu agora. Tente de novo.' };
     }

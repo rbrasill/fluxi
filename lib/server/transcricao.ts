@@ -2,6 +2,7 @@ import 'server-only';
 import { armazenamento, conferirTamanho } from './armazenamento';
 import { ErroApi } from './http';
 import { TENANT_PADRAO, supabase } from './supabase';
+import { custoDaTranscricao, registrarUso } from './custos';
 
 // Decisão 4: AssemblyAI. Configuração pensada para custo baixo (ver docs/decisoes.md, decisão 16):
 // - Universal-3.5 Pro (US$ 0,21/h), com Universal-2 como reserva automática;
@@ -88,13 +89,15 @@ export async function iniciar(caminho: string) {
 }
 
 /** Fluxo do áudio avulso: devolve `processando`, `erro` ou `pronta` com o texto (o mesmo status do processamento da gravação). */
-export async function consultar(id: string) {
+export async function consultar(id: string, processoId?: string | null) {
   const r = await consultarFalas(id);
   if (r.status === 'processando') return r;
   // Terminou (pronta ou com erro): o áudio avulso não fica guardado. Só apaga o que está na pasta dos áudios avulsos.
   await apagarAudioAvulso(r.audio ?? null);
   if (r.status !== 'pronta') return { status: r.status, erro: r.erro };
   void excluirRemota(id);
+  // O custo entra no painel de custos da Maia (decisão 257); o id da transcrição impede de gravar duas vezes.
+  await registrarUso({ recurso: 'transcricao', processo_id: processoId, provedor: 'AssemblyAI', modelo: CONFIG_TRANSCRICAO.speech_models[0], custo_usd: custoDaTranscricao(r.duracaoSeg), segundos: r.duracaoSeg, origem_id: id });
   return { status: 'pronta' as const, texto: formatarFalas(r.falas), duracaoSeg: r.duracaoSeg };
 }
 

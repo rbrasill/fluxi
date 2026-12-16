@@ -76,7 +76,7 @@ function enviarComProgresso(url: string, arquivo: File, aoProgresso: (pct: numbe
   });
 }
 
-export async function transcreverAudio(arquivo: File, aoMudar: (etapa: string) => void): Promise<string> {
+export async function transcreverAudio(arquivo: File, aoMudar: (etapa: string) => void, processoId?: string): Promise<string> {
   if (arquivo.size > LIMITE_AUDIO_BYTES) {
     const mb = (arquivo.size / 1024 / 1024).toFixed(0);
     throw new ErroCliente(`O arquivo tem ${mb} MB e o limite é 50 MB. Converta para MP3 ou M4A (bem menores que WAV) ou envie um trecho menor.`, 413);
@@ -94,7 +94,7 @@ export async function transcreverAudio(arquivo: File, aoMudar: (etapa: string) =
     if (decorrido > ESPERA_MAXIMA_MS) throw new ErroCliente('A transcrição está demorando mais que o normal. Tente de novo em alguns minutos.', 504);
     let t: { status: 'processando' | 'pronta' | 'erro'; texto?: string; erro?: string };
     try {
-      t = await api(`/api/transcricoes/${id}`);
+      t = await api(`/api/transcricoes/${id}${processoId ? `?processo=${processoId}` : ''}`);
       falhasSeguidas = 0;
     } catch (e) {
       // Oscilação de rede não derruba a espera; só desiste depois de várias falhas seguidas.

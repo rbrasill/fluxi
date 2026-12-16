@@ -2,8 +2,8 @@
 import { useId } from 'react';
 import { TRACO_DOS_ICONES } from '@/lib/icones';
 
-// Ícones dos dois botões de IA do POP (decisão 238), em degradê com as cores da plataforma: teal (IA), índigo
-// (cor principal) e rosa (Maia). "texto" é o Melhorar com IA (quadro com "AI" e uma estrela); "etapa" é o
+// Ícones dos dois botões da Maia no POP (decisão 238), em degradê com o rosa da Maia (decisão 257; antes, de teal
+// a índigo a rosa). "texto" é o Melhorar com IA (quadro com "AI" e uma estrela); "etapa" é o
 // Revisar a ordem da etapa (círculo aberto com três estrelas). Desenho próprio, no traço dos outros ícones.
 
 const DESENHOS = {
@@ -24,9 +24,8 @@ export function IconeIa({ tipo, tamanho = 18 }: { tipo: keyof typeof DESENHOS; t
     <svg className="icone-ia" width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <defs>
         <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="3" y1="21" x2="21" y2="3">
-          <stop offset="0" style={{ stopColor: 'var(--teal-500, #2A9D8F)' }} />
-          <stop offset=".5" style={{ stopColor: 'var(--indigo-500, #6366F1)' }} />
-          <stop offset="1" style={{ stopColor: 'var(--maia-500, #EC4899)' }} />
+          <stop offset="0" style={{ stopColor: 'var(--maia-700, #BE185D)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--maia-400, #F472B6)' }} />
         </linearGradient>
       </defs>
       <path d={d.traco} stroke={`url(#${id})`} strokeWidth={TRACO_DOS_ICONES} strokeLinecap="round" strokeLinejoin="round" />

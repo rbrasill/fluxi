@@ -75,6 +75,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'entrevistas/[id]/sessao': { GET: participar, POST: participar },
   'entrevistas/[id]/supervisao': { POST: participar },
   'maia': { GET: 'admin' },
+  'custos': { GET: 'admin' }, // custos da Maia por organização, área e processo (decisão 257)
   // POPs
   'pops': { GET: 'livre', POST: 'livre' },
   'pops/[id]': { GET: ['pop', 'ver'], PATCH: editarPop, DELETE: ['pop', 'organizar'] },

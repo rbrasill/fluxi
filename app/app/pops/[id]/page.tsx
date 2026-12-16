@@ -683,7 +683,7 @@ function EditorPop() {
             <p>Para que serve este procedimento operacional padrão.</p>
           </div>
           <MelhorarComIa variante="botao" rotulo="Objetivo do POP" vazio={!textoPuro(c.objetivo)}
-            pedido={() => ({ campo: 'objetivo', texto: c.objetivo, pop: pop.nome })} aoAplicar={(v) => setConteudo({ objetivo: v })} />
+            pedido={() => ({ campo: 'objetivo', texto: c.objetivo, pop: pop.nome, processo_id: pop.processo_id ?? undefined })} aoAplicar={(v) => setConteudo({ objetivo: v })} />
         </div>
         <TextoRico valor={c.objetivo} aoMudar={(v) => setConteudo({ objetivo: v })} rotulo="Objetivo do POP" linhas={3} placeholder="Para que serve este procedimento e qual resultado ele garante." documento={documento} aoReferenciar={registrarReferencia} />
       </section>
@@ -717,7 +717,7 @@ function EditorPop() {
               <span className="etapa-rotulo">Etapa {i + 1}</span>
               <input className="proc-nome" value={p.nome} onChange={(e) => setProc(i, { nome: e.target.value })} placeholder="Nome da etapa" aria-label={`Nome da etapa ${i + 1}`} />
               <span className="etapa-conta">{p.passos.length} {p.passos.length === 1 ? 'passo' : 'passos'}</span>
-              <OrdemDaEtapaComIa etapa={p.nome} numeroEtapa={i + 1} pop={pop.nome} passos={p.passos} aoAplicar={(ordem) => aplicarOrdemDosPassos(i, ordem)} />
+              <OrdemDaEtapaComIa etapa={p.nome} numeroEtapa={i + 1} pop={pop.nome} processoId={pop.processo_id ?? undefined} passos={p.passos} aoAplicar={(ordem) => aplicarOrdemDosPassos(i, ordem)} />
               <button className="btn btn-ghost btn-icon" aria-label="Subir etapa" title="Subir etapa" disabled={i === 0} onClick={() => setConteudo({ procedimentos: mover(c.procedimentos, i, i - 1) })}><Icone nome="seta-cima" tamanho={16} /></button>
               <button className="btn btn-ghost btn-icon" aria-label="Descer etapa" title="Descer etapa" disabled={i === c.procedimentos.length - 1} onClick={() => setConteudo({ procedimentos: mover(c.procedimentos, i, i + 1) })}><Icone nome="seta-para-baixo" tamanho={16} /></button>
               <button className="btn btn-ghost btn-icon btn-lixo" aria-label="Excluir etapa" title="Excluir etapa" onClick={async () => (await confirmar({ titulo: 'Excluir esta etapa?', mensagem: 'Os passos dela também saem do POP.', acao: 'Excluir', perigo: true })) && setConteudo({ procedimentos: c.procedimentos.filter((_, j) => j !== i) })}><Icone nome="lixo" tamanho={16} /></button>
@@ -740,7 +740,7 @@ function EditorPop() {
                   )}Passo {i + 1}.<PosicaoPasso numero={k + 1} total={p.passos.length} aoMover={(n) => moverPassoParaPosicao(i, k, n - 1)} /></span>
                   <div className="passo-acoes">
                     <MelhorarComIa rotulo={`Passo ${i + 1}.${k + 1}`} vazio={!textoPuro(s.texto)} aoAplicar={(v) => setPasso(i, k, { texto: v })}
-                      pedido={() => ({ campo: 'passo', texto: s.texto, pop: pop.nome, procedimento: p.nome, numero: k + 1, anterior: p.passos[k - 1]?.texto, seguinte: p.passos[k + 1]?.texto })} />
+                      pedido={() => ({ campo: 'passo', texto: s.texto, processo_id: pop.processo_id ?? undefined, pop: pop.nome, procedimento: p.nome, numero: k + 1, anterior: p.passos[k - 1]?.texto, seguinte: p.passos[k + 1]?.texto })} />
                     <button className="btn btn-ghost btn-icon" aria-label="Subir passo" title="Subir passo" disabled={k === 0} onClick={() => setProc(i, { passos: mover(p.passos, k, k - 1) })}><Icone nome="seta-cima" tamanho={16} /></button>
                     <button className="btn btn-ghost btn-icon" aria-label="Descer passo" title="Descer passo" disabled={k === p.passos.length - 1} onClick={() => setProc(i, { passos: mover(p.passos, k, k + 1) })}><Icone nome="seta-para-baixo" tamanho={16} /></button>
                     {c.procedimentos.length > 1 && (

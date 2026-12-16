@@ -2,11 +2,12 @@ import { exigirEm } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
-import { textoParaFluxograma } from '@/lib/server/entrevistas';
+import { custoAnalise, textoParaFluxograma } from '@/lib/server/entrevistas';
+import { registrarUso } from '@/lib/server/custos';
 import { contextoDoProcesso } from '@/lib/server/contexto-do-processo';
 import { BIBLIOTECAS, TIPOS, criar } from '@/lib/server/fluxogramas';
 import { ErroApi, responder } from '@/lib/server/http';
-import { extrairFluxo } from '@/lib/server/ia';
+import { extrairFluxo, type UsoIa } from '@/lib/server/ia';
 
 export const maxDuration = 300;
 
@@ -38,6 +39,10 @@ export const POST = (req: Request) =>
       texto = p.texto!;
       if (p.processo_id) contexto = await contextoDoProcesso(p.processo_id);
     }
-    const fluxo = await extrairFluxo(texto, p.origem, contexto);
+    let uso: UsoIa | null = null;
+    const fluxo = await extrairFluxo(texto, p.origem, contexto, (u) => { uso = u; });
+    // O custo da geração entra no painel de custos da Maia (decisão 257), mesmo que o desenho não chegue a ser salvo.
+    const u = uso as UsoIa | null;
+    if (u) await registrarUso({ recurso: 'fluxograma', processo_id: p.processo_id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida });
     return criar({ nome: p.nome || fluxo.titulo, xml: gerarXml(fluxo, { biblioteca: p.biblioteca }), origem: 'ia', schema: fluxo, processo_id: p.processo_id, substituir: p.substituir, tipo: p.tipo, biblioteca: p.biblioteca });
   });

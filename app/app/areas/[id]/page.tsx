@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
+import { CustosDaMaia } from '@/components/CustosDaMaia';
 import { Icone } from '@/components/Icone';
 import { confirmar } from '@/components/Dialogos';
 import { ListaDeProcessos } from '@/components/ListaDeProcessos';
@@ -23,6 +24,9 @@ export default function AreaPage() {
   const [aba, setAba] = useState<'ativos' | 'arquivados'>('ativos');
   const acesso = useAcesso('area', id);
   const organiza = acesso.pode('organizar'); // criar, renomear, excluir e restaurar (decisão 178)
+  const veCustos = acesso.admin; // os custos da Maia são só de administradores (decisão 257)
+  const [menu, setMenu] = useState(false);
+  const [vendoCustos, setVendoCustos] = useState(false);
 
   const carregar = () => obterArea(id).then((d) => { setA(d); setNome(d.nome); }).catch(() => setA(null));
   useEffect(() => { void carregar(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,6 +72,17 @@ export default function AreaPage() {
         <div className="actions">
           <BotaoDeAcessos recurso="area" id={a.id} nome={a.nome} />
           {organiza && <button className="btn btn-ghost btn-icon" aria-label="Excluir área" title="Excluir área" onClick={excluir}><Icone nome="lixo" tamanho={16} /></button>}
+          {veCustos && (
+            <div className="menu">
+              <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={menu}
+                onClick={() => setMenu((m) => !m)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(false); }}><Icone nome="mais-acoes" /></button>
+              {menu && (
+                <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(false); setVendoCustos(true); }}><Icone nome="moeda" tamanho={18} />Custos da Maia</button>
+                </div>
+              )}
+            </div>
+          )}
           {organiza && <button className="btn btn-primary" onClick={() => setNovo(true)}><Icone nome="mais" />Novo processo</button>}
         </div>
       </div>
@@ -92,6 +107,7 @@ export default function AreaPage() {
           vazio={<p className="notice">{abaAtual === 'ativos' ? 'Todos os processos desta área estão arquivados.' : 'Nenhum processo arquivado.'}</p>} />
       )}
       {novo && <NovoProcesso areaId={a.id} aoFechar={() => setNovo(false)} />}
+      {vendoCustos && <CustosDaMaia nivel="area" id={a.id} nome={a.nome} aoFechar={() => setVendoCustos(false)} />}
     </div>
   );
 }

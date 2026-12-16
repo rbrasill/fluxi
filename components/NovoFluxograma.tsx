@@ -147,7 +147,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
       let conteudo = texto;
       if (fonte === 'audio') {
         if (!audio) throw new Error('Escolha um arquivo de áudio ou vídeo.');
-        conteudo = await transcreverAudio(audio, setEtapa);
+        conteudo = await transcreverAudio(audio, setEtapa, processoId);
       }
       setEtapa('A Maia está montando o fluxograma… (pode levar alguns minutos)');
       const f = await gerarComIa({ texto: conteudo, origem: fonte === 'descricao' ? 'descricao' : 'transcricao', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });

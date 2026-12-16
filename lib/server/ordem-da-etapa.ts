@@ -1,7 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { textoPuro } from '@/lib/pop/texto-rico';
-import { completarJson } from './ia-texto';
+import { completarJson, type GastoDoTexto } from './ia-texto';
 import { ErroApi } from './http';
 
 // "Revisar a ordem" de uma etapa do POP (decisão 237): a IA lê os passos da etapa juntos e, se a sequência
@@ -54,7 +54,7 @@ Passos:
 ${passos}`;
 }
 
-export async function revisarOrdemDaEtapa(p: PedidoOrdem) {
+export async function revisarOrdemDaEtapa(p: PedidoOrdem, aoGastar?: (gasto: GastoDoTexto) => void | Promise<void>) {
   const n = p.passos.length;
   if (n < 2) throw new ErroApi(400, 'A etapa precisa de pelo menos dois passos para revisar a ordem.');
   if (n > MAX_PASSOS) throw new ErroApi(400, `A etapa tem passos demais para revisar de uma vez (até ${MAX_PASSOS}).`);
@@ -68,6 +68,7 @@ export async function revisarOrdemDaEtapa(p: PedidoOrdem) {
       if (r.ordem.length !== n || vistos.size !== n || r.ordem.some((x) => x < 1 || x > n)) throw new Error('ordem inválida');
       return { ordem: r.ordem, motivos: r.motivos.map((m) => m.trim()).filter(Boolean).slice(0, 5) };
     },
+    aoGastar,
   );
   const igual = resultado.ordem.every((x, i) => x === i + 1);
   return { ordem: resultado.ordem, motivos: igual ? [] : resultado.motivos, igual, modelo };
