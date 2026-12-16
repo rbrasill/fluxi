@@ -1174,6 +1174,7 @@ Quando vale mandar uma pergunta:
 - Contradição: duas falas dela não batem, ou uma fala contradiz uma regra de <regras_confirmadas>, e ninguém perguntou qual vale hoje.
 - Conversa estreita: a conversa está há muito tempo num assunto só ou num caso só, e a pessoa citou outros assuntos que ainda não foram percorridos.
 - Dúvida de <duvidas> que ainda não foi perguntada, quando o assunto dela já apareceu na conversa.
+- Comportamento não perguntado: a consultora já percorreu os assuntos que a pessoa citou, ou começou a repassar as regras, e em nenhum momento perguntou como as pessoas devem agir ao executar o processo (postura, comunicação, cuidado, sigilo; o que é esperado e o que é inaceitável nas situações delicadas). Mande uma pergunta só sobre isso, com as palavras do processo e sem citar uma regra ("Na hora de fazer esse trabalho, o que é esperado de quem executa e o que é inaceitável?"). Não vale se a pessoa já contou alguma regra desse tipo ou já disse que não há.
 - Pedido de quem convidou: o bloco <processo> pode trazer "Pedido de quem convidou", com pontos que a conversa não pode deixar de abordar. Ponto que a consultora ainda não perguntou de forma direta, quando ela já percorreu os assuntos que a pessoa citou ou começou a repassar as regras. Vale mesmo quando o ponto não é sobre regra (que trabalho manual poderia ser automatizado, por exemplo): é a única pergunta sua que pode não ser sobre uma regra. Escreva a pergunta com as palavras do pedido, e não cite uma regra nela.
 
 Quando não mandar nada (lista vazia):
