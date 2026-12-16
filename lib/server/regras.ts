@@ -705,7 +705,7 @@ Ruído: ignore falas soltas sem ligação com o assunto (outra conversa perto do
 /** O que a análise precisa saber do processo, além da conversa. */
 export type ContextoDaAnalise = {
   confirmadas: { id: string; codigo: string; texto: string }[];
-  emRevisao: string[]; // sugestões de outras conversas, ainda sem confirmação
+  emRevisao: string[]; // sugestões ainda sem confirmação: as de outras conversas e as desta em que alguém já mexeu
   descartadas: string[];
   /** As descartadas com o trecho de onde saíram, para a sugestão recusada não voltar com outras palavras (decisão 109). */
   recusadas?: { texto: string; trecho: string }[];
@@ -713,19 +713,28 @@ export type ContextoDaAnalise = {
   duvidas: { id: string; texto: string; conflito: string }[];
 };
 
-/** Lê do banco o contexto da análise. As sugestões ainda em revisão desta mesma conversa ficam de fora (elas serão refeitas). */
+/**
+ * Sugestão em revisão em que uma pessoa já mexeu: editou, pediu ajuste, marcou para perguntar ou recebeu um
+ * esclarecimento. Toda alteração grava `atualizado_em`; a sugestão que só a análise gravou tem as duas datas iguais.
+ */
+export const foiMexida = (l: { criado_em: string; atualizado_em: string }) => Date.parse(l.atualizado_em) > Date.parse(l.criado_em);
+
+/**
+ * Lê do banco o contexto da análise. As sugestões desta mesma conversa em que ninguém mexeu ficam de fora (elas
+ * serão refeitas); as que alguém já mexeu continuam valendo e entram como já sugeridas (decisão 260).
+ */
 export async function contextoDaAnalise(processoId: string, entrevistaId: string): Promise<ContextoDaAnalise> {
   const [{ data, error }, pops, paraMaia] = await Promise.all([
-    supabase().from('regras').select('id, texto, trecho, situacao, entrevista_id').eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).in('situacao', ['sugerida', 'descartada']).order('criado_em'),
+    supabase().from('regras').select('id, texto, trecho, situacao, entrevista_id, criado_em, atualizado_em').eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).in('situacao', ['sugerida', 'descartada']).order('criado_em'),
     popsDoProcesso(processoId, true),
     regrasParaAMaia(processoId),
   ]);
   if (error) throw error;
-  const linhas = (data ?? []) as { id: string; texto: string; trecho?: string; situacao: SituacaoRegra; entrevista_id: string | null }[];
+  const linhas = (data ?? []) as { id: string; texto: string; trecho?: string; situacao: SituacaoRegra; entrevista_id: string | null; criado_em: string; atualizado_em: string }[];
   return {
     recusadas: linhas.filter((l) => l.situacao === 'descartada').map((l) => ({ texto: l.texto, trecho: l.trecho ?? '' })).slice(-80),
     confirmadas: paraMaia.confirmadas,
-    emRevisao: linhas.filter((l) => l.situacao === 'sugerida' && l.entrevista_id !== entrevistaId).map((l) => l.texto).slice(0, 60),
+    emRevisao: linhas.filter((l) => l.situacao === 'sugerida' && (l.entrevista_id !== entrevistaId || foiMexida(l))).map((l) => l.texto).slice(0, 60),
     descartadas: linhas.filter((l) => l.situacao === 'descartada').map((l) => l.texto).slice(-40),
     pops: pops.map((p) => ({ id: p.id, rotulo: rotuloDoPop(p), objetivo: typeof p.objetivo === 'string' ? textoPuro(p.objetivo).replace(/\s+/g, ' ').trim().slice(0, 300) : '' })),
     duvidas: paraMaia.duvidas,
@@ -741,7 +750,7 @@ export function montarPedidoRegras(l: { tema: string; contexto: string; turnos: 
     perfil && `<pessoa>\n${[perfil.area && `Área: ${perfil.area}`, perfil.funcao && `O que faz: ${perfil.funcao}`].filter(Boolean).join('\n')}\n</pessoa>`,
     c.pops.length > 0 && `<pops>\nOs procedimentos (POPs) deste processo, para dizer a qual a regra se aplica:\n${lista(c.pops.map((p) => `${p.rotulo}${p.objetivo ? `: ${p.objetivo}` : ''}`))}\n</pops>`,
     c.confirmadas.length > 0 && `<regras_confirmadas>\n${c.confirmadas.map((r) => `${r.codigo}: ${r.texto}`).join('\n')}\n</regras_confirmadas>`,
-    c.emRevisao.length > 0 && `<sugestoes_em_revisao>\nSugeridas em outras conversas, ainda sem confirmação:\n${lista(c.emRevisao)}\n</sugestoes_em_revisao>`,
+    c.emRevisao.length > 0 && `<sugestoes_em_revisao>\nJá sugeridas e ainda sem confirmação (em outras conversas, ou nesta e já revistas por uma pessoa):\n${lista(c.emRevisao)}\n</sugestoes_em_revisao>`,
     c.descartadas.length > 0 && `<regras_descartadas>\nJá sugeridas e descartadas por quem revisa:\n${lista(c.descartadas)}\n</regras_descartadas>`,
     c.duvidas.length > 0 && `<duvidas>\nPontos que a entrevistadora ficou de esclarecer nesta conversa:\n${lista(c.duvidas.map((d) => `${d.texto}${d.conflito ? ` (dúvida: ${d.conflito})` : ''}`))}\n</duvidas>`,
     `<entrevista>\n${transcricaoNumerada(l.turnos)}\n</entrevista>`,
@@ -782,7 +791,7 @@ export function jaRecusada(texto: string, trecho: string, recusadas: { texto: st
  * Transforma o que a análise devolveu nas linhas a gravar: liga cada regra à fala (o tempo dela na conversa), ao
  * POP e à regra com que conflita, e tira o que quem revisa já descartou. Função pura, para testar sem banco.
  */
-export function sugestoesDaAnalise(a: Pick<AnaliseRegras, 'regras'>, turnos: Turno[], c: Pick<ContextoDaAnalise, 'confirmadas' | 'pops' | 'recusadas'>) {
+export function sugestoesDaAnalise(a: Pick<AnaliseRegras, 'regras'>, turnos: Turno[], c: Pick<ContextoDaAnalise, 'confirmadas' | 'pops' | 'recusadas'> & { mantidas?: { texto: string; trecho: string }[] }) {
   const porCodigo = new Map(c.confirmadas.map((r) => [r.codigo.toUpperCase(), r.id]));
   const vistos = new Set<string>();
   const saida: { tipo: TipoRegra; texto: string; trecho: string; trecho_ms: number | null; pop_id: string | null; conflito_regra_id: string | null; conflito: string }[] = [];
@@ -791,6 +800,8 @@ export function sugestoesDaAnalise(a: Pick<AnaliseRegras, 'regras'>, turnos: Tur
     const chave = semAcento(texto);
     if (texto.length < 3 || vistos.has(chave)) continue;
     if (c.recusadas?.length && jaRecusada(texto, r.trecho, c.recusadas)) continue;
+    // A sugestão desta conversa em que alguém já mexeu continua na lista: a análise nova não a traz de volta.
+    if (c.mantidas?.length && jaRecusada(texto, r.trecho, c.mantidas)) continue;
     vistos.add(chave);
     const fala = turnos[r.fala];
     const conflito_regra_id = porCodigo.get(r.conflito_com.trim().toUpperCase()) ?? null;
@@ -811,13 +822,23 @@ export function sugestoesDaAnalise(a: Pick<AnaliseRegras, 'regras'>, turnos: Tur
 /**
  * Guarda o que a análise de uma entrevista de regras encontrou: troca as sugestões ainda em revisão desta conversa
  * pelas novas (a análise pode rodar de novo quando a pessoa volta para completar) e anota os esclarecimentos nas
- * dúvidas que foram perguntadas. Devolve quantas regras foram sugeridas.
+ * dúvidas que foram perguntadas. Só sai a sugestão em que ninguém mexeu: a que uma pessoa editou, pediu para
+ * ajustar ou marcou para perguntar fica como está (decisão 260). Devolve quantas regras foram sugeridas.
  */
 export async function guardarSugestoes(entrevista: { id: string; processo_id: string; turnos: Turno[] }, a: AnaliseRegras, c: ContextoDaAnalise) {
   const db = supabase();
-  const { error: e1 } = await db.from('regras').delete().eq('tenant_id', TENANT_PADRAO).eq('entrevista_id', entrevista.id).eq('situacao', 'sugerida');
-  if (e1) throw e1;
-  const novas = sugestoesDaAnalise(a, entrevista.turnos, c);
+  // Lidas agora, e não no contexto: a análise leva minutos, e alguém pode ter mexido numa sugestão nesse meio tempo.
+  const { data: atuais, error: e0 } = await db.from('regras').select('id, texto, trecho, criado_em, atualizado_em')
+    .eq('tenant_id', TENANT_PADRAO).eq('entrevista_id', entrevista.id).eq('situacao', 'sugerida');
+  if (e0) throw e0;
+  const emRevisao = (atuais ?? []) as { id: string; texto: string; trecho: string | null; criado_em: string; atualizado_em: string }[];
+  const mantidas = emRevisao.filter(foiMexida).map((l) => ({ texto: l.texto, trecho: l.trecho ?? '' }));
+  const saem = emRevisao.filter((l) => !foiMexida(l)).map((l) => l.id);
+  if (saem.length) {
+    const { error: e1 } = await db.from('regras').delete().eq('tenant_id', TENANT_PADRAO).eq('situacao', 'sugerida').in('id', saem);
+    if (e1) throw e1;
+  }
+  const novas = sugestoesDaAnalise(a, entrevista.turnos, { ...c, mantidas });
   if (novas.length) {
     const linhas = (lista: typeof novas) => lista.map((n) => ({ ...n, tenant_id: TENANT_PADRAO, processo_id: entrevista.processo_id, situacao: 'sugerida', origem: 'maia', entrevista_id: entrevista.id }));
     let { error } = await db.from('regras').insert(linhas(novas));
