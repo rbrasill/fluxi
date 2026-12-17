@@ -480,6 +480,7 @@ function ProcessoPage() {
           <section className="cartao cartao-lateral" aria-labelledby="titulo-resumo">
             <h3 id="titulo-resumo">Resumo</h3>
             <dl className="resumo-processo">
+              <div><dt>Código</dt><dd className="mono">{p.codigo}</dd></div>
               {p.area?.organizacao && <div><dt>Organização</dt><dd>{p.area.organizacao.nome}</dd></div>}
               {p.area && <div><dt>Área</dt><dd>{p.area.nome}</dd></div>}
               <div><dt>POPs</dt><dd>{pops.length}{publicados > 0 ? ` (${publicados} ${publicados === 1 ? 'publicado' : 'publicados'})` : ''}</dd></div>

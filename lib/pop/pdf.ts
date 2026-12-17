@@ -508,7 +508,7 @@ export async function gerarPdf(dados: DadosPop, imagens: Map<string, Uint8Array>
         },
         linha(1.2),
         {
-          table: { widths: ['*', '*', '*'], body: [[campo('Data de criação', comum.dataCriacao), campo('Código do procedimento', dados.codigo), campo('Identificação do POP', dados.identificacao)]] },
+          table: { widths: ['*', '*', '*'], body: [[campo('Data de criação', comum.dataCriacao), campo('Código do POP', dados.codigo), campo('Identificação do POP', dados.identificacao)]] },
           layout: semBordas({ cima: 9, baixo: 9, direita: 10 }),
         },
         linha(0.6),

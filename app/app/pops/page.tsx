@@ -1,4 +1,5 @@
 'use client';
+import { codigoContem } from '@/lib/codigo';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -45,7 +46,7 @@ function ListaPops() {
     const q = busca.trim().toLowerCase();
     return (filtro === 'arquivados' ? arquivados : itens ?? [])
       .filter((p) => passaFiltro(p, filtro))
-      .filter((p) => !q || [p.nome, p.identificacao, p.codigo, ondeEsta(p)].some((x) => x.toLowerCase().includes(q)));
+      .filter((p) => !q || codigoContem(p.codigo, q) || [p.nome, p.identificacao, ondeEsta(p)].some((x) => x.toLowerCase().includes(q)));
   }, [itens, arquivados, busca, filtro]);
   const conta = (f: Filtro) => (f === 'arquivados' ? arquivados : itens ?? []).filter((p) => passaFiltro(p, f)).length;
 

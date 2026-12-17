@@ -77,7 +77,7 @@ export const restaurarPop = (id: string) => api(`/api/pops/${id}/restaurar`, { m
 export const excluirPop = (id: string) => api(`/api/pops/${id}`, { method: 'DELETE' });
 /** Arquivado por si ou pelo processo: não aparece nas listas nem pode ser editado. */
 export const popArquivado = (p: { arquivado_em: string | null; processo: OndePop }) => !!p.arquivado_em || !!p.processo?.arquivado_em;
-/** Move o POP para outro processo (decisão 36): código do processo, campo "Área" e gravações acompanham. */
+/** Move o POP para outro processo (decisão 36): campo "Área" e gravações acompanham; o código do POP não muda (decisão 271). */
 export const moverPop = (id: string, processo_id: string) =>
   api<{ processo_id: string }>(`/api/pops/${id}/mover`, { method: 'POST', body: JSON.stringify({ processo_id }) });
 /** Copia o POP para um processo: a cópia nasce como rascunho, com os textos, prints e referências. */

@@ -16,12 +16,20 @@ const normalizar = (s: string | null | undefined) => (s ?? '').normalize('NFD').
 /** POPs e processos ativos que batem com `q` (nome, identificação ou código), sem o próprio documento. */
 export async function buscar(q: string, excluir?: Doc | null, ve: (tipo: 'pop' | 'processo', id: string) => boolean = () => true): Promise<ResultadoBusca[]> {
   const db = supabase();
-  const [o, p] = await Promise.all([
-    db.from('pops').select('id, nome, identificacao, codigo, status, link_publico_ativo, arquivado_em, processo_id, processo:processos(nome, arquivado_em, area:areas(nome, organizacao:organizacoes(nome)))')
-      .eq('tenant_id', TENANT_PADRAO).is('arquivado_em', null),
-    db.from('processos').select('id, nome, codigo, link_publico_ativo, publicado_em, arquivado_em, area:areas(nome, organizacao:organizacoes(nome))')
-      .eq('tenant_id', TENANT_PADRAO).is('arquivado_em', null),
-  ]);
+  // O código antigo (decisão 271) também acha o documento; sem a migração 0048, a coluna não existe e a busca segue sem ela.
+  type Linha = Record<string, unknown> & { id: string; codigo_antigo?: string | null };
+  const consultar = (antigo: boolean) => {
+    const camposPop: string = `id, nome, identificacao, codigo,${antigo ? ' codigo_antigo,' : ''} status, link_publico_ativo, arquivado_em, processo_id, processo:processos(nome, arquivado_em, area:areas(nome, organizacao:organizacoes(nome)))`;
+    const camposProcesso: string = `id, nome, codigo,${antigo ? ' codigo_antigo,' : ''} link_publico_ativo, publicado_em, arquivado_em, area:areas(nome, organizacao:organizacoes(nome))`;
+    return Promise.all([
+      db.from('pops').select(camposPop).eq('tenant_id', TENANT_PADRAO).is('arquivado_em', null).returns<Linha[]>(),
+      db.from('processos').select(camposProcesso).eq('tenant_id', TENANT_PADRAO).is('arquivado_em', null).returns<Linha[]>(),
+    ]);
+  };
+  let [o, p] = await consultar(true);
+  if (/codigo_antigo/.test(`${o.error?.message ?? ''} ${p.error?.message ?? ''}`)) [o, p] = await consultar(false);
+  const antigos = new Map<string, string>();
+  for (const x of [...(o.data ?? []), ...(p.data ?? [])]) if (x.codigo_antigo) antigos.set(x.id, x.codigo_antigo);
   if (o.error) throw o.error;
   if (p.error) throw p.error;
   const caminho = (...partes: (string | null | undefined)[]) => partes.filter(Boolean).join(' › ');
@@ -43,11 +51,15 @@ export async function buscar(q: string, excluir?: Doc | null, ve: (tipo: 'pop' |
   const termo = normalizar(q);
   if (!termo) return itens.sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR')).slice(0, 40);
   // Ordem: identificação ou código igual, nome começando pelo termo, depois qualquer trecho.
+  // Código com ou sem hífens e espaços ("pr k7m q2x" acha "PR-K7M-Q2X-9TB"), o atual ou o antigo.
+  const semSinais = (t: string) => t.replace(/[\s-]/g, '');
+  const termoCod = semSinais(termo);
   const pontos = (x: ResultadoBusca) => {
-    const id = normalizar(x.identificacao), cod = normalizar(x.codigo), nome = normalizar(x.nome);
-    if (id === termo || cod === termo) return 0;
-    if (nome.startsWith(termo) || id.startsWith(termo) || cod.startsWith(termo)) return 1;
-    if (nome.includes(termo) || id.includes(termo) || cod.includes(termo) || normalizar(x.onde).includes(termo)) return 2;
+    const id = normalizar(x.identificacao), nome = normalizar(x.nome);
+    const cods = [x.codigo, antigos.get(x.id)].filter(Boolean).map((c) => semSinais(normalizar(c)));
+    if (id === termo || (termoCod && cods.includes(termoCod))) return 0;
+    if (nome.startsWith(termo) || id.startsWith(termo) || (termoCod && cods.some((c) => c.startsWith(termoCod)))) return 1;
+    if (nome.includes(termo) || id.includes(termo) || (termoCod && cods.some((c) => c.includes(termoCod))) || normalizar(x.onde).includes(termo)) return 2;
     return 9;
   };
   return itens.map((x) => [pontos(x), x] as const).filter(([n]) => n < 9)

@@ -2,7 +2,7 @@ import 'server-only';
 import { emParalelo } from './paralelo';
 import { esquecerAcessos } from './acesso';
 import { createHash } from 'node:crypto';
-import { gerarCodigo } from '@/lib/codigo';
+import { gerarCodigoAntigo } from '@/lib/codigo';
 import type { ArquivoDoDocumento, DadosPop } from '@/lib/pop/documento';
 import { gerarPdf } from '@/lib/pop/pdf';
 import type { Anotacoes } from '@/lib/marcacao/anotacoes';
@@ -11,6 +11,7 @@ import { historicoDasVersoes } from '@/lib/pop/versao';
 import { FrequenciaSchema, TempoSchema } from '@/lib/pop/tempo';
 import * as anexos from './anexos';
 import { armazenamento } from './armazenamento';
+import { codigoNovo, comCodigoNovo } from './codigos';
 import { ErroApi } from './http';
 import * as comentarios from './comentarios';
 import { semColunaDoCriador } from './criador';
@@ -227,15 +228,15 @@ export async function criar(p: { nome?: string; processo_id?: string }, autor = 
   let conteudo = conteudoVazio();
   const nome = p.nome?.trim() || 'Novo POP';
 
-  // O "código do processo" no documento é o código do processo em que o POP está.
-  const codigo = processoId ? (await garantirProcesso(processoId)).codigo : gerarCodigo();
+  // Código próprio do POP, PO-XXX-XXX-XXX (decisão 271). Sem a migração 0048, o POP usa o código do processo, como antes.
+  const codigoDoProcesso = processoId ? (await garantirProcesso(processoId)).codigo : null;
   if (processoId && !conteudo.area) {
     const { data: pr } = await supabase().from('processos').select('area:areas(nome)').eq('id', processoId).maybeSingle();
     const area = (pr?.area as { nome?: string } | null)?.nome;
     if (area) conteudo = { ...conteudo, area };
   }
 
-  const { data, error } = await inserirPop({
+  const data = await comCodigoNovo('pop', (codigo) => inserirPop({
     tenant_id: TENANT_PADRAO,
     nome,
     codigo,
@@ -244,8 +245,7 @@ export async function criar(p: { nome?: string; processo_id?: string }, autor = 
     versao: '', // a versão vem da publicação (decisão 138)
     historico: [],
     processo_id: processoId,
-  }, criadorId);
-  if (error) throw error;
+  }, criadorId), () => codigoDoProcesso ?? gerarCodigoAntigo());
   await tocar(processoId);
   return data;
 }
@@ -281,13 +281,21 @@ export async function conferirTelasDoConteudo(id: string, conteudo: ConteudoPop,
   }
 }
 
+async function codigoDoPop(id: string) {
+  const { data, error } = await supabase().from('pops').select('codigo').eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle();
+  if (error) throw error;
+  return (data?.codigo as string | undefined) ?? null;
+}
+
 /**
  * `editorId`: quem fez a alteração. Fica guardado quando muda o documento (nome, identificação ou conteúdo), para
  * "Minhas tarefas" lembrar essa pessoa de publicar (decisão 187). Sem a migração 0042, segue sem guardar.
  */
 export async function atualizar(id: string, dados: Partial<{ nome: string; identificacao: string; conteudo: ConteudoPop; status: string; processo_id: string | null }>, editorId: string | null = null) {
-  // Mudou de processo: o código do processo no documento acompanha.
-  const codigo = dados.processo_id ? { codigo: (await garantirProcesso(dados.processo_id)).codigo } : {};
+  // Mudou de processo: o código do POP não muda (decisão 271). Só um POP ainda com o código antigo (sem a migração
+  // 0048), que era o do processo, acompanha o processo novo, como antes.
+  const destino = dados.processo_id ? await garantirProcesso(dados.processo_id) : null;
+  const codigo = destino && !codigoNovo(await codigoDoPop(id)) ? { codigo: destino.codigo } : {};
   const agora = new Date().toISOString();
   // Os passos comentados guardam a sua identidade mesmo que a tela de quem salva ainda não a conheça (decisão 210).
   if (dados.conteudo) dados = { ...dados, conteudo: await comentarios.manterPassosComentados(id, dados.conteudo) };
@@ -347,8 +355,8 @@ async function processoDestino(id: string): Promise<ProcessoDestino> {
 const areaDoPop = (pop: { processo: unknown }) => ((pop.processo as { area?: { nome?: string } | null } | null)?.area?.nome ?? null);
 
 /**
- * Move o POP para outro processo (decisão 36). O código do processo no documento e o campo "Área"
- * acompanham; as gravações de tela do POP vão junto. O link público continua o mesmo.
+ * Move o POP para outro processo (decisão 36). O campo "Área" acompanha; o código do POP não muda (decisão 271);
+ * as gravações de tela do POP vão junto. O link público continua o mesmo.
  */
 export async function moverParaProcesso(id: string, processoId: string) {
   const pop = await buscar(id);
@@ -374,11 +382,11 @@ export async function copiar(id: string, p: { processo_id: string; nome?: string
   const nome = p.nome?.trim() || (mesmo ? `${pop.nome} (cópia)` : pop.nome);
   const db = supabase();
   // Quem copia é quem criou a cópia (decisão 149): a prévia dela é dessa pessoa.
-  const { data: novo, error } = await inserirPop({
-    tenant_id: TENANT_PADRAO, nome, codigo: destino.codigo, identificacao: '', versao: '', autor: quemCopia || pop.autor, status: 'rascunho',
+  // A cópia é outro POP e ganha código próprio (decisão 271).
+  const novo = await comCodigoNovo('pop', (codigo) => inserirPop({
+    tenant_id: TENANT_PADRAO, nome, codigo, identificacao: '', versao: '', autor: quemCopia || pop.autor, status: 'rascunho',
     processo_id: destino.id, conteudo: conteudoVazio(), historico: [],
-  }, criadorId);
-  if (error) throw error;
+  }, criadorId), () => destino.codigo);
   const novoId = novo.id as string;
   const marcs = await marcacoesDoPop(pop.conteudo);
   const comPrints = await copiarPrints(pop.conteudo, marcs, novoId);

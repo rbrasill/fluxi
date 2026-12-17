@@ -1,5 +1,6 @@
 import 'server-only';
-import { gerarCodigo } from '@/lib/codigo';
+import { gerarCodigoAntigo } from '@/lib/codigo';
+import { comCodigoNovo } from './codigos';
 import { ErroApi } from './http';
 import { garantir as garantirProcesso, tocar } from './processos';
 import { TENANT_PADRAO, supabase } from './supabase';
@@ -121,11 +122,10 @@ export async function criar(dados: { nome: string; xml?: string; origem?: Origem
     // código não se repete entre fluxogramas e o do processo já é do As Is.
     if (tipo === 'as_is') return inserir({ ...dados, tipo, codigo: processo.codigo });
   }
-  // Tenta de novo em caso raro de código repetido.
-  for (let i = 0; i < 3; i++) {
-    try { return await inserir({ ...dados, tipo, codigo: gerarCodigo() }); } catch (e) { if ((e as { code?: string }).code !== '23505') throw e; }
-  }
-  throw new ErroApi(500, 'Não foi possível gerar um código único');
+  // Código próprio, FL-XXX-XXX-XXX (decisão 271); tenta de novo em caso raro de código repetido.
+  return comCodigoNovo('fluxograma', async (codigo) => {
+    try { return { data: await inserir({ ...dados, tipo, codigo }), error: null }; } catch (e) { return { data: null, error: e as { code?: string } }; }
+  }, gerarCodigoAntigo);
 }
 
 async function inserir(dados: { nome: string; xml?: string; origem?: Origem; schema?: unknown; processo_id?: string | null; codigo: string; tipo?: Tipo; biblioteca?: Biblioteca }) {

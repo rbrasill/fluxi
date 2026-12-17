@@ -4,7 +4,8 @@ import * as conexoes from './conexoes';
 import * as fluxogramas from './fluxogramas';
 import { semColunaDoCriador } from './criador';
 import { createHash } from 'node:crypto';
-import { gerarCodigo } from '@/lib/codigo';
+import { gerarCodigoAntigo } from '@/lib/codigo';
+import { comCodigoNovo } from './codigos';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { garantir as garantirArea } from './areas';
 import { ErroApi } from './http';
@@ -63,15 +64,17 @@ export async function tocar(id: string | null | undefined) {
 export async function criar(d: { nome: string; area_id: string; descricao?: string; icone?: IconeDoProcesso | null }, criadorId: string | null = null) {
   await garantirArea(d.area_id);
   let comCriador = !!criadorId;
-  for (let i = 0; i < 4; i++) {
-    const { data, error } = await supabase().from('processos')
-      .insert({ tenant_id: TENANT_PADRAO, codigo: gerarCodigo(), nome: d.nome, area_id: d.area_id, descricao: d.descricao ?? '', link_publico_ativo: false, icone: d.icone ?? null, ...(comCriador ? { criado_por_id: criadorId } : {}) })
-      .select(CAMPOS).single();
-    if (!error) { esquecerAcessos(); return data; }
-    if (comCriador && semColunaDoCriador(error)) { comCriador = false; continue; }
-    if (error.code !== '23505') throw error;
-  }
-  throw new ErroApi(500, 'Não foi possível gerar um código único');
+  const inserir = (codigo: string) => supabase().from('processos')
+    .insert({ tenant_id: TENANT_PADRAO, codigo, nome: d.nome, area_id: d.area_id, descricao: d.descricao ?? '', link_publico_ativo: false, icone: d.icone ?? null, ...(comCriador ? { criado_por_id: criadorId } : {}) })
+    .select(CAMPOS).single();
+  // Código próprio, PR-XXX-XXX-XXX, único na plataforma (decisão 271).
+  const data = await comCodigoNovo('processo', async (codigo) => {
+    const r = await inserir(codigo);
+    if (r.error && comCriador && semColunaDoCriador(r.error)) { comCriador = false; return inserir(codigo); }
+    return r;
+  }, gerarCodigoAntigo);
+  esquecerAcessos();
+  return data;
 }
 
 /** Tudo o que está dentro do processo. */

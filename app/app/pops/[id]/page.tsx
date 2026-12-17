@@ -666,7 +666,7 @@ function EditorPop() {
           </label>
           {/* Preenchidos pelo INCFlow: não se digitam. */}
           <div className="campo-fixo">
-            <span className="campo-fixo-rotulo"><Icone nome="cadeado" tamanho={13} />Código do processo<span className="sr-only"> (preenchido automaticamente)</span></span>
+            <span className="campo-fixo-rotulo"><Icone nome="cadeado" tamanho={13} />Código do POP<span className="sr-only"> (preenchido automaticamente)</span></span>
             <span className="campo-fixo-valor mono">{pop.codigo}</span>
           </div>
           <div className="campo-fixo">

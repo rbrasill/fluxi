@@ -121,7 +121,7 @@ export function DocumentoDoPop({ pop, origem, pdf, abrirArquivo, arquivoInicial 
         <dl className="docpop-ficha">
           <div className="docpop-ficha-titulo"><span className="docpop-nome">{pop.nome}</span><span>{MESES[criado.getMonth()]}/{criado.getFullYear()}</span><span>Versão: {pop.versao || '—'}</span></div>
           <div className="docpop-campo"><dt>Data de criação</dt><dd>{dataBr(pop.criado_em)}</dd></div>
-          <div className="docpop-campo"><dt>Código do procedimento</dt><dd>{pop.codigo}</dd></div>
+          <div className="docpop-campo"><dt>Código do POP</dt><dd>{pop.codigo}</dd></div>
           <div className="docpop-campo"><dt>Identificação do POP</dt><dd>{pop.identificacao || '—'}</dd></div>
           {/* Executor, tempo de execução e frequência (decisão 217): a mesma linha, cada um com o seu ícone. */}
           <div className="docpop-executor">
