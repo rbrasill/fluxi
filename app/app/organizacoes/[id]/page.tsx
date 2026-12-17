@@ -65,6 +65,7 @@ export default function OrganizacaoPage() {
         </div>
         <div className="actions">
           <BotaoDeAcessos recurso="organizacao" id={o.id} nome={o.nome} />
+          {organiza && <a className="btn" href={`/api/organizacoes/${o.id}/relatorio`} title="Baixar o relatório da organização em Excel: áreas, processos, POPs, versões e pessoas"><Icone nome="baixar" tamanho={16} />Baixar relatório</a>}
           {(exclui || veCustos) && <div className="menu">
             <button className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={menu} onClick={() => setMenu((m) => !m)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(false); }}><Icone nome="mais-acoes" /></button>
             {menu && (

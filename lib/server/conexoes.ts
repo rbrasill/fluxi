@@ -57,6 +57,41 @@ export async function doProcesso(id: string): Promise<Conexoes | null> {
 }
 
 /**
+ * As conexões de vários processos de uma vez (relatório da organização, decisão 272), com a mesma regra de
+ * `doProcesso`. Nulo: o banco ainda sem a tabela.
+ */
+export async function dosProcessos(ids: string[]): Promise<Map<string, Conexoes> | null> {
+  const db = supabase();
+  const pares: { anterior_id: string; posterior_id: string }[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await db.from(TABELA).select('anterior_id, posterior_id').eq('tenant_id', TENANT_PADRAO).order('anterior_id').order('posterior_id').range(de, de + 999);
+    if (error) { if (semTabela(error)) return null; throw error; }
+    pares.push(...(data as typeof pares));
+    if ((data ?? []).length < 1000) break;
+  }
+  const meus = new Set(ids);
+  const usados = pares.filter((x) => meus.has(x.anterior_id) || meus.has(x.posterior_id));
+  const todos = [...new Set([...ids, ...usados.flatMap((x) => [x.anterior_id, x.posterior_id])])];
+  const porId = new Map<string, ProcessoVinculado & { arquivado_em: string | null; sem_processo_anterior?: boolean; sem_processo_posterior?: boolean }>();
+  let sinalizar = true;
+  for (let i = 0; i < todos.length; i += 150) {
+    const ler = (campos: string) => db.from('processos').select(campos).eq('tenant_id', TENANT_PADRAO).in('id', todos.slice(i, i + 150));
+    const base = 'id, nome, icone, arquivado_em, area:areas(nome, organizacao:organizacoes(nome))';
+    let r = sinalizar ? await ler(`${base}, sem_processo_anterior, sem_processo_posterior`) : await ler(base);
+    if (r.error && sinalizar && semColunas(r.error)) { sinalizar = false; r = await ler(base); }
+    if (r.error) throw r.error;
+    for (const p of (r.data ?? []) as unknown as (ProcessoVinculado & { arquivado_em: string | null })[]) porId.set(p.id, p);
+  }
+  const lista = (l: string[]) => l.map((x) => porId.get(x)).filter((x): x is NonNullable<typeof x> => !!x && !x.arquivado_em)
+    .map(({ id, nome, icone, area }) => ({ id, nome, icone, area })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return new Map(ids.map((id) => {
+    const c = { anteriores: lista(usados.filter((x) => x.posterior_id === id).map((x) => x.anterior_id)), posteriores: lista(usados.filter((x) => x.anterior_id === id).map((x) => x.posterior_id)) };
+    const eu = porId.get(id);
+    return [id, { ...c, sem_anterior: sinalizar && !!eu?.sem_processo_anterior && !c.anteriores.length, sem_posterior: sinalizar && !!eu?.sem_processo_posterior && !c.posteriores.length, sinalizar }];
+  }));
+}
+
+/**
  * Sinaliza (ou desfaz) que o processo não tem processo anterior ou posterior (decisão 161). Só com aquele lado sem
  * vínculos. Devolve as conexões como ficaram.
  */

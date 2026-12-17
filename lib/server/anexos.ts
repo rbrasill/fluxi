@@ -46,6 +46,18 @@ async function popEditavel(popId: string) {
 /** Todos os arquivos do POP, do mais antigo ao mais novo, com a situação de hoje. */
 export const doPop = async (popId: string) => (await linhas([popId])).map((l) => paraFora(l));
 
+/** Os arquivos de vários POPs de uma vez (relatório da organização, decisão 272), por POP. */
+export async function dosPops(popIds: string[]) {
+  const porPop = new Map<string, Arquivo[]>();
+  for (let i = 0; i < popIds.length; i += 150) {
+    for (const l of await linhas(popIds.slice(i, i + 150))) {
+      const id = (l as Linha & { pop_id: string }).pop_id;
+      porPop.set(id, [...(porPop.get(id) ?? []), paraFora(l)]);
+    }
+  }
+  return porPop;
+}
+
 function validar(d: DadosDoArquivo): DadosDoArquivo {
   const descricao = d.descricao.replace(/\s+/g, ' ').trim();
   if (descricao.length < MIN_DESCRICAO) throw new ErroApi(400, 'Descreva o arquivo: o que ele é e para que serve.');

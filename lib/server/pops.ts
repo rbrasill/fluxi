@@ -507,6 +507,29 @@ export async function temAlteracoesNaoPublicadas(id: string) {
   return temAlteracoes(pop, finalDoConteudo(pop.conteudo, marcs, arquivos), arquivos);
 }
 
+/**
+ * Dos POPs dados, quais estão publicados com alterações não publicadas (a mesma conta de `temAlteracoesNaoPublicadas`),
+ * lendo as telas e os arquivos de todos de uma vez: o relatório da organização (decisão 272) confere centenas de POPs.
+ * O `conteudo` vem como `buscar` devolve, com a "Área" já trocada pelo nome atual da área.
+ */
+export async function comAlteracoesNaoPublicadas(pops: (ComPublicacao & { id: string; conteudo: ConteudoPop })[]): Promise<Set<string>> {
+  const publicados = pops.filter((p) => p.status === 'publicado');
+  const ids = [...new Set(publicados.flatMap((p) => [...telasUsadas(p.conteudo)]))];
+  const marcs = new Map<string, MarcacaoDoPop>();
+  const lotes = Array.from({ length: Math.ceil(ids.length / 150) }, (_, i) => ids.slice(i * 150, (i + 1) * 150));
+  const [arquivos] = await Promise.all([
+    anexos.dosPops(publicados.map((p) => p.id)),
+    emParalelo(lotes, 6, async (lote) => {
+      const { data, error } = await supabase().from('gravacao_marcacoes')
+        .select('id, gravacao_id, pop_id, imagem_caminho, largura, altura, anotacoes, imagem_anotada_caminho, anotada_largura, anotada_altura')
+        .eq('tenant_id', TENANT_PADRAO).in('id', lote);
+      if (error) throw error;
+      for (const m of data as MarcacaoDoPop[]) marcs.set(m.id, m);
+    }),
+  ]);
+  return new Set(publicados.filter((p) => { const a = arquivos.get(p.id) ?? []; return temAlteracoes(p, finalDoConteudo(p.conteudo, marcs, a), a); }).map((p) => p.id));
+}
+
 // O tempo e a frequência vão junto para a versão publicada (decisão 216): saem no rodapé do documento.
 const finalDoConteudo = (conteudo: ConteudoPop, marcs: Map<string, MarcacaoDoPop>, arquivos: { id: string }[]) =>
   anexos.soArquivosExistentes(comImagensFinais(conteudo, marcs), new Set(arquivos.map((a) => a.id)));

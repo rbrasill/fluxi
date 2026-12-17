@@ -26,6 +26,8 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   // Estrutura
   'organizacoes': { GET: 'livre', POST: 'admin' },
   'organizacoes/[id]': { GET: ['organizacao', 'navegar'], PATCH: ['organizacao', 'organizar'], DELETE: 'admin' },
+  // O relatório da organização em Excel (decisão 272): quem organiza a organização (Gestor). A rota entrega só o que a pessoa vê.
+  'organizacoes/[id]/relatorio': { GET: ['organizacao', 'organizar'] },
   'areas': { GET: 'livre', POST: 'livre' },
   'areas/[id]': { GET: ['area', 'navegar'], PATCH: ['area', 'organizar'], DELETE: ['area', 'organizar'] },
   'processos': { GET: 'livre', POST: 'livre' },
