@@ -245,7 +245,7 @@ function ConteudoPainel() {
           <p className="pm-nota">
             <Icone nome="info" tamanho={15} />
             {cotacao.hoje
-              ? <>Valores em reais, pela cotação do dólar no dia de cada entrevista. Dólar em {new Date(`${cotacao.hoje.dia}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: {cotacaoEmReais(cotacao.hoje.brl)}.{cotacao.indisponivel ? ' A cotação de hoje não está disponível agora.' : ''} Pode haver pequenas diferenças por arredondamento.</>
+              ? <>Valores em reais, pela cotação oficial do dólar (PTAX do Banco Central) no dia de cada entrevista. PTAX de {new Date(`${cotacao.hoje.dia}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: {cotacaoEmReais(cotacao.hoje.brl)}.{cotacao.indisponivel ? ' A cotação de hoje não está disponível agora.' : ''} Pode haver pequenas diferenças por arredondamento.</>
               : <>A cotação do dólar não está disponível agora, por isso os valores estão em dólar (US$).</>}
           </p>
         </section>

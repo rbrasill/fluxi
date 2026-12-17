@@ -2757,6 +2757,20 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 
 **Conferido.** A seleção dos dias (hoje fica de fora, dia guardado não é regravado, valor zero recusado). Na rota local: sem cabeçalho e com segredo errado, 401; com o segredo certo, rodou e gravou 7 dias que faltavam no banco (18/10 a 24/10, antes do primeiro guardado). Nenhuma entrevista é desses dias.
 
+## 269. A cotação passa a ser a PTAX do Banco Central (17/12/2026)
+
+**Pedido (Rafael).** Usar a cotação oficial do dia, que não muda depois, e regravar as cotações já guardadas.
+
+**Por quê.** A pesquisa mostrou que a API (frankfurter, versão 2) devolve, sem filtro, a média de cerca de 45 bancos centrais, cada um publicado num horário. O valor de um dia mudava ao longo do dia e às vezes só fechava no seguinte (o 15/12 foi guardado como R$ 5,7706 e depois a API passou a mostrar R$ 5,7725), e havia valor até no fim de semana. Em 26/10, a média deu R$ 5,25, contra R$ 5,50 da PTAX.
+
+**Decisão.**
+- **Fonte.** A PTAX de venda do Banco Central do Brasil, pela mesma API, com o filtro do Banco Central (`providers=BCB`). Ela é apurada em quatro consultas aos bancos, entre 10h e 13h10, sai por volta das 13h10 e não muda mais. Conferido com a fonte do Banco Central (Olinda): os valores batem com a cotação de venda.
+- **Antes da PTAX do dia, fins de semana e feriados.** Vale a PTAX do último dia útil, como é praxe. Os dias sem PTAX só são gravados, com a do último dia útil, depois que sai a de um dia útil seguinte; assim um atraso da API não é confundido com feriado.
+- **Regravação.** As 60 cotações guardadas (18/10 a 16/12) foram regravadas com a PTAX vigente em cada dia, depois de uma cópia de segurança. Diferença média de 0,07%; entre os dias com entrevista, a maior foi em 27/11 (2% a menos).
+- **Telas.** As notas do Painel da Maia, do painel da entrevista e dos Custos da Maia dizem que os valores estão pela PTAX do Banco Central.
+
+**Conferido.** 6 verificações da seleção dos dias (fim de semana com a PTAX de sexta, espera da segunda, hoje de fora, dia guardado mantido, valor zero recusado). Depois de regravar, os 60 dias conferidos com a PTAX vigente.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

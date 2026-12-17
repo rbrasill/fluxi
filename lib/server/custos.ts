@@ -9,7 +9,8 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // - Os outros usos (fluxograma, revisão de texto, ordem dos passos, transcrição de áudio) gravam uma linha em
 //   `uso_da_maia` (migração 0047) na hora em que acontecem.
 // - Tudo é calculado em dólar, pela tabela de preços de cada serviço, e convertido para reais pela cotação de
-//   referência do dia de cada uso (api.frankfurter.dev). É uma estimativa: a fatura do cartão usa a cotação dele.
+//   do dia de cada uso: a PTAX de venda do Banco Central (decisão 269), lida pela api.frankfurter.dev. É uma
+//   estimativa: a fatura do cartão usa a cotação dele.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FUSO = 'America/Sao_Paulo';
@@ -93,7 +94,9 @@ type Cotacoes = { de: (dia: string) => number | null; hoje: { dia: string; brl: 
 let memoria: { em: number; desde: string; mapa: Map<string, number> } | null = null;
 
 async function buscarCotacoes(desde: string) {
-  const r = await fetch(`${API_COTACAO}/rates?base=USD&quotes=BRL&from=${desde}`, { signal: AbortSignal.timeout(8000), cache: 'no-store' });
+  // Só a PTAX do Banco Central (decisão 269): sem o filtro, a API devolve a média de dezenas de bancos centrais,
+  // que muda ao longo do dia e tem valor até no fim de semana.
+  const r = await fetch(`${API_COTACAO}/rates?base=USD&quotes=BRL&providers=BCB&from=${desde}`, { signal: AbortSignal.timeout(8000), cache: 'no-store' });
   if (!r.ok) throw new Error(`cotação: ${r.status}`);
   const j = await r.json() as { date?: string; rate?: number }[];
   const mapa = new Map<string, number>();
@@ -103,6 +106,7 @@ async function buscarCotacoes(desde: string) {
 }
 
 const diaAnterior = (dia: string, n = 1) => new Date(new Date(`${dia}T12:00:00Z`).getTime() - n * 86_400_000).toISOString().slice(0, 10);
+const diaSeguinte = (dia: string) => diaAnterior(dia, -1);
 
 /**
  * As cotações do dólar de `desde` até hoje. Os dias já encerrados ficam guardados no banco e não mudam mais; o de
@@ -125,10 +129,11 @@ export async function cotacoesDesde(desde: string): Promise<Cotacoes> {
     // Busca o que falta: do dia seguinte ao último guardado (ou do início) até hoje.
     const dias = [...mapa.keys()].sort();
     const primeiroGuardado = dias[0], ultimo = dias[dias.length - 1];
-    const buscarDe = !ultimo || primeiroGuardado > inicio ? inicio : ultimo;
+    // Uma semana antes do último guardado: a PTAX do último dia útil é o que preenche o fim de semana seguinte.
+    const buscarDe = !ultimo || primeiroGuardado > inicio ? inicio : diaAnterior(ultimo, 7);
     try {
       const novas = await buscarCotacoes(buscarDe);
-      const paraGuardar = [...novas].filter(([dia]) => dia < hoje && !mapa.has(dia)).map(([dia, brl]) => ({ dia, brl }));
+      const paraGuardar = cotacoesAGuardar(novas, new Set(mapa.keys()), hoje);
       for (const [dia, brl] of novas) if (!mapa.has(dia) || dia >= hoje) mapa.set(dia, brl);
       if (guarda && paraGuardar.length) {
         const { error } = await supabase().from('cotacoes_do_dolar').upsert(paraGuardar, { onConflict: 'dia', ignoreDuplicates: true });
@@ -160,10 +165,21 @@ const JANELA_DA_ROTINA = 60;
 
 /**
  * As cotações a gravar: só dias já encerrados (antes de hoje) que ainda não estão no banco. Dia guardado não é
- * regravado, mesmo que a API tenha revisto o valor: o custo de uma entrevista não muda depois de fechado.
+ * regravado: o custo de uma entrevista não muda depois de fechado. A PTAX só sai em dia útil (decisão 269): o fim
+ * de semana e o feriado valem a do último dia útil, e só entram depois que sair a de um dia útil seguinte. Sem essa
+ * espera, um atraso da API pareceria feriado e o dia ficaria gravado com a cotação da véspera.
  */
 export function cotacoesAGuardar(novas: Map<string, number>, guardadas: Set<string>, hoje: string) {
-  return [...novas].filter(([dia, brl]) => dia < hoje && !guardadas.has(dia) && brl > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([dia, brl]) => ({ dia, brl }));
+  const publicados = [...novas.keys()].filter((d) => (novas.get(d) ?? 0) > 0).sort();
+  const saida: { dia: string; brl: number }[] = [];
+  if (!publicados.length) return saida;
+  const ultimo = publicados[publicados.length - 1];
+  let vigente = 0;
+  for (let dia = publicados[0]; dia <= ultimo && dia < hoje; dia = diaSeguinte(dia)) {
+    vigente = (novas.get(dia) ?? 0) > 0 ? novas.get(dia)! : vigente;
+    if (!guardadas.has(dia)) saida.push({ dia, brl: vigente });
+  }
+  return saida;
 }
 
 /**

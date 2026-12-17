@@ -74,7 +74,7 @@ export default function MaiaEntrevistaPage() {
       <p className="pm-nota pm-nota-solta">
         <Icone nome="info" tamanho={15} />
         {cotacao === null ? 'Buscando a cotação do dólar…'
-          : cotacao.brl ? <>Valores em reais, pela cotação do dólar em {new Date(`${cotacao.dia}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}, o dia da entrevista: {cotacaoEmReais(cotacao.brl)}. Os serviços cobram em dólar.</>
+          : cotacao.brl ? <>Valores em reais, pela cotação oficial do dólar (PTAX do Banco Central) em {new Date(`${cotacao.dia}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}, o dia da entrevista: {cotacaoEmReais(cotacao.brl)}. Os serviços cobram em dólar.</>
           : 'A cotação do dólar não está disponível agora, por isso os valores estão em dólar (US$).'}
       </p>
 

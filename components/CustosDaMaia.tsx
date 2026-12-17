@@ -152,7 +152,7 @@ export function CustosDaMaia({ nivel, id, nome, aoFechar }: { nivel: NivelDeCust
             <p className="pm-nota pm-nota-solta">
               <Icone nome="info" tamanho={15} />
               <span>
-              Estimativa pelo consumo de cada serviço{c.cotacao.hoje ? `, em reais pela cotação do dólar no dia de cada uso. Dólar em ${new Date(`${c.cotacao.hoje.dia}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: ${cotacaoEmReais(c.cotacao.hoje.brl)}.` : '. A cotação do dólar não está disponível agora: os valores estão em dólar.'}
+              Estimativa pelo consumo de cada serviço{c.cotacao.hoje ? `, em reais pela cotação oficial do dólar (PTAX do Banco Central) no dia de cada uso. PTAX de ${new Date(`${c.cotacao.hoje.dia}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: ${cotacaoEmReais(c.cotacao.hoje.brl)}.` : '. A cotação do dólar não está disponível agora: os valores estão em dólar.'}
               {c.cotacao.hoje && c.cotacao.indisponivel ? ' A cotação de hoje não está disponível agora.' : ''}
               {!c.registro ? ' Por enquanto entram só as entrevistas: os outros usos passam a contar quando a migração 0047 for aplicada no banco.' : ''}
               </span>
