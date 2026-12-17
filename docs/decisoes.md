@@ -2811,6 +2811,7 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 
 **Decisão.**
 - **Onde.** Opção "Baixar relatório" no menu de três pontinhos da tela da organização (primeiro foi um botão no topo; Rafael pediu dentro do menu). Aparece para quem organiza a organização (Gestor) e para administradores. O arquivo sai como `Relatório - Organização - AAAA-MM-DD.xlsx`.
+- **Sem login.** O endereço do download aberto direto no navegador, sem login (ou com a sessão encerrada), leva à tela de login e, depois de entrar, à tela da organização, em vez da mensagem técnica. O endereço tem o id da organização, não um código do relatório: ele não dá acesso sozinho, porque cada download confere a sessão e o papel de quem pede.
 - **Só o que a pessoa vê.** O relatório traz as áreas, os processos e os POPs que quem baixou pode ver. Se ficou algo de fora, o Resumo avisa. A aba Acessos só sai para quem gerencia os acessos da organização.
 - **Abas.** Resumo (totais e uma tabela por área), Áreas, Processos, POPs, Versões (uma linha por publicação de processo ou POP), Pessoas (quem cria, valida, publica, confirma regras, conversou com a Maia ou tem papel dado) e Acessos (papéis dados, acesso padrão, atribuições e administradores).
 - **Situação e página pública em colunas separadas.** Situação: Publicado; Publicado, com alterações não publicadas; Não publicado; Arquivado. Página pública: Online, Offline ou Sem página pública. As alterações não publicadas usam a mesma conta das telas do POP e do processo.

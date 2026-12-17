@@ -16,6 +16,28 @@ const PUBLICAS = [/^\/login\/?$/, /^\/api\/auth\//, /^\/p\//, /^\/f\//, /^\/pr\/
 const ESTATICO = /^\/(?!api\/)[^?]*\.(svg|png|jpg|jpeg|webp|gif|ico|woff2|txt|xml|webmanifest|mp3)$/i;
 const ESCRITA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+/**
+ * Download aberto direto no navegador (decisão 272): sem login, em vez da mensagem técnica em JSON, a pessoa vai para a
+ * tela de login e, depois de entrar, volta para a tela de onde o arquivo se baixa. Pedidos feitos pelo app (fetch)
+ * continuam recebendo o 401 em JSON.
+ */
+const DOWNLOADS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^\/api\/organizacoes\/([0-9a-f-]{36})\/relatorio\/?$/i, (m) => `/app/organizacoes/${m[1]}`],
+];
+function paraOLogin(req: NextRequest) {
+  if (req.method !== 'GET') return null;
+  const navegacao = req.headers.get('sec-fetch-mode') === 'navigate' || (!req.headers.get('sec-fetch-mode') && (req.headers.get('accept') ?? '').includes('text/html'));
+  if (!navegacao) return null;
+  for (const [rota, tela] of DOWNLOADS) {
+    const m = req.nextUrl.pathname.match(rota);
+    if (!m) continue;
+    const login = new URL('/login', req.url);
+    login.searchParams.set('next', tela(m));
+    return NextResponse.redirect(login);
+  }
+  return null;
+}
+
 const json = (status: number, erro: string) => NextResponse.json({ erro }, { status, headers: { 'Cache-Control': 'no-store' } });
 
 /** Escrita na API só vinda do próprio site (Origin igual ao host, ou Sec-Fetch-Site same-origin). */
@@ -41,8 +63,8 @@ export async function proxy(req: NextRequest) {
   if (api && ESCRITA.has(req.method) && !mesmaOrigem(req)) return json(403, 'Pedido de outra origem recusado.');
   if (PUBLICAS.some((r) => r.test(pathname)) || ESTATICO.test(pathname)) return NextResponse.next();
   const token = req.cookies.get(COOKIE_SESSAO)?.value;
-  if (await lerSessao(token, segredo)) return api ? (await conferirAcesso(pathname, req.method, token)) ?? NextResponse.next() : NextResponse.next();
-  if (api) return json(401, 'Faça login para continuar.');
+  if (await lerSessao(token, segredo)) return api ? (await conferirAcesso(req, pathname, token)) ?? NextResponse.next() : NextResponse.next();
+  if (api) return paraOLogin(req) ?? json(401, 'Faça login para continuar.');
   const login = new URL('/login', req.url);
   login.searchParams.set('next', pathname + search);
   return NextResponse.redirect(login);
@@ -53,12 +75,13 @@ export async function proxy(req: NextRequest) {
  * fica em lib/server/guarda.ts; rota sem regra é recusada. Antes da migração 0039, nada muda (as rotas seguem
  * conferindo os níveis antigos). Devolve a recusa, ou `null` para seguir.
  */
-async function conferirAcesso(caminho: string, metodo: string, token: string | undefined) {
+async function conferirAcesso(req: NextRequest, caminho: string, token: string | undefined) {
   try {
     if (!(await acessosAtivos())) return null;
     const pessoa = await pessoaDaSessao(token);
-    if (!pessoa) return json(401, 'Faça login para continuar.');
-    await guardar(caminho, metodo, pessoa);
+    // Sessão com assinatura válida, mas revogada (saiu, foi removida): também vai para o login.
+    if (!pessoa) return paraOLogin(req) ?? json(401, 'Faça login para continuar.');
+    await guardar(caminho, req.method, pessoa);
     return null;
   } catch (e) {
     if (e instanceof ErroApi) return json(e.status, e.message);
