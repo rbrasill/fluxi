@@ -106,7 +106,6 @@ async function buscarCotacoes(desde: string) {
 }
 
 const diaAnterior = (dia: string, n = 1) => new Date(new Date(`${dia}T12:00:00Z`).getTime() - n * 86_400_000).toISOString().slice(0, 10);
-const diaSeguinte = (dia: string) => diaAnterior(dia, -1);
 
 /**
  * As cotações do dólar de `desde` até hoje. Os dias já encerrados ficam guardados no banco e não mudam mais; o de
@@ -129,8 +128,7 @@ export async function cotacoesDesde(desde: string): Promise<Cotacoes> {
     // Busca o que falta: do dia seguinte ao último guardado (ou do início) até hoje.
     const dias = [...mapa.keys()].sort();
     const primeiroGuardado = dias[0], ultimo = dias[dias.length - 1];
-    // Uma semana antes do último guardado: a PTAX do último dia útil é o que preenche o fim de semana seguinte.
-    const buscarDe = !ultimo || primeiroGuardado > inicio ? inicio : diaAnterior(ultimo, 7);
+    const buscarDe = !ultimo || primeiroGuardado > inicio ? inicio : ultimo;
     try {
       const novas = await buscarCotacoes(buscarDe);
       const paraGuardar = cotacoesAGuardar(novas, new Set(mapa.keys()), hoje);
@@ -164,22 +162,12 @@ export async function cotacoesDesde(desde: string): Promise<Cotacoes> {
 const JANELA_DA_ROTINA = 60;
 
 /**
- * As cotações a gravar: só dias já encerrados (antes de hoje) que ainda não estão no banco. Dia guardado não é
- * regravado: o custo de uma entrevista não muda depois de fechado. A PTAX só sai em dia útil (decisão 269): o fim
- * de semana e o feriado valem a do último dia útil, e só entram depois que sair a de um dia útil seguinte. Sem essa
- * espera, um atraso da API pareceria feriado e o dia ficaria gravado com a cotação da véspera.
+ * As cotações a gravar: só as que a API publicou para dias já encerrados (antes de hoje) e que ainda não estão no
+ * banco. Dia guardado não é regravado: o custo de uma entrevista não muda depois de fechado. Dia sem PTAX (fim de
+ * semana, feriado) não é gravado: a tela usa a do dia anterior mais próximo (decisão 269).
  */
 export function cotacoesAGuardar(novas: Map<string, number>, guardadas: Set<string>, hoje: string) {
-  const publicados = [...novas.keys()].filter((d) => (novas.get(d) ?? 0) > 0).sort();
-  const saida: { dia: string; brl: number }[] = [];
-  if (!publicados.length) return saida;
-  const ultimo = publicados[publicados.length - 1];
-  let vigente = 0;
-  for (let dia = publicados[0]; dia <= ultimo && dia < hoje; dia = diaSeguinte(dia)) {
-    vigente = (novas.get(dia) ?? 0) > 0 ? novas.get(dia)! : vigente;
-    if (!guardadas.has(dia)) saida.push({ dia, brl: vigente });
-  }
-  return saida;
+  return [...novas].filter(([dia, brl]) => dia < hoje && !guardadas.has(dia) && brl > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([dia, brl]) => ({ dia, brl }));
 }
 
 /**
