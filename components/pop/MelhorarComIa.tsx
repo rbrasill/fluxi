@@ -8,8 +8,8 @@ import { melhorarTextoComIa, type PedidoMelhoria, type SugestaoIa } from '@/lib/
 
 // Botão de IA ao lado do texto (passo ou objetivo do POP, descrição do processo): pede a revisão,
 // mostra o antes e a sugestão lado a lado e só troca o texto se a pessoa escolher "Usar sugestão"
-// (decisão 30). Se a Maia achar login, senha ou outro dado de acesso no texto (decisão 270), a janela avisa:
-// a sugestão já vem com os valores trocados por asteriscos, e "Só ocultar" troca só isso no texto da pessoa.
+// (decisão 30). A exceção são login, senha e outros dados de acesso (decisão 270): assim que a Maia os acha,
+// o texto da pessoa já fica com os valores trocados por asteriscos, sem perguntar, e a janela só avisa.
 
 type Estado = { fase: 'carregando' } | { fase: 'pronto'; sugestao: SugestaoIa } | { fase: 'erro'; mensagem: string };
 
@@ -25,6 +25,9 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
   const [estado, setEstado] = useState<Estado>({ fase: 'carregando' });
   // Cada pedido ganha um número: resposta que chega depois de fechar ou de "Gerar outra" é ignorada.
   const vez = useRef(0);
+  // A resposta chega depois: a troca dos dados de acesso usa o texto e a função da tela como estão nessa hora.
+  const atuais = useRef({ pedido, aoAplicar });
+  atuais.current = { pedido, aoAplicar };
 
   async function pedir(p = pedido()) {
     const minha = ++vez.current;
@@ -35,7 +38,18 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
     } catch (e) {
       novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A Maia não respondeu agora. Tente de novo.' };
     }
-    if (minha === vez.current) setEstado(novo);
+    if (minha !== vez.current) return;
+    // Dados de acesso (decisão 270): troca na hora, no texto da pessoa, e o "Antes" passa a mostrar o texto já trocado.
+    if (novo.fase === 'pronto' && novo.sugestao.original_oculto) {
+      // Se a pessoa mexeu no texto enquanto a Maia revisava, trocar apagaria o que ela escreveu: pede de novo.
+      if (normalizarHtml(atuais.current.pedido().texto) !== normalizarHtml(p.texto)) {
+        setEstado({ fase: 'erro', mensagem: 'O texto mudou enquanto a Maia revisava. Peça de novo.' });
+        return;
+      }
+      atuais.current.aoAplicar(novo.sugestao.original_oculto);
+      setAberto({ original: novo.sugestao.original_oculto });
+    }
+    setEstado(novo);
   }
 
   function abrir() {
@@ -103,11 +117,8 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
                   <div className="aviso aviso-acesso" role="alert">
                     <Icone nome="cadeado" tamanho={20} />
                     <span>
-                      <strong>A Maia encontrou dados de acesso no texto: {tiposDoAviso(estado.sugestao.acessos)}.</strong>{' '}
-                      O POP circula pela empresa e não deve levar dados de acesso a sistemas.{' '}
-                      {estado.sugestao.igual
-                        ? <>Use &quot;Ocultar dados de acesso&quot; para trocar os valores por {MASCARA}.</>
-                        : <>A sugestão já troca os valores por {MASCARA}; para manter o seu texto só com essa troca, use &quot;Só ocultar os dados&quot;.</>}
+                      <strong>A Maia encontrou dados de acesso no texto ({tiposDoAviso(estado.sugestao.acessos)}) e trocou os valores por {MASCARA}.</strong>{' '}
+                      O POP circula pela empresa e não deve levar dados de acesso a sistemas.
                     </span>
                   </div>
                 )}
@@ -136,12 +147,6 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
                   <span className="notice">{estado.sugestao.modelo}</span>
                   <button type="button" className="btn btn-ghost" onClick={() => void pedir()}>Gerar outra</button>
                   <button type="button" className="btn" onClick={fechar}>{estado.sugestao.igual ? 'Fechar' : 'Manter o meu'}</button>
-                  {estado.sugestao.original_oculto && (
-                    <button type="button" className={estado.sugestao.igual ? 'btn btn-primary' : 'btn'} autoFocus={estado.sugestao.igual}
-                      onClick={() => { aoAplicar(estado.sugestao.original_oculto!); fechar(); }}>
-                      <Icone nome="cadeado" tamanho={16} />{estado.sugestao.igual ? 'Ocultar dados de acesso' : 'Só ocultar os dados'}
-                    </button>
-                  )}
                   {!estado.sugestao.igual && (
                     <button type="button" className="btn btn-primary" autoFocus onClick={() => { aoAplicar(estado.sugestao.texto); fechar(); }}>
                       <Icone nome="check" tamanho={16} />Usar sugestão

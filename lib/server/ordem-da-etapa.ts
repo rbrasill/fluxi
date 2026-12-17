@@ -8,8 +8,8 @@ import { ErroApi } from './http';
 // "Revisar a ordem" de uma etapa do POP (decisão 237): a IA lê os passos da etapa juntos e, se a sequência
 // estiver trocada, sugere outra ordem para os passos inteiros (cada um leva o seu print e os seus comentários).
 // Ela não reescreve nada: só devolve a ordem nova e o porquê. A pessoa vê e decide se aplica.
-// Também aponta login, senha e outros dados de acesso escritos nos passos (decisão 270): a tela avisa e só troca
-// por asteriscos se a pessoa pedir.
+// Também aponta login, senha e outros dados de acesso escritos nos passos (decisão 270): a tela troca por
+// asteriscos na hora, sem perguntar, e avisa.
 
 export type PedidoOrdem = {
   pop?: string;

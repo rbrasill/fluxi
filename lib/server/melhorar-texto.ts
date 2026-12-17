@@ -141,7 +141,7 @@ Regras:
 - Mantenha a formatação: devolva HTML usando só estas tags: <p>, <br>, <strong>, <em>, <u>, <s>, <ul>, <ol>, <li>, <table>, <tbody>, <tr>, <th>, <td>, <span style="color: #RRGGBB"> e <mark data-color="#RRGGBB">. Trechos em negrito, coloridos ou marcados continuam assim; listas continuam listas; tabelas mantêm as linhas e colunas.
 ${comReferencias ? '- Os marcadores [[REF1]], [[REF2]]… são referências a outros documentos: mantenha cada um exatamente uma vez, escrito igual, no mesmo ponto da frase.\n' : ''}- Se o texto já estiver bom, devolva-o igual e "mudancas" vazio.
 - ${INSTRUCAO_DADOS_DE_ACESSO}
-- No texto revisado, deixe esses valores exatamente como estão (o app é que os troca por asteriscos, se a pessoa quiser) e não fale deles em "mudancas".
+- No texto revisado, deixe esses valores exatamente como estão (o app é que os troca por asteriscos) e não fale deles em "mudancas".
 - Em "mudancas", diga em até 5 frases curtas o que mudou (ex.: "Corrigi a concordância em 'os campos obrigatório'"). Se mudou a ordem, diga o que foi para antes do quê (ex.: "Passei 'Preencha a data' para antes de 'Clique em Salvar'").
 
 ${EXEMPLOS}
@@ -183,8 +183,8 @@ export async function melhorarTexto(p: PedidoMelhoria, aoGastar?: (gasto: GastoD
   // Ficam só os avisos ("Atenção: …", decisão 236), que valem mesmo sem mudança no texto.
   const igual = textoPuro(resultado.texto) === textoPuro(original);
   const mudancas = igual ? resultado.mudancas.filter((m) => /^aten[çc][ãa]o\b/i.test(m)) : resultado.mudancas;
-  // Com dados de acesso, a tela avisa e oferece duas saídas (decisão 270): a sugestão já com os valores
-  // trocados por asteriscos, ou o texto da pessoa só com a troca. Nada muda sem ela escolher.
+  // Com dados de acesso (decisão 270), a sugestão já vem com os valores trocados por asteriscos, e
+  // `original_oculto` é o texto da pessoa só com essa troca: a tela aplica na hora, sem perguntar, e avisa.
   const trechos = resultado.acessos.map((a) => a.trecho);
   const acessos: Omit<DadoDeAcesso, 'trecho'>[] = resultado.acessos.map(({ tipo }) => ({ tipo }));
   if (!trechos.length) return { texto: resultado.texto, mudancas, igual, modelo, acessos };

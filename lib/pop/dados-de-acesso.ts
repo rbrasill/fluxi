@@ -1,5 +1,5 @@
 // Dados de acesso a sistemas escritos no texto do POP (decisão 270): login, senha, PIN, token, chave.
-// A Maia aponta os trechos (só o valor, como está escrito) e a pessoa decide se troca por asteriscos.
+// A Maia aponta os trechos (só o valor, como está escrito) e o app troca por asteriscos na hora, sem perguntar, e avisa.
 // A troca é feita aqui, sem IA, trecho por trecho do texto: a formatação e as referências ficam como estão.
 // Este arquivo não depende do navegador: o servidor e a tela usam o mesmo.
 import { lerTexto, mapearTrechos, paraEditor, paraHtml, textoPuro } from './texto-rico';
