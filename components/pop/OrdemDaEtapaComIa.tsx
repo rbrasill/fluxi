@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone } from '@/components/Icone';
 import { IconeIa } from '@/components/IconeIa';
-import { MASCARA, ocultarDados, tiposDoAviso } from '@/lib/pop/dados-de-acesso';
+import { MASCARA, contemAlgum, ocultarDados, tiposDoAviso } from '@/lib/pop/dados-de-acesso';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { revisarOrdemComIa, type SugestaoOrdem } from '@/lib/pops';
 
@@ -12,8 +12,8 @@ import { revisarOrdemComIa, type SugestaoOrdem } from '@/lib/pops';
 // Cada passo se move inteiro, com o print e os comentários.
 // A janela vai para o fim da página (portal): o botão mora na faixa escura da etapa, e a janela herdaria o texto
 // branco e os botões claros dela.
-// Se a Maia achar login, senha ou outro dado de acesso nos passos (decisão 270), os valores são trocados por
-// asteriscos na hora, sem perguntar, e a janela só avisa.
+// Se a Maia achar login, senha ou outro dado de acesso nos passos (decisão 270), o servidor já grava a troca por
+// asteriscos no POP, a tela troca nos passos abertos (mesmo com a janela fechada) e a janela só avisa.
 
 type Passo = { texto: string; imagem_caminho?: string };
 type Estado = { fase: 'carregando' } | { fase: 'pronto'; sugestao: SugestaoOrdem } | { fase: 'erro'; mensagem: string };
@@ -23,8 +23,10 @@ const resumo = (html: string) => {
   return t.length > 180 ? `${t.slice(0, 180)}…` : t;
 };
 
-export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, processoId, passos, aoAplicar, aoOcultar }: {
+export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, popId, processoId, passos, aoAplicar, aoOcultar }: {
   etapa: string; numeroEtapa: number; pop: string; passos: Passo[];
+  /** O POP: para o servidor gravar a troca dos dados de acesso antes de responder (decisão 270). */
+  popId?: string;
   /** O processo do POP: só para o painel de custos da Maia. */
   processoId?: string;
   /** Recebe a ordem nova (índices a partir de 0 dos passos atuais). */
@@ -46,29 +48,27 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, processoId, passos,
     setEstado({ fase: 'carregando' });
     let novo: Estado;
     try {
-      novo = { fase: 'pronto', sugestao: await revisarOrdemComIa({ processo_id: processoId, pop: pop.slice(0, 300), etapa: etapa.slice(0, 300), passos: base.map((s) => ({ texto: s.texto.slice(0, 20_000), print: !!s.imagem_caminho })) }) };
+      novo = { fase: 'pronto', sugestao: await revisarOrdemComIa({ processo_id: processoId, pop_id: popId, etapa_indice: numeroEtapa - 1, pop: pop.slice(0, 300), etapa: etapa.slice(0, 300), passos: base.map((s) => ({ texto: s.texto.slice(0, 20_000), print: !!s.imagem_caminho })) }) };
     } catch (e) {
       novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A Maia não respondeu agora. Tente de novo.' };
     }
+    // Dados de acesso (decisão 270): troca nos passos abertos, mesmo que a janela tenha sido fechada ou outra
+    // sugestão pedida.
+    const trechos = novo.fase === 'pronto' ? (novo.sugestao.acessos ?? []).map((a) => a.trecho) : [];
+    if (trechos.length) ocultarNosPassos(trechos);
     if (minha !== vez.current) return;
-    if (novo.fase === 'pronto' && novo.sugestao.acessos?.length) novo = ocultar(base, novo.sugestao);
+    // A janela mostra os passos já trocados. Se eles mudaram de outro jeito enquanto a Maia lia, "Aplicar nova
+    // ordem" percebe e pede de novo.
+    if (trechos.length) setAberto(base.map((p) => (contemAlgum(p.texto, trechos) ? { ...p, texto: ocultarDados(p.texto, trechos) } : p)));
     setEstado(novo);
   }
 
-  // Dados de acesso (decisão 270): troca na hora nos passos da tela. Se eles mudaram enquanto a Maia lia, a troca
-  // seria feita no texto errado: a janela pede para gerar de novo.
-  function ocultar(base: Passo[], s: SugestaoOrdem): Estado {
+  // Usa os passos de agora, não os do pedido: o que a pessoa escreveu enquanto isso fica. Um valor achado num passo
+  // é trocado em qualquer passo da etapa onde apareça inteiro (um passo pode ter mudado de lugar).
+  function ocultarNosPassos(trechos: string[]) {
     const { passos: agora, aoOcultar: trocar } = atuais.current;
-    if (agora.length !== base.length || base.some((p, i) => p.texto !== agora[i].texto)) {
-      return { fase: 'erro', mensagem: 'Os passos mudaram enquanto a sugestão era gerada. Peça de novo.' };
-    }
-    const textos = base.map((p, i) => {
-      const trechos = (s.acessos ?? []).filter((a) => a.passo === i + 1).map((a) => a.trecho);
-      return trechos.length ? ocultarDados(p.texto, trechos) : p.texto;
-    });
-    trocar(textos);
-    setAberto(base.map((p, i) => ({ ...p, texto: textos[i] })));
-    return { fase: 'pronto', sugestao: s };
+    if (!agora.some((p) => contemAlgum(p.texto, trechos))) return;
+    trocar(agora.map((p) => (contemAlgum(p.texto, trechos) ? ocultarDados(p.texto, trechos) : p.texto)));
   }
 
   function abrir() {
@@ -142,7 +142,7 @@ export function OrdemDaEtapaComIa({ etapa, numeroEtapa, pop, processoId, passos,
                   <div className="aviso aviso-acesso" role="alert">
                     <Icone nome="cadeado" tamanho={20} />
                     <div className="aviso-acesso-texto">
-                      <strong>A Maia encontrou dados de acesso nos passos e trocou os valores por {MASCARA}.</strong>{' '}
+                      <strong>A Maia identificou dados de acesso nesta etapa e realizou automaticamente a substituição por {MASCARA}, garantindo a proteção dos dados.</strong>{' '}
                       O POP circula pela empresa e não deve levar login e senha de sistemas.
                       <ul>
                         {[...new Set(estado.sugestao.acessos.map((a) => a.passo))].sort((a, b) => a - b).map((n) => (

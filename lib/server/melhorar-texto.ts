@@ -183,10 +183,8 @@ export async function melhorarTexto(p: PedidoMelhoria, aoGastar?: (gasto: GastoD
   // Ficam só os avisos ("Atenção: …", decisão 236), que valem mesmo sem mudança no texto.
   const igual = textoPuro(resultado.texto) === textoPuro(original);
   const mudancas = igual ? resultado.mudancas.filter((m) => /^aten[çc][ãa]o\b/i.test(m)) : resultado.mudancas;
-  // Com dados de acesso (decisão 270), a sugestão já vem com os valores trocados por asteriscos, e
-  // `original_oculto` é o texto da pessoa só com essa troca: a tela aplica na hora, sem perguntar, e avisa.
-  const trechos = resultado.acessos.map((a) => a.trecho);
-  const acessos: Omit<DadoDeAcesso, 'trecho'>[] = resultado.acessos.map(({ tipo }) => ({ tipo }));
-  if (!trechos.length) return { texto: resultado.texto, mudancas, igual, modelo, acessos };
-  return { texto: ocultarDados(resultado.texto, trechos), mudancas, igual, modelo, acessos, original_oculto: ocultarDados(original, trechos) };
+  // Com dados de acesso (decisão 270), a sugestão já vem com os valores trocados por asteriscos. Os valores voltam
+  // para a tela (são do próprio texto da pessoa) para ela trocar no texto aberto; quem grava a troca no POP é a rota.
+  const acessos: DadoDeAcesso[] = resultado.acessos;
+  return { texto: ocultarDados(resultado.texto, acessos.map((a) => a.trecho)), mudancas, igual, modelo, acessos };
 }

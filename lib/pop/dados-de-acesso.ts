@@ -1,5 +1,6 @@
 // Dados de acesso a sistemas escritos no texto do POP (decisão 270): login, senha, PIN, token, chave.
-// A Maia aponta os trechos (só o valor, como está escrito) e o app troca por asteriscos na hora, sem perguntar, e avisa.
+// A Maia aponta os trechos (só o valor, como está escrito) e o app troca por asteriscos na hora, sem perguntar: o
+// servidor grava a troca no POP antes de responder, a tela troca no que está aberto, e a janela só avisa.
 // A troca é feita aqui, sem IA, trecho por trecho do texto: a formatação e as referências ficam como estão.
 // Este arquivo não depende do navegador: o servidor e a tela usam o mesmo.
 import { lerTexto, mapearTrechos, paraEditor, paraHtml, textoPuro } from './texto-rico';
@@ -10,6 +11,10 @@ export const MASCARA = '*********';
 export type DadoDeAcesso = { tipo: string; trecho: string };
 
 const juntarEspacos = (s: string) => s.replace(/\s+/g, ' ').trim();
+const escaparRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// O valor inteiro, não um pedaço de outra palavra ou número: "4567" não é trocado dentro de "S-45678".
+const doValor = (v: string) => new RegExp(`(?<![\\p{L}\\d])${escaparRegex(v)}(?![\\p{L}\\d])`, 'gu');
+const tem = (texto: string, v: string) => doValor(v).test(texto);
 
 /**
  * Fica só o que de fato está no texto (a IA às vezes devolve um rótulo ou um valor que não existe), sem
@@ -24,7 +29,7 @@ export function dadosNoTexto(html: string, dados: DadoDeAcesso[]): DadoDeAcesso[
     .map((d) => ({ tipo: juntarEspacos(d.tipo).slice(0, 40) || 'dado de acesso', trecho: d.trecho.trim() }))
     .filter((d) => {
       if (!d.trecho || d.trecho.includes('\n') || /^\*+$/.test(d.trecho) || vistos.has(d.trecho)) return false;
-      if (!trechos.some((t) => t.includes(d.trecho))) return false;
+      if (!trechos.some((t) => tem(t, d.trecho))) return false;
       vistos.add(d.trecho);
       return true;
     });
@@ -37,7 +42,7 @@ export function ocultarDados(html: string, trechos: string[]): string {
   const blocos = mapearTrechos(lerTexto(paraEditor(html)), (t) => {
     if (t.referencia) return t;
     let texto = t.texto;
-    for (const v of lista) texto = texto.split(v).join(MASCARA);
+    for (const v of lista) texto = texto.replace(doValor(v), MASCARA);
     return texto === t.texto ? t : { ...t, texto };
   });
   return paraHtml(blocos);
@@ -46,13 +51,13 @@ export function ocultarDados(html: string, trechos: string[]): string {
 /** Todos os valores continuam no texto? (Para conferir se a sugestão da IA não mexeu neles antes de ocultar.) */
 export const contemTodos = (html: string, trechos: string[]) => {
   const t = textoPuro(html);
-  return trechos.every((v) => t.includes(v.trim()));
+  return trechos.every((v) => tem(t, v.trim()));
 };
 
 /** Algum dos valores ainda aparece no texto? (Depois de ocultar, tem de ser não.) */
 export const contemAlgum = (html: string, trechos: string[]) => {
   const t = textoPuro(html);
-  return trechos.some((v) => v.trim() && t.includes(v.trim()));
+  return trechos.some((v) => v.trim() && tem(t, v.trim()));
 };
 
 /** O tipo como aparece no aviso: minúsculo, menos sigla ("senha", "PIN"). */

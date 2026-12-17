@@ -84,21 +84,22 @@ export const moverPop = (id: string, processo_id: string) =>
 export const copiarPop = (id: string, dados: { processo_id: string; nome?: string }) =>
   api<{ id: string }>(`/api/pops/${id}/copiar`, { method: 'POST', body: JSON.stringify(dados) });
 /** Sugestão da IA (GPT-6 Luna, com a Groq de reserva) para o texto de um passo ou do objetivo; só aplica se a pessoa escolher. */
-/** `acessos`: login, senha e outros dados de acesso que a Maia achou no texto (decisão 270); com eles, `texto` já vem com
- *  os valores trocados por asteriscos e `original_oculto` é o texto da pessoa só com essa troca. */
-export type SugestaoIa = { texto: string; mudancas: string[]; igual: boolean; modelo: string; acessos?: { tipo: string }[]; original_oculto?: string };
+/** `acessos`: login, senha e outros dados de acesso que a Maia achou no texto (decisão 270), com o valor exato; com eles,
+ *  `texto` já vem com os valores trocados por asteriscos, e `gravado` diz se a troca já ficou gravada no POP. */
+export type SugestaoIa = { texto: string; mudancas: string[]; igual: boolean; modelo: string; acessos?: { tipo: string; trecho: string }[]; gravado?: boolean };
 export type PedidoMelhoria = {
   campo: 'passo' | 'objetivo' | 'descricao' | 'atividades'; texto: string;
   pop?: string; procedimento?: string; numero?: number; anterior?: string; seguinte?: string; // POP
   processo?: string; area?: string; organizacao?: string; // descrição do processo
   processo_id?: string; // em que processo o texto está: só para o painel de custos da Maia
+  pop_id?: string; etapa?: number; // onde o texto está no POP (etapa a partir de 0): para gravar a troca dos dados de acesso (decisão 270)
 };
 export const melhorarTextoComIa = (dados: PedidoMelhoria) =>
   api<SugestaoIa>('/api/ia/melhorar-texto', { method: 'POST', body: JSON.stringify(dados) });
 /** Ordem dos passos de uma etapa sugerida pela IA (decisão 237): números de 1 a n na ordem nova; só aplica se a pessoa escolher. */
 /** `acessos`: dados de acesso escritos nos passos (decisão 270), com o número do passo na ordem original e o valor exato. */
-export type SugestaoOrdem = { ordem: number[]; motivos: string[]; igual: boolean; modelo: string; acessos?: { passo: number; tipo: string; trecho: string }[] };
-export const revisarOrdemComIa = (dados: { pop?: string; etapa?: string; passos: { texto: string; print: boolean }[]; processo_id?: string }) =>
+export type SugestaoOrdem = { ordem: number[]; motivos: string[]; igual: boolean; modelo: string; acessos?: { passo: number; tipo: string; trecho: string }[]; gravado?: boolean };
+export const revisarOrdemComIa = (dados: { pop?: string; etapa?: string; passos: { texto: string; print: boolean }[]; processo_id?: string; pop_id?: string; etapa_indice?: number }) =>
   api<SugestaoOrdem>('/api/ia/ordem-da-etapa', { method: 'POST', body: JSON.stringify(dados) });
 export const urlPdf = (id: string) => `/api/pops/${id}/pdf`;
 
