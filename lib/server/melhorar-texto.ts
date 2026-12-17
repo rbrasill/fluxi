@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { INSTRUCAO_DADOS_DE_ACESSO, contemAlgum, contemTodos, dadosNoTexto, ocultarDados, type DadoDeAcesso } from '@/lib/pop/dados-de-acesso';
 import { termosAlterados } from '@/lib/pop/termos-protegidos';
 import { lerTexto, mapearTrechos, normalizarHtml, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { chaveRef } from '@/lib/referencias';
@@ -23,7 +24,7 @@ export type PedidoMelhoria = {
   seguinte?: string; // texto do passo seguinte (contexto)
 };
 
-const Resposta = z.object({ texto: z.string(), mudancas: z.array(z.string()) });
+const Resposta = z.object({ texto: z.string(), mudancas: z.array(z.string()), acessos: z.array(z.object({ tipo: z.string(), trecho: z.string() })).default([]) });
 
 const SCHEMA = {
   nome: 'texto_revisado',
@@ -32,8 +33,21 @@ const SCHEMA = {
     properties: {
       texto: { type: 'string', description: 'O texto revisado, em HTML com as mesmas tags permitidas do original.' },
       mudancas: { type: 'array', items: { type: 'string' }, description: 'O que foi mudado, em frases curtas (vazio se nada mudou).' },
+      acessos: {
+        type: 'array',
+        description: 'Dados de acesso a sistemas escritos no texto original (vazio se não houver).',
+        items: {
+          type: 'object',
+          properties: {
+            tipo: { type: 'string', description: 'senha, login, PIN, token, chave...' },
+            trecho: { type: 'string', description: 'Só o valor, copiado exatamente como está no texto original.' },
+          },
+          required: ['tipo', 'trecho'],
+          additionalProperties: false,
+        },
+      },
     },
-    required: ['texto', 'mudancas'],
+    required: ['texto', 'mudancas', 'acessos'],
     additionalProperties: false,
   },
 };
@@ -126,6 +140,8 @@ Regras:
 - Mantenha a estrutura: títulos e linhas em branco (<p></p>). A ordem do conteúdo só muda para deixar a sequência lógica, como dito acima, e o que estava sob um título continua sob ele.
 - Mantenha a formatação: devolva HTML usando só estas tags: <p>, <br>, <strong>, <em>, <u>, <s>, <ul>, <ol>, <li>, <table>, <tbody>, <tr>, <th>, <td>, <span style="color: #RRGGBB"> e <mark data-color="#RRGGBB">. Trechos em negrito, coloridos ou marcados continuam assim; listas continuam listas; tabelas mantêm as linhas e colunas.
 ${comReferencias ? '- Os marcadores [[REF1]], [[REF2]]… são referências a outros documentos: mantenha cada um exatamente uma vez, escrito igual, no mesmo ponto da frase.\n' : ''}- Se o texto já estiver bom, devolva-o igual e "mudancas" vazio.
+- ${INSTRUCAO_DADOS_DE_ACESSO}
+- No texto revisado, deixe esses valores exatamente como estão (o app é que os troca por asteriscos, se a pessoa quiser) e não fale deles em "mudancas".
 - Em "mudancas", diga em até 5 frases curtas o que mudou (ex.: "Corrigi a concordância em 'os campos obrigatório'"). Se mudou a ordem, diga o que foi para antes do quê (ex.: "Passei 'Preencha a data' para antes de 'Clique em Salvar'").
 
 ${EXEMPLOS}
@@ -151,12 +167,26 @@ export async function melhorarTexto(p: PedidoMelhoria, aoGastar?: (gasto: GastoD
       if (alterados.length) {
         throw new ErroApi(422, `A Maia alterou ${alterados.length > 1 ? 'termos que precisam ficar iguais' : 'um termo que precisa ficar igual'} (${alterados.slice(0, 3).join('; ')}) e a sugestão foi descartada. Se for erro de digitação no seu texto, corrija lá e peça de novo; senão, tente de novo.`);
       }
-      return { texto: restaurarReferencias(texto, refs), mudancas: r.mudancas.map((m) => m.trim()).filter(Boolean).slice(0, 6) };
+      // Dados de acesso (decisão 270): só os que estão no texto original e continuam na sugestão; se a IA
+      // mexeu num deles (a senha some ou muda), não daria para ocultar com segurança: tenta o próximo modelo.
+      const acessos = dadosNoTexto(original, r.acessos);
+      const trechos = acessos.map((a) => a.trecho);
+      if (!contemTodos(texto, trechos)) throw new Error('a sugestão alterou um dado de acesso');
+      const final = restaurarReferencias(texto, refs);
+      // A troca é por trecho de texto: um valor que a sugestão partiu na formatação não sairia inteiro.
+      if (trechos.length && contemAlgum(ocultarDados(final, trechos), trechos)) throw new Error('a sugestão partiu um dado de acesso');
+      return { texto: final, mudancas: r.mudancas.map((m) => m.trim()).filter(Boolean).slice(0, 6), acessos };
     },
     aoGastar,
   );
   // Quando volta igual, a IA às vezes ainda descreve uma "mudança" (ex.: um ponto final que já existia): essas saem.
   // Ficam só os avisos ("Atenção: …", decisão 236), que valem mesmo sem mudança no texto.
   const igual = textoPuro(resultado.texto) === textoPuro(original);
-  return { texto: resultado.texto, mudancas: igual ? resultado.mudancas.filter((m) => /^aten[çc][ãa]o\b/i.test(m)) : resultado.mudancas, igual, modelo };
+  const mudancas = igual ? resultado.mudancas.filter((m) => /^aten[çc][ãa]o\b/i.test(m)) : resultado.mudancas;
+  // Com dados de acesso, a tela avisa e oferece duas saídas (decisão 270): a sugestão já com os valores
+  // trocados por asteriscos, ou o texto da pessoa só com a troca. Nada muda sem ela escolher.
+  const trechos = resultado.acessos.map((a) => a.trecho);
+  const acessos: Omit<DadoDeAcesso, 'trecho'>[] = resultado.acessos.map(({ tipo }) => ({ tipo }));
+  if (!trechos.length) return { texto: resultado.texto, mudancas, igual, modelo, acessos };
+  return { texto: ocultarDados(resultado.texto, trechos), mudancas, igual, modelo, acessos, original_oculto: ocultarDados(original, trechos) };
 }

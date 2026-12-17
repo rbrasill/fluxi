@@ -717,7 +717,8 @@ function EditorPop() {
               <span className="etapa-rotulo">Etapa {i + 1}</span>
               <input className="proc-nome" value={p.nome} onChange={(e) => setProc(i, { nome: e.target.value })} placeholder="Nome da etapa" aria-label={`Nome da etapa ${i + 1}`} />
               <span className="etapa-conta">{p.passos.length} {p.passos.length === 1 ? 'passo' : 'passos'}</span>
-              <OrdemDaEtapaComIa etapa={p.nome} numeroEtapa={i + 1} pop={pop.nome} processoId={pop.processo_id ?? undefined} passos={p.passos} aoAplicar={(ordem) => aplicarOrdemDosPassos(i, ordem)} />
+              <OrdemDaEtapaComIa etapa={p.nome} numeroEtapa={i + 1} pop={pop.nome} processoId={pop.processo_id ?? undefined} passos={p.passos} aoAplicar={(ordem) => aplicarOrdemDosPassos(i, ordem)}
+                aoOcultar={(textos) => setProc(i, { passos: p.passos.map((s, k) => (textos[k] !== undefined && textos[k] !== s.texto ? herdarChave(s, { ...s, texto: textos[k] }) : s)) })} />
               <button className="btn btn-ghost btn-icon" aria-label="Subir etapa" title="Subir etapa" disabled={i === 0} onClick={() => setConteudo({ procedimentos: mover(c.procedimentos, i, i - 1) })}><Icone nome="seta-cima" tamanho={16} /></button>
               <button className="btn btn-ghost btn-icon" aria-label="Descer etapa" title="Descer etapa" disabled={i === c.procedimentos.length - 1} onClick={() => setConteudo({ procedimentos: mover(c.procedimentos, i, i + 1) })}><Icone nome="seta-para-baixo" tamanho={16} /></button>
               <button className="btn btn-ghost btn-icon btn-lixo" aria-label="Excluir etapa" title="Excluir etapa" onClick={async () => (await confirmar({ titulo: 'Excluir esta etapa?', mensagem: 'Os passos dela também saem do POP.', acao: 'Excluir', perigo: true })) && setConteudo({ procedimentos: c.procedimentos.filter((_, j) => j !== i) })}><Icone nome="lixo" tamanho={16} /></button>

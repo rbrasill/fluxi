@@ -2,12 +2,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icone } from '@/components/Icone';
 import { IconeIa } from '@/components/IconeIa';
+import { MASCARA, tiposDoAviso } from '@/lib/pop/dados-de-acesso';
 import { normalizarHtml } from '@/lib/pop/texto-rico';
 import { melhorarTextoComIa, type PedidoMelhoria, type SugestaoIa } from '@/lib/pops';
 
 // Botão de IA ao lado do texto (passo ou objetivo do POP, descrição do processo): pede a revisão,
 // mostra o antes e a sugestão lado a lado e só troca o texto se a pessoa escolher "Usar sugestão"
-// (decisão 30).
+// (decisão 30). Se a Maia achar login, senha ou outro dado de acesso no texto (decisão 270), a janela avisa:
+// a sugestão já vem com os valores trocados por asteriscos, e "Só ocultar" troca só isso no texto da pessoa.
 
 type Estado = { fase: 'carregando' } | { fase: 'pronto'; sugestao: SugestaoIa } | { fase: 'erro'; mensagem: string };
 
@@ -97,6 +99,18 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
 
             {estado.fase === 'pronto' && (
               <>
+                {!!estado.sugestao.acessos?.length && (
+                  <div className="aviso aviso-acesso" role="alert">
+                    <Icone nome="cadeado" tamanho={20} />
+                    <span>
+                      <strong>A Maia encontrou dados de acesso no texto: {tiposDoAviso(estado.sugestao.acessos)}.</strong>{' '}
+                      O POP circula pela empresa e não deve levar dados de acesso a sistemas.{' '}
+                      {estado.sugestao.igual
+                        ? <>Use &quot;Ocultar dados de acesso&quot; para trocar os valores por {MASCARA}.</>
+                        : <>A sugestão já troca os valores por {MASCARA}; para manter o seu texto só com essa troca, use &quot;Só ocultar os dados&quot;.</>}
+                    </span>
+                  </div>
+                )}
                 {estado.sugestao.igual ? (
                   <p className="aviso">O texto já está bom: a Maia não sugeriu mudanças.</p>
                 ) : (
@@ -122,6 +136,12 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
                   <span className="notice">{estado.sugestao.modelo}</span>
                   <button type="button" className="btn btn-ghost" onClick={() => void pedir()}>Gerar outra</button>
                   <button type="button" className="btn" onClick={fechar}>{estado.sugestao.igual ? 'Fechar' : 'Manter o meu'}</button>
+                  {estado.sugestao.original_oculto && (
+                    <button type="button" className={estado.sugestao.igual ? 'btn btn-primary' : 'btn'} autoFocus={estado.sugestao.igual}
+                      onClick={() => { aoAplicar(estado.sugestao.original_oculto!); fechar(); }}>
+                      <Icone nome="cadeado" tamanho={16} />{estado.sugestao.igual ? 'Ocultar dados de acesso' : 'Só ocultar os dados'}
+                    </button>
+                  )}
                   {!estado.sugestao.igual && (
                     <button type="button" className="btn btn-primary" autoFocus onClick={() => { aoAplicar(estado.sugestao.texto); fechar(); }}>
                       <Icone nome="check" tamanho={16} />Usar sugestão

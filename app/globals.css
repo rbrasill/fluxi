@@ -484,6 +484,12 @@ input.passo-num:focus { outline: none; border-color: var(--primary); background:
 .ia-texto th, .ia-texto td { border: 1px solid #bfbfbf; padding: 3px 6px; text-align: left; vertical-align: top; }
 .ia-texto th { background: #f2f2f2; }
 .ia-mudancas ul { margin: 0; padding-left: 20px; font-size: 13px; color: var(--ink); }
+/* Dados de acesso no texto do POP (decisão 270): aviso em vermelho claro, com o cadeado. */
+.aviso.aviso-acesso { align-items: flex-start; margin-bottom: 12px; background: #fdecec; border-color: #f5c2c0; color: #7a1d1a; line-height: 1.5; }
+.aviso.aviso-acesso > svg { flex: none; margin-top: 2px; }
+.aviso.aviso-acesso > span, .aviso-acesso-texto { flex: 1 1 0; min-width: 200px; }
+.aviso-acesso-texto ul { margin: 6px 0 0; padding-left: 20px; }
+.aviso.aviso-acesso .aviso-acoes { align-self: center; }
 .ia-acoes { align-items: center; flex-wrap: wrap; }
 .ia-acoes .notice { margin-right: auto; }
 @media (max-width: 700px) { .ia-comparacao { grid-template-columns: minmax(0, 1fr); } }
