@@ -2810,7 +2810,7 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 **Pedido (Rafael).** Um arquivo Excel para baixar na tela da organização, com o panorama do estado atual: as áreas, os processos de cada área, os POPs de cada processo, a situação de publicação (publicado, offline ou online), versões, datas, responsáveis e pessoas envolvidas. Estrutura lógica, com integridade e consistência dos dados.
 
 **Decisão.**
-- **Onde.** Botão "Baixar relatório" no topo da tela da organização. Aparece para quem organiza a organização (Gestor) e para administradores. O arquivo sai como `Relatório - Organização - AAAA-MM-DD.xlsx`.
+- **Onde.** Opção "Baixar relatório" no menu de três pontinhos da tela da organização (primeiro foi um botão no topo; Rafael pediu dentro do menu). Aparece para quem organiza a organização (Gestor) e para administradores. O arquivo sai como `Relatório - Organização - AAAA-MM-DD.xlsx`.
 - **Só o que a pessoa vê.** O relatório traz as áreas, os processos e os POPs que quem baixou pode ver. Se ficou algo de fora, o Resumo avisa. A aba Acessos só sai para quem gerencia os acessos da organização.
 - **Abas.** Resumo (totais e uma tabela por área), Áreas, Processos, POPs, Versões (uma linha por publicação de processo ou POP), Pessoas (quem cria, valida, publica, confirma regras, conversou com a Maia ou tem papel dado) e Acessos (papéis dados, acesso padrão, atribuições e administradores).
 - **Situação e página pública em colunas separadas.** Situação: Publicado; Publicado, com alterações não publicadas; Não publicado; Arquivado. Página pública: Online, Offline ou Sem página pública. As alterações não publicadas usam a mesma conta das telas do POP e do processo.

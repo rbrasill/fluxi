@@ -65,13 +65,14 @@ export default function OrganizacaoPage() {
         </div>
         <div className="actions">
           <BotaoDeAcessos recurso="organizacao" id={o.id} nome={o.nome} />
-          {organiza && <a className="btn" href={`/api/organizacoes/${o.id}/relatorio`} title="Baixar o relatório da organização em Excel: áreas, processos, POPs, versões e pessoas"><Icone nome="baixar" tamanho={16} />Baixar relatório</a>}
-          {(exclui || veCustos) && <div className="menu">
+          {(exclui || veCustos || organiza) && <div className="menu">
             <button className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={menu} onClick={() => setMenu((m) => !m)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(false); }}><Icone nome="mais-acoes" /></button>
             {menu && (
               <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
+                {/* O relatório em Excel (decisão 272): a resposta é um arquivo para baixar, a página não sai do lugar. */}
+                {organiza && <button type="button" role="menuitem" title="Áreas, processos, POPs, versões e pessoas, em Excel" onClick={() => { setMenu(false); window.location.href = `/api/organizacoes/${o.id}/relatorio`; }}><Icone nome="baixar" tamanho={18} />Baixar relatório</button>}
                 {veCustos && <button type="button" role="menuitem" onClick={() => { setMenu(false); setVendoCustos(true); }}><Icone nome="moeda" tamanho={18} />Custos da Maia</button>}
-                {veCustos && exclui && <span className="menu-sep" role="separator" />}
+                {(veCustos || organiza) && exclui && <span className="menu-sep" role="separator" />}
                 {exclui && <button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMenu(false); void excluir(); }}><Icone nome="lixo" tamanho={18} />Excluir organização</button>}
               </div>
             )}
