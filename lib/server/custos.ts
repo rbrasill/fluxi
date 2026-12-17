@@ -153,6 +153,41 @@ export async function cotacoesDesde(desde: string): Promise<Cotacoes> {
   return { de, hoje: ultimoDia ? { dia: ultimoDia, brl: mapa.get(ultimoDia)! } : null, indisponivel };
 }
 
+// --- A rotina diária da cotação (decisão 268) ---
+
+/** Quantos dias para trás a rotina olha quando o banco ainda não tem cotação nenhuma, ou está atrasado. */
+const JANELA_DA_ROTINA = 60;
+
+/**
+ * As cotações a gravar: só dias já encerrados (antes de hoje) que ainda não estão no banco. Dia guardado não é
+ * regravado, mesmo que a API tenha revisto o valor: o custo de uma entrevista não muda depois de fechado.
+ */
+export function cotacoesAGuardar(novas: Map<string, number>, guardadas: Set<string>, hoje: string) {
+  return [...novas].filter(([dia, brl]) => dia < hoje && !guardadas.has(dia) && brl > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([dia, brl]) => ({ dia, brl }));
+}
+
+/**
+ * A rotina diária (decisão 268): busca na API as cotações dos últimos dias e grava as dos dias encerrados que
+ * faltam. Assim o histórico fica completo mesmo sem ninguém abrir os painéis. Devolve o que gravou.
+ */
+export async function guardarCotacoesDoDolar() {
+  if (!(await bancoTemCustos())) throw new ErroApi(503, 'O banco ainda não tem a tabela de cotações (migração 0047).');
+  const hoje = diaDe(new Date());
+  const desde = diaAnterior(hoje, JANELA_DA_ROTINA);
+  const { data, error } = await supabase().from('cotacoes_do_dolar').select('dia').gte('dia', desde).limit(1000);
+  if (error) throw new Error(error.message);
+  const guardadas = new Set(((data ?? []) as { dia: string }[]).map((x) => x.dia));
+  const novas = await buscarCotacoes(desde);
+  const gravar = cotacoesAGuardar(novas, guardadas, hoje);
+  if (gravar.length) {
+    const { error: e2 } = await supabase().from('cotacoes_do_dolar').upsert(gravar, { onConflict: 'dia', ignoreDuplicates: true });
+    if (e2) throw new Error(e2.message);
+  }
+  memoria = null; // a próxima tela relê do banco
+  const ultima = [...novas.keys()].sort().pop() ?? null;
+  return { gravadas: gravar.map((x) => x.dia), ultima_publicada: ultima ? { dia: ultima, brl: novas.get(ultima)! } : null };
+}
+
 // --- A cotação nas entrevistas (decisão 264) ---
 
 /** O dia em que o custo de uma entrevista conta: quando ela terminou ou, sem isso, quando começou ou foi criada. */

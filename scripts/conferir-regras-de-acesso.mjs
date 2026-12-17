@@ -7,7 +7,7 @@ import { join, relative } from 'node:path';
 const raiz = new URL('..', import.meta.url).pathname;
 const api = join(raiz, 'app/api');
 // Abertas sem login: o porteiro nem chega a conferir papéis.
-const PUBLICAS = [/^auth\//, /^publico\//];
+const PUBLICAS = [/^auth\//, /^publico\//, /^rotinas\//];
 
 function rotas(dir) {
   return readdirSync(dir).flatMap((nome) => {

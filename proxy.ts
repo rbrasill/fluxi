@@ -9,8 +9,9 @@ import { pessoaDaSessao } from '@/lib/server/login';
 // só a assinatura e a validade do cookie; as rotas conferem de novo com o banco (pessoa ainda cadastrada,
 // sessão não revogada). Sem INC_AUTH_SECRET, em produção tudo responde 503: o app nunca abre sozinho.
 
-// Abertos sem login: a tela de login e suas rotas, e as páginas públicas de POP, fluxograma e processo.
-const PUBLICAS = [/^\/login\/?$/, /^\/api\/auth\//, /^\/p\//, /^\/f\//, /^\/pr\//, /^\/api\/publico\//];
+// Abertos sem login: a tela de login e suas rotas, as páginas públicas de POP, fluxograma e processo, e as rotinas
+// agendadas da Vercel (decisão 268), que conferem o próprio segredo (CRON_SECRET).
+const PUBLICAS = [/^\/login\/?$/, /^\/api\/auth\//, /^\/p\//, /^\/f\//, /^\/pr\//, /^\/api\/publico\//, /^\/api\/rotinas\//];
 // Arquivos estáticos da pasta public, por extensão conhecida (fora de /api: "/api/x/qualquer.svg" não passa).
 const ESTATICO = /^\/(?!api\/)[^?]*\.(svg|png|jpg|jpeg|webp|gif|ico|woff2|txt|xml|webmanifest|mp3)$/i;
 const ESCRITA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
