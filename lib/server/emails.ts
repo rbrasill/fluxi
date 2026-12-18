@@ -14,7 +14,7 @@ export type Email = { para: string; assunto: string; html: string; texto: string
 const VERSAO_CODIGO = 'codigo-v1';
 const VERSAO_CONVITE = 'convite-v2';
 
-/** Convites só vão para e-mails da empresa (como no workflow antigo). O login aceita qualquer domínio (decisão 148). */
+/** Convites só vão para e-mails da empresa (regra que já valia antes). O login aceita qualquer domínio (decisão 148). */
 export const DOMINIO_DOS_CONVITES = '@meuinc.com.br';
 const HOST_DO_APP = 'incflow.vercel.app';
 

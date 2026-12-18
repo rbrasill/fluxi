@@ -379,10 +379,10 @@ Escolhido por ser familiar. Complementos: `multer` (uploads), Zod (validação),
 - **Modelo:** o do Atylux, que o Rafael mandou como especificação (com as correções da auditoria de 06/11/2026). A pessoa digita o e-mail corporativo (`@meuinc.com.br`), recebe um código de 6 dígitos por e-mail e entra por 6 horas. Substitui a recomendação da decisão 17 (Supabase Auth): as tabelas `membros`, `membro_organizacoes` e `convites` da migração 0008, ligadas ao `auth.users` do Supabase, ficam sem uso.
 - **Quem entra:** só quem um administrador cadastrou em **Pessoas e acessos** (tabela `pessoas`, migração 0018), com nível `comum`, `gestor` ou `admin`. O item do menu, antes "em breve", aparece para administradores. Não dá para remover a si mesmo nem ficar sem administrador.
 - **Segurança:** o código nunca é guardado (só o hash, amarrado ao e-mail), vale 10 minutos, 5 tentativas, uso único, carência de 60 s, limites por IP e por e-mail; tentativas, uso único e limites são atômicos no banco (funções da migração 0018, que só o servidor chama). A resposta é a mesma para e-mail cadastrado ou não, inclusive na carência. A sessão é um token assinado (HMAC-SHA256) num cookie HttpOnly; sair, remover ou mudar o nível derruba as sessões abertas. O porteiro (`proxy.ts`, o "middleware" do Next 16) barra páginas e API sem sessão, aceita escrita na API só vinda do próprio site e, em produção sem `INC_AUTH_SECRET`, responde 503 em tudo; toda rota de dados confere a sessão de novo com o banco. Abertos sem login: a tela de login e as páginas públicas de POP, fluxograma e processo.
-- **E-mail:** um "carteiro" separado (workflow do Pipedream, como no Atylux) recebe e-mail, nome e código e entrega a mensagem; tem segredo próprio (`AUTH_MAILER_SECRET`) e o e-mail não leva link. Configuração e código do workflow em `docs/login.md`; modelo do e-mail em `docs/login-email-codigo.html`.
+- **E-mail:** um "carteiro", separado do servidor de dados, recebe e-mail, nome e código e entrega a mensagem; o e-mail não leva link. Hoje o envio é feito pelo próprio servidor, por SMTP (decisão 273). Configuração em `docs/login.md`; modelo do e-mail em `docs/login-email-codigo.html`.
 - **Entrevista:** a entrevista guarda quem foi entrevistado (`entrevistas.entrevistado_id`: a pessoa logada que abriu a primeira sessão) e a Maia chama a pessoa pelo primeiro nome desde a abertura. O convite por e-mail (decisão 49) é o próximo passo e usa este login.
-- **Antes de promover para produção:** criar o workflow no Pipedream, cadastrar na Vercel `INC_AUTH_SECRET`, `AUTH_MAILER_URL` e `AUTH_MAILER_SECRET`, e cadastrar o primeiro administrador. Sem isso, o app responde 503 e ninguém entra.
-- **Em produção desde 09/11/2026:** workflow do Pipedream montado (recusas e envio testados), as três variáveis na Vercel (Production e Preview), primeiro administrador cadastrado e primeiro login feito com sucesso; o código chegou em segundos.
+- **Antes de promover para produção:** configurar o envio de e-mail, cadastrar na Vercel o `INC_AUTH_SECRET` e as variáveis do envio (hoje `SMTP_*`, decisão 273), e cadastrar o primeiro administrador. Sem isso, o app responde 503 e ninguém entra.
+- **Em produção desde 09/11/2026:** envio de e-mail montado (recusas e envio testados), as variáveis na Vercel (Production e Preview), primeiro administrador cadastrado e primeiro login feito com sucesso; o código chegou em segundos.
 
 ## 51. Menu: Áreas no lugar de POPs (09/11/2026)
 
@@ -406,7 +406,7 @@ Escolhido por ser familiar. Complementos: `multer` (uploads), Zod (validação),
 - **O que a Maia recebe:** o tema é o nome do processo; o contexto é montado na hora do convite com organização e área, a descrição do processo (texto puro, até 1.500 caracteres) e o pedido de quem convidou ("foque nas aprovações"). Ela chama a pessoa pelo nome (vem do convite).
 - **Acesso (decisão 49 em prática):** só a pessoa convidada abre a sessão de voz, salva a conversa, consulta e grava áudio (o servidor confere a pessoa logada; 403 "outra pessoa"); gestores e administradores convidam, reenviam e cancelam convites, excluem entrevistas e podem gerar o resultado de novo. Quem abre a entrevista de outra pessoa vê de quem é e volta ao processo.
 - **Telas:** seção **Entrevistas com a Maia** na página do processo (pessoa, situação, convite, falas, duração, pendências; "Ligar para a Maia" para a própria pessoa; reenviar e cancelar para gestores) com o diálogo de convite (busca, até três marcadas, nota); a tela "Entrevista com IA" perdeu o formulário solto e mostra "Suas entrevistas" e as demais, com o processo; o Início avisa "A Maia está esperando você…"; a página da entrevista mostra o processo no caminho e o pedido de quem convidou. O Painel da Maia ganhou o processo.
-- **E-mail:** o convite sai por um **workflow próprio** do Pipedream, separado do de login, com URL e segredo próprios (`CONVITE_MAILER_URL`, `CONVITE_MAILER_SECRET`; decisão do Rafael, para um não mexer no outro). `lib/server/carteiro.ts` escolhe o carteiro pelo tipo da mensagem. O convite leva um botão para `/app/entrevistas/<id>` (o `validar_convite` só aceita links https para o host do app). Se o e-mail falhar, ou se o carteiro ainda não estiver configurado em produção, o convite fica criado "sem e-mail", a tela avisa e dá para reenviar. O endereço do app nos links vem de `INC_APP_URL` ou da origem do pedido. Guia: `docs/convites.md`.
+- **E-mail:** o convite sai pelo carteiro (`lib/server/carteiro.ts`, que escolhe o modelo pelo tipo da mensagem; hoje por SMTP, decisão 273). O convite leva um botão para `/app/entrevistas/<id>` (só são aceitos links https para o host do app). Se o e-mail falhar, ou se o carteiro ainda não estiver configurado em produção, o convite fica criado "sem e-mail", a tela avisa e dá para reenviar. O endereço do app nos links vem de `INC_APP_URL` ou da origem do pedido. Guia: `docs/convites.md`.
 - **Fase 2 (a fazer):** a **síntese das entrevistas** do processo, consolidada pela Maia (Claude): visão consolidada, convergências, divergências entre entrevistados, dificuldades mais citadas e pendências. Depois, se o Rafael quiser, aproveitar a síntese na descrição do processo e no POP.
 - As 16 entrevistas de teste de 07 a 09/11 saem do banco (decisão do Rafael, para o painel partir do zero com a chave nova da OpenAI).
 
@@ -705,7 +705,7 @@ A entrevista com a Maia passa a ter uma **finalidade**: mapeamento de processo (
 - **Nada entra sem confirmação.** As sugestões ficam na aba **Regras de negócio** do processo. Quem confirma, edita e descarta é **a pessoa escolhida para o processo** por um gestor ou administrador (pode ser a própria pessoa entrevistada) e os administradores. Só a regra confirmada ganha código (RN-01, RC-01: sequência por processo e por tipo). Regra escrita à mão por quem confirma já nasce confirmada. Quem confirma vê, no Início, o aviso das regras à espera.
 - **Conflito e dúvida:** quando a sugestão pode conflitar com uma regra confirmada, a aba avisa e oferece "Perguntar na próxima entrevista". A dúvida vai para as instruções da Maia na próxima entrevista de regras do processo; o que a pessoa responder fica anotado na sugestão, e quem confirma decide.
 - **Ouvir o trecho:** o botão toca a gravação a partir da fala. O navegador passa a guardar onde cada sessão de voz começa na linha do tempo (`bases_ms`), para achar a fala quando a conversa teve pausas.
-- **Convite:** o diálogo pede a finalidade e o e-mail muda com ela (`finalidade` nos dados do carteiro; os dois passos do workflow do Pipedream precisam ser atualizados, ver `docs/convites.md`). Uma pessoa pode ter uma entrevista aberta de cada finalidade no mesmo processo.
+- **Convite:** o diálogo pede a finalidade e o e-mail muda com ela (`finalidade` nos dados do carteiro; ver `docs/convites.md`). Uma pessoa pode ter uma entrevista aberta de cada finalidade no mesmo processo.
 - **Fontes:** só as entrevistas de regras. A conversa de regras não entra no fluxograma. Ler também os POPs e as fichas das entrevistas de mapeamento fica para depois.
 - **Banco:** migração 0024 (`entrevistas.finalidade`, `processos.confirmador_regras_id` e a tabela `regras`). Enquanto ela não está aplicada, o app segue como antes: a aba não aparece e o convite não mostra a finalidade.
 - **Ficou para a segunda entrega:** as regras confirmadas na página pública do processo e numa seção do PDF dos POPs.
@@ -905,7 +905,7 @@ Na análise:
 - A consequência do descumprimento e o pedido de exceção ficam na mesma regra, não em regras separadas.
 - Observação do convite que não foi abordada vira pendência escrita na forma geral. Conversa que ficou em um assunto ou em um caso só é dita na descrição geral e gera uma pendência que abre os outros assuntos.
 
-Nas telas: o campo do convite passou de "O que a Maia deve focar" para "Pontos que a Maia não pode deixar de abordar", com a explicação de que a conversa é sobre o processo inteiro. A tela de quem foi convidado e o modelo do e-mail (`docs/pipedream-convite-enviar.js`, que precisa ser copiado para o Pipedream) dizem o mesmo.
+Nas telas: o campo do convite passou de "O que a Maia deve focar" para "Pontos que a Maia não pode deixar de abordar", com a explicação de que a conversa é sobre o processo inteiro. A tela de quem foi convidado e o modelo do e-mail (`lib/server/emails.ts`) dizem o mesmo.
 
 Como foi conferido: além dos testes automáticos, com 30 entrevistas simuladas em texto, usadas também para ajustar as instruções. Um modelo fez a Maia com as instruções do app e outro fez um entrevistado fictício, com nove assuntos de regra inventados, que puxa toda resposta para o caso do convite.
 - Com as instruções da decisão 109 (três simulações), a Maia entrou no caso do convite na segunda fala e levantou 4 ou 5 dos 9 assuntos.
@@ -1268,7 +1268,7 @@ O INCFlow vai ser oferecido ao mercado, então o login não pode valer só para 
 
 - **O que muda:** o login e o cadastro em Pessoas e acessos aceitam e-mail de qualquer domínio. Continua entrando só quem um administrador cadastrou; quem não tem cadastro vê o aviso da decisão 147. A variável `INC_AUTH_DOMINIO` deixou de existir.
 - **O que se perde:** o domínio era um freio a mais contra quem testa e-mails. Ficam os limites de 5 pedidos a cada 10 minutos por IP e 5 por hora por e-mail.
-- **Carteiro (Pipedream):** o passo `validar_envio` também recusava e-mails de fora do domínio. O código em `docs/login.md` foi atualizado; é preciso aplicar a mesma mudança no workflow, senão o código não chega para outros domínios.
+- **Carteiro:** a conferência do envio também recusava e-mails de fora do domínio. Foi ajustada para o login aceitar qualquer domínio; só os convites ficam restritos ao domínio da empresa.
 
 ## 149. Cabeçalho em duas linhas e prévia antes de publicar (POP e processo)
 
@@ -1817,9 +1817,9 @@ Migração 0043 aplicada pelo Rafael e conferida no banco em 07/12 (coluna `rest
 
 ## 191. Carteiro fora do ar: o código vai para o log do servidor (07/12/2026)
 
-O Pipedream (o carteiro do código de login) ficou fora do ar e respondeu 503: ninguém recebia o código e ninguém entrava.
+O carteiro do código de login ficou fora do ar e respondeu 503: ninguém recebia o código e ninguém entrava.
 
-**De onde vem o código:** do nosso servidor (`lib/server/login.ts`). Ele gera os 6 dígitos, guarda só o hash no banco e controla a validade (10 minutos), as tentativas (5) e o uso único. O Pipedream só recebe o e-mail, o nome e o código e entrega a mensagem; não gera, não valida e não guarda nada. Por isso a queda dele não afeta a validação: só a entrega.
+**De onde vem o código:** do nosso servidor (`lib/server/login.ts`). Ele gera os 6 dígitos, guarda só o hash no banco e controla a validade (10 minutos), as tentativas (5) e o uso único. O carteiro só recebe o e-mail, o nome e o código e entrega a mensagem; não gera, não valida e não guarda nada. Por isso a queda dele não afeta a validação: só a entrega.
 
 **O que muda:** quando o envio falha, o código continua valendo e aparece no log do servidor, com o e-mail da pessoa (`[login] falha ao enviar o código: ... Código de <e-mail>: <código>`). A tela vai para a etapa do código e avisa: "Não foi possível enviar o e-mail agora. Peça o código a um administrador da plataforma." Um administrador lê o log na Vercel e repassa. Antes, o código era apagado e a pessoa via só um erro.
 
@@ -2826,12 +2826,12 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 
 ## 273. E-mails enviados pelo próprio servidor, por SMTP (18/12/2026)
 
-**Contexto.** O Pipedream, que entregava o código de login (decisão 50) e os convites para entrevista com a Maia (decisões 53 e 89), foi descontinuado. Sem ele, ninguém recebia o código e os convites ficavam "sem e-mail".
+**Contexto.** O serviço externo que entregava o código de login (decisão 50) e os convites para entrevista com a Maia (decisões 53 e 89) foi descontinuado. Sem ele, ninguém recebia o código e os convites ficavam "sem e-mail".
 
 **Decisão.**
-- **Envio direto do servidor.** O que os workflows faziam passou para o próprio servidor: `lib/server/emails.ts` confere os dados e monta os dois e-mails (modelos `codigo-v1` e `convite-v2`), e `lib/server/carteiro.ts` entrega por SMTP com a biblioteca `nodemailer`. Os arquivos dos workflows saíram do repositório.
+- **Envio direto do servidor.** O que o serviço externo fazia passou para o próprio servidor: `lib/server/emails.ts` confere os dados e monta os dois e-mails (modelos `codigo-v1` e `convite-v2`), e `lib/server/carteiro.ts` entrega por SMTP com a biblioteca `nodemailer`. Os arquivos desse serviço saíram do repositório.
 - **Serviço de e-mail.** A caixa do e-mail da empresa, no Titan (`smtp.titan.email`, porta 587 com STARTTLS, ou 465). Funcionou em produção no primeiro teste, em 18/12/2026.
-- **Variáveis.** `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO` e `SMTP_SENHA` na Vercel (a mesma caixa para o código e para os convites). Opcional: `SMTP_REMETENTE`. As quatro variáveis do Pipedream deixam de ser lidas. Sem `SMTP_HOST`, vale `smtp.titan.email`, e sem `SMTP_PORTA`, vale 587.
+- **Variáveis.** `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO` e `SMTP_SENHA` na Vercel (a mesma caixa para o código e para os convites). Opcional: `SMTP_REMETENTE`. As variáveis `AUTH_MAILER_*` e `CONVITE_MAILER_*` deixam de ser lidas. Sem `SMTP_HOST`, vale `smtp.titan.email`, e sem `SMTP_PORTA`, vale 587.
 - **As mesmas regras de antes.** Código só com 6 dígitos e e-mail de qualquer domínio (decisão 148). Convite só para `@meuinc.com.br`, com o botão apontando só para o próprio app (`incflow.vercel.app` ou o host de `INC_APP_URL`, caminho `/app/entrevistas/`). Nome, processo e nota escapados no HTML; assunto sempre numa linha só, sem como injetar outro destinatário.
 - **Texto simples junto.** Cada e-mail vai também em texto simples, para quem lê sem HTML, e com os cabeçalhos de e-mail automático (sem "fora do escritório" de volta para a caixa).
 - **Falha continua como antes.** Se o envio falhar, o código vai para o log do servidor (decisão 191) e o convite fica "sem e-mail", com o botão de reenviar. O log diz a causa provável: usuário ou senha recusados, ou servidor e porta que não conectam.
