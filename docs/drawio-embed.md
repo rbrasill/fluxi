@@ -14,6 +14,7 @@ iframe apontando para `https://embed.diagrams.net/` (o único domínio que aceit
 | `noExitBtn=1` | sem botão "Sair": a tela do Fluxi controla a navegação |
 | `spin=1` | spinner enquanto carrega |
 | `lang=pt-br` | interface em português |
+| `ui=fusion` | a interface Fusion do draw.io (decisão 221); sem ele, o modo embed abre na clássica |
 
 ## Sequência de mensagens
 ```
@@ -37,13 +38,15 @@ editor → {event:'export', data:'data:...', xml}
 - **`compressXml: false`**: o XML fica legível no banco, para indexar os nós (`fluxograma_nos`) e comparar revisões.
 - **`css`**: ajustes visuais para combinar com o tema do Fluxi.
 
+Sem a biblioteca do INCFlow (decisão 223, escolha de cada fluxograma), a configuração enviada é só `compressXml: false` e `defaultLibraries: 'general;bpmn'`: o painel mostra as formas do draw.io, sem estilos, cores nem fonte do INCFlow.
+
 ## Ações úteis
 | Ação | Uso no Fluxi |
 |---|---|
 | `load` | abrir o XML da versão |
 | `merge` | aplicar um ajuste da IA sem recarregar o editor (inserir/alterar elementos) |
 | `export` `xmlsvg` | SVG com o diagrama embutido: imagem para o POP/Notion que continua editável |
-| `export` `png` (`scale`, `border`) | imagem para o DOCX do POP |
+| `export` `png` (`scale`, `border`) | imagem para o PDF do POP |
 | `layout` (`horizontalFlow`…) | botão "Reorganizar layout" |
 | `viewbox` / `fit` | "Ir para o 1º" alerta: centraliza o elemento problemático |
 | `status`, `spinner`, `dialog` | mensagens do Fluxi dentro do editor ("Salvo", "Aplicando ajuste…") |

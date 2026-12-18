@@ -1,19 +1,37 @@
 // Cliente do Painel da Maia (decisão 52): só administradores. Custos, tempos e métricas das entrevistas e
 // a configuração da Maia, para acompanhar o uso sem mostrar nada disso a quem é entrevistado.
-import type { StatusEntrevista } from './entrevista/topicos';
+import type { Conducao, Finalidade, StatusEntrevista } from './entrevista/topicos';
 import { ErroCliente } from './fluxogramas';
 
 export type ConfiguracaoMaia = {
-  nome: string; apresentacao: string; modelo_voz: string; voz: string; preco_voz_usd_min: number;
-  modelo_consulta: string; modelo_analise: string; frase_final: string; frase_pausa: string;
+  nome: string; /** A voz está configurada neste ambiente. */ ativa?: boolean; apresentacao: string; modelo_voz: string; voz: string; preco_voz_usd_min: number;
+  modelo_consulta: string; modelo_supervisor: string; modelo_acompanhamento?: string | null; modelo_analise: string; frase_final: string; frase_pausa: string;
   sessao_min: number; inatividade_min: number; max_consultas: number;
+  /** As finalidades da entrevista (decisão 89), com os assuntos que a Maia cobre em cada uma; `ligada`: já disponível neste ambiente. */
+  finalidades: { id: Finalidade; rotulo: string; resumo: string; topicos: string[]; ligada: boolean }[];
 };
 export type EntrevistaPainel = {
+  finalidade: Finalidade;
   id: string; tema: string; status: StatusEntrevista; em_ligacao: boolean; arquivada: boolean; entrevistado: string | null; processo: string | null; criado_em: string; encerrado_em: string | null;
   falas: number; duracao_s: number; sessoes: number; pausas: number; consultas: number; reacao_mediana_ms: number | null; conexao_ms: number | null;
   custo_voz_usd: number; custo_consultas_usd: number; custo_analise_usd: number; custo_total_usd: number; erros: number;
+  /** O dia em que o custo conta (quando a entrevista terminou) e a cotação do dólar desse dia; nula sem cotação (decisão 264). */
+  dia: string; cotacao: number | null;
+  // O que a conversa produziu e como correu (decisão 266).
+  entrevistado_id: string | null; processo_id: string | null;
+  /** Etapas do mapeamento e perguntas que ficaram em aberto. */
+  etapas: number; pendencias: number;
+  /** As regras que saíram da conversa, pela situação de hoje. */
+  regras: { total: number; confirmadas: number; descartadas: number; em_revisao: number };
+  /** A pessoa voltou para completar a entrevista. */
+  voltou: boolean;
+  /** Respostas da Maia medidas e quantas demoraram mais de 2 segundos. */
+  respostas: number; respostas_lentas: number;
+  /** Como a Maia conduziu a conversa (decisão 267); nula nas entrevistas analisadas antes disso. */
+  conducao: Conducao | null;
 };
-export type PainelMaia = { configuracao: ConfiguracaoMaia; entrevistas: EntrevistaPainel[] };
+export type CotacaoDoDolar = { hoje: { dia: string; brl: number } | null; indisponivel: boolean };
+export type PainelMaia = { configuracao: ConfiguracaoMaia; entrevistas: EntrevistaPainel[]; cotacao: CotacaoDoDolar };
 
 export async function obterPainelDaMaia(): Promise<PainelMaia> {
   const r = await fetch('/api/maia');
@@ -21,3 +39,19 @@ export async function obterPainelDaMaia(): Promise<PainelMaia> {
   if (!r.ok) throw new ErroCliente(j.erro || `Erro ${r.status}`, r.status, j.codigo);
   return j as PainelMaia;
 }
+
+/** Os números de uma entrevista só (custos, resultado e cotação do dia), para o painel dela. */
+export async function obterEntrevistaDoPainel(id: string): Promise<{ entrevista: EntrevistaPainel; cotacao: CotacaoDoDolar }> {
+  const r = await fetch(`/api/maia?entrevista=${id}`);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ErroCliente(j.erro || `Erro ${r.status}`, r.status, j.codigo);
+  return j;
+}
+
+// "claude-opus-4-8" vira "Claude Opus 4.8"; "gpt-live-1.1", "GPT Live 1.1".
+export const nomeDoModelo = (id: string) => {
+  const partes = id.split('-');
+  const numeros = partes.filter((p) => /^[\d.]+$/.test(p)).join('.');
+  const nomes = partes.filter((p) => !/^[\d.]+$/.test(p)).map((p) => (p === 'gpt' ? 'GPT' : p.charAt(0).toUpperCase() + p.slice(1)));
+  return [...nomes, numeros].filter(Boolean).join(' ');
+};

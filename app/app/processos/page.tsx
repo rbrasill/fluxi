@@ -1,4 +1,5 @@
 'use client';
+import { codigoContem } from '@/lib/codigo';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Icone } from '@/components/Icone';
@@ -16,7 +17,7 @@ export default function ProcessosPage() {
 
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
-    return (itens || []).filter((p) => !q || [p.nome, p.codigo, p.area?.nome ?? '', p.area?.organizacao?.nome ?? ''].some((x) => x.toLowerCase().includes(q)));
+    return (itens || []).filter((p) => !q || codigoContem(p.codigo, q) || [p.nome, p.area?.nome ?? '', p.area?.organizacao?.nome ?? ''].some((x) => x.toLowerCase().includes(q)));
   }, [itens, busca]);
 
   return (

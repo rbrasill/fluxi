@@ -2,10 +2,8 @@
   Corpo do e-mail do código de acesso ao INCFlow (decisão 50).
 
   Mesmo modelo do e-mail de código do Atylux (cabeçalho com o gradiente da INC, código em destaque),
-  com os textos do INCFlow. O step `enviar_email` (docs/pipedream-enviar-codigo.js) já traz este HTML
-  dentro do código; este arquivo serve para ver o e-mail e para quem preferir a ação "Send Email" do
-  Outlook no Pipedream: aí, cole com a opção HTML ativada. As variáveis
-  {{steps.validar_envio.$return_value.nome}} e `.codigo` são do step `validar_envio`.
+  com os textos do INCFlow. O servidor monta este HTML em lib/server/emails.ts (decisão 273), que é a
+  fonte; este arquivo serve só para ver o e-mail. As variáveis {{nome}} e {{codigo}} são os dados do envio.
 
   À prova do Outlook desktop (motor do Word): tudo em tabela, forma no <td> (bgcolor + padding), cores
   em HEX (o Outlook ignora rgba), sem SVG e sem link (link em e-mail ensina a clicar em phishing).
@@ -31,7 +29,7 @@
       <tr>
         <td style="background-color: #FFFFFF; color: #334155; font-family: 'Helvetica Neue', Roboto, Arial, sans-serif; font-size: 15px; line-height: 155%; padding: 34px 35px 30px 35px;">
 
-          <div style="font-size: 16px; color: #0f172a;">Olá, {{steps.validar_envio.$return_value.nome}}!</div>
+          <div style="font-size: 16px; color: #0f172a;">Olá, {{nome}}!</div>
 
           <p style="margin: 18px 0 0 0;">Use o código abaixo para acessar o <strong style="color: #0f172a;">INCFlow</strong>, a plataforma de processos da INC:</p>
 
@@ -40,7 +38,7 @@
             <tr>
               <td align="center" bgcolor="#FFF2EC" style="background-color: #FFF2EC; border: 1px solid #FFD9C6; border-radius: 14px; padding: 26px 20px;">
                 <div style="font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #f94700;">Seu código de acesso</div>
-                <div style="font-family: 'Courier New', Consolas, monospace; font-size: 44px; font-weight: 700; letter-spacing: 0.20em; color: #1D2026; margin-top: 12px; line-height: 1;">{{steps.validar_envio.$return_value.codigo}}</div>
+                <div style="font-family: 'Courier New', Consolas, monospace; font-size: 44px; font-weight: 700; letter-spacing: 0.20em; color: #1D2026; margin-top: 12px; line-height: 1;">{{codigo}}</div>
               </td>
             </tr>
           </table>

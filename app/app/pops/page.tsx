@@ -1,4 +1,5 @@
 'use client';
+import { codigoContem } from '@/lib/codigo';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -45,7 +46,7 @@ function ListaPops() {
     const q = busca.trim().toLowerCase();
     return (filtro === 'arquivados' ? arquivados : itens ?? [])
       .filter((p) => passaFiltro(p, filtro))
-      .filter((p) => !q || [p.nome, p.identificacao, p.codigo, ondeEsta(p)].some((x) => x.toLowerCase().includes(q)));
+      .filter((p) => !q || codigoContem(p.codigo, q) || [p.nome, p.identificacao, ondeEsta(p)].some((x) => x.toLowerCase().includes(q)));
   }, [itens, arquivados, busca, filtro]);
   const conta = (f: Filtro) => (f === 'arquivados' ? arquivados : itens ?? []).filter((p) => passaFiltro(p, f)).length;
 
@@ -119,7 +120,7 @@ function ListaPops() {
       {itens?.length === 0 && !erro && (
         <div className="empty">
           <h2>Nenhum POP ainda</h2>
-          <p>Cada POP pertence a um processo. Abra um processo e grave a tela narrando os passos: a IA escreve o POP para você.</p>
+          <p>Cada POP pertence a um processo. Abra um processo e grave a tela narrando os passos: a Maia escreve o POP para você.</p>
           <button className="btn btn-primary" onClick={abrirNovo}><Icone nome="mais" />Criar o primeiro</button>
         </div>
       )}
@@ -133,22 +134,22 @@ function ListaPops() {
               <strong>{p.nome}</strong>
               <span>{ondeEsta(p)}</span>
               <span>
-                {p.identificacao || 'Sem identificação'} · Versão {p.versao} · atualizado em {dataCurta(p.atualizado_em)}
+                {p.identificacao || 'Sem identificação'}{p.versao ? ` · Versão ${p.versao}` : ''} · atualizado em {dataCurta(p.atualizado_em)}
                 {filtro === 'arquivados' && (p.arquivado_em ? ` · arquivado em ${new Date(p.arquivado_em).toLocaleDateString('pt-BR')}` : ' · o processo está arquivado')}
               </span>
             </Link>
             <SeloStatus status={p.status} offline={!p.link_publico_ativo} />
             <a className="btn btn-ghost" href={`/api/pops/${p.id}/pdf`} title="Baixar PDF"><Icone nome="baixar" tamanho={16} />PDF</a>
-            <a className="btn btn-ghost" href={`/api/pops/${p.id}/docx`} title="Baixar DOCX"><Icone nome="baixar" tamanho={16} />DOCX</a>
             {filtro === 'arquivados' ? (
               <>
-                {p.arquivado_em && <button className="btn btn-ghost" onClick={() => onRestaurar(p)}><Icone nome="desfazer" tamanho={16} />Restaurar</button>}
-                <button className="btn btn-ghost btn-icon" aria-label="Excluir definitivamente" title="Excluir definitivamente" onClick={() => onExcluir(p)}><Icone nome="lixo" tamanho={16} /></button>
+                {/* Cada ação só aparece para quem pode (decisão 230): a lista segue as mesmas regras da página do POP. */}
+                {p.arquivado_em && p.pode?.editar && <button className="btn btn-ghost" onClick={() => onRestaurar(p)}><Icone nome="desfazer" tamanho={16} />Restaurar</button>}
+                {p.pode?.organizar && <button className="btn btn-ghost btn-icon" aria-label="Excluir definitivamente" title="Excluir definitivamente" onClick={() => onExcluir(p)}><Icone nome="lixo" tamanho={16} /></button>}
               </>
             ) : (
               <>
-                <button className="btn btn-ghost btn-icon" aria-label="Mover ou copiar" title="Mover para outro processo ou criar uma cópia" onClick={() => setMovendo(p)}><Icone nome="mover" tamanho={16} /></button>
-                <button className="btn btn-ghost btn-icon" aria-label="Arquivar" title="Arquivar" onClick={() => onArquivar(p)}><Icone nome="arquivar" tamanho={16} /></button>
+                {p.pode?.mover && <button className="btn btn-ghost btn-icon" aria-label="Mover ou copiar" title="Mover para outro processo ou criar uma cópia" onClick={() => setMovendo(p)}><Icone nome="mover" tamanho={16} /></button>}
+                {p.pode?.editar && <button className="btn btn-ghost btn-icon" aria-label="Arquivar" title="Arquivar" onClick={() => onArquivar(p)}><Icone nome="arquivar" tamanho={16} /></button>}
               </>
             )}
           </article>
@@ -163,7 +164,8 @@ function ListaPops() {
               De qual processo?
               <select value={processoId} onChange={(e) => setProcessoId(e.target.value)} required disabled={processos === null}>
                 <option value="">{processos === null ? 'Carregando…' : 'Escolha o processo…'}</option>
-                {(processos ?? []).map((pr) => (
+                {/* Só os processos em que a pessoa pode criar POPs. */}
+                {(processos ?? []).filter((pr) => pr.pode_criar !== false).map((pr) => (
                   <option key={pr.id} value={pr.id}>{[pr.area?.organizacao?.nome, pr.area?.nome, pr.nome].filter(Boolean).join(' · ')}</option>
                 ))}
               </select>
@@ -173,7 +175,7 @@ function ListaPops() {
               <input value={nomeNovo} onChange={(e) => setNomeNovo(e.target.value)} maxLength={200} required placeholder="Ex.: Criação de pedido de compra" />
             </label>
             <p className="notice">
-              O POP começa em branco. Para a IA escrever o POP a partir de uma gravação de tela, abra o processo e use <b>Gravar a tela</b>.
+              O POP começa em branco. Para a Maia escrever o POP a partir de uma gravação de tela, abra o processo e use <b>Gravar a tela</b>.
               {' '}O processo não existe ainda? <button type="button" className="link-sec" onClick={() => { setNovo(false); setNovoProcesso(true); }}>Criar processo</button>
             </p>
             {erro && <p className="form-erro" role="alert">{erro}</p>}

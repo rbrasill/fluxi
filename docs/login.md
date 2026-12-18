@@ -1,6 +1,6 @@
 # Login por código de e-mail (decisão 50)
 
-Sem senha: a pessoa digita o e-mail corporativo (`@meuinc.com.br`), recebe um código de 6 dígitos por e-mail, digita o código e entra. A sessão dura 6 horas. Só entra quem um administrador cadastrou em **Pessoas e acessos**. Segue a especificação do login do Atylux, já com as correções da auditoria de 06/11/2026.
+Sem senha: a pessoa digita o e-mail corporativo (de qualquer domínio, decisão 148), recebe um código de 6 dígitos por e-mail, digita o código e entra. A sessão dura 6 horas. Só entra quem um administrador cadastrou em **Pessoas e acessos**. Segue a especificação do login do Atylux, já com as correções da auditoria de 06/11/2026.
 
 ## Como funciona
 
@@ -8,7 +8,7 @@ Sem senha: a pessoa digita o e-mail corporativo (`@meuinc.com.br`), recebe um c�
 |---|---|
 | Servidor (`lib/server/login.ts`) | gera o código, guarda só o hash (sha256 de e-mail + código + segredo), valida, controla validade (10 min), tentativas (5), carência (60 s), uso único e limites por IP e por e-mail, e emite a sessão |
 | Banco (`supabase/migrations/0018_login.sql`) | `pessoas`, `login_codigos`, `login_limites` e as funções atômicas `login_gravar_codigo`, `login_consumir_tentativa`, `login_usar_codigo` e `login_contar` (só o servidor pode chamá-las) |
-| Carteiro (Pipedream ou outro) | recebe `{ email, nome, codigo }` e entrega o e-mail; não gera, não valida, não guarda nada |
+| Carteiro (`lib/server/carteiro.ts` e `lib/server/emails.ts`, decisão 273) | confere o e-mail e o formato do código, monta a mensagem e entrega por SMTP numa caixa do e-mail da empresa (Titan); não gera, não valida o código e não guarda nada |
 | Porteiro (`proxy.ts`) | antes de toda página e rota: sem cookie válido, página vai para `/login?next=…` e API responde 401; escrita na API só vinda do próprio site (senão 403); sem `INC_AUTH_SECRET` em produção, 503 em tudo |
 | Rotas | toda rota de dados confere a sessão de novo, agora com o banco (a pessoa ainda existe? a sessão não foi revogada?) |
 | Sessão (`lib/auth/sessao.ts`) | cookie `inc_sessao` (HttpOnly, Secure em produção, SameSite=Lax, 6 h) com o token `payload.assinatura` (HMAC-SHA256) |
@@ -16,7 +16,7 @@ Sem senha: a pessoa digita o e-mail corporativo (`@meuinc.com.br`), recebe um c�
 Rotas: `POST /api/auth/solicitar` `{ email }`, `POST /api/auth/validar` `{ email, codigo }`, `GET /api/auth/eu`, `POST /api/auth/sair`. Abertas sem login: `/login`, `/api/auth/*`, as páginas públicas (`/p/`, `/f/`, `/pr/`, `/api/publico/*`) e os arquivos estáticos por extensão.
 
 Detalhes de segurança:
-- A resposta do pedido de código é a mesma para e-mail cadastrado ou não (corpo, carência e tempo), para não revelar quem trabalha na empresa.
+- E-mail sem cadastro recebe 404 com "Este e-mail não está cadastrado no INCFlow…" (decisão 147; antes a resposta era igual à de quem tem cadastro). Os limites por IP (5 a cada 10 min) e por e-mail (5 por hora) valem antes da consulta, o que freia quem tentar descobrir e-mails cadastrados.
 - A tentativa é consumida antes de comparar, num comando só: com pedidos em paralelo, no máximo 5 passam (testado no banco com 20 em paralelo).
 - Comparações em tempo constante; código com gerador criptográfico; o código de uma pessoa não vale para outra.
 - "Sair", remover a pessoa ou mudar o nível dela incrementa `versao_sessao`: os tokens antigos param de valer.
@@ -27,60 +27,28 @@ Detalhes de segurança:
 
 Sem isso, em produção o app inteiro responde 503 e ninguém consegue entrar.
 
-> Feito em 09/11/2026: carteiro no Pipedream, variáveis na Vercel (Production e Preview), primeiro administrador cadastrado e login funcionando em produção. Os passos ficam aqui para refazer (por exemplo, ao trocar um segredo).
+> Desde 18/12/2026 (decisão 273) o e-mail sai direto do servidor, por SMTP, com usuário e senha de uma caixa do e-mail da empresa (Titan).
 
-1. **Gerar os dois segredos** (valores diferentes), por exemplo com `openssl rand -base64 48`:
-   - `INC_AUTH_SECRET`: assina as sessões. Nunca sai do servidor.
-   - `AUTH_MAILER_SECRET`: autentica o servidor junto ao carteiro.
-2. **Montar o carteiro no Pipedream** (um workflow novo, só do INCFlow):
-   1. `trigger`: HTTP / Webhook. Em *HTTP Response*, marque **"Return a custom response from your workflow"**. A URL do trigger é o `AUTH_MAILER_URL`.
-   2. `validar_envio`: Node.js, com o código abaixo.
-   3. `enviar_email`: Node.js, com o código de `docs/pipedream-enviar-codigo.js` (mesmo formato do lembrete de tarefas do Atylux). Em *Connect*, conecte a conta do Outlook que vai enviar (de preferência uma caixa de serviço, como `nao-responda@…`); o envio é pelo Graph API, com o e-mail no modelo do Atylux (gradiente da INC, código em destaque, à prova do Outlook desktop) e **sem cópia nos Itens Enviados** (o código não pode ficar guardado). Quem preferir a ação pronta "Send Email" do Outlook pode colar o HTML de `docs/login-email-codigo.html` (com a opção HTML ativada) e desligar a cópia nos enviados, se a ação permitir.
-   4. `return_response`: Node.js com `await $.respond({ status: 200, body: { ok: true } })`.
-   - Em *Project → Variables*, crie `AUTH_MAILER_SECRET` (marcada como *Secret*) com o mesmo valor do servidor.
-   - Em *Settings → Data Retention*, reduza a retenção ao mínimo (o histórico guarda o corpo, com o código).
-3. **Na Vercel** (Settings → Environment Variables, em *Production* e *Preview*): `INC_AUTH_SECRET`, `AUTH_MAILER_URL`, `AUTH_MAILER_SECRET`.
+1. **Gerar o segredo das sessões**, por exemplo com `openssl rand -base64 48`: `INC_AUTH_SECRET`. Nunca sai do servidor.
+2. **Preparar a caixa que envia**: de preferência uma caixa só para isso, como `nao-responda@…`, no painel do Titan. O domínio precisa ter os registros de SPF e DKIM do Titan, para o e-mail não cair no spam.
+3. **Na Vercel** (Settings → Environment Variables, em *Production* e *Preview*): `INC_AUTH_SECRET`, `SMTP_HOST` (`smtp.titan.email`), `SMTP_PORTA` (`587`, ou `465` se o 587 falhar), `SMTP_USUARIO` (o endereço completo da caixa) e `SMTP_SENHA` (a senha dela, marcada como *Sensitive*). Opcional: `SMTP_REMETENTE` (outro endereço no "De", se a caixa puder enviar por ele). As antigas `AUTH_MAILER_URL`, `AUTH_MAILER_SECRET`, `CONVITE_MAILER_URL` e `CONVITE_MAILER_SECRET` não são mais lidas e podem ser apagadas. Depois de mudar variáveis, faça o redeploy.
 4. **Cadastrar o primeiro administrador** no banco (depois disso, os outros pela tela "Pessoas e acessos"):
    ```sql
    insert into pessoas (tenant_id, nome, email, nivel)
    values ('00000000-0000-4000-8000-000000000001', 'Nome Sobrenome', 'nome.sobrenome@meuinc.com.br', 'admin');
    ```
 
-Step `validar_envio`:
+O e-mail do código segue o modelo da INC (`docs/login-email-codigo.html`, para visualizar): gradiente da INC, código em destaque, à prova do Outlook desktop e sem link. Vai também em texto simples, para quem lê e-mail sem HTML. A cópia do e-mail pode ficar nos itens enviados da caixa. O código vale 10 minutos e uma vez só, então a cópia não serve para entrar depois; mesmo assim, deixe a caixa só com quem administra a plataforma. O Titan limita o envio por caixa (de dezenas a centenas por hora, conforme o plano): sobra para código de login e convites.
 
-```js
-import crypto from "node:crypto";
+Se o envio falhar, o log do servidor diz a causa provável: usuário ou senha recusados, ou servidor e porta que não conectam (teste 587 e 465).
 
-const DOMINIO = "@meuinc.com.br";
-
-export default defineComponent({
-  async run({ steps, $ }) {
-    const recusar = async (status, motivo) => {
-      await $.respond({ status, body: { ok: false } });
-      return $.flow.exit(motivo); // encerra sem enviar; o motivo fica só no log do Pipedream
-    };
-    const esperado = process.env.AUTH_MAILER_SECRET || "";
-    const recebido = String(steps.trigger.event.headers?.["x-inc-secret"] || "");
-    const a = Buffer.from(recebido), b = Buffer.from(esperado);
-    if (!esperado || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return recusar(401, "Segredo inválido.");
-    const corpo = steps.trigger.event.body || {};
-    const email = String(corpo.email || "").trim().toLowerCase();
-    const codigo = String(corpo.codigo || "");
-    const nome = String(corpo.nome || "").trim() || email.split("@")[0];
-    if (!email.endsWith(DOMINIO) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return recusar(400, "E-mail fora do domínio.");
-    if (!/^\d{6}$/.test(codigo)) return recusar(400, "Código malformado.");
-    // Não registre o código: $.export e console.log ficam visíveis no histórico.
-    return { email, nome, codigo };
-  },
-});
-```
-
-Os convites para entrevista com a Maia têm **um workflow próprio** no Pipedream, com segredo próprio (`CONVITE_MAILER_URL` e `CONVITE_MAILER_SECRET`): veja `docs/convites.md`. Este workflow fica só com o código de login.
+Os convites para entrevista com a Maia saem pela mesma caixa: veja `docs/convites.md`.
 
 ## Desenvolvimento
 
 - `npm run dev` sem `INC_AUTH_SECRET`: o app abre sem login (só em desenvolvimento).
-- Com `INC_AUTH_SECRET` e sem `AUTH_MAILER_URL`: o código sai no log do servidor (nunca na resposta). Em produção isso é proibido (503).
+- Com `INC_AUTH_SECRET` e sem `SMTP_USUARIO`/`SMTP_SENHA`: o código sai no log do servidor (nunca na resposta). Em produção isso é proibido (503).
+- Carteiro fora do ar (decisão 191): o código continua valendo e sai no log do servidor (Vercel → Logs, linha `[login] falha ao enviar o código`), com o e-mail da pessoa. A tela avisa para pedir o código a um administrador. Com o e-mail funcionando, o código nunca vai para o log.
 
 ## Testes (09/11/2026)
 

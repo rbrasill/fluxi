@@ -50,14 +50,14 @@ export default function EntrevistasPage() {
       return (
         <article key={x.id} className="linha-pop arquivada" data-status={x.status} data-arquivada="sim">
           <span className="pop-icone"><Icone nome="arquivar" tamanho={20} /></span>
-          <Link href={`/app/entrevistas/${x.id}`} className="pop-nome">
+          <Link href={`/app/entrevistas/${x.id}?de=conversas`} className="pop-nome">
             <span className="rotulo-processo">{x.processo ? `Processo${x.processo.area ? ` · ${x.processo.area.nome}` : ''}` : 'Sem processo'}</span>
             <strong>{x.processo?.nome ?? x.tema ?? 'Entrevista'}</strong>
             <span>{x.entrevistado ? `${x.entrevistado} · ` : ''}Arquivada em {new Date(x.arquivado_em).toLocaleDateString('pt-BR')}{x.arquivado_por ? ` por ${x.arquivado_por}` : ''}</span>
           </Link>
           <SeloSituacao entrevista={x} />
           <button type="button" className="btn btn-ghost" onClick={() => void restaurar(x)} title="Devolve a entrevista à lista de ativas do processo"><Icone nome="desfazer" tamanho={16} />Restaurar</button>
-          <Link className="btn" href={`/app/entrevistas/${x.id}`}>Abrir</Link>
+          <Link className="btn" href={`/app/entrevistas/${x.id}?de=conversas`}>Abrir</Link>
         </article>
       );
     }
@@ -67,9 +67,9 @@ export default function EntrevistasPage() {
     return (
       <article key={x.id} className="linha-pop" data-status={x.status} data-em-ligacao={x.em_ligacao ? 'sim' : undefined}>
         <span className="pop-icone icone-entrevista"><Icone nome="conversa" tamanho={20} /></span>
-        <Nome href={`/app/entrevistas/${x.id}`} className="pop-nome">
+        <Nome href={`/app/entrevistas/${x.id}?de=conversas`} className="pop-nome">
           <span className="rotulo-processo">{x.processo ? `Processo${x.processo.area ? ` · ${x.processo.area.nome}` : ''}` : 'Sem processo'}</span>
-          <strong>{x.processo?.nome ?? x.tema ?? 'Entrevista'}</strong>
+          <strong>{x.processo?.nome ?? x.tema ?? 'Entrevista'}{x.finalidade === 'regras' && <span className="chip-regra chip-maia chip-finalidade">Regras de negócio</span>}</strong>
           <span>{!minha && x.entrevistado ? `${x.entrevistado} · ` : ''}{quandoFoiAEntrevista(x)}{x.duracao_s ? ` · ${duracao(x.duracao_s)}` : ''}{x.falas > 0 ? ` · ${x.falas} ${x.falas === 1 ? 'fala' : 'falas'}` : ''}</span>
         </Nome>
         <SeloSituacao entrevista={x} />
@@ -79,8 +79,8 @@ export default function EntrevistasPage() {
         {fechada
           ? <span className="nota-ao-vivo">Abre quando a ligação terminar</span>
           : aberta(x) && minha
-            ? <Link className="btn btn-primary" href={`/app/entrevistas/${x.id}`}><Icone nome="microfone" tamanho={16} />{x.falas > 0 ? 'Continuar' : 'Ligar para a Maia'}</Link>
-            : <Link className="btn btn-primary" href={`/app/entrevistas/${x.id}`}>Abrir</Link>}
+            ? <Link className="btn btn-primary" href={`/app/entrevistas/${x.id}?de=conversas`}><Icone nome="microfone" tamanho={16} />{x.falas > 0 ? 'Continuar' : 'Ligar para a Maia'}</Link>
+            : <Link className="btn btn-primary" href={`/app/entrevistas/${x.id}?de=conversas`}>Abrir</Link>}
       </article>
     );
   };

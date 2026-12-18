@@ -6,7 +6,7 @@
 
 Geração do XML do draw.io direto (não Mermaid), em duas camadas:
 
-1. **IA (Claude)** devolve apenas a estrutura semântica do fluxo em JSON: raias, nós (tipo + texto + raia), conexões (com rótulo) e anotações. O material de entrada é uma descrição, a transcrição ou o áudio de uma reunião, ou as conversas com a Maia sobre o processo (decisão 63).
+1. **IA (Claude Opus 5.5, esforço alto; decisão 255; a variável `INCFLOW_MODELO_FLUXO` troca o modelo)** devolve apenas a estrutura semântica do fluxo em JSON: raias, nós (tipo + texto + raia), conexões (com rótulo) e anotações. O material de entrada é uma descrição, a transcrição ou o áudio de uma reunião, ou as conversas com a Maia sobre o processo (decisão 63).
 2. **Código (`lib/fluxo/gerar-xml.ts`)** converte a estrutura em XML: aplica o estilo exato da biblioteca para cada tipo (`lib/fluxo/estilos.ts`), calcula posições e roteia as setas.
 
 A IA não gera estilos nem coordenadas. As descrições (tooltips) da biblioteca entram no prompt como glossário de quando usar cada elemento (`lib/server/ia.ts`). O layout gerado é um rascunho organizado; o usuário refina no editor embutido.
@@ -16,17 +16,17 @@ A IA não gera estilos nem coordenadas. As descrições (tooltips) da biblioteca
 1. **Laços:** uma busca em profundidade a partir do início separa as setas de volta (ex.: "Não → corrigir e reenviar"). O resto vira um fluxo da esquerda para a direita.
 2. **Colunas:** cada nó fica na coluna da **maior** distância desde o início. Assim toda seta de ida aponta para a direita, e uma junção fica depois de todos os caminhos que chegam nela. Nó sem entrada (ex.: link de outro processo) fica logo antes de quem ele alimenta.
 3. **Trilhas:** dentro da raia, cada nó ocupa uma trilha (linha). O nó herda a trilha do antecessor na mesma raia; se ela estiver ocupada, desce para a próxima livre. O caminho principal segue reto e os desvios descem. A anotação reserva a célula logo abaixo do nó.
-4. **Setas:** passam pelos corredores entre colunas e entre trilhas, nunca por cima de uma caixa. Seta reta quando a linha está livre; senão, curva no corredor. Saídas do mesmo nó (ou entradas no mesmo nó) dividem o trecho vertical, como um barramento; setas diferentes no mesmo corredor ficam lado a lado. Laço sai por baixo, volta pelo corredor abaixo da trilha e entra pela esquerda. Quando outro nó está colado à esquerda do destino, a seta entra por cima ou por baixo, para não parecer que sai desse vizinho.
-5. **Gateway:** pergunta acima do losango; a saída para um destino abaixo usa a ponta de baixo quando a coluna está livre. Rótulos "Sim"/"Não" usam o Indicador de Caminho da biblioteca, presos à seta. As saídas do gateway baseado em evento usam as caixas de "Evento ocorrido". O rótulo fica junto da saída; quando duas saídas do mesmo nó partem pelo mesmo trecho (as duas descem, ou sobem pelo mesmo corredor), cada rótulo vai para a chegada da sua seta, para dar para saber qual é de qual. O corredor depois de um gateway alarga quando a condição escrita é longa.
+4. **Setas (decisão 258):** cada seta tem a sua saída, o seu caminho e a sua chegada. Duas setas nunca dividem um trecho de linha, e cada ponta de um nó (direita, cima e baixo na saída; esquerda, cima e baixo na chegada) serve a uma seta só. Para cada seta o gerador monta os caminhos possíveis (reto; em L; pelo corredor entre colunas; pelo canal entre trilhas) e fica com o de menor custo: menos dobras, nenhuma caixa no meio, sem encostar e sem cruzar as setas já traçadas. As saídas das decisões escolhem primeiro, depois as setas mais curtas; os retornos (laços), por último, saindo por baixo. Para as setas que chegam no mesmo nó ou saem do mesmo nó, todas as ordens de escolha são testadas e vale a de menor custo total. Só quando um nó tem mais setas do que pontas (um paralelo com cinco saídas, uma junção com quatro chegadas) alguma ponta é dividida: primeiro entre chegadas, que é o que menos atrapalha.
+5. **Gateway:** o losango mostra o tipo: simples na condicional de sim ou não; com "X" na escolha entre alternativas (as saídas levam o nome de cada uma); "+" no paralelo; círculo no inclusivo; pentágono no círculo duplo no baseado em evento. Cada saída usa uma ponta: a que segue reto, a direita; a que sobe, a de cima; a que desce, a de baixo. O rótulo fica no primeiro trecho da própria seta: "Sim"/"Não" (Indicador de Caminho da biblioteca) e as caixas de "Evento ocorrido" vão sobre a linha; a condição escrita, ao lado dela. O corredor depois de um nó com saída rotulada alarga para o rótulo caber antes da primeira dobra. O losango com "X" e o do pentágono levam também uma legenda curta, pequena e cinza, num canto livre ("Apenas um caminho é seguido", "Vale o evento que ocorrer primeiro"). **A pergunta** é um texto à parte (a "Condição do gateway" da biblioteca), filho do losango: acompanha quando o losango é arrastado e pode ser movida sozinha. Fica centralizada acima; se uma seta usa a ponta de cima ou algo ocupa o lugar, vai para o canto mais livre (acima ou abaixo, à esquerda ou à direita), conferido contra as setas, as caixas, os rótulos e as outras perguntas. **Toda decisão gerada pela Maia tem pelo menos duas saídas (decisão 259):** a etapa que só vale em parte dos casos ganha uma saída que passa por ela e outra que segue direto; decisão com caminho não explicado não é desenhada. Depois da geração o servidor confere (`lib/fluxo/conferir.ts`) e, se alguma decisão ficou com um caminho só, o editor abre com um aviso que traz a pergunta dela.
 
 **Refazer no padrão INC** (menu Reorganizar do editor): nos fluxogramas gerados pela IA, monta o diagrama de novo a partir da estrutura original guardada (`fluxogramas.schema`). Pede confirmação, porque descarta as mudanças feitas à mão. As opções "Fluxo horizontal/vertical" são os layouts do próprio draw.io e não respeitam as raias.
 
 ## Estrutura do diagrama
 
 - **Cabeçalho:** logo do tenant, nome do processo, descrição curta, caixa com o código do processo, botão "Acessar Documentação" (link para o POP) e selo de versão ("Atual").
-- **Raias (pools horizontais):** uma por **área** ou papel que executa atividades, sem cabeçalho, de cantos arredondados e com a etiqueta azul da área no canto (como na biblioteca).
+- **Raias (pools horizontais):** uma por **área** ou papel que executa atividades, sem cabeçalho, de cantos arredondados e com a etiqueta azul da área no canto (como na biblioteca). No desenho gerado pela Maia, nome de pessoa não entra em raia, nó nem rótulo: vale o cargo, o papel ou a área (decisão 259).
 - **Tarefas:** retângulo arredondado branco, borda `#A9BCD0`. Pode levar etiqueta de responsável quando executada por outra área dentro da raia.
-- **Anotações:** caixas de apoio ligadas por linha tracejada (ex.: "Análise — Retorno entre 45 minutos e 3 horas"), alertas (ex.: "Obrigatório anexar tela...") e logos de sistemas utilizados (ex.: CV CRM).
+- **Anotações:** não entram em nenhum fluxograma gerado pela Maia (decisões 253 e 258); no fluxograma importado, caixas de apoio ligadas por linha tracejada (ex.: "Análise — Retorno entre 45 minutos e 3 horas"), alertas (ex.: "Obrigatório anexar tela...") e logos de sistemas utilizados (ex.: CV CRM).
 - **Conectores:** ortogonais; sólidos e tracejados.
 
 ## Catálogo de elementos (biblioteca)
@@ -41,7 +41,7 @@ A IA não gera estilos nem coordenadas. As descrições (tooltips) da biblioteca
 | `link_saida` | Link (saída): continua em outro processo | azul: `#E6F6FE` / `#12A3EB` / `#0B86C6` |
 | `link_entrada` | Link (entrada): iniciado em outro processo | azul |
 | `tarefa` | Caixa de texto (retângulo arredondado) | `#FFFFFF` / `#A9BCD0` / `#52637A` |
-| `gateway_exclusivo` | Gateway exclusivo | amarelo: `#FFF8E3` / `#F2BE22` |
+| `gateway_exclusivo` | Gateway condicional (losango simples, saídas "Sim"/"Não") ou Gateway exclusivo (com "X", saídas com o nome das alternativas), conforme os rótulos das saídas (decisão 258) | amarelo: `#FFF8E3` / `#F2BE22` |
 | `gateway_paralelo` | Gateway paralelo | amarelo |
 | `gateway_inclusivo` | Gateway inclusivo | amarelo |
 | `gateway_evento` | Gateway baseado em evento | amarelo |
@@ -51,7 +51,7 @@ A IA não gera estilos nem coordenadas. As descrições (tooltips) da biblioteca
 | `raia` | Swimlane de cantos arredondados + etiqueta da área | borda `#A9BCD0`, etiqueta `#12A3EB` com texto branco |
 | `conexao` | Seta principal (1,5; bolinha na saída, ponta cheia na chegada) | `#12A3EB` |
 | retorno (laço) | Seta secundária | `#A9BCD0` |
-| pergunta do gateway | Condição do gateway (acima do losango) | `#1F1D5C` |
+| pergunta do gateway | Condição do gateway: texto à parte, filho do losango (decisão 258) | `#1F1D5C` |
 | `nota` | Caixa de texto, ligada por linha tracejada | `#FFFFFF` / `#A9BCD0` / `#52637A` |
 | `alerta` | Alerta, com o triângulo de atenção | `#FFF8E3` / `#F2BE22` / `#7A5C00` |
 

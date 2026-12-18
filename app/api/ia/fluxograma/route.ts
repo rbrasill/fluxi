@@ -1,10 +1,14 @@
+import { exigirEm } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
+import { decisoesDeUmCaminhoSo } from '@/lib/fluxo/conferir';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
-import { textoParaFluxograma } from '@/lib/server/entrevistas';
-import { criar } from '@/lib/server/fluxogramas';
+import { custoAnalise, textoParaFluxograma } from '@/lib/server/entrevistas';
+import { registrarUso } from '@/lib/server/custos';
+import { contextoDoProcesso } from '@/lib/server/contexto-do-processo';
+import { BIBLIOTECAS, TIPOS, criar } from '@/lib/server/fluxogramas';
 import { ErroApi, responder } from '@/lib/server/http';
-import { extrairFluxo } from '@/lib/server/ia';
+import { extrairFluxo, type UsoIa } from '@/lib/server/ia';
 
 export const maxDuration = 300;
 
@@ -17,19 +21,31 @@ const Pedido = z.object({
   origem: z.enum(['descricao', 'transcricao', 'entrevista']),
   processo_id: z.string().uuid().optional(),
   substituir: z.boolean().optional(), // o processo já tem fluxograma: troca o desenho
+  tipo: z.enum(TIPOS).optional(), // As Is (o padrão) ou To Be (decisão 207)
+  biblioteca: z.enum(BIBLIOTECAS).optional(), // a do INCFlow (o padrão) ou nenhuma: muda o visual do desenho gerado (decisão 223)
 });
 
 export const POST = (req: Request) =>
   responder(async () => {
     const p = Pedido.parse(await req.json());
+    // Sem processo, só administradores (como em criar um fluxograma): o desenho ficaria solto, sem ninguém para abrir.
+    await exigirEm('processo', p.processo_id, 'editar');
     let texto: string;
+    let contexto = ''; // o bloco <processo>; nas conversas com a Maia ele já vem dentro do texto
     if (p.origem === 'entrevista') {
       if (!p.processo_id || !p.entrevistas?.length) throw new ErroApi(400, 'Escolha pelo menos uma conversa com a Maia deste processo.');
       texto = await textoParaFluxograma(p.processo_id, p.entrevistas);
     } else {
       if ((p.texto ?? '').length < 30) throw new ErroApi(400, 'Descreva o processo com mais detalhes.');
       texto = p.texto!;
+      if (p.processo_id) contexto = await contextoDoProcesso(p.processo_id);
     }
-    const fluxo = await extrairFluxo(texto, p.origem);
-    return criar({ nome: p.nome || fluxo.titulo, xml: gerarXml(fluxo), origem: 'ia', schema: fluxo, processo_id: p.processo_id, substituir: p.substituir });
+    let uso: UsoIa | null = null;
+    const fluxo = await extrairFluxo(texto, p.origem, contexto, (u) => { uso = u; });
+    // O custo da geração entra no painel de custos da Maia (decisão 257), mesmo que o desenho não chegue a ser salvo.
+    const u = uso as UsoIa | null;
+    if (u) await registrarUso({ recurso: 'fluxograma', processo_id: p.processo_id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida });
+    const criado = await criar({ nome: p.nome || fluxo.titulo, xml: gerarXml(fluxo, { biblioteca: p.biblioteca }), origem: 'ia', schema: fluxo, processo_id: p.processo_id, substituir: p.substituir, tipo: p.tipo, biblioteca: p.biblioteca });
+    // Decisão com um caminho só (decisão 259): o desenho é salvo como veio e quem gerou é avisado, para completar no editor.
+    return { ...criado, decisoes_incompletas: decisoesDeUmCaminhoSo(fluxo) };
   });
