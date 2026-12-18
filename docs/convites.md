@@ -2,37 +2,29 @@
 
 A entrevista com a Maia nasce dentro do processo, por convite: um administrador ou gestor escolhe até três pessoas cadastradas, e cada uma recebe um e-mail com o botão para abrir a sua entrevista. Só a pessoa convidada conversa com a Maia naquela entrevista.
 
-O e-mail do convite sai por um **workflow próprio do Pipedream**, separado do que entrega o código de login (`docs/login.md`), com URL e segredo próprios. Assim um não mexe no outro.
+O e-mail do convite sai pelo mesmo carteiro do código de login (`docs/login.md`): o próprio servidor confere os dados, monta o e-mail e entrega por SMTP numa caixa do Outlook (decisão 273). Até 18/12/2026 era um workflow do Pipedream, que foi descontinuado.
 
 ## Como funciona
 
 | Parte | Faz |
 |---|---|
 | Servidor (`lib/server/entrevistas.ts`) | cria a entrevista `convidada` para cada pessoa, com o tema (o nome do processo) e o contexto (organização, área, descrição do processo e a nota de quem convidou), e pede ao carteiro para entregar o convite; se o carteiro falhar ou não estiver configurado, o convite fica criado "sem e-mail" e dá para reenviar |
-| Carteiro (`lib/server/carteiro.ts`) | manda `{ tipo: "convite", email, nome, processo, convidado_por, nota, link, finalidade }` para `CONVITE_MAILER_URL`, com `CONVITE_MAILER_SECRET` no cabeçalho `x-inc-secret` |
-| Workflow do Pipedream | confere o segredo, o domínio do e-mail e o link (só https, só para o host do app, só `/app/entrevistas/…`), e entrega o e-mail pelo Outlook (Graph API) |
+| E-mail (`lib/server/emails.ts`) | confere o domínio do e-mail (`@meuinc.com.br`) e o link (só https, só para o host do app ou o de `INC_APP_URL`, só `/app/entrevistas/…`) e monta o e-mail, em HTML e em texto simples, com o texto da finalidade |
+| Carteiro (`lib/server/carteiro.ts`) | entrega por SMTP com `SMTP_USUARIO` e `SMTP_SENHA` (a mesma caixa do login) |
 | Link | `https://incflow.vercel.app/app/entrevistas/<id>`: a pessoa entra com o código de login e cai direto na entrevista; o endereço do app vem de `INC_APP_URL` ou da origem do pedido |
 
 ## Configuração
 
 Sem isso, em produção os convites são criados mas ficam como "Convite sem e-mail": a tela avisa e, depois de configurar, o botão **Reenviar convite** manda o e-mail.
 
-1. **Gerar o segredo** (diferente dos outros), por exemplo com `openssl rand -base64 48`: `CONVITE_MAILER_SECRET`.
-2. **Montar o workflow no Pipedream** (um workflow novo, só para convites):
-   1. `trigger`: HTTP / Webhook. Em *HTTP Response*, marque **"Return a custom response from your workflow"**. A URL do trigger é o `CONVITE_MAILER_URL`.
-   2. `validar_convite`: Node.js, com o código de `docs/pipedream-convite-validar.js`. O nome do passo precisa ser exatamente `validar_convite`.
-   3. `enviar_convite`: Node.js, com o código de `docs/pipedream-convite-enviar.js`. Em *Connect*, conecte a conta do Outlook que vai enviar (a mesma caixa de serviço do login serve). O e-mail segue o modelo da INC (`docs/convite-email.html`, para visualizar) e não deixa cópia nos Itens Enviados.
-   4. `return_response`: Node.js com `await $.respond({ status: 200, body: { ok: true } })`.
-   - Em *Project → Variables*, crie `CONVITE_MAILER_SECRET` (marcada como *Secret*) com o mesmo valor do servidor.
-   - Em *Settings → Data Retention*, reduza a retenção ao mínimo.
-3. **Na Vercel** (Settings → Environment Variables, em *Production* e *Preview*): `CONVITE_MAILER_URL` e `CONVITE_MAILER_SECRET`. Depois, Redeploy e promover.
-4. **Testar:** abra um processo, clique em **Convidar para entrevista** e convide você mesmo. O e-mail chega em segundos, com o botão "Abrir a entrevista"; o Início passa a mostrar "A Maia está esperando você…".
+1. **Configurar o carteiro** como em `docs/login.md` (`SMTP_USUARIO` e `SMTP_SENHA` na Vercel). Não há variável própria dos convites.
+2. **Testar:** abra um processo, clique em **Convidar para entrevista** e convide você mesmo. O e-mail chega em segundos, com o botão "Abrir a entrevista"; o Início passa a mostrar "A Maia está esperando você…".
+
+O e-mail segue o modelo da INC (`docs/convite-email.html`, para visualizar). Pela regra do link, convites feitos numa prévia da Vercel (outro endereço) ficam "sem e-mail", a não ser que `INC_APP_URL` aponte para o app.
 
 ## Finalidade do convite (decisão 89)
 
-A entrevista tem uma finalidade, escolhida no diálogo do convite: **mapeamento de processo** (a de sempre) ou **regras de negócio**. O servidor manda `finalidade` (`"processo"` ou `"regras"`) junto com os dados do convite, e o workflow escolhe o texto do e-mail por ela: no convite de regras, o assunto e o corpo deixam claro que a conversa não é para mapear o passo a passo, e sim para entender e documentar as regras que valem no processo.
-
-Para o e-mail de regras sair com o texto certo, **atualize os dois passos do workflow** com os arquivos deste repositório: `validar_convite` (`docs/pipedream-convite-validar.js`, que passa a repassar a `finalidade`) e `enviar_convite` (`docs/pipedream-convite-enviar.js`, modelo `convite-v2`, com os dois textos). Sem atualizar, nada quebra: o convite de regras chega com o texto do convite de mapeamento. Não há segredo nem variável nova.
+A entrevista tem uma finalidade, escolhida no diálogo do convite: **mapeamento de processo** (a de sempre) ou **regras de negócio**. O texto do e-mail muda com ela (`lib/server/emails.ts`, modelo `convite-v2`): no convite de regras, o assunto e o corpo deixam claro que a conversa não é para mapear o passo a passo, e sim para entender e documentar as regras que valem no processo.
 
 Uma pessoa pode ter uma entrevista aberta de cada finalidade no mesmo processo.
 
@@ -47,4 +39,4 @@ Uma pessoa pode ter uma entrevista aberta de cada finalidade no mesmo processo.
 
 ## Desenvolvimento
 
-Sem `CONVITE_MAILER_URL`, o link do convite sai no log do servidor (`[convite] e-mail: link`) e o convite conta como enviado. Em produção isso não acontece: sem carteiro, o convite fica "sem e-mail".
+Sem `SMTP_USUARIO`/`SMTP_SENHA`, o link do convite sai no log do servidor (`[convite] e-mail: link`) e o convite conta como enviado (os dados são conferidos do mesmo jeito: e-mail de outro domínio fica "sem e-mail"). Em produção isso não acontece: sem carteiro, o convite fica "sem e-mail".

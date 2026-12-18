@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { assinarSessao, lerSessao } from '@/lib/auth/sessao';
-import { enviarEmail } from './carteiro';
+import { carteiroConfigurado, enviarEmail } from './carteiro';
 import { ErroApi } from './http';
 import { supabase } from './supabase';
 
@@ -9,7 +9,7 @@ import { supabase } from './supabase';
 // Sem senha: a pessoa digita o e-mail corporativo, recebe um código de 6 dígitos e entra por 6 horas.
 // Só entra quem um administrador cadastrou em `pessoas`. O servidor gera o código, guarda só o hash, valida
 // (tentativas, validade, uso único e limites, tudo atômico no banco) e emite a sessão; quem entrega o e-mail
-// é o "carteiro" (AUTH_MAILER_URL, um workflow do Pipedream ou outro serviço), que não guarda nada.
+// é o "carteiro" (lib/server/carteiro.ts, SMTP do Outlook, decisão 273), que não guarda nada.
 
 const VALIDADE_S = 10 * 60;
 const TENTATIVAS = 5;
@@ -80,7 +80,7 @@ const chamarCarteiro = (email: string, nome: string, codigo: string) => enviarEm
  */
 export async function solicitarCodigo(emailBruto: unknown, ip: string) {
   exigirConfigurado();
-  if (emProducao() && !process.env.AUTH_MAILER_URL) throw new ErroApi(503, 'O envio do código por e-mail ainda não está configurado.');
+  if (emProducao() && !carteiroConfigurado()) throw new ErroApi(503, 'O envio do código por e-mail ainda não está configurado.');
   const email = normalizarEmail(emailBruto);
   await limitar(`ip:${ip}:solicitar`, LIMITE_SOLICITAR_IP);
   await limitar(`email:${email}:solicitar`, LIMITE_SOLICITAR_EMAIL);
