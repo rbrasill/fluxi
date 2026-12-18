@@ -42,7 +42,7 @@ function explicar(e: unknown) {
   const err = e as { message?: string; responseCode?: number; code?: string };
   const msg = String(err?.message || e);
   if (/5\.7\.30|basic auth/i.test(msg)) return `${msg} (a Microsoft recusou a autenticação básica do SMTP: o administrador do Microsoft 365 precisa liberá-la, ou é hora de trocar o envio para o Graph API)`;
-  if (/5\.7\.139|SmtpClientAuthentication|disabled for the Tenant/i.test(msg)) return `${msg} (o SMTP AUTH está desligado para a caixa ou para o tenant: o administrador do Microsoft 365 precisa ligá-lo)`;
+  if (/5\.7\.139|SmtpClientAuthentication|disabled for the Tenant/i.test(msg)) return `${msg} (a Microsoft recusou o login. Causas comuns, que só o administrador do Microsoft 365 confere: SMTP AUTH desligado na caixa ou no tenant, Padrões de segurança ou Acesso Condicional bloqueando a autenticação básica, MFA exigido na conta, caixa sem licença ou senha errada)`;
   if (err?.responseCode === 535 || err?.code === 'EAUTH') return `${msg} (usuário ou senha recusados, ou a caixa exige MFA)`;
   if (/5\.7\.60|SendAsDenied/i.test(msg)) return `${msg} (a caixa não tem permissão de "Enviar como" no SMTP_REMETENTE)`;
   return msg;
