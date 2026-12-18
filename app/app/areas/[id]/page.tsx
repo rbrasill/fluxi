@@ -71,14 +71,15 @@ export default function AreaPage() {
         </div>
         <div className="actions">
           <BotaoDeAcessos recurso="area" id={a.id} nome={a.nome} />
-          {organiza && <button className="btn btn-ghost btn-icon" aria-label="Excluir área" title="Excluir área" onClick={excluir}><Icone nome="lixo" tamanho={16} /></button>}
-          {veCustos && (
+          {(veCustos || organiza) && (
             <div className="menu">
               <button type="button" className="btn btn-icon" aria-label="Mais ações" title="Mais ações" aria-haspopup="true" aria-expanded={menu}
                 onClick={() => setMenu((m) => !m)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(false); }}><Icone nome="mais-acoes" /></button>
               {menu && (
                 <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
-                  <button type="button" role="menuitem" onClick={() => { setMenu(false); setVendoCustos(true); }}><Icone nome="moeda" tamanho={18} />Custos da Maia</button>
+                  {veCustos && <button type="button" role="menuitem" onClick={() => { setMenu(false); setVendoCustos(true); }}><Icone nome="moeda" tamanho={18} />Custos da Maia</button>}
+                  {veCustos && organiza && <span className="menu-sep" role="separator" />}
+                  {organiza && <button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMenu(false); void excluir(); }}><Icone nome="lixo" tamanho={18} />Excluir área</button>}
                 </div>
               )}
             </div>
