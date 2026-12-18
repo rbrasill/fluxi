@@ -2,23 +2,20 @@ import 'server-only';
 import nodemailer from 'nodemailer';
 import { emailDoCodigo, emailDoConvite, type Email } from './emails';
 
-// O "carteiro" (decisão 273): entrega os e-mails do INCFlow por SMTP, com usuário e senha de uma caixa do Outlook
-// (Microsoft 365). Substitui os workflows do Pipedream, que foi descontinuado. Os dois tipos de mensagem saem pela
-// mesma caixa:
+// O "carteiro" (decisão 273): entrega os e-mails do INCFlow por SMTP, com usuário e senha de uma caixa do e-mail da
+// empresa (Titan). Os dois tipos de mensagem saem pela mesma caixa:
 //   · `codigo`  → o código de login (decisão 50; docs/login.md)
 //   · `convite` → o convite para entrevista com a Maia (decisões 53 e 89; docs/convites.md)
 // O servidor confere os dados e monta o e-mail (lib/server/emails.ts); aqui só a entrega.
 //
 // Variáveis (só na Vercel, nunca no repositório):
-//   SMTP_USUARIO   a caixa que envia (de preferência uma caixa de serviço, como nao-responda@…)
+//   SMTP_USUARIO   a caixa que envia, com o endereço completo (de preferência uma caixa só para isso, como nao-responda@…)
 //   SMTP_SENHA     a senha dela
-//   SMTP_REMETENTE opcional: o endereço do "De", se for outro (a caixa precisa ter "Enviar como" nele)
-//   SMTP_HOST      opcional, padrão smtp.office365.com
+//   SMTP_REMETENTE opcional: o endereço do "De", se for outro (a caixa precisa poder enviar por ele)
+//   SMTP_HOST      opcional, padrão smtp.titan.email
 //   SMTP_PORTA     opcional, padrão 587 (STARTTLS obrigatório; 465 usa TLS direto)
 //
-// A Microsoft desliga a autenticação básica do SMTP por padrão no fim de dezembro de 2026 (o administrador do
-// Microsoft 365 ainda pode religar) e anuncia a remoção definitiva para o 2º semestre de 2027. Quando parar, a
-// troca é só aqui: `entregar` passa a usar o Graph API (ou outro serviço) e nada mais muda.
+// Trocar de serviço de e-mail é só mudar as variáveis; trocar de forma de envio, só a função `entregar`.
 
 export type Mensagem =
   | { tipo: 'codigo'; email: string; nome: string; codigo: string }
@@ -26,7 +23,7 @@ export type Mensagem =
 
 const configuracao = () => {
   const usuario = process.env.SMTP_USUARIO?.trim() || '';
-  const host = process.env.SMTP_HOST?.trim() || 'smtp.office365.com';
+  const host = process.env.SMTP_HOST?.trim() || 'smtp.titan.email';
   const porta = Number(process.env.SMTP_PORTA || 587);
   return { usuario, senha: process.env.SMTP_SENHA || '', remetente: process.env.SMTP_REMETENTE?.trim() || usuario, host, porta };
 };
@@ -41,10 +38,8 @@ export const origemDoApp = (req: Request) => (process.env.INC_APP_URL || new URL
 function explicar(e: unknown) {
   const err = e as { message?: string; responseCode?: number; code?: string };
   const msg = String(err?.message || e);
-  if (/5\.7\.30|basic auth/i.test(msg)) return `${msg} (a Microsoft recusou a autenticação básica do SMTP: o administrador do Microsoft 365 precisa liberá-la, ou é hora de trocar o envio para o Graph API)`;
-  if (/5\.7\.139|SmtpClientAuthentication|disabled for the Tenant/i.test(msg)) return `${msg} (a Microsoft recusou o login. Causas comuns, que só o administrador do Microsoft 365 confere: SMTP AUTH desligado na caixa ou no tenant, Padrões de segurança ou Acesso Condicional bloqueando a autenticação básica, MFA exigido na conta, caixa sem licença ou senha errada)`;
-  if (err?.responseCode === 535 || err?.code === 'EAUTH') return `${msg} (usuário ou senha recusados, ou a caixa exige MFA)`;
-  if (/5\.7\.60|SendAsDenied/i.test(msg)) return `${msg} (a caixa não tem permissão de "Enviar como" no SMTP_REMETENTE)`;
+  if (err?.responseCode === 535 || err?.code === 'EAUTH') return `${msg} (usuário ou senha recusados: confira SMTP_USUARIO, com o endereço completo, e SMTP_SENHA)`;
+  if (err?.code === 'ECONNECTION' || err?.code === 'ETIMEDOUT' || err?.code === 'ESOCKET') return `${msg} (não conectou ao servidor de e-mail: confira SMTP_HOST e SMTP_PORTA; tente 587 ou 465)`;
   return msg;
 }
 

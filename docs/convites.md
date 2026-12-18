@@ -2,7 +2,7 @@
 
 A entrevista com a Maia nasce dentro do processo, por convite: um administrador ou gestor escolhe até três pessoas cadastradas, e cada uma recebe um e-mail com o botão para abrir a sua entrevista. Só a pessoa convidada conversa com a Maia naquela entrevista.
 
-O e-mail do convite sai pelo mesmo carteiro do código de login (`docs/login.md`): o próprio servidor confere os dados, monta o e-mail e entrega por SMTP numa caixa do Outlook (decisão 273). Até 18/12/2026 era um workflow do Pipedream, que foi descontinuado.
+O e-mail do convite sai pelo mesmo carteiro do código de login (`docs/login.md`): o próprio servidor confere os dados, monta o e-mail e entrega por SMTP numa caixa do e-mail da empresa (decisão 273).
 
 ## Como funciona
 

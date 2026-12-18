@@ -1,9 +1,8 @@
 import 'server-only';
 
 // Os e-mails do INCFlow (decisão 273): o código de login (decisão 50) e o convite para entrevista com a Maia
-// (decisões 53 e 89). Antes ficavam nos workflows do Pipedream; agora o próprio servidor confere os dados, monta o
-// e-mail e entrega pelo carteiro (lib/server/carteiro.ts). Os mesmos HTMLs estão em docs/login-email-codigo.html e
-// docs/convite-email.html, para visualizar.
+// (decisões 53 e 89). O servidor confere os dados, monta o e-mail e entrega pelo carteiro (lib/server/carteiro.ts).
+// Os mesmos HTMLs estão em docs/login-email-codigo.html e docs/convite-email.html, para visualizar.
 //
 // HTML à prova do Outlook desktop (motor do Word): tudo em tabela, forma no <td> (bgcolor + padding), cores em HEX,
 // sem SVG. O e-mail do código não tem link; o do convite tem um botão que só aponta para o próprio app.

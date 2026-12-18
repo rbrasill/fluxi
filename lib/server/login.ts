@@ -9,7 +9,7 @@ import { supabase } from './supabase';
 // Sem senha: a pessoa digita o e-mail corporativo, recebe um código de 6 dígitos e entra por 6 horas.
 // Só entra quem um administrador cadastrou em `pessoas`. O servidor gera o código, guarda só o hash, valida
 // (tentativas, validade, uso único e limites, tudo atômico no banco) e emite a sessão; quem entrega o e-mail
-// é o "carteiro" (lib/server/carteiro.ts, SMTP do Outlook, decisão 273), que não guarda nada.
+// é o "carteiro" (lib/server/carteiro.ts, SMTP, decisão 273), que não guarda nada.
 
 const VALIDADE_S = 10 * 60;
 const TENTATIVAS = 5;

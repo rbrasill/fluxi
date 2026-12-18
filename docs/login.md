@@ -8,7 +8,7 @@ Sem senha: a pessoa digita o e-mail corporativo (de qualquer domínio, decisão 
 |---|---|
 | Servidor (`lib/server/login.ts`) | gera o código, guarda só o hash (sha256 de e-mail + código + segredo), valida, controla validade (10 min), tentativas (5), carência (60 s), uso único e limites por IP e por e-mail, e emite a sessão |
 | Banco (`supabase/migrations/0018_login.sql`) | `pessoas`, `login_codigos`, `login_limites` e as funções atômicas `login_gravar_codigo`, `login_consumir_tentativa`, `login_usar_codigo` e `login_contar` (só o servidor pode chamá-las) |
-| Carteiro (`lib/server/carteiro.ts` e `lib/server/emails.ts`, decisão 273) | confere o e-mail e o formato do código, monta a mensagem e entrega por SMTP numa caixa do Outlook; não gera, não valida o código e não guarda nada |
+| Carteiro (`lib/server/carteiro.ts` e `lib/server/emails.ts`, decisão 273) | confere o e-mail e o formato do código, monta a mensagem e entrega por SMTP numa caixa do e-mail da empresa (Titan); não gera, não valida o código e não guarda nada |
 | Porteiro (`proxy.ts`) | antes de toda página e rota: sem cookie válido, página vai para `/login?next=…` e API responde 401; escrita na API só vinda do próprio site (senão 403); sem `INC_AUTH_SECRET` em produção, 503 em tudo |
 | Rotas | toda rota de dados confere a sessão de novo, agora com o banco (a pessoa ainda existe? a sessão não foi revogada?) |
 | Sessão (`lib/auth/sessao.ts`) | cookie `inc_sessao` (HttpOnly, Secure em produção, SameSite=Lax, 6 h) com o token `payload.assinatura` (HMAC-SHA256) |
@@ -27,23 +27,20 @@ Detalhes de segurança:
 
 Sem isso, em produção o app inteiro responde 503 e ninguém consegue entrar.
 
-> Desde 18/12/2026 (decisão 273) o e-mail sai direto do servidor, por SMTP, com usuário e senha de uma caixa do Outlook. O Pipedream, que fazia esse papel desde 09/11/2026, foi descontinuado.
+> Desde 18/12/2026 (decisão 273) o e-mail sai direto do servidor, por SMTP, com usuário e senha de uma caixa do e-mail da empresa (Titan).
 
 1. **Gerar o segredo das sessões**, por exemplo com `openssl rand -base64 48`: `INC_AUTH_SECRET`. Nunca sai do servidor.
-2. **Preparar a caixa que envia** (de preferência uma caixa de serviço, como `nao-responda@…`), no Microsoft 365:
-   - a caixa precisa ter o **SMTP AUTH** ligado (centro de administração do Microsoft 365 → Usuários → a caixa → Email → Gerenciar aplicativos de email → "SMTP autenticado");
-   - o tenant não pode estar bloqueando o SMTP AUTH para todos, e a conta não pode exigir MFA no login por senha (os "Padrões de segurança" do Entra bloqueiam);
-   - **atenção:** a Microsoft desliga por padrão a autenticação básica do SMTP no fim de dezembro de 2026. O administrador ainda pode religar, e a remoção definitiva será anunciada para o 2º semestre de 2027. Quando parar de vez, o envio passa para o Graph API (a troca fica só em `lib/server/carteiro.ts`).
-3. **Na Vercel** (Settings → Environment Variables, em *Production* e *Preview*): `INC_AUTH_SECRET`, `SMTP_USUARIO` (o endereço da caixa) e `SMTP_SENHA` (a senha dela, marcada como *Sensitive*). Opcionais: `SMTP_REMETENTE` (outro endereço no "De", se a caixa tiver "Enviar como" nele), `SMTP_HOST` (padrão `smtp.office365.com`) e `SMTP_PORTA` (padrão 587, com STARTTLS obrigatório). As antigas `AUTH_MAILER_URL`, `AUTH_MAILER_SECRET`, `CONVITE_MAILER_URL` e `CONVITE_MAILER_SECRET` não são mais lidas e podem ser apagadas.
+2. **Preparar a caixa que envia**: de preferência uma caixa só para isso, como `nao-responda@…`, no painel do Titan. O domínio precisa ter os registros de SPF e DKIM do Titan, para o e-mail não cair no spam.
+3. **Na Vercel** (Settings → Environment Variables, em *Production* e *Preview*): `INC_AUTH_SECRET`, `SMTP_HOST` (`smtp.titan.email`), `SMTP_PORTA` (`587`, ou `465` se o 587 falhar), `SMTP_USUARIO` (o endereço completo da caixa) e `SMTP_SENHA` (a senha dela, marcada como *Sensitive*). Opcional: `SMTP_REMETENTE` (outro endereço no "De", se a caixa puder enviar por ele). As antigas `AUTH_MAILER_URL`, `AUTH_MAILER_SECRET`, `CONVITE_MAILER_URL` e `CONVITE_MAILER_SECRET` não são mais lidas e podem ser apagadas. Depois de mudar variáveis, faça o redeploy.
 4. **Cadastrar o primeiro administrador** no banco (depois disso, os outros pela tela "Pessoas e acessos"):
    ```sql
    insert into pessoas (tenant_id, nome, email, nivel)
    values ('00000000-0000-4000-8000-000000000001', 'Nome Sobrenome', 'nome.sobrenome@meuinc.com.br', 'admin');
    ```
 
-O e-mail do código segue o modelo da INC (`docs/login-email-codigo.html`, para visualizar): gradiente da INC, código em destaque, à prova do Outlook desktop e sem link. Vai também em texto simples, para quem lê e-mail sem HTML. Diferente do envio pelo Graph API, o SMTP não tem como pedir "sem cópia nos Itens Enviados": a cópia pode ficar na caixa de serviço. O código vale 10 minutos e uma vez só, então a cópia não serve para entrar depois; mesmo assim, deixe a caixa só com quem administra a plataforma.
+O e-mail do código segue o modelo da INC (`docs/login-email-codigo.html`, para visualizar): gradiente da INC, código em destaque, à prova do Outlook desktop e sem link. Vai também em texto simples, para quem lê e-mail sem HTML. A cópia do e-mail pode ficar nos itens enviados da caixa. O código vale 10 minutos e uma vez só, então a cópia não serve para entrar depois; mesmo assim, deixe a caixa só com quem administra a plataforma. O Titan limita o envio por caixa (de dezenas a centenas por hora, conforme o plano): sobra para código de login e convites.
 
-Se o envio falhar, o log do servidor diz a causa provável: usuário ou senha recusados, SMTP AUTH desligado na caixa ou no tenant, autenticação básica recusada pela Microsoft (`5.7.30`) ou falta de "Enviar como" no remetente.
+Se o envio falhar, o log do servidor diz a causa provável: usuário ou senha recusados, ou servidor e porta que não conectam (teste 587 e 465).
 
 Os convites para entrevista com a Maia saem pela mesma caixa: veja `docs/convites.md`.
 
