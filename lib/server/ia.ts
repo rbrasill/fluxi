@@ -99,6 +99,12 @@ function erroDaIa(e: unknown) {
   if (e instanceof ErroApi) return e;
   if (e instanceof Anthropic.AuthenticationError) return new ErroApi(500, 'Chave da Anthropic inválida ou ausente (ANTHROPIC_API_KEY).');
   if (e instanceof Anthropic.RateLimitError) return new ErroApi(429, 'Muitas solicitações à Maia agora. Tente em instantes.');
+  // A conta na Anthropic bateu no limite de gasto do mês ou ficou sem crédito (decisão 286): a API recusa tudo com 400
+  // até o limite subir ou o mês virar. Tentar de novo não adianta, e a mensagem diz isso a quem pode resolver.
+  if (e instanceof Anthropic.BadRequestError && /usage limits|credit balance/i.test(e.message)) {
+    console.error('Erro na API da Anthropic: limite de uso ou crédito da conta.', e.message);
+    return new ErroApi(503, 'A Maia está indisponível: a conta de IA atingiu o limite de uso. Avise o administrador.', 'limite_da_ia');
+  }
   if (e instanceof Anthropic.APIUserAbortError || e instanceof Anthropic.APIConnectionTimeoutError) return new ErroApi(504, 'A Maia demorou demais para responder. Tente novamente.');
   if (e instanceof Anthropic.APIError) {
     console.error('Erro na API da Anthropic:', e.status, e.message);

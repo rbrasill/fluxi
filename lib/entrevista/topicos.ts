@@ -161,7 +161,7 @@ export type Complemento = { pendencias: string[]; escolhidas_em: string; escolhi
 /** Uma consulta da IA durante a conversa ("deixa eu ver aqui"): o Claude responde e ela fala a resposta. */
 /** `supervisao`: a conferência das anotações antes do resumo final (decisão 168); `lacunas`: quantas perguntas ela devolveu. */
 /** `acompanhamento`: uma chamada do supervisor silencioso (decisão 245); `lacunas`: quantas perguntas ela mandou no recado. */
-export type Consulta = { pergunta: string; resposta: string; demora_ms: number; custo_usd: number; falhou?: boolean; supervisao?: boolean; acompanhamento?: boolean; lacunas?: number };
+export type Consulta = { pergunta: string; resposta: string; demora_ms: number; custo_usd: number; falhou?: boolean; supervisao?: boolean; acompanhamento?: boolean; lacunas?: number; /** Qual modelo respondeu (decisão 286). */ modelo?: string };
 /** O que a Maia diz antes do resumo final para o app chamar a conferência das anotações (decisão 168). */
 export const FRASE_CONFERENCIA = 'conferir as minhas anotações';
 

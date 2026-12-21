@@ -116,6 +116,7 @@ export class MotorEntrevista {
   // Os testes de tela encurtam a espera da pausa por inatividade (window.__entrevistaInatividadeMs).
   private inatividadeMs = (globalThis as { __entrevistaInatividadeMs?: number }).__entrevistaInatividadeMs ?? INATIVIDADE_MS;
   private fimPedido = false;
+  private fimTipo: 'fim' | 'pausa' | null = null; // o que a frase dela pediu; a despedida dita depois da pausa vale sobre a pausa
   // A gravação guardada aos poucos (decisão 173): cada pedaço (10 s) vai para o Storage durante a ligação.
   /** Identifica a gravação desta sessão (o instante em que começou): o arquivo inteiro e os pedaços levam esse nome. */
   readonly chaveDaGravacao = String(Date.now());
@@ -450,7 +451,7 @@ export class MotorEntrevista {
     this.consultando++;
     try {
       const r = await supervisionarEntrevista(this.id, this.conversa.turnos());
-      this.consultas.push({ supervisao: true, lacunas: r.lacunas.length, pergunta: 'Conferência das anotações antes do resumo final', resposta: (r.lacunas.map((l, i) => `${i + 1}. ${l.pergunta}`).join(' ') || 'Nada faltando.').slice(0, 1500), demora_ms: Math.round(performance.now() - inicio), custo_usd: r.custo_usd });
+      this.consultas.push({ supervisao: true, lacunas: r.lacunas.length, modelo: r.modelo, pergunta: 'Conferência das anotações antes do resumo final', resposta: (r.lacunas.map((l, i) => `${i + 1}. ${l.pergunta}`).join(' ') || 'Nada faltando.').slice(0, 1500), demora_ms: Math.round(performance.now() - inicio), custo_usd: r.custo_usd });
       if (!this.ativo) return;
       responder(r.lacunas.length
         ? `Resultado da conferência das anotações: ainda falta perguntar ${r.lacunas.length === 1 ? 'um ponto' : `${r.lacunas.length} pontos`}. Agradeça a espera em poucas palavras e faça as perguntas abaixo, uma por vez, esperando a resposta de cada uma. Adapte às palavras da pessoa e pule a que ela já tiver respondido; se ela não souber, pergunte quem saberia e siga. Só depois da última faça o resumo final.\n${r.lacunas.map((l, i) => `${i + 1}. ${l.pergunta}`).join('\n')}`
@@ -479,7 +480,7 @@ export class MotorEntrevista {
     this.consultando++;
     try {
       const r = await consultarDuranteEntrevista(this.id, this.conversa.turnos().slice(-30));
-      this.consultas.push({ pergunta: r.pergunta, resposta: r.resposta, demora_ms: Math.round(performance.now() - inicio), custo_usd: r.custo_usd });
+      this.consultas.push({ pergunta: r.pergunta, resposta: r.resposta, modelo: r.modelo, demora_ms: Math.round(performance.now() - inicio), custo_usd: r.custo_usd });
       if (this.ativo) responder(`Resultado da consulta (${r.pergunta}): ${r.resposta}`);
     } catch (e) {
       const texto = e instanceof Error ? e.message : String(e);
@@ -557,7 +558,7 @@ export class MotorEntrevista {
       // Um recado pode ter saído enquanto o Claude olhava: a pergunta foi no pedido como "na fila" e ele pode devolvê-la
       // de novo. O que já chegou à Maia não volta para a fila.
       const perguntas = r.perguntas.map((p) => p.pergunta).filter((p) => !this.sugeridas.includes(p)).slice(0, ACOMPANHAMENTO.max_na_fila);
-      registrar({ lacunas: perguntas.length, resposta: (perguntas.map((p, i) => `${i + 1}. ${p}`).join(' ') || 'Nada a acrescentar.').slice(0, 1500), custo_usd: r.custo_usd });
+      registrar({ lacunas: perguntas.length, modelo: r.modelo, resposta: (perguntas.map((p, i) => `${i + 1}. ${p}`).join(' ') || 'Nada a acrescentar.').slice(0, 1500), custo_usd: r.custo_usd });
       this.falhasSeguidas = 0;
       // A conferência das anotações começou e terminou enquanto o Claude olhava: a resposta é de antes dela e não vale mais.
       if (!this.acompanhamentoLigado() || (this.supervisao === 'feita') !== depoisDaConferencia) return;
@@ -616,11 +617,15 @@ export class MotorEntrevista {
    * depois": desliga a sessão e a entrevista fica aberta). Age depois que ela terminar de falar e ninguém mais falar.
    */
   private verificarFim() {
-    if (this.fimPedido) return;
+    if (this.fimPedido && this.fimTipo !== 'pausa') return;
     const dito = this.ultimaFalaDaIa();
     if (dito === null) return;
     const tipo = dito.includes(normalizar(this.fraseFinal)) ? 'fim' : dito.includes(normalizar(this.frasePausa)) ? 'pausa' : null;
     if (!tipo) return;
+    // Ela disse a frase da pausa, a pessoa respondeu que era para encerrar de vez e ela se despediu (decisão 286):
+    // a espera pelo silêncio já está contando, e o que ela pede passa a ser o fim. Sem isso, a entrevista ficava
+    // pausada e o resultado não era gerado.
+    if (this.fimPedido) { if (tipo === 'fim') this.fimTipo = 'fim'; return; }
     // A conferência ainda está chegando: a despedida espera por ela.
     const tudoDito = () => { const u = [...this.conversa.turnos()].reverse().find((t) => t.quem === 'ia')!; this.despedidaIgnoradaEm = u.inicio_ms; return normalizar(u.texto); };
     if (tipo === 'fim' && this.supervisao === 'andando') { this.despedidaIgnorada = tudoDito(); return; }
@@ -633,11 +638,12 @@ export class MotorEntrevista {
       return;
     }
     this.fimPedido = true;
+    this.fimTipo = tipo;
     let silencio = 0;
     const t = setInterval(() => {
       if (!this.ativo) return clearInterval(t);
       silencio = this.alguemFalando ? 0 : silencio + 250;
-      if (silencio >= 2500) { clearInterval(t); this.aoEvento({ tipo }); }
+      if (silencio >= 2500) { clearInterval(t); this.aoEvento({ tipo: this.fimTipo ?? tipo }); }
     }, 250);
   }
 

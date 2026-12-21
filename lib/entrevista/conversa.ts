@@ -29,7 +29,7 @@ const terminaEmPergunta = (s: string) => /\?\s*$/.test(s.trim());
 const ehCurta = (t: Trecho) => palavras(t.texto) <= APOIO_PALAVRAS && t.fim_ms - t.inicio_ms <= APOIO_MS && !terminaEmPergunta(t.texto);
 // Os sinais de escuta ("aham", "sei", "faz sentido"…). Uma fala curta da IA fora desta lista ("Claro, sem
 // problema.", "Até mais!") é resposta, não sinal de escuta.
-const SINAIS = new Set(['aham', 'aha', 'ahan', 'uhum', 'uhm', 'hum', 'hm', 'hmm', 'humm', 'mhm', 'sei', 'ta', 'ta bom', 'ta certo', 'certo', 'entendi', 'ok', 'okay', 'isso', 'sim', 'legal', 'ah legal', 'que legal', 'faz sentido', 'nossa', 'olha so', 'que bom', 'interessante', 'ah', 'e', 'e mesmo', 'ah sim', 'ah ta', 'ah entendi', 'aham aham', 'uhum uhum', 'sei sei', 'ta ta']);
+const SINAIS = new Set(['aham', 'aha', 'ahan', 'am', 'uhum', 'uhm', 'hum', 'hm', 'hmm', 'humm', 'mhm', 'sei', 'ta', 'ta bom', 'ta certo', 'certo', 'entendi', 'ok', 'okay', 'isso', 'sim', 'legal', 'ah legal', 'que legal', 'faz sentido', 'nossa', 'olha so', 'que bom', 'interessante', 'ah', 'e', 'e mesmo', 'ah sim', 'ah ta', 'ah entendi', 'aham aham', 'uhum uhum', 'sei sei', 'ta ta']);
 /** O sinal de escuta como foi dito, sem pontuação ("Tá bom." → "tá bom"). */
 export const sinalDeEscuta = (texto: string) => texto.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');

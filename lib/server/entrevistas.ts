@@ -1489,6 +1489,7 @@ export const ConversaSchema = z.object({
       demora_ms: z.number().min(0),
       custo_usd: z.number().min(0).max(1),
       falhou: z.boolean().optional(),
+      modelo: z.string().max(80).optional(),
       supervisao: z.boolean().optional(),
       acompanhamento: z.boolean().optional(),
       lacunas: z.number().int().min(0).max(10).optional(),
