@@ -1382,7 +1382,7 @@ const ResultadoSchema = z.object({
     etapas: z.array(z.object({
       nome: z.string().describe('Verbo no infinitivo + objeto, curto'),
       responsavel: z.string().describe('Cargo ou área; vazio se não foi dito'),
-      descricao: z.string().describe('Uma ou duas frases'),
+      descricao: z.string().describe('Uma a três frases, em texto corrido: o que é feito, o que a etapa precisa para começar e o que ela entrega, quando a pessoa disse. É o único texto da etapa que aparece na tela (decisão 276)'),
       ferramentas: z.array(z.string()),
       entradas: z.array(z.string()),
       saidas: z.array(z.string()),

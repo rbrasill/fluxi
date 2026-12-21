@@ -775,14 +775,12 @@ function GestaoDaEntrevista({ e, cabecalho, aviso, erro, arquivada, aoMudar, aoE
 const temCartaoDaPessoa = (e: Entrevista) => !!e.resultado?.entrevistado && !!(e.resultado.entrevistado.area || e.resultado.entrevistado.funcao);
 
 /**
- * A etapa na ficha (decisão 275): o nome com a situação e o menu de ações, a descrição, o que precisa e o que resulta.
- * Quem faz, os sistemas usados e as regras de negócio continuam na ficha e no que a Maia recebe, mas não aparecem:
- * a entrevista de processo não é feita para levantar regras, e o que aparece precisa ser confiável.
+ * A etapa na ficha (decisões 275 e 276): o nome com a situação e o menu de ações, a descrição e as exceções. O que a
+ * etapa precisa e o que entrega vão na própria descrição. Quem faz, o que precisa, o que resulta, os sistemas usados
+ * e as regras de negócio continuam na ficha e no que a Maia recebe, mas não aparecem como campos separados.
  */
 function FichaEtapa({ etapa, acoes, confirmando }: { etapa: Etapa; acoes?: React.ReactNode; confirmando?: boolean }) {
   const lista = (v: string[]) => (v.length === 1 ? <p>{v[0]}</p> : <ul className="ficha-lista">{v.map((x, i) => <li key={i}>{x}</li>)}</ul>);
-  // Texto corrido, em linhas simples (decisão 100): só o que foi dito na conversa, sem caixas de entrada e saída.
-  const detalhes = ([['Precisa de', etapa.entradas], ['Resulta em', etapa.saidas]] as [string, string[]][]).filter(([, v]) => v.length > 0);
   return (
     <div className="ficha-etapa">
       <div className="ficha-etapa-topo">
@@ -795,11 +793,6 @@ function FichaEtapa({ etapa, acoes, confirmando }: { etapa: Etapa; acoes?: React
         {acoes}
       </div>
       {etapa.descricao && <p>{etapa.descricao}</p>}
-      {detalhes.length > 0 && (
-        <dl className="ficha-detalhes">
-          {detalhes.map(([rotulo, v]) => <div key={rotulo}><dt>{rotulo}:</dt> <dd>{v.join('; ')}</dd></div>)}
-        </dl>
-      )}
       {etapa.excecoes.length > 0 && <div className="ficha-caixa fc-excecao"><span className="ficha-rotulo">{etapa.excecoes.length === 1 ? 'Exceção' : 'Exceções'}</span>{lista(etapa.excecoes)}</div>}
     </div>
   );
@@ -836,7 +829,7 @@ function DialogoEtapa({ numero, etapa, aoSalvar, aoFechar }: { numero: number; e
   const [responsavel, setResponsavel] = useState(etapa.responsavel);
   const [descricao, setDescricao] = useState(etapa.descricao);
   const [listas, setListas] = useState({
-    entradas: paraLinhas(etapa.entradas), saidas: paraLinhas(etapa.saidas), ferramentas: paraLinhas(etapa.ferramentas),
+    ferramentas: paraLinhas(etapa.ferramentas),
     regras: paraLinhas(etapa.regras), excecoes: paraLinhas(etapa.excecoes),
   });
   const [salvando, setSalvando] = useState(false);
@@ -854,7 +847,7 @@ function DialogoEtapa({ numero, etapa, aoSalvar, aoFechar }: { numero: number; e
     try {
       await aoSalvar({
         nome: nome.trim(), responsavel: responsavel.trim(), descricao: descricao.trim(),
-        entradas: daLinhas(listas.entradas), saidas: daLinhas(listas.saidas), ferramentas: daLinhas(listas.ferramentas),
+        entradas: etapa.entradas, saidas: etapa.saidas, ferramentas: daLinhas(listas.ferramentas), // decisão 276: entrada e saída ficam na descrição
         regras: daLinhas(listas.regras), excecoes: daLinhas(listas.excecoes),
       });
     } catch (err) { setErro(msg(err)); setSalvando(false); }
@@ -872,8 +865,6 @@ function DialogoEtapa({ numero, etapa, aoSalvar, aoFechar }: { numero: number; e
         </div>
         <label className="field"><span>Descrição</span><textarea rows={3} value={descricao} onChange={(ev) => setDescricao(ev.target.value)} maxLength={1500} /></label>
         <div className="dialogo-etapa-listas">
-          {campo('entradas', 'Precisa de', 'Ex.: Termo assinado')}
-          {campo('saidas', 'Resulta em', 'Ex.: Boleto enviado ao cliente')}
           {campo('ferramentas', 'Usa', 'Ex.: Mega')}
           {campo('regras', 'Regras de negócio', 'Ex.: Só cliente em dia pode antecipar')}
         </div>

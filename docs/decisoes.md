@@ -2866,6 +2866,17 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 
 **Conferido.** Tela de uma entrevista concluída e de outra com etapas a confirmar, em 1440 e 390 px, sem rolagem lateral; menu abre, fecha com Esc e abre o diálogo da etapa. TypeScript e build sem erros. A nova forma das candidatas a automação aparece nas próximas análises.
 
+## 276. O que a etapa precisa e o que entrega vão na descrição (21/12/2026)
+
+**Contexto.** Depois da decisão 275, cada etapa da ficha ainda mostrava "Precisa de" e "Resulta em" em linhas separadas, e o diálogo de edição tinha um campo para cada um.
+
+**Decisão.**
+- **Na tela e no diálogo.** As linhas "Precisa de" e "Resulta em" saíram da etapa, e os dois campos saíram do diálogo de edição. A etapa mostra o nome, a descrição e as exceções.
+- **Na descrição.** A análise passa a escrever a descrição da etapa em uma a três frases, com o que é feito, o que a etapa precisa para começar e o que ela entrega, quando a pessoa disse.
+- **Os dados continuam.** O que já estava em "precisa de" e "resulta em" fica guardado e segue no que a Maia recebe (o fluxograma usa). Ao salvar uma correção, esses valores são mantidos como estavam. Nas entrevistas já analisadas, a descrição continua a mesma: o que ela não diz pode ser acrescentado editando a etapa.
+
+**Conferido.** Etapa e diálogo de edição vistos na tela. TypeScript e build sem erros.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

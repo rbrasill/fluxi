@@ -2281,10 +2281,6 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .ficha-etapa-menu > .btn-icon svg { stroke-width: 3; }
 .lista-automacao .automacao-ganho b { font-weight: 600; color: var(--neutro-texto); }
 .pagina-entrevista .ficha-etapa > p { font-size: 14px; line-height: 1.6; color: var(--neutro-texto-2); }
-.ficha-detalhes { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.55; }
-.ficha-detalhes > div { margin: 0; }
-.ficha-detalhes dt { display: inline; font-weight: 600; color: var(--neutro-texto); }
-.ficha-detalhes dd { display: inline; margin: 0; font-weight: 300; color: var(--neutro-texto-2); }
 .ficha-caixa { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); background: #fff; min-width: 0; }
 .ficha-caixa p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--neutro-texto); }
 .ficha-caixa .ficha-lista { margin: 0; color: var(--neutro-texto); }
