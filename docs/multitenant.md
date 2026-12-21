@@ -80,7 +80,7 @@ Não existe. Falta:
 - As chaves da OpenAI (voz da Maia) e da Anthropic (análise, supervisor, fluxograma, consultas) são **únicas** para a plataforma. O custo de cada entrevista já é medido (métricas), mas não é somado por cliente.
 - A tabela `uso_ia` existe (com `tenant_id` e créditos), mas **não é usada** pelo código hoje.
 - Falta: registrar o uso por cliente, cota por cliente (minutos de voz, análises, fluxogramas) e bloqueio ao estourar.
-- A OpenAI limita as **sessões de voz simultâneas** por conta (o `gpt-live-1.1` tem limite próprio). Com muitos clientes ao mesmo tempo, medir e pedir aumento; avisar a pessoa quando não houver vaga, em vez de falhar.
+- A OpenAI limita as **sessões de voz simultâneas** por conta (cada versão do GPT-Live tem limite próprio). Com muitos clientes ao mesmo tempo, medir e pedir aumento; avisar a pessoa quando não houver vaga, em vez de falhar.
 
 ### 6. Textos e configurações presos à INC
 

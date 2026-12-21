@@ -54,7 +54,7 @@ export async function obterEntrevistaDoPainel(id: string): Promise<{ entrevista:
   return j;
 }
 
-// "claude-opus-5-6" vira "Claude Opus 5.6"; "gpt-live-1.1", "GPT Live 1.1".
+// "claude-opus-5-6" vira "Claude Opus 5.6"; "gpt-live-1.2", "GPT Live 1.2".
 export const nomeDoModelo = (id: string) => {
   const partes = id.split('-');
   const numeros = partes.filter((p) => /^[\d.]+$/.test(p)).join('.');

@@ -22,7 +22,7 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // a conversa transcrita, as métricas e a gravação. A condução da entrevista está nas instruções da sessão.
 // Quando a conversa termina, o Claude lê a conversa inteira e escreve a descrição, a ficha e as pendências.
 
-const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1.1'; // US$ 0,05 por minuto de sessão (decisão 170)
+const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1.2'; // US$ 0,05 por minuto de sessão de áudio (decisões 170 e 285)
 const VOZ = process.env.INCFLOW_VOZ_ENTREVISTA || 'bossa'; // vozes em português do Brasil: bossa e tempo
 const MODELO_ANALISE = process.env.INCFLOW_MODELO_ANALISE || 'claude-opus-5-6'; // a análise no fim da conversa (decisões 164 e 283)
 const MODELO_SUPERVISOR = process.env.INCFLOW_MODELO_SUPERVISOR || 'claude-opus-5-6'; // a conferência antes do resumo final (decisões 168 e 283)

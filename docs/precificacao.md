@@ -21,7 +21,7 @@ O custo que cresce é o uso da Maia, não a quantidade de usuários. Quem só l�
 
 Composição do custo de uma entrevista:
 
-- **Ligação (GPT-Live 1.1):** US$ 0,05 por minuto ativo; é a maior parte.
+- **Ligação (GPT-Live 1.2, mesmo preço do 1.1):** US$ 0,05 por minuto ativo; é a maior parte.
 - **Análise ao final (Claude):** US$ 0,05 a 0,15 por entrevista.
 - **Consultas durante a conversa:** cerca de US$ 0,004 cada.
 
@@ -161,7 +161,7 @@ Custos de uma entrevista e quem os executa hoje:
 
 | Custo | Quem faz | Quando | Registrado? |
 |---|---|---|---|
-| Ligação | GPT-Live 1.1 (OpenAI), US$ 0,05 por minuto | Durante a conversa | Não: calculado pela duração |
+| Ligação | GPT-Live 1.2 (OpenAI), US$ 0,05 por minuto | Durante a conversa | Não: calculado pela duração |
 | Análise (ficha, descrição, dúvidas) | Claude Opus 5.6 | Uma vez ao final, e de novo a cada reanálise | Sim |
 | Consultas ("deixa eu ver aqui") | Claude Sonnet 5.6 | A cada consulta | Sim |
 | Conferência das anotações | Claude Opus 5.6 | Antes do resumo final, só no mapeamento | Sim (soma nas consultas) |
