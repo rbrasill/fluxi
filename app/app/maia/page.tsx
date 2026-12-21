@@ -9,7 +9,7 @@ import { ROTULO_STATUS } from '@/lib/entrevista/topicos';
 import { SoAdministradores } from '@/components/SoAdministradores';
 import { useAcompanharEntrevistas } from '@/lib/entrevista/acompanhar';
 import { ZERO, cotacaoEmReais, dividir, dolares, emDinheiro, emDolar, somar, valor, type Dinheiro } from '@/lib/dinheiro';
-import { nomeDoModelo, obterPainelDaMaia, type EntrevistaPainel, type PainelMaia } from '@/lib/maia';
+import { nomeDoModelo, obterPainelDaMaia, type EntrevistaExcluida, type EntrevistaPainel, type PainelMaia } from '@/lib/maia';
 
 // Painel da Maia (decisão 52, layout da decisão 264), só administradores: os indicadores do período, o resumo por
 // mês, o custo de cada entrevista e como a Maia está configurada. Os valores aparecem em reais, pela cotação do
@@ -47,16 +47,17 @@ const situacao = (x: EntrevistaPainel) => (x.status === 'em_andamento' ? (x.em_l
 const CLASSE_DO_SELO: Record<string, string> = { convidada: 'selo-convidada', em_andamento: 'selo-andamento', processando: 'selo-processando', concluida: 'selo-concluida', erro: 'selo-erro' };
 
 type Totais = {
-  n: number; concluidas: number; voz_s: number; consultas: number; voz: Dinheiro; apoio: Dinheiro; analise: Dinheiro; total: Dinheiro;
+  /** `n`: as entrevistas que existem; `excluidas`: as que saíram, mas cujo tempo e custo continuam (decisão 274). */
+  n: number; excluidas: number; realizadas: number; concluidas: number; voz_s: number; consultas: number; voz: Dinheiro; apoio: Dinheiro; analise: Dinheiro; total: Dinheiro;
   // O que as entrevistas produziram e como correram (decisão 266).
   regras: EntrevistaPainel['regras']; etapas: number; mapeamentos: number; pendencias: number; voltaram: number; emPartes: number;
   pessoas: number; processos: number; custoDasRegras: Dinheiro; custoDosMapeamentos: Dinheiro;
   // Como a Maia conduziu (decisão 267): só as entrevistas analisadas depois que a análise passou a avaliar isso.
   conducao: { avaliadas: number; regras: number; pedido: { sim: number; em_parte: number; nao: number }; comportamento: number; recados: { feitos: number; total: number; conversas: number } };
 };
-function totaisDe(lista: EntrevistaPainel[]): Totais {
+function totaisDe(lista: EntrevistaPainel[], excluidas: EntrevistaExcluida[] = []): Totais {
   const t: Totais = {
-    n: lista.length, concluidas: 0, voz_s: 0, consultas: 0, voz: ZERO, apoio: ZERO, analise: ZERO, total: ZERO,
+    n: lista.length, excluidas: excluidas.length, realizadas: lista.length + excluidas.length, concluidas: 0, voz_s: 0, consultas: 0, voz: ZERO, apoio: ZERO, analise: ZERO, total: ZERO,
     regras: { total: 0, confirmadas: 0, descartadas: 0, em_revisao: 0 }, etapas: 0, mapeamentos: 0, pendencias: 0, voltaram: 0, emPartes: 0,
     pessoas: new Set(lista.map((x) => x.entrevistado_id).filter(Boolean)).size, processos: new Set(lista.map((x) => x.processo_id).filter(Boolean)).size,
     custoDasRegras: ZERO, custoDosMapeamentos: ZERO,
@@ -78,6 +79,15 @@ function totaisDe(lista: EntrevistaPainel[]): Totais {
       if (c.recados) { tc.recados.feitos += c.recados.feitos; tc.recados.total += c.recados.total; tc.recados.conversas++; }
     }
     if (x.status === 'concluida') t.concluidas++;
+    t.voz_s += x.duracao_s;
+    t.consultas += x.consultas;
+    t.voz = somar(t.voz, emDinheiro(x.custo_voz_usd, x.cotacao));
+    t.apoio = somar(t.apoio, emDinheiro(x.custo_consultas_usd, x.cotacao));
+    t.analise = somar(t.analise, emDinheiro(x.custo_analise_usd, x.cotacao));
+    t.total = somar(t.total, emDinheiro(x.custo_total_usd, x.cotacao));
+  }
+  // As excluídas entram só no tempo e no custo: o resultado e a condução saíram com a conversa.
+  for (const x of excluidas) {
     t.voz_s += x.duracao_s;
     t.consultas += x.consultas;
     t.voz = somar(t.voz, emDinheiro(x.custo_voz_usd, x.cotacao));
@@ -117,6 +127,10 @@ function ConteudoPainel() {
     const { de, ate } = limites(periodo);
     return (p?.entrevistas ?? []).filter((x) => (!de || x.dia >= de) && (!ate || x.dia <= ate));
   }, [p, periodo]);
+  const excluidasDoPeriodo = useMemo(() => {
+    const { de, ate } = limites(periodo);
+    return (p?.excluidas ?? []).filter((x) => (!de || x.dia >= de) && (!ate || x.dia <= ate));
+  }, [p, periodo]);
   const encontradas = useMemo(() => {
     const termo = semAcento(busca.trim());
     const lista = termo ? doPeriodo.filter((x) => semAcento(`${x.tema} ${x.entrevistado ?? ''} ${x.processo ?? ''}`).includes(termo)) : doPeriodo;
@@ -148,9 +162,12 @@ function ConteudoPainel() {
   if (!p) return <div className="page pm">{cabecalho()}<p className="form-etapa" role="status"><span className="spinner" />Carregando…</p></div>;
 
   const { configuracao: c, cotacao } = p;
-  const t = totaisDe(doPeriodo);
+  const t = totaisDe(doPeriodo, excluidasDoPeriodo);
+  const tExcluidas = totaisDe([], excluidasDoPeriodo);
   // Os meses em que houve entrevista, do mais recente para o mais antigo.
-  const meses = [...new Set(doPeriodo.map((x) => x.dia.slice(0, 7)))].sort().reverse().map((chave) => ({ chave, ...mesDe(chave), ...totaisDe(doPeriodo.filter((x) => x.dia.slice(0, 7) === chave)) }));
+  const doMes = <T extends { dia: string }>(lista: T[], chave: string) => lista.filter((x) => x.dia.slice(0, 7) === chave);
+  const meses = [...new Set([...doPeriodo, ...excluidasDoPeriodo].map((x) => x.dia.slice(0, 7)))].sort().reverse()
+    .map((chave) => ({ chave, ...mesDe(chave), ...totaisDe(doMes(doPeriodo, chave), doMes(excluidasDoPeriodo, chave)) }));
   const mesAtual = dia(new Date()).slice(0, 7);
   const totalDePaginas = Math.max(1, Math.ceil(encontradas.length / POR_PAGINA));
   const atual = Math.min(pagina, totalDePaginas);
@@ -162,11 +179,11 @@ function ConteudoPainel() {
       {cabecalho(c.ativa)}
 
       <Indicadores>
-        <Indicador rotulo="Entrevistas realizadas" icone="conversa" valor={t.n}>
-          {t.n > 0 && <><Icone nome="check" tamanho={14} /><b className="pm-ok">{plural(t.concluidas, 'concluída', 'concluídas')}</b>{noPeriodo}</>}
+        <Indicador rotulo="Entrevistas realizadas" icone="conversa" valor={t.realizadas}>
+          {t.realizadas > 0 && <><Icone nome="check" tamanho={14} /><b className="pm-ok">{plural(t.concluidas, 'concluída', 'concluídas')}</b>{t.excluidas > 0 && <> · {plural(t.excluidas, 'excluída', 'excluídas')}</>}{noPeriodo}</>}
         </Indicador>
         <Indicador rotulo="Tempo de conversa" icone="relogio" valor={<>{minutos(t.voz_s)}<small> min</small></>}>
-          {t.n > 0 && <>{horasEMinutos(t.voz_s)} de voz · média de {minutos(t.voz_s / t.n)} min</>}
+          {t.realizadas > 0 && <>{horasEMinutos(t.voz_s)} de voz · média de {minutos(t.voz_s / t.realizadas)} min</>}
         </Indicador>
         <Indicador rotulo="Custo de voz" icone="onda" valor={valor(t.voz)}>
           Ligações com a Maia <Etiqueta>{dolares(c.preco_voz_usd_min)} / min</Etiqueta>
@@ -178,7 +195,7 @@ function ConteudoPainel() {
           Resumos e resultados gerados
         </Indicador>
         <Indicador rotulo="Custo total" icone="moeda" destaque valor={valor(t.total)}>
-          {t.n > 0 && <><b>{valor(dividir(t.total, t.n))}</b> por entrevista, em média{emDolar(t.total) && <> · {emDolar(t.total)}</>}</>}
+          {t.realizadas > 0 && <><b>{valor(dividir(t.total, t.realizadas))}</b> por entrevista, em média{emDolar(t.total) && <> · {emDolar(t.total)}</>}</>}
         </Indicador>
       </Indicadores>
 
@@ -231,7 +248,7 @@ function ConteudoPainel() {
                 {meses.map((m) => (
                   <tr key={m.chave}>
                     <th scope="row"><span className="pm-mes"><Icone nome="calendario" tamanho={16} />{m.nome} <span className="pm-suave">{m.ano}</span>{m.chave === mesAtual && <Etiqueta tom="indigo">Mês atual</Etiqueta>}</span></th>
-                    <td className="col-num">{m.n}</td>
+                    <td className="col-num">{m.realizadas}</td>
                     <td className="col-num">{minutos(m.voz_s)} min</td>
                     <td className="col-num">{valor(m.voz)}</td>
                     <td className="col-num">{valor(m.apoio)}</td>
@@ -328,6 +345,12 @@ function ConteudoPainel() {
               )}
             </div>
           </>
+        )}
+        {tExcluidas.excluidas > 0 && (
+          <p className="pm-nota">
+            <Icone nome="info" tamanho={15} />
+            {tExcluidas.excluidas === 1 ? 'Mais 1 entrevista excluída' : `Mais ${tExcluidas.excluidas} entrevistas excluídas`}, com {valor(tExcluidas.total)} de custo. Ela{tExcluidas.excluidas === 1 ? ' saiu' : 's saíram'} da lista, mas o custo continua nos totais.
+          </p>
         )}
       </section>
 

@@ -30,8 +30,14 @@ export type EntrevistaPainel = {
   /** Como a Maia conduziu a conversa (decisão 267); nula nas entrevistas analisadas antes disso. */
   conducao: Conducao | null;
 };
+/** Uma entrevista excluída (decisão 274): a conversa saiu, mas o tempo e o custo continuam nos totais. */
+export type EntrevistaExcluida = {
+  id: string; processo_id: string | null; criado_em: string; duracao_s: number; consultas: number;
+  custo_voz_usd: number; custo_analise_usd: number; custo_consultas_usd: number; custo_total_usd: number;
+  dia: string; cotacao: number | null;
+};
 export type CotacaoDoDolar = { hoje: { dia: string; brl: number } | null; indisponivel: boolean };
-export type PainelMaia = { configuracao: ConfiguracaoMaia; entrevistas: EntrevistaPainel[]; cotacao: CotacaoDoDolar };
+export type PainelMaia = { configuracao: ConfiguracaoMaia; entrevistas: EntrevistaPainel[]; excluidas?: EntrevistaExcluida[]; cotacao: CotacaoDoDolar };
 
 export async function obterPainelDaMaia(): Promise<PainelMaia> {
   const r = await fetch('/api/maia');

@@ -4,6 +4,8 @@ import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_P
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { armazenamento, conferirTamanho } from './armazenamento';
 import { contextoDoProcesso } from './contexto-do-processo';
+import { guardarCustoDasEntrevistas, type EntrevistaQueSai } from './custos';
+export type { EntrevistaQueSai };
 import { carteiroConfigurado, enviarEmail } from './carteiro';
 import { ErroApi } from './http';
 import { chamarEstruturado, type UsoIa } from './ia';
@@ -703,10 +705,13 @@ export async function situacaoDaLigacao(id: string) {
   return { status: data.status as StatusEntrevista, em_ligacao: emLigacao(data as { status: string; em_ligacao_ate: string | null }) };
 }
 
+/** Guarda o custo das entrevistas que vão ser excluídas (decisão 274), com o modelo de voz desta configuração. */
+export const guardarCusto = (linhas: EntrevistaQueSai[]) => guardarCustoDasEntrevistas(linhas, MODELO_VOZ);
+
 /**
  * Exclui a entrevista inteira (a conversa, o áudio e o resultado). Convite pendente: gestores e administradores
  * cancelam. Entrevista que já começou: só administradores (decisão 54) e só depois de arquivada (decisão 72).
- * Ninguém edita o que veio da conversa: ou fica como está, ou sai inteira.
+ * Ninguém edita o que veio da conversa: ou fica como está, ou sai inteira. O custo dela fica (decisão 274).
  */
 export async function excluir(id: string, quem?: Pessoa | null) {
   const linha = await carregar(id);
@@ -715,6 +720,7 @@ export async function excluir(id: string, quem?: Pessoa | null) {
   const desde = Date.now() - new Date(linha.atualizado_em).getTime();
   if (emLigacao(linha)) throw new ErroApi(409, MSG_EM_LIGACAO, 'em_ligacao');
   if (linha.status === 'processando' && desde < 3 * 60_000) throw new ErroApi(409, 'O resultado desta entrevista está sendo gerado. Tente de novo em alguns minutos.', 'processando');
+  await guardarCusto([linha]); // o custo fica nos painéis (decisão 274); se não der para guardar, nada é excluído
   await apagarArquivos(id);
   const { error } = await supabase().from('entrevistas').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id);
   if (error) throw error;

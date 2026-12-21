@@ -139,7 +139,7 @@ export function CustosDaMaia({ nivel, id, nome, aoFechar }: { nivel: NivelDeCust
                     ))}
                     {c.sem_processo && (
                       <tr>
-                        <th scope="row">Sem processo<small>Usos fora de um processo, como o texto do perfil</small></th>
+                        <th scope="row">Sem processo<small>Usos fora de um processo, como o texto do perfil e os de processos excluídos</small></th>
                         <td className="col-num">{parte(c.sem_processo.usd, c.total.usd)}</td>
                         <td className="col-num"><strong>{valor(c.sem_processo)}</strong></td>
                       </tr>

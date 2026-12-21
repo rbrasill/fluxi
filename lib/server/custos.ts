@@ -87,6 +87,104 @@ export async function registrarUso(u: Uso) {
   }
 }
 
+// --- O custo das entrevistas excluídas (decisão 274) ---
+// Excluir uma entrevista (sozinha ou junto com o processo) apaga a conversa, o áudio e o resultado, mas o que ela
+// custou já foi gasto e não pode sumir dos painéis. Antes de a linha sair, cada parte do custo vira uma linha em
+// `uso_da_maia`, com o dia da entrevista, o processo e a pessoa. Se o processo também sair, o custo continua na
+// organização, como os outros usos (decisão 257).
+
+/** Os recursos das linhas de uma entrevista excluída e a parte do custo que cada um representa. */
+export const PARTES_DA_ENTREVISTA = {
+  entrevista_voz: 'voz',
+  entrevista_analise: 'analise',
+  entrevista_consulta: 'apoio',
+  entrevista_supervisao: 'apoio',
+} as const;
+type RecursoDaEntrevista = keyof typeof PARTES_DA_ENTREVISTA;
+const RECURSOS_DA_ENTREVISTA = Object.keys(PARTES_DA_ENTREVISTA) as RecursoDaEntrevista[];
+/** A entrevista de onde veio a linha: a origem é o id dela, ou "id#n" na n-ésima consulta. */
+export const entrevistaDaOrigem = (origem: string | null) => (origem ?? '').split('#')[0];
+
+export type EntrevistaQueSai = {
+  id: string; processo_id: string | null; entrevistado_id: string | null; metricas: Metricas | null;
+  criado_em: string; iniciada_em: string | null; encerrado_em: string | null;
+};
+
+/** As linhas que guardam o custo de uma entrevista; vazio quando ela não custou nada (convite que não começou). */
+export function linhasDoCusto(e: EntrevistaQueSai, modeloVoz: string) {
+  const m = e.metricas ?? {};
+  const duracao = Math.max(0, m.duracao_s ?? 0);
+  const consultas = m.consultas ?? [];
+  const analise = m.analise;
+  if (!duracao && !(analise?.custo_usd ?? 0) && !consultas.some((c) => (c.custo_usd ?? 0) > 0)) return [];
+  const base = { tenant_id: TENANT_PADRAO, processo_id: e.processo_id, pessoa_id: e.entrevistado_id, criado_em: e.encerrado_em ?? e.iniciada_em ?? e.criado_em };
+  const usd = (x: number) => Number(Math.max(0, x || 0).toFixed(6));
+  return [
+    // A voz é a linha de referência da entrevista: vai sempre, com a duração, mesmo que o custo seja zero.
+    { ...base, recurso: 'entrevista_voz', provedor: 'openai', modelo: modeloVoz.slice(0, 120), entrada_tokens: 0, saida_tokens: 0, segundos: Number(duracao.toFixed(2)), custo_usd: usd((duracao / 60) * PRECO_VOZ_USD_MIN), origem_id: e.id },
+    ...(analise ? [{ ...base, recurso: 'entrevista_analise', provedor: 'anthropic', modelo: (analise.modelo ?? '').slice(0, 120), entrada_tokens: Math.round(analise.entrada_tokens ?? 0), saida_tokens: Math.round(analise.saida_tokens ?? 0), segundos: null, custo_usd: usd(analise.custo_usd), origem_id: e.id }] : []),
+    // Cada consulta da conversa é um uso: a conta das consultas e o custo da supervisão continuam os mesmos.
+    ...consultas.map((c, i) => ({ ...base, recurso: c.supervisao || c.acompanhamento ? 'entrevista_supervisao' : 'entrevista_consulta', provedor: 'anthropic', modelo: '', entrada_tokens: 0, saida_tokens: 0, segundos: null, custo_usd: usd(c.custo_usd), origem_id: `${e.id}#${i}` })),
+  ];
+}
+
+/**
+ * Guarda o custo das entrevistas antes de elas serem excluídas. Se não conseguir, interrompe a exclusão: é melhor a
+ * entrevista ficar do que o custo sumir. Pode ser chamada de novo (outra tentativa): o que já foi guardado não repete.
+ */
+export async function guardarCustoDasEntrevistas(entrevistas: EntrevistaQueSai[], modeloVoz: string) {
+  const linhas = entrevistas.flatMap((e) => linhasDoCusto(e, modeloVoz));
+  if (!linhas.length) return;
+  const falhou = () => new ErroApi(503, 'Não foi possível guardar o custo da entrevista antes de excluir. Nada foi excluído. Tente de novo em instantes.');
+  if (!(await bancoTemCustos())) throw falhou();
+  const db = supabase();
+  const ja = new Set<string>();
+  for (const e of entrevistas) {
+    const { data, error } = await db.from('uso_da_maia').select('recurso, origem_id').eq('tenant_id', TENANT_PADRAO).in('recurso', RECURSOS_DA_ENTREVISTA)
+      .or(`origem_id.eq.${e.id},origem_id.like.${e.id}#*`).limit(5000);
+    if (error) { console.warn('custos: não deu para conferir o custo já guardado:', error.message); throw falhou(); }
+    for (const x of (data ?? []) as { recurso: string; origem_id: string }[]) ja.add(`${x.recurso}|${x.origem_id}`);
+  }
+  const novas = linhas.filter((l) => !ja.has(`${l.recurso}|${l.origem_id}`));
+  for (let i = 0; i < novas.length; i += 500) {
+    const { error } = await db.from('uso_da_maia').insert(novas.slice(i, i + 500));
+    if (error) { console.warn('custos: o custo da entrevista não foi guardado:', error.message); throw falhou(); }
+  }
+}
+
+export type EntrevistaExcluida = {
+  id: string; processo_id: string | null; criado_em: string; duracao_s: number; consultas: number;
+  custo_voz_usd: number; custo_analise_usd: number; custo_consultas_usd: number; custo_total_usd: number;
+};
+
+/** As entrevistas excluídas, montadas de novo a partir das linhas de custo, para o Painel da Maia. */
+export async function entrevistasExcluidas(): Promise<EntrevistaExcluida[]> {
+  if (!(await bancoTemCustos())) return [];
+  type Linha = { recurso: RecursoDaEntrevista; origem_id: string; processo_id: string | null; segundos: number | string | null; custo_usd: number | string; criado_em: string };
+  const linhas = await todas<Linha>((x, y) => supabase().from('uso_da_maia').select('recurso, origem_id, processo_id, segundos, custo_usd, criado_em')
+    .eq('tenant_id', TENANT_PADRAO).in('recurso', RECURSOS_DA_ENTREVISTA).order('criado_em').range(x, y));
+  const mapa = new Map<string, EntrevistaExcluida>();
+  for (const l of linhas) {
+    const id = entrevistaDaOrigem(l.origem_id);
+    if (!id) continue;
+    const e = mapa.get(id) ?? { id, processo_id: l.processo_id, criado_em: l.criado_em, duracao_s: 0, consultas: 0, custo_voz_usd: 0, custo_analise_usd: 0, custo_consultas_usd: 0, custo_total_usd: 0 };
+    const usd = Number(l.custo_usd) || 0;
+    if (l.recurso === 'entrevista_voz') { e.duracao_s += Number(l.segundos) || 0; e.custo_voz_usd += usd; e.criado_em = l.criado_em; }
+    else if (l.recurso === 'entrevista_analise') e.custo_analise_usd += usd;
+    else { e.custo_consultas_usd += usd; if (l.recurso === 'entrevista_consulta') e.consultas++; }
+    e.custo_total_usd += usd;
+    mapa.set(id, e);
+  }
+  // Se a exclusão falhou depois de guardar o custo, a entrevista ainda existe: ela já conta pelas métricas.
+  const ids = [...mapa.keys()];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase().from('entrevistas').select('id').eq('tenant_id', TENANT_PADRAO).in('id', ids.slice(i, i + 200));
+    if (error) throw error;
+    for (const x of data ?? []) mapa.delete(x.id);
+  }
+  return [...mapa.values()];
+}
+
 // --- Cotação do dólar ---
 
 const API_COTACAO = 'https://api.frankfurter.dev/v2';
@@ -289,15 +387,24 @@ export async function custosDe(nivel: NivelDeCusto, id: string, periodo: { de?: 
   }
 
   // 3. Os outros usos, gravados em `uso_da_maia`. Na organização entram também os que não têm processo.
+  const existentes = new Set(entrevistas.map((e) => e.id));
   const registro = await bancoTemCustos();
   if (registro && (processos.length || nivel === 'organizacao')) {
-    type Linha = { id: string; processo_id: string | null; recurso: string; custo_usd: number | string; criado_em: string };
+    type Linha = { id: string; processo_id: string | null; recurso: string; custo_usd: number | string; criado_em: string; origem_id: string | null };
     const usos = await todas<Linha>((x, y) => {
-      const q = db.from('uso_da_maia').select('id, processo_id, recurso, custo_usd, criado_em').eq('tenant_id', TENANT_PADRAO);
+      const q = db.from('uso_da_maia').select('id, processo_id, recurso, custo_usd, criado_em, origem_id').eq('tenant_id', TENANT_PADRAO);
       return (nivel !== 'organizacao' && filtrarNoBanco ? q.in('processo_id', ids) : q).order('criado_em').range(x, y);
     });
     for (const u of usos) {
       if (u.processo_id ? !doNivel.has(u.processo_id) : nivel !== 'organizacao') continue;
+      // O custo de uma entrevista excluída (decisão 274) volta para a linha das entrevistas, na parte dele.
+      const parte = PARTES_DA_ENTREVISTA[u.recurso as RecursoDaEntrevista];
+      if (parte) {
+        // Se a entrevista ainda existe (a exclusão falhou depois de guardar o custo), ela já entrou pelas métricas.
+        if (existentes.has(entrevistaDaOrigem(u.origem_id))) continue;
+        itens.push({ processo_id: u.processo_id, recurso: 'entrevistas', parte, usd: Number(u.custo_usd) || 0, dia: diaDe(u.criado_em), uso: entrevistaDaOrigem(u.origem_id) });
+        continue;
+      }
       const recurso = (['fluxograma', 'texto', 'ordem', 'transcricao'] as const).find((r) => r === u.recurso) ?? 'outros';
       itens.push({ processo_id: u.processo_id, recurso, usd: Number(u.custo_usd) || 0, dia: diaDe(u.criado_em), uso: u.id });
     }
