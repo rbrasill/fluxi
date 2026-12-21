@@ -5,10 +5,10 @@ import { z } from 'zod';
 import { FluxoSchema, type Fluxo } from '@/lib/fluxo/schema';
 import { ErroApi } from './http';
 
-// Decisão 7: Claude Sonnet 5.5 via API da Anthropic.
-const MODELO = 'claude-sonnet-5-5';
-// O fluxograma (decisão 255): Opus 5.5 com esforço alto. O padrão do Opus 5.5 é médio, por isso o esforço vai explícito.
-export const MODELO_FLUXO = process.env.INCFLOW_MODELO_FLUXO || 'claude-opus-5-5';
+// Decisões 7 e 283: Claude Sonnet 5.6 via API da Anthropic.
+const MODELO = 'claude-sonnet-5-6';
+// O fluxograma (decisões 255 e 283): Opus 5.6 com esforço alto. O padrão do modelo é médio, por isso o esforço vai explícito.
+export const MODELO_FLUXO = process.env.INCFLOW_MODELO_FLUXO || 'claude-opus-5-6';
 
 const SISTEMA = `Você é especialista em mapeamento de processos e notação BPMN.
 Recebe a descrição de um processo ou a transcrição de uma reunião em que pessoas explicam como trabalham, e devolve a estrutura do fluxograma.
@@ -56,46 +56,81 @@ export type OpcoesIa = {
   modelo?: string;
   maxTokens?: number;
   esforco?: 'low' | 'medium' | 'high';
-  /** false: sem raciocínio estendido (respostas curtas que precisam sair rápido). No Sonnet 5.5 vira `between_tools` (ele recusa `disabled`). */
+  /** false: o mínimo de raciocínio que o modelo aceita (respostas curtas que precisam sair rápido). Ver `raciocinio`. */
   pensar?: boolean;
+  /** Tempo máximo da chamada inteira, já com as novas tentativas do SDK. */
   limiteMs?: number;
   /** Recebe o uso de tokens da chamada (para medir custo). */
   aoUsar?: (uso: UsoIa) => void;
 };
 export type UsoIa = { modelo: string; entrada: number; saida: number; cache_leitura: number; cache_escrita: number };
 
+// Do Opus 5.5 e do Sonnet 5.6 em diante (e nos Fable e Mythos), o raciocínio não desliga: `disabled` e `between_tools`
+// voltam com erro 400. Neles, quem segura o tempo é o esforço baixo, e o raciocínio conta no limite de tokens (decisão 283).
+const SEMPRE_PENSA = /^claude-(fable|mythos|opus-5-[5-9]|sonnet-5-[6-9])/;
+function raciocinio(modelo: string, pensar?: boolean) {
+  if (pensar !== false || SEMPRE_PENSA.test(modelo)) return { type: 'adaptive' as const };
+  return modelo.startsWith('claude-sonnet-5-5') ? { type: 'between_tools' as const } : { type: 'disabled' as const };
+}
+
+/** O formato do schema sem erro na leitura: um texto cortado vira nulo, e o `stop_reason` diz o que aconteceu. */
+function formatoDe<T extends z.ZodTypeAny>(schema: T) {
+  const formato = zodOutputFormat(schema);
+  return {
+    ...formato,
+    parse: (texto: string): z.infer<T> | null => {
+      try { return formato.parse(texto) as z.infer<T>; } catch { return null; }
+    },
+  };
+}
+
+/** Confere por que a resposta parou antes de usar o conteúdo. Nos 5.6, a API avisa quando não conseguiu seguir o schema. */
+function conteudoDe<T>(r: { stop_reason: string | null; parsed_output: T | null }, grandeDemais: string): T {
+  if (r.stop_reason === 'refusal') throw new ErroApi(422, 'A Maia não conseguiu processar este conteúdo.');
+  if (r.stop_reason === 'max_tokens') throw new ErroApi(422, grandeDemais);
+  if (r.stop_reason === 'schema_enforcement_failed' || !r.parsed_output) {
+    console.warn('ia: resposta fora do formato pedido', r.stop_reason);
+    throw new ErroApi(502, 'A Maia devolveu uma resposta incompleta. Tente novamente.');
+  }
+  return r.parsed_output;
+}
+
+function erroDaIa(e: unknown) {
+  if (e instanceof ErroApi) return e;
+  if (e instanceof Anthropic.AuthenticationError) return new ErroApi(500, 'Chave da Anthropic inválida ou ausente (ANTHROPIC_API_KEY).');
+  if (e instanceof Anthropic.RateLimitError) return new ErroApi(429, 'Muitas solicitações à Maia agora. Tente em instantes.');
+  if (e instanceof Anthropic.APIUserAbortError || e instanceof Anthropic.APIConnectionTimeoutError) return new ErroApi(504, 'A Maia demorou demais para responder. Tente novamente.');
+  if (e instanceof Anthropic.APIError) {
+    console.error('Erro na API da Anthropic:', e.status, e.message);
+    return new ErroApi(502, `A Maia teve um erro${e.status ? ` (${e.status})` : ''}. Tente novamente.`);
+  }
+  return e;
+}
+
 /** Chama o Claude pedindo a resposta no formato do schema (Structured Outputs). */
 export async function chamarEstruturado<T extends z.ZodTypeAny>(schema: T, sistema: string, conteudo: string, opcoes: OpcoesIa = {}): Promise<z.infer<T>> {
   if (!process.env.ANTHROPIC_API_KEY) throw new ErroApi(503, 'A geração pela Maia ainda não está configurada (falta ANTHROPIC_API_KEY). Crie manualmente por enquanto.');
   try {
     const modelo = opcoes.modelo ?? MODELO;
-    // Troca de modelo no servidor quando o modelo recusa: só nos que têm esse recurso (Fable, Mythos, Opus 5 e 5.5,
-    // Sonnet 5.5). O Haiku e o Opus 4.8 (que é, ele mesmo, o modelo de reserva dos outros) vão sem.
-    const comFallback = ['claude-fable', 'claude-mythos', 'claude-opus-5', 'claude-sonnet-5-5'].some((m) => modelo.startsWith(m));
+    // Troca de modelo no servidor quando o modelo recusa: só nos que têm esse recurso (Fable, Mythos, Opus 5 em diante,
+    // Sonnet 5.5 e 5.6). O Haiku e o Opus 4.8 (que é, ele mesmo, um modelo de reserva dos outros) vão sem.
+    const comFallback = ['claude-fable', 'claude-mythos', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-sonnet-5-6'].some((m) => modelo.startsWith(m));
     const fallback = comFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {};
     const resposta = await claude().beta.messages.parse({
       model: modelo,
       ...fallback,
       max_tokens: opcoes.maxTokens ?? 16000,
-      thinking: opcoes.pensar === false ? (modelo.startsWith('claude-sonnet-5-5') ? { type: 'between_tools' } : { type: 'disabled' }) : { type: 'adaptive' },
-      output_config: { effort: opcoes.esforco ?? 'medium', format: zodOutputFormat(schema) },
+      thinking: raciocinio(modelo, opcoes.pensar),
+      output_config: { effort: opcoes.esforco ?? 'medium', format: formatoDe(schema) },
       system: [{ type: 'text', text: sistema, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: conteudo }],
-    }, { timeout: opcoes.limiteMs ?? 290_000 }); // cabe no maxDuration (300 s) da rota
-    if (resposta.stop_reason === 'refusal') throw new ErroApi(422, 'A Maia não conseguiu processar este conteúdo.');
-    if (resposta.stop_reason === 'max_tokens') throw new ErroApi(422, 'O processo ficou grande demais para gerar de uma vez. Tente uma gravação menor.');
-    if (!resposta.parsed_output) throw new ErroApi(502, 'A Maia devolveu uma resposta inválida. Tente novamente.');
+      // O `timeout` vale por tentativa e o SDK tenta de novo quando ele estoura; o `signal` fecha a conta no total.
+    }, { timeout: opcoes.limiteMs ?? 290_000, ...(opcoes.limiteMs ? { signal: AbortSignal.timeout(opcoes.limiteMs) } : {}) }); // cabe no maxDuration (300 s) da rota
+    const conteudoLido = conteudoDe(resposta, 'O processo ficou grande demais para gerar de uma vez. Tente uma gravação menor.');
     opcoes.aoUsar?.({ modelo: resposta.model, entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens, cache_leitura: resposta.usage.cache_read_input_tokens ?? 0, cache_escrita: resposta.usage.cache_creation_input_tokens ?? 0 });
-    return resposta.parsed_output as z.infer<T>;
+    return conteudoLido;
   } catch (e) {
-    if (e instanceof ErroApi) throw e;
-    if (e instanceof Anthropic.AuthenticationError) throw new ErroApi(500, 'Chave da Anthropic inválida (ANTHROPIC_API_KEY).');
-    if (e instanceof Anthropic.RateLimitError) throw new ErroApi(429, 'Muitas solicitações à Maia agora. Tente em instantes.');
-    if (e instanceof Anthropic.APIError) {
-      console.error('Erro na API da Anthropic:', e.status, e.message);
-      throw new ErroApi(502, `A Maia teve um erro (${e.status}). Tente novamente.`);
-    }
-    throw e;
+    throw erroDaIa(e);
   }
 }
 
@@ -185,28 +220,19 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
       // Esforço alto (decisão 163): o desenho segue melhor as regras; o raciocínio conta no limite de tokens, por isso 32 mil.
       max_tokens: 32000,
       thinking: { type: 'adaptive' },
-      output_config: { effort: 'high', format: zodOutputFormat(FluxoSchema) },
+      output_config: { effort: 'high', format: formatoDe(FluxoSchema) },
       system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: `${intro}\n\n${contexto ? `${contexto}\n\n` : ''}<texto>\n${texto}\n</texto>` }],
     }, { timeout: 290_000 }); // cabe no maxDuration (300 s) da rota
-    if (resposta.stop_reason === 'refusal') throw new ErroApi(422, 'A Maia não conseguiu processar este texto.');
-    if (resposta.stop_reason === 'max_tokens') throw new ErroApi(422, 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
-    if (!resposta.parsed_output) throw new ErroApi(502, 'A Maia devolveu uma resposta inválida. Tente novamente.');
+    const gerado = conteudoDe(resposta, 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
     aoUsar?.({ modelo: resposta.model, entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens, cache_leitura: resposta.usage.cache_read_input_tokens ?? 0, cache_escrita: resposta.usage.cache_creation_input_tokens ?? 0 });
     // O desenho gerado sai sem caixas de comentário, de qualquer origem (decisões 253 e 258): o que a IA mandar mesmo assim é descartado.
-    const fluxo = { ...resposta.parsed_output, anotacoes: [] };
+    const fluxo = { ...gerado, anotacoes: [] };
     // Raia que a IA criou e não usou em nenhum nó sairia desenhada em branco.
     const usadas = new Set(fluxo.nos.map((n) => n.raia));
     const raias = fluxo.raias.filter((r) => usadas.has(r.id));
     return raias.length ? { ...fluxo, raias } : fluxo;
   } catch (e) {
-    if (e instanceof ErroApi) throw e;
-    if (e instanceof Anthropic.AuthenticationError) throw new ErroApi(500, 'Chave da Anthropic inválida ou ausente (ANTHROPIC_API_KEY).');
-    if (e instanceof Anthropic.RateLimitError) throw new ErroApi(429, 'Muitas solicitações à Maia agora. Tente em instantes.');
-    if (e instanceof Anthropic.APIError) {
-      console.error('Erro na API da Anthropic:', e.status, e.message);
-      throw new ErroApi(502, `A Maia teve um erro (${e.status}). Tente novamente.`);
-    }
-    throw e;
+    throw erroDaIa(e);
   }
 }

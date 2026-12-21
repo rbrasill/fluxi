@@ -24,9 +24,9 @@ import { TENANT_PADRAO, supabase } from './supabase';
 
 const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1.1'; // US$ 0,05 por minuto de sessão (decisão 170)
 const VOZ = process.env.INCFLOW_VOZ_ENTREVISTA || 'bossa'; // vozes em português do Brasil: bossa e tempo
-const MODELO_ANALISE = process.env.INCFLOW_MODELO_ANALISE || 'claude-opus-4-8'; // a análise no fim da conversa (decisão 164)
-const MODELO_SUPERVISOR = process.env.INCFLOW_MODELO_SUPERVISOR || 'claude-opus-4-8'; // a conferência antes do resumo final (decisão 168)
-const MODELO_CONSULTA = process.env.INCFLOW_MODELO_CONSULTA || 'claude-sonnet-5-5'; // o mesmo da análise: mais assertivo (decisão 59)
+const MODELO_ANALISE = process.env.INCFLOW_MODELO_ANALISE || 'claude-opus-5-6'; // a análise no fim da conversa (decisões 164 e 283)
+const MODELO_SUPERVISOR = process.env.INCFLOW_MODELO_SUPERVISOR || 'claude-opus-5-6'; // a conferência antes do resumo final (decisões 168 e 283)
+const MODELO_CONSULTA = process.env.INCFLOW_MODELO_CONSULTA || 'claude-sonnet-5-6'; // as consultas no meio da conversa (decisões 59 e 283)
 const URL_SESSOES = process.env.INCFLOW_LIVE_URL || 'https://api.openai.com/v1/live/sessions';
 /** A expressão da despedida: quando a IA a diz (e termina de falar), o app encerra a entrevista sozinho. */
 export const FRASE_FINAL = 'Vamos concluir por aqui';
@@ -439,7 +439,7 @@ export async function conferirInclusaoDaEtapa(id: string, c: Inclusao, pessoa?: 
   }
   try {
     let uso: UsoIa | null = null;
-    const r = await chamarEstruturado(ConferenciaDaEtapaSchema, SISTEMA_CONFERENCIA_DA_ETAPA, pedido, { modelo: MODELO_CONSULTA, maxTokens: 600, pensar: false, esforco: 'low', limiteMs: 25_000, aoUsar: (u) => { uso = u; } });
+    const r = await chamarEstruturado(ConferenciaDaEtapaSchema, SISTEMA_CONFERENCIA_DA_ETAPA, pedido, { modelo: MODELO_CONSULTA, maxTokens: 4000, pensar: false, esforco: 'low', limiteMs: 25_000, aoUsar: (u) => { uso = u; } });
     const u = uso as UsoIa | null;
     if (u) await registrarUso({ recurso: 'outros', processo_id: linha.processo_id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida, pessoa_id: pessoa?.id ?? null });
     return { conferida: true, avisos: limpar(r.avisos) };
@@ -1234,7 +1234,7 @@ export async function consultar(id: string, turnos: Turno[], pessoa?: Pessoa | n
   exigirEntrevistado(linha, pessoa);
   const inicio = Date.now();
   let uso: UsoIa | undefined;
-  const r = await chamarEstruturado(ConsultaSchema, SISTEMA_CONSULTA, montarPedidoConsulta(linha, turnos), { modelo: MODELO_CONSULTA, maxTokens: 800, pensar: false, esforco: 'low', limiteMs: 12_000, aoUsar: (u) => { uso = u; } });
+  const r = await chamarEstruturado(ConsultaSchema, SISTEMA_CONSULTA, montarPedidoConsulta(linha, turnos), { modelo: MODELO_CONSULTA, maxTokens: 4000, pensar: false, esforco: 'low', limiteMs: 12_000, aoUsar: (u) => { uso = u; } });
   return { pergunta: r.pergunta.trim().slice(0, 300), resposta: r.resposta.trim().slice(0, 1200), modelo: uso?.modelo ?? MODELO_CONSULTA, demora_ms: Date.now() - inicio, custo_usd: uso ? custoAnalise(uso) : 0 };
 }
 
@@ -1299,7 +1299,7 @@ export async function supervisionar(id: string, turnos: Turno[], pessoa?: Pessoa
   if (!temSupervisao(linha, !!complementoAberto(linha))) throw new ErroApi(409, 'Esta conversa não tem a conferência das anotações.', 'sem_supervisao');
   const inicio = Date.now();
   let uso: UsoIa | undefined;
-  const r = await chamarEstruturado(SupervisaoSchema, SISTEMA_SUPERVISOR, montarPedidoSupervisao(linha, turnos), { modelo: MODELO_SUPERVISOR, maxTokens: 2000, pensar: false, esforco: 'low', limiteMs: 25_000, aoUsar: (u) => { uso = u; } });
+  const r = await chamarEstruturado(SupervisaoSchema, SISTEMA_SUPERVISOR, montarPedidoSupervisao(linha, turnos), { modelo: MODELO_SUPERVISOR, maxTokens: 8000, pensar: false, esforco: 'low', limiteMs: 25_000, aoUsar: (u) => { uso = u; } });
   const lacunas = r.lacunas.map((x) => ({ assunto: x.assunto.trim().slice(0, 120), pergunta: x.pergunta.trim().slice(0, 300), motivo: x.motivo.trim().slice(0, 400) })).filter((x) => x.pergunta).slice(0, MAX_LACUNAS);
   return { lacunas, modelo: uso?.modelo ?? MODELO_SUPERVISOR, demora_ms: Date.now() - inicio, custo_usd: uso ? custoAnalise(uso) : 0 };
 }
@@ -1309,7 +1309,7 @@ export async function supervisionar(id: string, turnos: Turno[], pessoa?: Pessoa
 // que a pessoa já contou (na maior parte das vezes, nenhuma). As perguntas esperam numa fila, no navegador, e chegam
 // à Maia uma por vez, quando a pessoa termina de falar (decisão 247). A conferência das anotações do fim (decisão 168) continua valendo.
 
-const MODELO_ACOMPANHAMENTO = process.env.INCFLOW_MODELO_ACOMPANHAMENTO || 'claude-sonnet-5-5';
+const MODELO_ACOMPANHAMENTO = process.env.INCFLOW_MODELO_ACOMPANHAMENTO || 'claude-sonnet-5-6';
 const MAX_PERGUNTAS_DO_RECADO = 2; // por olhada; a Maia recebe uma de cada vez
 /** Desliga sem publicar código: INCFLOW_ACOMPANHAMENTO=0 no ambiente. */
 // Vale para o mapeamento e para as regras de negócio (decisão 250); a volta para completar já tem a lista de pontos.
@@ -1421,7 +1421,7 @@ export async function acompanhar(id: string, turnos: Turno[], extra: ExtraDoAcom
   const deRegras = finalidadeDe(linha) === 'regras';
   // O que o navegador manda não escolhe as regras: elas vêm do banco.
   const regras = deRegras && linha.processo_id ? await regrasParaAMaia(linha.processo_id).catch(() => null) : null;
-  const r = await chamarEstruturado(AcompanhamentoSchema, deRegras ? SISTEMA_ACOMPANHAMENTO_REGRAS : SISTEMA_ACOMPANHAMENTO, montarPedidoAcompanhamento(linha, turnos, { ...extra, regras }), { modelo: MODELO_ACOMPANHAMENTO, maxTokens: 600, pensar: false, esforco: 'low', limiteMs: 12_000, aoUsar: (u) => { uso = u; } });
+  const r = await chamarEstruturado(AcompanhamentoSchema, deRegras ? SISTEMA_ACOMPANHAMENTO_REGRAS : SISTEMA_ACOMPANHAMENTO, montarPedidoAcompanhamento(linha, turnos, { ...extra, regras }), { modelo: MODELO_ACOMPANHAMENTO, maxTokens: 4000, pensar: false, esforco: 'low', limiteMs: 12_000, aoUsar: (u) => { uso = u; } });
   const perguntas = r.perguntas.map((x) => ({ pergunta: x.pergunta.trim().slice(0, 300), motivo: x.motivo.trim().slice(0, 400) })).filter((x) => x.pergunta).slice(0, MAX_PERGUNTAS_DO_RECADO);
   return { perguntas, modelo: uso?.modelo ?? MODELO_ACOMPANHAMENTO, demora_ms: Date.now() - inicio, custo_usd: uso ? custoAnalise(uso) : 0 };
 }
@@ -1518,16 +1518,21 @@ export async function pulsoDaLigacao(id: string, pessoa?: Pessoa | null, ligada 
   return { ok: (data ?? []).length > 0 };
 }
 
-// Preços da Anthropic por milhão de tokens (tabela de 06/10/2026): entrada, saída, leitura de cache.
-// A escrita no cache custa 1,25× a entrada. Modelo desconhecido: assume o do Sonnet.
+// Preços da Anthropic por milhão de tokens (tabela de 21/12/2026): entrada, saída, leitura de cache.
+// A escrita no cache custa 1,25× a entrada. Vale a primeira linha cujo nome começa igual: as versões específicas vêm
+// antes ("claude-opus-5" é o começo de "claude-opus-5-6"). Modelo desconhecido: assume o do Sonnet.
 const PRECOS_USD_MTOK: Record<string, { entrada: number; saida: number; cache: number }> = {
-  'claude-sonnet-5-5': { entrada: 2, saida: 10, cache: 0.1 }, // leitura de cache: 0,05x da entrada no Sonnet 5.5 e no Opus 5.5
+  'claude-sonnet-5-6': { entrada: 2, saida: 10, cache: 0.1 }, // leitura de cache: 0,05x da entrada nos 5.5 e 5.6
+  'claude-sonnet-5-5': { entrada: 2, saida: 10, cache: 0.1 },
+  'claude-sonnet-5': { entrada: 2, saida: 10, cache: 0.2 }, // só como reserva, quando a API troca de modelo
   'claude-haiku-5-5': { entrada: 0.1, saida: 0.5, cache: 0.01 },
+  'claude-opus-5-6': { entrada: 4, saida: 20, cache: 0.2 },
   'claude-opus-5-5': { entrada: 4, saida: 20, cache: 0.2 },
+  'claude-opus-5': { entrada: 5, saida: 25, cache: 0.5 }, // só como reserva, quando a API troca de modelo
   'claude-opus-4-8': { entrada: 5, saida: 25, cache: 0.5 }, // leitura de cache: 0,1x da entrada
 };
 export function custoAnalise(uso: UsoIa) {
-  const preco = PRECOS_USD_MTOK[Object.keys(PRECOS_USD_MTOK).find((k) => uso.modelo.startsWith(k)) ?? 'claude-sonnet-5-5'];
+  const preco = PRECOS_USD_MTOK[Object.keys(PRECOS_USD_MTOK).find((k) => uso.modelo.startsWith(k)) ?? 'claude-sonnet-5-6'];
   return (uso.entrada * preco.entrada + uso.saida * preco.saida + uso.cache_leitura * preco.cache + uso.cache_escrita * preco.entrada * 1.25) / 1_000_000;
 }
 
@@ -1705,7 +1710,8 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
     const anterior = volta && linha.resultado ? linha.resultado : null;
     const conhecido = await perfilConhecido(linha.entrevistado_id).catch(() => null);
     const antes = anterior ? { pendencias: anterior.pendencias, escolhidas: volta!.pendencias, corrigidas: etapasCorrigidas(anterior) } : null;
-    const opcoes = { modelo: MODELO_ANALISE, maxTokens: 12000, esforco: 'medium' as const, aoUsar: (u: UsoIa) => { uso = u; } };
+    // O raciocínio conta no limite: a maior análise até hoje usou 7,4 mil tokens de saída (decisão 283).
+    const opcoes = { modelo: MODELO_ANALISE, maxTokens: 24000, esforco: 'medium' as const, aoUsar: (u: UsoIa) => { uso = u; } };
     const fecharPendencias = (r: Pick<z.infer<typeof ReanaliseSchema>, 'pendencias' | 'pendencias_outra_pessoa' | 'situacao_pendencias'> & { conferencia_pendencias?: z.infer<typeof ConferenciaDePendenciasSchema> }) => (anterior
       ? pendenciasDepoisDoComplemento(anterior, r.situacao_pendencias ?? [])
       : {

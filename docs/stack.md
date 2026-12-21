@@ -26,7 +26,7 @@ Resumo da stack. Os motivos de cada escolha estão em [`decisoes.md`](decisoes.m
 
 ## Serviços externos
 - **AssemblyAI** (Universal-3.5 Pro): transcrição com identificação de falantes
-- **Claude Sonnet 5** via **API da Anthropic** (`@anthropic-ai/sdk`): extração do POP e do fluxograma
+- **Claude Opus 5.6 e Sonnet 5.6** (decisão 283) via **API da Anthropic** (`@anthropic-ai/sdk`): extração do POP e do fluxograma
 - **Notion**: publicação da documentação
 
 ## Multitenant

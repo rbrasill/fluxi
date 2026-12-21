@@ -2936,6 +2936,27 @@ A aba Entrevistas passou pelo protótipo aprovado, que aproveitou o que fazia se
 
 Na lista de regras confirmadas, o separador "·" entre a origem, o POP e a confirmação ficava no começo da linha quando o texto quebrava. Agora cada item leva o separador antes dele, e a lista começa um pouco para a esquerda, numa faixa escondida: quem quebra para a linha de baixo tem o separador escondido. Os ícones acompanham a primeira linha do texto.
 
+## 283. Claude Opus 5.6 e Claude Sonnet 5.6 (21/12/2026)
+
+A Anthropic lançou o Opus 5.6 e o Sonnet 5.6, e o Rafael pediu para atualizar a plataforma. Preços lidos na página oficial em 21/12/2026: Opus 5.6 US$ 4 / 20 e Sonnet 5.6 US$ 2 / 10 por milhão de tokens, iguais aos da geração 5.5. A leitura de cache custa 0,05x da entrada.
+
+| Uso | Antes | Agora |
+|---|---|---|
+| Análise da entrevista (decisão 164) | Opus 4.8 | Opus 5.6 |
+| Conferência das anotações (decisão 168) | Opus 4.8 | Opus 5.6 |
+| Fluxograma (decisão 255) | Opus 5.5 | Opus 5.6 |
+| Consultas no meio da conversa (decisão 59) | Sonnet 5.5 | Sonnet 5.6 |
+| Supervisor silencioso (decisão 245) | Sonnet 5.5 | Sonnet 5.6 |
+| Reserva da conferência de etapa, quando o GPT falha (decisão 280) | Sonnet 5.5 | Sonnet 5.6 |
+
+- **O raciocínio não desliga mais.** Os 5.6 recusam `disabled` e `between_tools` com erro 400. As quatro chamadas curtas, que rodavam sem raciocínio, passam a usar o raciocínio adaptativo com esforço baixo. O raciocínio conta no limite de tokens, então os limites subiram: consultas, supervisor silencioso e conferência de etapa para 4 mil, conferência das anotações para 8 mil e análise para 24 mil. Só se paga o que é usado.
+- **Tempo durante a ligação.** Medido no banco com os modelos anteriores: consulta com mediana de 3,8 s e máximo de 5,4 s (limite de 12 s); supervisor silencioso, 3,6 s e 6,5 s (12 s); conferência das anotações, 9,7 s e 12,3 s (25 s). Com raciocínio, o 5.6 pode demorar mais. O tempo real ainda não foi medido e aparece no Painel da Maia.
+- **O limite de tempo vale para a chamada inteira.** Antes valia por tentativa, e o SDK tentava de novo depois do estouro, com a pessoa esperando.
+- **Resposta fora do formato.** Os 5.6 podem parar com `schema_enforcement_failed`, sem erro HTTP. O motivo da parada passa a ser conferido antes de ler o conteúdo, e a pessoa vê "A Maia devolveu uma resposta incompleta. Tente novamente."
+- **Retenção de dados.** O Opus 5.6 exige que a Anthropic guarde os dados por 30 dias. Só muda algo para uma conta com retenção zero contratada, em que a API recusaria o pedido.
+- **Como voltar.** As variáveis `INCFLOW_MODELO_ANALISE`, `INCFLOW_MODELO_SUPERVISOR`, `INCFLOW_MODELO_CONSULTA`, `INCFLOW_MODELO_ACOMPANHAMENTO` e `INCFLOW_MODELO_FLUXO` trocam cada modelo na Vercel, sem mexer no código. Se alguma já estiver preenchida lá, vale ela, e não o padrão novo.
+- **A conferir com uso real:** a qualidade da ficha e do fluxograma, comparada com a dos modelos anteriores.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
@@ -2952,7 +2973,7 @@ Na lista de regras confirmadas, o separador "·" entre a origem, o POP e a confi
 - Teste antigo da gravação em pedaços (`partes`, decisão 173): falha em 4 pontos de um ambiente de teste, já antes da decisão 218; investigar quando houver tempo
 - Tempo e frequência do POP (decisões 212 a 217): somar o tempo dos POPs e mostrar na tela do processo; total por mês (tempo × frequência, com a regra de "a cada N dias" e "vezes por período"); para relatórios entre vários processos ou áreas, uma coluna própria com migração (decisão 214)
 - Exclusão de fluxograma (decisões 208 e 209): hoje o Editor também exclui o fluxograma publicado. Se o Rafael quiser restringir, as opções levantadas são excluir só com Gestor (a capacidade "organizar", como arquivar e excluir processos) ou só o publicado exigir Gestor
-- Modelo da análise da entrevista (08/12/2026): fica no Claude Opus 4.8 por enquanto. Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
+- Modelo da análise da entrevista (08/12/2026): fica no Claude (Opus 5.6 desde a decisão 283). Candidatas a testar, se o custo importar: GPT-6.2 Sol (qualidade) e GPT-6.1 Terra (custo-benefício); ver `docs/precificacao.md`
 - Modelo de cobrança (08/12/2026): estudo em `docs/precificacao.md`, com recomendação de faixas de usuários (só quem edita conta) e créditos da Maia à parte; valores são exemplos, a decidir com o Rafael
 - Arquivos no Backblaze (decisão 188): produção definitiva no Backblaze (modo `s3`) desde 04/12. Falta só a desativação do Supabase Storage (etapa I), com a confirmação do Rafael; os arquivos de lá seguem intactos
 - Migração do banco para o PostgreSQL no Coolify (decisão 186), para depois: pedir ao administrador a configuração do servidor e o PostgREST, conferir com `scripts/conferir-banco-novo.sql`, ensaiar no `inc_flow_homolog` e só então trocar

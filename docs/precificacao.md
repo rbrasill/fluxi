@@ -162,9 +162,9 @@ Custos de uma entrevista e quem os executa hoje:
 | Custo | Quem faz | Quando | Registrado? |
 |---|---|---|---|
 | Ligação | GPT-Live 1.1 (OpenAI), US$ 0,05 por minuto | Durante a conversa | Não: calculado pela duração |
-| Análise (ficha, descrição, dúvidas) | Claude Opus 4.8 | Uma vez ao final, e de novo a cada reanálise | Sim |
-| Consultas ("deixa eu ver aqui") | Claude Sonnet 5.5 | A cada consulta | Sim |
-| Conferência das anotações | Claude Opus 4.8 | Antes do resumo final, só no mapeamento | Sim (soma nas consultas) |
+| Análise (ficha, descrição, dúvidas) | Claude Opus 5.6 | Uma vez ao final, e de novo a cada reanálise | Sim |
+| Consultas ("deixa eu ver aqui") | Claude Sonnet 5.6 | A cada consulta | Sim |
+| Conferência das anotações | Claude Opus 5.6 | Antes do resumo final, só no mapeamento | Sim (soma nas consultas) |
 
 Fica de fora do registro: gerar fluxograma e POP, transcrição da gravação e armazenamento.
 
@@ -172,13 +172,15 @@ A análise custa em média **US$ 0,144** (8.634 tokens de entrada e 4.051 de sa�
 
 ## Trocar o modelo da análise (estudo, sem mudança)
 
+**Atualização de 21/12/2026 (decisão 283):** a análise passou para o Claude Opus 5.6 (US$ 4 / 20). Os números abaixo são os do Opus 4.8, da época do estudo.
+
 Pesquisa de 08/12/2026 sobre modelos da OpenAI que pudessem substituir o Opus 4.8 na análise. **Decisão do Rafael: não trocar por enquanto.** A análise continua no Claude Opus 4.8.
 
 Preços por 1M tokens (entrada / saída), conferidos pelo Rafael com a tabela da OpenAI; custo por análise com a média medida acima:
 
 | Modelo | Entrada | Cache | Saída | Custo por análise | Comparado ao Opus |
 |---|---|---|---|---|---|
-| Claude Opus 4.8 (atual) | US$ 5 | | US$ 25 | US$ 0,144 | 100% |
+| Claude Opus 4.8 (até 21/12/2026) | US$ 5 | | US$ 25 | US$ 0,144 | 100% |
 | GPT-6.2 Astra | US$ 8,00 | US$ 0,40 | US$ 40,00 | US$ 0,231 | 160% |
 | GPT-6 Astra | US$ 10,00 | US$ 1,00 | US$ 50,00 | US$ 0,289 | 200% |
 | **GPT-6.2 Sol** | US$ 2,00 | US$ 0,10 | US$ 10,00 | **US$ 0,058** | **40%** |
