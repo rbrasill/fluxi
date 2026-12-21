@@ -2877,6 +2877,17 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 
 **Conferido.** Etapa e diálogo de edição vistos na tela. TypeScript e build sem erros.
 
+## 277. Diálogo da etapa só com nome, descrição e exceções (21/12/2026)
+
+**Contexto.** O produto vai para o mercado, para empresas de segmentos diferentes. Separar e rotular demais o que a pessoa contou (quem faz, usa, regras de negócio) pode atrapalhar fora do contexto de hoje, que é o de uma única empresa. O diálogo de edição da etapa ainda tinha esses campos, com exemplos tirados dessa empresa.
+
+**Decisão.**
+- O diálogo de edição da etapa fica com o nome, a descrição e as exceções, o mesmo que a tela mostra (decisões 275 e 276). Os campos "Quem faz", "Usa" e "Regras de negócio" saíram.
+- Os exemplos dos campos, que citavam sistema e situação de uma empresa, saíram.
+- Os valores que já existem nesses campos continuam guardados e não mudam ao salvar uma correção. A Maia continua recebendo todos.
+
+**Conferido.** TypeScript e build sem erros.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

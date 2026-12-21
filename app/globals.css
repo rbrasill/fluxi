@@ -2772,8 +2772,6 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .dialogo-etapa { gap: 14px; }
 .dialogo-etapa-topo { display: flex; flex-direction: column; gap: 4px; }
 .dialogo-etapa-topo .notice { margin: 0; font-size: 13px; }
-.dialogo-etapa-linha { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; }
-.dialogo-etapa-listas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .dialogo-etapa .field textarea { padding: 10px 14px; line-height: 1.5; }
 .dialogo-etapa-aviso { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--canto); background: var(--neutro-fundo); font-size: 13px; line-height: 1.5; color: var(--neutro-texto-2); }
 .dialogo-etapa-aviso svg { flex: none; margin-top: 2px; }
@@ -2787,9 +2785,6 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .aviso.conversas-a-confirmar { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.5; }
 .aviso.conversas-a-confirmar ul { margin: 0; padding-left: 18px; }
 .aviso.conversas-a-confirmar a { color: inherit; font-weight: 600; text-decoration: underline; }
-@media (max-width: 640px) {
-  .dialogo-etapa-linha, .dialogo-etapa-listas { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* Resultado da entrevista (decisão 205): cantos mais arredondados só nesta tela, voltar para a origem acima da
    trilha, barra das confirmações e as dúvidas em aberto com editar e descartar. */

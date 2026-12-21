@@ -821,17 +821,14 @@ const paraLinhas = (v: string[]) => v.join('\n');
 const daLinhas = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean);
 
 /**
- * Corrigir uma etapa da ficha (decisão 165), como se edita uma regra: o nome, quem faz, a descrição e as listas.
- * Só esta etapa muda; a correção fica registrada com o nome de quem corrigiu.
+ * Corrigir uma etapa da ficha (decisões 165 e 277): o nome, a descrição e as exceções, como aparecem na tela.
+ * Quem faz, entradas, saídas, sistemas e regras ficam como estavam. Só esta etapa muda; a correção fica registrada
+ * com o nome de quem corrigiu.
  */
 function DialogoEtapa({ numero, etapa, aoSalvar, aoFechar }: { numero: number; etapa: Etapa; aoSalvar: (e: Omit<Etapa, 'corrigida'>) => Promise<void>; aoFechar: () => void }) {
   const [nome, setNome] = useState(etapa.nome);
-  const [responsavel, setResponsavel] = useState(etapa.responsavel);
   const [descricao, setDescricao] = useState(etapa.descricao);
-  const [listas, setListas] = useState({
-    ferramentas: paraLinhas(etapa.ferramentas),
-    regras: paraLinhas(etapa.regras), excecoes: paraLinhas(etapa.excecoes),
-  });
+  const [listas, setListas] = useState({ excecoes: paraLinhas(etapa.excecoes) });
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const campo = (k: keyof typeof listas, rotulo: string, exemplo: string) => (
@@ -846,9 +843,9 @@ function DialogoEtapa({ numero, etapa, aoSalvar, aoFechar }: { numero: number; e
     setErro('');
     try {
       await aoSalvar({
-        nome: nome.trim(), responsavel: responsavel.trim(), descricao: descricao.trim(),
-        entradas: etapa.entradas, saidas: etapa.saidas, ferramentas: daLinhas(listas.ferramentas), // decisão 276: entrada e saída ficam na descrição
-        regras: daLinhas(listas.regras), excecoes: daLinhas(listas.excecoes),
+        nome: nome.trim(), responsavel: etapa.responsavel, descricao: descricao.trim(),
+        entradas: etapa.entradas, saidas: etapa.saidas, ferramentas: etapa.ferramentas, // o que não aparece fica como estava
+        regras: etapa.regras, excecoes: daLinhas(listas.excecoes),
       });
     } catch (err) { setErro(msg(err)); setSalvando(false); }
   }
@@ -857,18 +854,11 @@ function DialogoEtapa({ numero, etapa, aoSalvar, aoFechar }: { numero: number; e
       <form className="dialog dialog-lg dialogo-etapa" onClick={(ev) => ev.stopPropagation()} onSubmit={salvar}>
         <div className="dialogo-etapa-topo">
           <h2 id="etapa-titulo">Editar a etapa {numero}</h2>
-          <p className="notice">Corrija o que a Maia entendeu errado. Nas listas, escreva um item por linha.</p>
+          <p className="notice">Corrija o que a Maia entendeu errado.</p>
         </div>
-        <div className="dialogo-etapa-linha">
-          <label className="field"><span>Nome da etapa</span><input value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={200} required minLength={2} autoFocus /></label>
-          <label className="field"><span>Quem faz</span><input value={responsavel} onChange={(ev) => setResponsavel(ev.target.value)} maxLength={120} placeholder="Área ou cargo, ex.: Cobrança" /></label>
-        </div>
+        <label className="field"><span>Nome da etapa</span><input value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={200} required minLength={2} autoFocus /></label>
         <label className="field"><span>Descrição</span><textarea rows={3} value={descricao} onChange={(ev) => setDescricao(ev.target.value)} maxLength={1500} /></label>
-        <div className="dialogo-etapa-listas">
-          {campo('ferramentas', 'Usa', 'Ex.: Mega')}
-          {campo('regras', 'Regras de negócio', 'Ex.: Só cliente em dia pode antecipar')}
-        </div>
-        {campo('excecoes', 'Exceções', 'Ex.: Se o cliente não paga, a antecipação é cancelada no Mega')}
+        {campo('excecoes', 'Exceções', 'Uma por linha')}
         <p className="dialogo-etapa-aviso"><Icone nome="info" tamanho={15} />A correção fica registrada com o seu nome, confirma a etapa e passa a valer para o fluxograma gerado a partir desta conversa. A descrição do processo não muda.</p>
         {erro && <p className="form-erro" role="alert">{erro}</p>}
         <div className="dialog-actions">
