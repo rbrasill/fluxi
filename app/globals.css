@@ -939,7 +939,6 @@ a.ref-origem:hover strong { text-decoration: underline; }
 .ficha-etapa { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--canto); }
 .ficha-etapa h4 { margin: 0; font-size: 15px; }
 .ficha-etapa p { margin: 0; font-size: 14px; }
-.ficha-resp { font-weight: 500; color: var(--muted); }
 .ficha-rotulo { display: block; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .ficha-lista { margin: 2px 0 0; padding-left: 18px; font-size: 14px; }
 .conversa-detalhes summary { cursor: pointer; font-weight: 600; }
@@ -2266,7 +2265,21 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .ficha-numero { flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; background: var(--indigo-700); color: #fff; font-size: 14px; font-weight: 700; }
 .pagina-entrevista .ficha-etapa { flex: 1; min-width: 0; gap: 10px; padding: 3px 0 0; border: 0; border-radius: 0; }
 .pagina-entrevista .ficha-etapa h4 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 16px; font-weight: 600; }
-.pagina-entrevista .ficha-resp { display: inline-block; width: fit-content; margin-top: -4px; padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: var(--neutro-texto-2); font-size: 12px; font-weight: 500; }
+/* Decisão 275: linha pontilhada entre os números das etapas, menu de três pontinhos ao lado do nome e a situação
+   da entrevista no cartão de quem foi entrevistado. */
+.pagina-entrevista .ficha-etapas > li { position: relative; }
+.pagina-entrevista .ficha-etapas > li:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 40px; bottom: -14px; border-left: 2px dotted #C3C8D0; }
+.ficha-etapa-topo { display: flex; align-items: flex-start; gap: 8px; }
+.ficha-etapa-topo h4 { flex: 1; min-width: 0; }
+.ficha-etapa-menu { flex: none; margin: -6px -6px 0 0; }
+.ficha-etapa-menu .menu-list { top: 40px; }
+.chip-regra.chip-a-confirmar { background: var(--neutro-fundo); color: var(--neutro-texto-2); border: 1px solid var(--neutro-borda); font-weight: 600; }
+.quem-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.lista-automacao > li > span { display: block; margin-top: 2px; }
+.lista-automacao > li + li { margin-top: 10px; }
+.ficha-etapa-menu > .btn-icon { color: var(--neutro-texto-2); }
+.ficha-etapa-menu > .btn-icon svg { stroke-width: 3; }
+.lista-automacao .automacao-ganho b { font-weight: 600; color: var(--neutro-texto); }
 .pagina-entrevista .ficha-etapa > p { font-size: 14px; line-height: 1.6; color: var(--neutro-texto-2); }
 .ficha-detalhes { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.55; }
 .ficha-detalhes > div { margin: 0; }
@@ -2276,8 +2289,6 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .ficha-caixa p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--neutro-texto); }
 .ficha-caixa .ficha-lista { margin: 0; color: var(--neutro-texto); }
 .pagina-entrevista .ficha-rotulo { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .08em; color: var(--neutro-texto-2); }
-.fc-regra { border-color: var(--maia-100); background: var(--maia-50); }
-.fc-regra .ficha-rotulo { color: var(--maia-700); }
 .fc-excecao { border-color: #FED7AA; background: #FFF7EE; }
 .fc-excecao .ficha-rotulo { color: #9A3412; }
 /* Números relatados e melhorias (decisão 218): o valor em destaque, com o rótulo em cima e o contexto embaixo. */
@@ -2761,7 +2772,6 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .mapa-sinal:has(input:disabled) { opacity: .6; cursor: default; }
 
 /* Corrigir uma etapa da ficha da entrevista (decisão 165): "Editar" ao lado de cada etapa e a janela de correção. */
-.pagina-entrevista .ficha-etapas > li .ficha-editar { flex: none; height: 34px; padding: 0 12px; font-size: 13px; border-radius: var(--canto); }
 .chip-regra.chip-corrigida { background: var(--verde-100); color: var(--verde-700); font-weight: 600; }
 .dialogo-etapa { gap: 14px; }
 .dialogo-etapa-topo { display: flex; flex-direction: column; gap: 4px; }
@@ -2772,8 +2782,6 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .dialogo-etapa-aviso { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--canto); background: var(--neutro-fundo); font-size: 13px; line-height: 1.5; color: var(--neutro-texto-2); }
 .dialogo-etapa-aviso svg { flex: none; margin-top: 2px; }
 /* Confirmação das etapas (decisão 166) */
-.ficha-acoes { flex: none; display: flex; gap: 8px; }
-.ficha-acoes .ficha-confirmar { color: var(--verde-700); border-color: var(--verde-700); }
 .ficha-etapas-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ficha-confirmacao { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: var(--neutro-texto-2); }
 .ficha-confirmacao > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -2798,7 +2806,6 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .ficha-progresso { height: 6px; border-radius: 999px; background: #EEF0F3; overflow: hidden; }
 .ficha-progresso span { display: block; height: 100%; border-radius: 999px; background: var(--verde-700); transition: width .3s ease; }
 .ficha-confirmacao-aviso strong { font-weight: 700; }
-.pagina-entrevista .ficha-etapa .ficha-acoes { flex-wrap: wrap; }
 .pagina-entrevista .lista-pendencias li.duvida { display: flex; align-items: flex-start; gap: 2px; padding: 4px 6px 4px 0; border: 1px solid var(--neutro-borda); border-radius: 14px; background: #fff; }
 .pagina-entrevista .lista-pendencias li.duvida:hover { border-color: var(--maia-200); }
 .pagina-entrevista .lista-pendencias li.duvida:has(.check.marcada) { border-color: var(--maia-400); background: var(--maia-50); }

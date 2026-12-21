@@ -229,6 +229,8 @@ function EntrevistaPage() {
   const origem = de === 'tarefas' ? { tipo: 'tarefas' as const, href: '/app/tarefas', rotulo: 'Voltar para Minhas tarefas' }
     : e.processo && de !== 'conversas' ? { tipo: 'processo' as const, href: `/app/processos/${e.processo.id}#${de === 'regras' ? 'regras' : 'entrevistas'}`, rotulo: 'Voltar para o processo' }
       : { tipo: 'conversas' as const, href: '/app/entrevistas', rotulo: 'Voltar para as conversas' };
+  // Na ficha pronta, o cartão "Quem foi entrevistado" já mostra a pessoa, o convite e a situação (decisão 275).
+  const comCartaoDaPessoa = tela !== 'inicio' && tela !== 'conversa' && tela !== 'processando' && temCartaoDaPessoa(e);
   const cabecalho = (
     <>
     <Link className="btn voltar-origem" href={origem.href}><Icone nome="voltar" tamanho={16} />{origem.rotulo}</Link>
@@ -245,9 +247,9 @@ function EntrevistaPage() {
     <div className="page-head proc-cabecalho entrevista-cabecalho">
       <span className="proc-avatar avatar-maia" aria-hidden="true"><span /></span>
       <div className="proc-titulo">
-        <h1>{e.tema || 'Entrevista'}{regras && <span className="chip-regra chip-maia chip-finalidade">Regras de negócio</span>}{e.status === 'concluida' && !arquivada && <span className="selo-status selo-concluida">Entrevista concluída</span>}</h1>
+        <h1>{e.tema || 'Entrevista'}{regras && <span className="chip-regra chip-maia chip-finalidade">Regras de negócio</span>}{e.status === 'concluida' && !arquivada && !comCartaoDaPessoa && <span className="selo-status selo-concluida">Entrevista concluída</span>}</h1>
         {!e.processo && e.contexto && <p>{e.contexto}</p>}
-        {e.entrevistado && <p className="page-meta">Entrevista com <strong>{e.entrevistado}</strong>{e.convidador && e.convidado_em ? ` · convite de ${e.convidador} em ${new Date(e.convidado_em).toLocaleDateString('pt-BR')}` : ''}</p>}
+        {e.entrevistado && !comCartaoDaPessoa && <p className="page-meta">Entrevista com <strong>{e.entrevistado}</strong>{e.convidador && e.convidado_em ? ` · convite de ${e.convidador} em ${new Date(e.convidado_em).toLocaleDateString('pt-BR')}` : ''}</p>}
       </div>
       {podeArquivar && (
         <div className="actions">
@@ -411,6 +413,8 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
 }) {
   const r = e.resultado;
   const regras = e.finalidade === 'regras'; // entrevista de regras de negócio (decisão 89)
+  const perguntados = new Set<string>(perguntasExtrasDoContexto(e.contexto).map((x) => x.id));
+  const numeros = (r?.ficha.numeros ?? []).filter((x) => perguntados.has(x.tipo));
   const parado = e.status === 'processando' && Date.now() - new Date(e.atualizado_em).getTime() > 3 * 60_000;
   // Voltar para fechar pontos em aberto (decisão 56): a própria pessoa escolhe e liga; gestores marcam para ela.
   const [escolhidas, setEscolhidas] = useState<string[]>([]);
@@ -510,10 +514,7 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
             <>
               <section className="cartao" aria-labelledby="titulo-ficha">
                 <div className="sec-titulo">
-                  <div className="sec-cabeca">
-                    <h3 id="titulo-ficha">Ficha do processo</h3>
-                    <p>A Maia montou esta ficha a partir da conversa.{podeCorrigir && r.ficha.etapas.length > 0 ? ' Revise cada etapa: se estiver certa, confirme; se algo estiver errado, edite.' : ''}</p>
-                  </div>
+                  <h3 id="titulo-ficha">Ficha do processo</h3>
                   <span className="selo-maia"><Icone nome="ia" tamanho={14} />Gerada pela Maia</span>
                 </div>
                 <div className="ficha-destaques">
@@ -543,23 +544,22 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
                       {r.ficha.etapas.map((et, i) => (
                         <li key={i}>
                           <span className="ficha-numero" aria-hidden="true">{i + 1}</span>
-                          <FichaEtapa etapa={et} acoes={podeCorrigir && (
-                            <div className="ficha-acoes">
-                              {!et.confirmada && <button type="button" className="btn ficha-editar ficha-confirmar" disabled={confirmando !== null} onClick={() => void confirmarEtapa(i)} aria-label={`Confirmar a etapa ${i + 1}: ${et.nome}`}><Icone nome="check" tamanho={15} />{confirmando === i ? 'Confirmando…' : 'Confirmar'}</button>}
-                              <button type="button" className="btn ficha-editar" onClick={() => setCorrigindo(i)} aria-label={`Editar a etapa ${i + 1}: ${et.nome}`}><Icone nome="editar" tamanho={15} />Editar</button>
-                            </div>
+                          <FichaEtapa etapa={et} confirmando={confirmando === i} acoes={podeCorrigir && (
+                            <MenuDaEtapa numero={i + 1} nome={et.nome} ocupado={confirmando !== null}
+                              aoConfirmar={et.confirmada ? undefined : () => void confirmarEtapa(i)} aoEditar={() => setCorrigindo(i)} />
                           )} />
                         </li>
                       ))}
                     </ol>
                   </>
                 )}
-                {/* Números que a pessoa relatou sobre o próprio trabalho (decisão 218): o valor como ela disse e a que se refere. */}
-                {(r.ficha.numeros?.length ?? 0) > 0 && (
+                {/* Números relatados (decisões 218 e 275): só os que quem convidou pediu nas perguntas extras. Um número dito
+                    de passagem não dá a visão do processo e não aparece. */}
+                {numeros.length > 0 && (
                   <div className="ficha-caixa fc-numeros">
                     <span className="ficha-rotulo">Números relatados</span>
                     <dl className="ficha-numeros">
-                      {r.ficha.numeros!.map((x, i) => (
+                      {numeros.map((x, i) => (
                         <div key={i}><dt>{ROTULO_DO_NUMERO[x.tipo] ?? ROTULO_DO_NUMERO.outro}</dt><dd><strong>{x.valor}</strong>{x.sobre && <span>{x.sobre}</span>}</dd></div>
                       ))}
                     </dl>
@@ -577,12 +577,19 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
                       : <p className="sem-margem">Não acompanha: a pessoa disse que hoje nada é medido neste processo.</p>}
                   </div>
                 )}
-                {/* Candidatas a automação (decisão 250): sugestão para o redesenho, com o motivo e a fala. */}
+                {/* Candidatas a automação (decisões 250 e 275): o que dá para automatizar ou otimizar e o ganho esperado.
+                    A fala da pessoa fica guardada como base, mas não aparece. Resultados antigos só têm o motivo. */}
                 {(r.ficha.automacao?.length ?? 0) > 0 && (
                   <div className="ficha-caixa fc-melhoria">
                     <span className="ficha-rotulo">Etapas candidatas a automação</span>
-                    <ul className="ficha-lista">
-                      {r.ficha.automacao!.map((x, i) => <li key={i}><strong>{x.etapa}</strong>: {x.motivo}{x.trecho && <small> “{x.trecho}”</small>}</li>)}
+                    <ul className="ficha-lista lista-automacao">
+                      {r.ficha.automacao!.map((x, i) => (
+                        <li key={i}>
+                          <strong>{x.etapa}</strong>
+                          <span>{x.oportunidade || x.motivo}</span>
+                          {x.beneficio && <span className="automacao-ganho"><b>Ganho esperado:</b> {x.beneficio}</span>}
+                        </li>
+                      ))}
                     </ul>
                     <p className="notice sem-margem">Sugestão da Maia para quando o processo for redesenhado. Primeiro corrija o processo; depois automatize.</p>
                   </div>
@@ -661,9 +668,12 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
               </section>
             )}
 
-            {r.entrevistado && (r.entrevistado.area || r.entrevistado.funcao) && (
+            {temCartaoDaPessoa(e) && r.entrevistado && (
               <section className="cartao cartao-lateral" id="quem-foi-entrevistado" aria-labelledby="titulo-quem">
-                <h3 id="titulo-quem">{minha ? 'Sobre você' : 'Quem foi entrevistado'}</h3>
+                <div className="quem-topo">
+                  <h3 id="titulo-quem">{minha ? 'Sobre você' : 'Quem foi entrevistado'}</h3>
+                  {e.status === 'concluida' && !arquivada && <span className="selo-status selo-concluida">Entrevista concluída</span>}
+                </div>
                 {!minha && e.entrevistado && (
                   <div className="quem-pessoa"><span className={`avatar avatar-${corDoAvatar(e.entrevistado)}`} aria-hidden="true">{iniciais(e.entrevistado)}</span><strong>{e.entrevistado}</strong></div>
                 )}
@@ -761,28 +771,54 @@ function GestaoDaEntrevista({ e, cabecalho, aviso, erro, arquivada, aoMudar, aoE
   );
 }
 
-function FichaEtapa({ etapa, acoes }: { etapa: Etapa; acoes?: React.ReactNode }) {
+/** O cartão "Quem foi entrevistado" aparece quando a análise trouxe a área ou o que a pessoa faz. */
+const temCartaoDaPessoa = (e: Entrevista) => !!e.resultado?.entrevistado && !!(e.resultado.entrevistado.area || e.resultado.entrevistado.funcao);
+
+/**
+ * A etapa na ficha (decisão 275): o nome com a situação e o menu de ações, a descrição, o que precisa e o que resulta.
+ * Quem faz, os sistemas usados e as regras de negócio continuam na ficha e no que a Maia recebe, mas não aparecem:
+ * a entrevista de processo não é feita para levantar regras, e o que aparece precisa ser confiável.
+ */
+function FichaEtapa({ etapa, acoes, confirmando }: { etapa: Etapa; acoes?: React.ReactNode; confirmando?: boolean }) {
   const lista = (v: string[]) => (v.length === 1 ? <p>{v[0]}</p> : <ul className="ficha-lista">{v.map((x, i) => <li key={i}>{x}</li>)}</ul>);
   // Texto corrido, em linhas simples (decisão 100): só o que foi dito na conversa, sem caixas de entrada e saída.
-  const detalhes = ([['Precisa de', etapa.entradas], ['Resulta em', etapa.saidas], ['Usa', etapa.ferramentas]] as [string, string[]][]).filter(([, v]) => v.length > 0);
+  const detalhes = ([['Precisa de', etapa.entradas], ['Resulta em', etapa.saidas]] as [string, string[]][]).filter(([, v]) => v.length > 0);
   return (
     <div className="ficha-etapa">
-      <h4>
-        {etapa.nome}
-        {etapa.confirmada && !etapa.corrigida && <span className="chip-regra chip-corrigida" title="Conferida por uma pessoa depois da conversa"><Icone nome="check" tamanho={13} />Confirmada{etapa.confirmada.por ? ` por ${etapa.confirmada.por}` : ''} em {new Date(etapa.confirmada.em).toLocaleDateString('pt-BR')}</span>}
-        {etapa.corrigida && <span className="chip-regra chip-corrigida" title="Corrigida depois da conversa: vale sobre o que a Maia escreveu"><Icone nome="check" tamanho={13} />Corrigida{etapa.corrigida.por ? ` por ${etapa.corrigida.por}` : ''} em {new Date(etapa.corrigida.em).toLocaleDateString('pt-BR')}</span>}
-      </h4>
-      {/* Quem faz, Confirmar e Editar logo abaixo do nome da etapa (decisão 205). */}
-      {etapa.responsavel && <span className="ficha-resp">{etapa.responsavel}</span>}
-      {acoes}
+      <div className="ficha-etapa-topo">
+        <h4>
+          {etapa.nome}
+          {etapa.confirmada && !etapa.corrigida && <span className="chip-regra chip-corrigida" title="Conferida por uma pessoa depois da conversa"><Icone nome="check" tamanho={13} />Confirmada{etapa.confirmada.por ? ` por ${etapa.confirmada.por}` : ''} em {new Date(etapa.confirmada.em).toLocaleDateString('pt-BR')}</span>}
+          {etapa.corrigida && <span className="chip-regra chip-corrigida" title="Corrigida depois da conversa: vale sobre o que a Maia escreveu"><Icone nome="check" tamanho={13} />Corrigida{etapa.corrigida.por ? ` por ${etapa.corrigida.por}` : ''} em {new Date(etapa.corrigida.em).toLocaleDateString('pt-BR')}</span>}
+          {!etapa.confirmada && !etapa.corrigida && <span className="chip-regra chip-a-confirmar">{confirmando ? 'Confirmando…' : 'A confirmar'}</span>}
+        </h4>
+        {acoes}
+      </div>
       {etapa.descricao && <p>{etapa.descricao}</p>}
       {detalhes.length > 0 && (
         <dl className="ficha-detalhes">
           {detalhes.map(([rotulo, v]) => <div key={rotulo}><dt>{rotulo}:</dt> <dd>{v.join('; ')}</dd></div>)}
         </dl>
       )}
-      {etapa.regras.length > 0 && <div className="ficha-caixa fc-regra"><span className="ficha-rotulo"><Icone nome="balanca" tamanho={14} />{etapa.regras.length === 1 ? 'Regra de negócio' : 'Regras de negócio'}</span>{lista(etapa.regras)}</div>}
       {etapa.excecoes.length > 0 && <div className="ficha-caixa fc-excecao"><span className="ficha-rotulo">{etapa.excecoes.length === 1 ? 'Exceção' : 'Exceções'}</span>{lista(etapa.excecoes)}</div>}
+    </div>
+  );
+}
+
+/** O menu de três pontinhos da etapa: confirmar (enquanto falta) e editar, que abre o diálogo da etapa. */
+function MenuDaEtapa({ numero, nome, ocupado, aoConfirmar, aoEditar }: { numero: number; nome: string; ocupado: boolean; aoConfirmar?: () => void; aoEditar: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const fora = (ev: React.FocusEvent<HTMLElement>, caixa: Element | null) => { if (!caixa?.contains(ev.relatedTarget as Node)) setAberto(false); };
+  return (
+    <div className="menu ficha-etapa-menu" onKeyDown={(ev) => { if (ev.key === 'Escape' && aberto) { ev.stopPropagation(); setAberto(false); } }}>
+      <button type="button" className="btn btn-ghost btn-icon" aria-label={`Ações da etapa ${numero}: ${nome}`} title="Ações da etapa" aria-haspopup="true" aria-expanded={aberto}
+        onClick={() => setAberto((a) => !a)} onBlur={(ev) => fora(ev, ev.currentTarget.parentElement)}><Icone nome="mais-acoes" /></button>
+      {aberto && (
+        <div className="menu-list menu-com-icones" role="menu" onBlur={(ev) => fora(ev, ev.currentTarget)}>
+          {aoConfirmar && <button type="button" role="menuitem" disabled={ocupado} onClick={() => { setAberto(false); aoConfirmar(); }}><Icone nome="check" tamanho={18} />Confirmar etapa</button>}
+          <button type="button" role="menuitem" onClick={() => { setAberto(false); aoEditar(); }}><Icone nome="editar" tamanho={18} />Editar etapa</button>
+        </div>
+      )}
     </div>
   );
 }

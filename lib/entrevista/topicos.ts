@@ -204,7 +204,8 @@ export type ResultadoEntrevista = {
     /** O que a pessoa ou a área acompanha para saber se o processo vai bem (decisão 250); resultados antigos não têm. */
     indicadores?: { acompanha: 'sim' | 'nao' | 'nao_dito'; itens: { nome: string; como: string }[] };
     /** Etapas candidatas a automação, com o motivo e a fala que mostra isso (decisão 250); resultados antigos não têm. */
-    automacao?: { etapa: string; motivo: string; trecho: string }[];
+    /** `oportunidade` e `beneficio` vêm da decisão 275; resultados antigos só têm o motivo. */
+    automacao?: { etapa: string; motivo: string; trecho: string; oportunidade?: string; beneficio?: string }[];
   };
   pendencias: string[]; // o que a própria pessoa pode responder (dá para voltar à ligação; decisão 56)
   pendencias_outra_pessoa?: PendenciaOutraPessoa[]; // o que precisa de outra pessoa (resultados antigos não têm)
