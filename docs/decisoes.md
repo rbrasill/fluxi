@@ -2841,7 +2841,7 @@ Revisão das decisões 247 a 250 (fila de recados, teclado, regras de negócio, 
 
 ## 274. O custo da Maia fica, mesmo quando a entrevista é excluída (21/12/2026)
 
-**Contexto.** O custo de cada entrevista vinha só das métricas guardadas na própria entrevista. Ao excluir a entrevista, ou o processo dela (que leva as entrevistas junto), o custo sumia do Painel da Maia e do diálogo Custos da Maia. Entre 17/12 e 20/12, quatro entrevistas saíram assim: o painel caiu de 26 para 22 entrevistas, de 310 para 270 minutos e de US$ 19,85 para US$ 17,30. A cotação do dólar não teve parte na queda.
+**Contexto.** O custo de cada entrevista vinha só das métricas guardadas na própria entrevista. Ao excluir a entrevista, ou o processo dela (que leva as entrevistas junto), o custo sumia do Painel da Maia e do diálogo Custos da Maia. Depois de 17/12, quatro entrevistas saíram assim: o painel caiu de 26 para 22 entrevistas, de 310 para 270 minutos e de US$ 19,85 para US$ 17,30. A cotação do dólar não teve parte na queda.
 
 **Decisão.**
 - **Guardar antes de excluir.** Antes de apagar uma entrevista, o servidor grava o custo dela em `uso_da_maia`: uma linha de voz (com a duração), uma da análise e uma por consulta da conversa, com o processo, a pessoa entrevistada e a data da entrevista. A origem de cada linha é o id da entrevista (ou `id#n` na consulta `n`), e uma nova tentativa não repete o que já foi gravado. Vale para excluir a entrevista e para excluir o processo.
