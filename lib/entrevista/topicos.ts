@@ -176,6 +176,11 @@ export type Etapa = {
   excecoes: string[];
   /** Corrigida por uma pessoa depois da análise (decisão 165): quem e quando. A correção vale sobre a conversa. */
   corrigida?: { por: string | null; por_id: string | null; em: string };
+  /**
+   * Incluída por uma pessoa depois da análise (decisão 279): quem e quando. `no_fluxograma` diz desde quando o
+   * fluxograma do processo já conta com ela (gerado de novo ou marcado como atualizado); sem isso, ela é nova para ele.
+   */
+  incluida?: { por: string | null; por_id: string | null; em: string; no_fluxograma?: string };
   /** Confirmada por uma pessoa (decisão 166): o fluxograma só sai da conversa com todas as etapas confirmadas. Corrigir também confirma. */
   confirmada?: { por: string | null; por_id: string | null; em: string };
 };

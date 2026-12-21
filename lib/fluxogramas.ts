@@ -109,3 +109,9 @@ export async function transcreverAudio(arquivo: File, aoMudar: (etapa: string) =
     aoMudar(`Transcrevendo… ${mmss(decorrido)}${decorrido > 90_000 ? ' · áudios longos levam alguns minutos' : ''}`);
   }
 }
+
+/** As etapas incluídas à mão nas conversas que o fluxograma do processo ainda não tem (decisão 279). */
+export type EtapasFora = { fora: number; etapas: string[] };
+export const etapasForaDoFluxograma = (processo_id: string) => api<EtapasFora>(`/api/processos/${processo_id}/fluxograma/etapas-novas`);
+/** A pessoa diz que o fluxograma já tem essas etapas: o aviso some. */
+export const marcarFluxogramaAtualizado = (processo_id: string) => api<EtapasFora>(`/api/processos/${processo_id}/fluxograma/etapas-novas`, { method: 'POST' });

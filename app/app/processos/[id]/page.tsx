@@ -22,7 +22,7 @@ import { DialogoNome } from '@/components/DialogoNome';
 import { FaixaArquivado } from '@/components/FaixaArquivado';
 import { MoverCopiar } from '@/components/MoverCopiar';
 import { NovoFluxograma } from '@/components/NovoFluxograma';
-import { TIPOS_DE_FLUXOGRAMA, criarToBeDoAsIs, tornarAsIs, type TipoDeFluxograma } from '@/lib/fluxogramas';
+import { TIPOS_DE_FLUXOGRAMA, criarToBeDoAsIs, etapasForaDoFluxograma, marcarFluxogramaAtualizado, tornarAsIs, type EtapasFora, type TipoDeFluxograma } from '@/lib/fluxogramas';
 import { EntrevistasDoProcesso } from '@/components/entrevista/EntrevistasDoProcesso';
 import { RegrasDoProcesso } from '@/components/regra/RegrasDoProcesso';
 import type { Finalidade } from '@/lib/entrevista/topicos';
@@ -95,6 +95,8 @@ function ProcessoPage() {
   // O diálogo de criar ou gerar de novo, e para qual dos dois fluxogramas (decisão 207).
   const [fluxoDialogo, setFluxoDialogo] = useState<{ modo: 'criar' | 'substituir'; tipo: TipoDeFluxograma } | null>(null);
   const [criandoPop, setCriandoPop] = useState(false); // diálogo "Novo POP" aberto
+  // Etapas incluídas à mão nas conversas que o fluxograma As Is ainda não tem (decisão 279).
+  const [etapasFora, setEtapasFora] = useState<EtapasFora | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [descricao, setDescricao] = useState('');
   const [salvandoDescricao, setSalvandoDescricao] = useState<'' | 'salvando' | 'erro'>('');
@@ -141,6 +143,8 @@ function ProcessoPage() {
     // Os arquivos dos POPs do processo vêm à parte: a aba mostra a contagem e se há algo vencendo.
     setArquivos(null);
     listarArquivosDoProcesso(id).then((r) => setArquivos(r.pops)).catch(() => setArquivos([]));
+    setEtapasFora(null);
+    etapasForaDoFluxograma(id).then(setEtapasFora).catch(() => setEtapasFora(null)); // sem a resposta, a tela fica sem o aviso
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (p === undefined) return <div className="page fundo-processo"><p className="notice">Carregando…</p></div>;
@@ -169,6 +173,15 @@ function ProcessoPage() {
   }
 
   // A melhoria foi implantada: o To Be passa a ser o As Is (decisão 207). Nada é publicado por aqui.
+  /** A pessoa diz que o desenho já tem as etapas incluídas à mão (decisão 279): o aviso some. Nada é publicado. */
+  async function marcarAtualizado() {
+    if (!(await confirmar({ titulo: 'Marcar o fluxograma como atualizado?', mensagem: 'Use quando o desenho já mostra as etapas novas. O aviso some, e o fluxograma não muda.', acao: 'Marcar como atualizado' }))) return;
+    setOcupado(true);
+    try { setEtapasFora(await marcarFluxogramaAtualizado(p!.id)); }
+    catch (e) { void avisar('Não foi possível marcar o fluxograma como atualizado.', e instanceof Error ? e.message : 'Tente de novo em instantes.'); }
+    finally { setOcupado(false); }
+  }
+
   async function tornarOToBeAsIs() {
     const temAsIs = !!p!.fluxograma;
     if (!(await confirmar({ titulo: 'Tornar o To Be o processo atual?', mensagem: `${temAsIs ? 'O desenho do To Be entra no lugar do As Is, e o As Is de hoje é substituído.' : 'O To Be passa a ser o As Is.'} A página pública só muda quando você publicar o processo.`, acao: 'Tornar o As Is' }))) return;
@@ -421,15 +434,24 @@ function ProcessoPage() {
           {(['as_is', 'to_be'] as const).map((tipo) => {
             const ehToBe = tipo === 'to_be';
             const f = ehToBe ? fluxoToBe : fluxo;
+            const desatualizado = !ehToBe && !!f && (etapasFora?.fora ?? 0) > 0;
             const etiqueta = <span className={`fluxo-etiqueta ${ehToBe ? 'etiqueta-to-be' : 'etiqueta-as-is'}`}><strong>{TIPOS_DE_FLUXOGRAMA[tipo].sigla}</strong> {TIPOS_DE_FLUXOGRAMA[tipo].nome}</span>;
             return (
-              <section key={tipo} className={`cartao proc-fluxo ${ehToBe ? 'fluxo-to-be' : 'fluxo-as-is'}`} aria-label={`Fluxograma ${TIPOS_DE_FLUXOGRAMA[tipo].rotulo}`}>
+              <section key={tipo} id={ehToBe ? undefined : 'fluxograma'} className={`cartao proc-fluxo ${ehToBe ? 'fluxo-to-be' : 'fluxo-as-is'}`} aria-label={`Fluxograma ${TIPOS_DE_FLUXOGRAMA[tipo].rotulo}`}>
                 {f ? (
                   <>
                     <Link href={`/app/fluxogramas/${f.id}`} className="fluxo-palco" aria-label={semEdicao ? 'Ver fluxograma' : 'Abrir fluxograma'} title={semEdicao ? 'Ver fluxograma' : 'Abrir fluxograma'}>
-                      {etiqueta}
+                      {desatualizado
+                        ? <span className="fluxo-etiquetas">{etiqueta}<span className="fluxo-etiqueta etapas-fora" title={etapasFora!.etapas.join(' · ')}><Icone nome="alerta" tamanho={14} />{etapasFora!.fora === 1 ? '1 etapa nova fora do fluxograma' : `${etapasFora!.fora} etapas novas fora do fluxograma`}</span></span>
+                        : etiqueta}
                       <PreviaDoFluxo key={f.id} fluxo={f} />
                     </Link>
+                    {desatualizado && (
+                      <div className="fluxo-desatualizado" role="status">
+                        <p><strong>{etapasFora!.fora === 1 ? 'Uma etapa foi incluída' : `${etapasFora!.fora} etapas foram incluídas`} nas conversas com a Maia depois deste fluxograma:</strong> {etapasFora!.etapas.join('; ')}.{semEdicao ? '' : ' Gere o fluxograma de novo com a Maia ou, se o desenho já está certo, marque como atualizado.'}</p>
+                        {!semEdicao && <button type="button" className="btn" disabled={ocupado} onClick={() => void marcarAtualizado()}>Marcar como atualizado</button>}
+                      </div>
+                    )}
                     <div className="proc-fluxo-corpo">
                       <div>
                         <h3>{f.nome}</h3>

@@ -17,7 +17,7 @@ import { ConversaEmLigacao } from '@/components/entrevista/ConversaEmLigacao';
 import { ConversaTranscrita } from '@/components/entrevista/ConversaTranscrita';
 import { useAcompanharEntrevista } from '@/lib/entrevista/acompanhar';
 import { RegrasDaConversa } from '@/components/regra/RegrasDaConversa';
-import { alterarDuvidaDaEntrevista, aquecerSessaoDeVoz, arquivarEntrevista, confirmarEtapasDaFicha, corrigirEtapaDaFicha, confirmacaoDeArquivamento, confirmacaoDeExclusao, deixarAvisoDeEntrevistas, desistirComplemento, encerrarEntrevista, enviarAudioDaEntrevista, excluirEntrevista, obterEntrevista, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, retomarEntrevista, type Entrevista } from '@/lib/entrevistas';
+import { alterarDuvidaDaEntrevista, aquecerSessaoDeVoz, arquivarEntrevista, conferirEtapaDaFicha, confirmarEtapasDaFicha, incluirEtapaNaFicha, corrigirEtapaDaFicha, confirmacaoDeArquivamento, confirmacaoDeExclusao, deixarAvisoDeEntrevistas, desistirComplemento, encerrarEntrevista, enviarAudioDaEntrevista, excluirEntrevista, obterEntrevista, pegarAvisoDeEntrevistas, reenviarConvite, restaurarEntrevista, retomarEntrevista, type Entrevista } from '@/lib/entrevistas';
 
 // Entrevista por voz com a Maia, só com o GPT-Live (decisão 41), fora do processo. Para quem é entrevistado
 // é uma ligação (decisão 52): a abertura (o que vai acontecer e o microfone), a conversa (a esfera vibrando com
@@ -424,6 +424,9 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
   // Corrigir uma etapa da ficha (decisão 165): a pessoa entrevistada, gestores e administradores.
   const podeCorrigir = podeEscolher && !regras;
   const [corrigindo, setCorrigindo] = useState<number | null>(null);
+  // Incluir uma etapa que faltou na conversa (decisão 279).
+  const [incluindo, setIncluindo] = useState(false);
+  const router = useRouter();
   // Confirmação das etapas (decisão 166): uma por vez ou todas; o fluxograma só sai da conversa com todas confirmadas.
   const [confirmando, setConfirmando] = useState<number | 'todas' | null>(null);
   const [erroConfirmar, setErroConfirmar] = useState('');
@@ -551,6 +554,7 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
                         </li>
                       ))}
                     </ol>
+                    {podeCorrigir && <button type="button" className="btn ficha-adicionar" onClick={() => setIncluindo(true)}><Icone nome="mais" tamanho={16} />Adicionar etapa</button>}
                   </>
                 )}
                 {/* Números relatados (decisões 218 e 275): só os que quem convidou pediu nas perguntas extras. Um número dito
@@ -689,6 +693,16 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
         )}
       </div>
 
+      {incluindo && r && (
+        <DialogoNovaEtapa entrevistaId={e.id} etapas={r.ficha.etapas} aoFechar={() => setIncluindo(false)}
+          aoIncluir={async (x) => {
+            aoCorrigir(x.resultado);
+            setIncluindo(false);
+            // O fluxograma do processo não tem a etapa nova: a pessoa decide se vai gerar de novo agora. Se não for,
+            // o processo mostra o aviso no fluxograma até ele ser gerado de novo ou marcado como atualizado.
+            if (x.tem_fluxograma && x.processo_id && await confirmar({ titulo: 'O fluxograma não tem esta etapa', mensagem: 'A etapa entrou na ficha, mas o fluxograma do processo continua como estava. Gere o fluxograma de novo com a Maia para incluir a etapa. Gerar de novo troca o desenho atual, e nada é publicado sem você publicar.', acao: 'Ir para o fluxograma' })) router.push(`/app/processos/${x.processo_id}#fluxograma`);
+          }} />
+      )}
       {corrigindo !== null && r && r.ficha.etapas[corrigindo] && (
         <DialogoEtapa numero={corrigindo + 1} etapa={r.ficha.etapas[corrigindo]} aoFechar={() => setCorrigindo(null)}
           aoSalvar={async (etapa) => {
@@ -788,7 +802,9 @@ function FichaEtapa({ etapa, acoes, confirmando }: { etapa: Etapa; acoes?: React
         {acoes}
       </div>
       {/* A situação da etapa fica sempre abaixo do nome, discreta (decisão 278). */}
-      {etapa.corrigida
+      {etapa.incluida && !etapa.corrigida
+        ? <span className="ficha-situacao feita" title="Incluída por uma pessoa depois da conversa"><Icone nome="check" tamanho={13} />Incluída{etapa.incluida.por ? ` por ${etapa.incluida.por}` : ''} em {new Date(etapa.incluida.em).toLocaleDateString('pt-BR')}</span>
+        : etapa.corrigida
         ? <span className="ficha-situacao feita" title="Corrigida depois da conversa: vale sobre o que a Maia escreveu"><Icone nome="check" tamanho={13} />Corrigida{etapa.corrigida.por ? ` por ${etapa.corrigida.por}` : ''} em {new Date(etapa.corrigida.em).toLocaleDateString('pt-BR')}</span>
         : etapa.confirmada
           ? <span className="ficha-situacao feita" title="Conferida por uma pessoa depois da conversa"><Icone nome="check" tamanho={13} />Confirmada{etapa.confirmada.por ? ` por ${etapa.confirmada.por}` : ''} em {new Date(etapa.confirmada.em).toLocaleDateString('pt-BR')}</span>
@@ -865,6 +881,75 @@ function DialogoEtapa({ numero, etapa, aoSalvar, aoFechar }: { numero: number; e
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={aoFechar} disabled={salvando}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={salvando || nome.trim().length < 2}>{salvando ? 'Salvando…' : 'Salvar correção'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/**
+ * Incluir uma etapa que faltou na conversa (decisão 279): o nome, a descrição, as exceções e onde ela entra. Antes de
+ * gravar, a Maia confere a etapa. Se algo parecer estranho, ela avisa e a pessoa decide: revisar ou incluir assim mesmo.
+ */
+function DialogoNovaEtapa({ entrevistaId, etapas, aoIncluir, aoFechar }: {
+  entrevistaId: string; etapas: Etapa[];
+  aoIncluir: (x: { resultado: ResultadoEntrevista; tem_fluxograma: boolean; processo_id: string | null }) => Promise<void>; aoFechar: () => void;
+}) {
+  const [nome, setNome] = useState('');
+  const [descricao, setDescricao] = useState('');
+  const [excecoes, setExcecoes] = useState('');
+  const [depoisDe, setDepoisDe] = useState(etapas.length - 1); // no fim, por padrão
+  const [fase, setFase] = useState<'editando' | 'conferindo' | 'avisos' | 'salvando'>('editando');
+  const [avisos, setAvisos] = useState<string[]>([]);
+  const [erro, setErro] = useState('');
+  const ocupado = fase === 'conferindo' || fase === 'salvando';
+  const dados = () => ({ depois_de: depoisDe, total: etapas.length, etapa: { nome: nome.trim(), descricao: descricao.trim(), excecoes: daLinhas(excecoes) } });
+  async function incluir() {
+    setFase('salvando');
+    try { await aoIncluir(await incluirEtapaNaFicha(entrevistaId, dados())); } catch (err) { setErro(msg(err)); setFase('editando'); }
+  }
+  async function enviar(ev: React.FormEvent) {
+    ev.preventDefault();
+    setErro('');
+    if (fase === 'avisos') return void incluir(); // a pessoa leu os avisos e quer incluir assim mesmo
+    setFase('conferindo');
+    try {
+      const c = await conferirEtapaDaFicha(entrevistaId, dados());
+      if (c.avisos.length) { setAvisos(c.avisos); setFase('avisos'); return; }
+    } catch (err) { setErro(msg(err)); setFase('editando'); return; }
+    await incluir();
+  }
+  const mudar = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); if (fase === 'avisos') { setFase('editando'); setAvisos([]); } };
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="nova-etapa-titulo" onClick={() => !ocupado && aoFechar()}>
+      <form className="dialog dialog-lg dialogo-etapa" onClick={(ev) => ev.stopPropagation()} onSubmit={enviar}>
+        <div className="dialogo-etapa-topo">
+          <h2 id="nova-etapa-titulo">Adicionar etapa</h2>
+          <p className="notice">Para uma etapa que faltou na conversa.</p>
+        </div>
+        <label className="field"><span>Nome da etapa</span><input value={nome} onChange={(ev) => mudar(setNome)(ev.target.value)} maxLength={200} required minLength={2} autoFocus disabled={ocupado} /></label>
+        <label className="field"><span>Descrição</span><textarea rows={3} value={descricao} onChange={(ev) => mudar(setDescricao)(ev.target.value)} maxLength={1500} disabled={ocupado} /></label>
+        <label className="field"><span>Exceções</span><textarea rows={2} value={excecoes} onChange={(ev) => mudar(setExcecoes)(ev.target.value)} placeholder="Uma por linha" disabled={ocupado} /></label>
+        <label className="field">
+          <span>Posição</span>
+          <select value={depoisDe} onChange={(ev) => mudar(setDepoisDe)(Number(ev.target.value))} disabled={ocupado}>
+            <option value={-1}>No início</option>
+            {etapas.map((x, i) => <option key={i} value={i}>Depois de {i + 1}. {x.nome}</option>)}
+          </select>
+        </label>
+        {fase === 'avisos' && (
+          <div className="dialogo-etapa-avisos" role="alert">
+            <strong><Icone nome="ia" tamanho={15} />A Maia notou {avisos.length === 1 ? 'um ponto' : `${avisos.length} pontos`}</strong>
+            <ul>{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul>
+            <span>Revise a etapa ou inclua como está.</span>
+          </div>
+        )}
+        {erro && <p className="form-erro" role="alert">{erro}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="btn" onClick={aoFechar} disabled={ocupado}>Cancelar</button>
+          <button type="submit" className="btn btn-primary" disabled={ocupado || nome.trim().length < 2}>
+            {fase === 'conferindo' ? 'A Maia está conferindo…' : fase === 'salvando' ? 'Incluindo…' : fase === 'avisos' ? 'Incluir mesmo assim' : 'Adicionar etapa'}
+          </button>
         </div>
       </form>
     </div>

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
 import { decisoesDeUmCaminhoSo } from '@/lib/fluxo/conferir';
 import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
-import { custoAnalise, textoParaFluxograma } from '@/lib/server/entrevistas';
+import { custoAnalise, marcarEtapasNoFluxograma, textoParaFluxograma } from '@/lib/server/entrevistas';
 import { registrarUso } from '@/lib/server/custos';
 import { contextoDoProcesso } from '@/lib/server/contexto-do-processo';
 import { BIBLIOTECAS, TIPOS, criar } from '@/lib/server/fluxogramas';
@@ -46,6 +46,10 @@ export const POST = (req: Request) =>
     const u = uso as UsoIa | null;
     if (u) await registrarUso({ recurso: 'fluxograma', processo_id: p.processo_id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida });
     const criado = await criar({ nome: p.nome || fluxo.titulo, xml: gerarXml(fluxo, { biblioteca: p.biblioteca }), origem: 'ia', schema: fluxo, processo_id: p.processo_id, substituir: p.substituir, tipo: p.tipo, biblioteca: p.biblioteca });
+    // O As Is gerado das conversas já conta com as etapas incluídas à mão nelas (decisão 279): o aviso some.
+    if (p.origem === 'entrevista' && p.processo_id && p.entrevistas && (p.tipo ?? 'as_is') === 'as_is') {
+      try { await marcarEtapasNoFluxograma(p.processo_id, p.entrevistas); } catch (e) { console.warn('fluxograma: as etapas novas não foram marcadas:', e instanceof Error ? e.message : e); }
+    }
     // Decisão com um caminho só (decisão 259): o desenho é salvo como veio e quem gerou é avisado, para completar no editor.
     return { ...criado, decisoes_incompletas: decisoesDeUmCaminhoSo(fluxo) };
   });

@@ -92,6 +92,13 @@ export const desistirComplemento = (id: string) => api<{ ok: true }>(`/api/entre
 /** Corrige uma etapa da ficha (decisão 165); devolve o resultado como ficou. */
 export const corrigirEtapaDaFicha = (id: string, indice: number, nome_atual: string, etapa: Omit<Etapa, 'corrigida'>) =>
   api<{ resultado: ResultadoEntrevista }>(`/api/entrevistas/${id}/etapas`, { method: 'PATCH', body: JSON.stringify({ indice, nome_atual, etapa }) });
+/** Uma etapa que faltou na conversa (decisão 279): a posição, quantas etapas a tela mostrava e o conteúdo. */
+export type InclusaoDeEtapa = { depois_de: number; total: number; etapa: { nome: string; descricao: string; excecoes: string[] } };
+/** A Maia confere a etapa antes de incluir: avisos para a pessoa decidir. `conferida` falso: a Maia não respondeu. */
+export const conferirEtapaDaFicha = (id: string, dados: InclusaoDeEtapa) =>
+  api<{ conferida: boolean; avisos: string[] }>(`/api/entrevistas/${id}/etapas/conferir`, { method: 'POST', body: JSON.stringify(dados) });
+export const incluirEtapaNaFicha = (id: string, dados: InclusaoDeEtapa) =>
+  api<{ resultado: ResultadoEntrevista; tem_fluxograma: boolean; processo_id: string | null }>(`/api/entrevistas/${id}/etapas`, { method: 'PUT', body: JSON.stringify(dados) });
 /** Reescreve uma dúvida que ficou em aberto ou, sem `texto`, descarta (decisão 205). */
 export const alterarDuvidaDaEntrevista = (id: string, indice: number, texto_atual: string, texto?: string) =>
   api<{ resultado: ResultadoEntrevista }>(`/api/entrevistas/${id}/duvidas`, { method: 'PATCH', body: JSON.stringify({ indice, texto_atual, ...(texto === undefined ? {} : { texto }) }) });

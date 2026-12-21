@@ -4,7 +4,7 @@ import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_P
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { armazenamento, conferirTamanho } from './armazenamento';
 import { contextoDoProcesso } from './contexto-do-processo';
-import { guardarCustoDasEntrevistas, type EntrevistaQueSai } from './custos';
+import { guardarCustoDasEntrevistas, registrarUso, type EntrevistaQueSai } from './custos';
 export type { EntrevistaQueSai };
 import { carteiroConfigurado, enviarEmail } from './carteiro';
 import { ErroApi } from './http';
@@ -352,6 +352,119 @@ export async function corrigirEtapa(id: string, c: z.infer<typeof CorrecaoDaEtap
   return { resultado };
 }
 
+// --- Incluir uma etapa que faltou na conversa (decisão 279) ---
+
+export const InclusaoDaEtapaSchema = z.object({
+  depois_de: z.number().int().min(-1).max(99), // o índice da etapa que vem antes; -1: no início
+  total: z.number().int().min(0).max(100), // quantas etapas a tela mostrava: se a ficha mudou nesse meio-tempo, o pedido é recusado
+  etapa: z.object({
+    nome: z.string().trim().min(2, 'Dê um nome à etapa.').max(200),
+    descricao: z.string().trim().max(1500),
+    excecoes: lista,
+  }),
+});
+type Inclusao = z.infer<typeof InclusaoDaEtapaSchema>;
+
+/** Quem pode mexer na ficha e em que momento: as mesmas regras de corrigir e confirmar. Devolve a linha e as etapas. */
+async function fichaParaIncluir(id: string, c: Inclusao, pessoa?: Pessoa | null) {
+  const linha = await carregar(id);
+  exigirAtiva(linha);
+  if (!ehGestor(pessoa) && linha.entrevistado_id && linha.entrevistado_id !== pessoa?.id) throw new ErroApi(403, 'Só a pessoa entrevistada, gestores e administradores incluem etapas na ficha.', 'outra_pessoa');
+  if (finalidadeDe(linha) === 'regras') throw new ErroApi(409, 'A conversa de regras de negócio não tem etapas.');
+  if (linha.status !== 'concluida' || !linha.resultado) throw new ErroApi(409, 'A etapa só pode ser incluída depois que o resultado estiver pronto.');
+  const etapas = linha.resultado.ficha.etapas;
+  if (etapas.length !== c.total || c.depois_de >= etapas.length) throw new ErroApi(409, 'A ficha mudou desde que você abriu a página. Atualize a página e inclua a etapa de novo.', 'ficha_mudou');
+  if (etapas.length >= 60) throw new ErroApi(409, 'A ficha já tem etapas demais.');
+  if (etapas.some((e) => mesmoNome(e.nome, c.etapa.nome))) throw new ErroApi(409, 'Já existe uma etapa com esse nome na ficha.', 'nome_repetido');
+  return { linha, resultado: linha.resultado, etapas };
+}
+
+const ConferenciaDaEtapaSchema = z.object({
+  avisos: z.array(z.string().describe('Um aviso curto e direto para a pessoa, em uma frase, citando a etapa pelo número quando ajudar')).describe('Vazio quando a etapa nova faz sentido como está. No máximo três'),
+});
+const SISTEMA_CONFERENCIA_DA_ETAPA = `Você ajuda a manter a lista de etapas de um processo de trabalho, levantada numa entrevista. Uma pessoa que conhece o processo quer incluir uma etapa que faltou. Ela conhece o processo melhor que você: seu papel é só avisar quando algo parece estranho, nunca impedir. Você não conhece a empresa nem o ramo dela, e o processo pode ser de qualquer área.
+
+Avise só nestes casos, com no máximo três avisos, cada um em uma frase simples em português do Brasil:
+- A etapa nova repete, ou quase repete, uma etapa que já existe (diga qual).
+- A posição escolhida não combina com as etapas vizinhas: ela depende de algo que só acontece depois, ou outra etapa anterior depende dela (diga onde parece encaixar melhor).
+- O que foi escrito não é uma etapa, e sim o modo de executar outra etapa (um clique, um detalhe de sistema) ou uma regra, uma exceção ou uma observação.
+- O nome não diz o que fica pronto (verbos vagos como "fazer", "gerenciar", "processar").
+
+Se a etapa faz sentido como está, devolva a lista vazia. Na dúvida, não avise. Não reescreva a etapa, não elogie e não comente o resto do processo.`;
+
+/** A Maia confere a etapa antes de ela entrar (decisão 279): avisa, não barra. Sem a IA no ar, a inclusão segue sem conferência. */
+export async function conferirInclusaoDaEtapa(id: string, c: Inclusao, pessoa?: Pessoa | null) {
+  const { linha, resultado, etapas } = await fichaParaIncluir(id, c, pessoa);
+  const f = resultado.ficha;
+  const pedido = [
+    `<processo>\nTema: ${linha.tema}\n${f.objetivo ? `Objetivo: ${f.objetivo}\n` : ''}${f.gatilho ? `Começa quando: ${f.gatilho}\n` : ''}${f.resultado ? `Termina com: ${f.resultado}\n` : ''}</processo>`,
+    `<etapas_atuais>\n${etapas.map((e, i) => `${i + 1}. ${e.nome}${e.descricao ? `: ${e.descricao}` : ''}`).join('\n') || '(nenhuma)'}\n</etapas_atuais>`,
+    `<etapa_nova>\nPosição: ${c.depois_de < 0 ? 'no início, antes da etapa 1' : c.depois_de === etapas.length - 1 ? `no fim, depois da etapa ${c.depois_de + 1}` : `entre a etapa ${c.depois_de + 1} e a etapa ${c.depois_de + 2}`}\nNome: ${c.etapa.nome}\n${c.etapa.descricao ? `Descrição: ${c.etapa.descricao}\n` : ''}${c.etapa.excecoes.length ? `Exceções: ${c.etapa.excecoes.join('; ')}\n` : ''}</etapa_nova>`,
+  ].join('\n\n');
+  try {
+    let uso: UsoIa | null = null;
+    const r = await chamarEstruturado(ConferenciaDaEtapaSchema, SISTEMA_CONFERENCIA_DA_ETAPA, pedido, { modelo: MODELO_CONSULTA, maxTokens: 600, pensar: false, esforco: 'low', limiteMs: 25_000, aoUsar: (u) => { uso = u; } });
+    const u = uso as UsoIa | null;
+    if (u) await registrarUso({ recurso: 'outros', processo_id: linha.processo_id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida, pessoa_id: pessoa?.id ?? null });
+    return { conferida: true, avisos: r.avisos.map((a) => a.trim().slice(0, 300)).filter(Boolean).slice(0, 3) };
+  } catch (e) {
+    console.warn('entrevistas: a conferência da etapa nova falhou:', e instanceof Error ? e.message : e);
+    return { conferida: false, avisos: [] as string[] };
+  }
+}
+
+/**
+ * Inclui na ficha uma etapa que faltou na conversa (decisão 279): quem pode corrigir pode incluir. A etapa entra na
+ * posição escolhida, já confirmada, com quem incluiu e quando. A descrição do processo fica como está. A resposta diz
+ * se o processo tem fluxograma, que passa a estar sem esta etapa até ser gerado de novo ou marcado como atualizado.
+ */
+export async function incluirEtapa(id: string, c: Inclusao, pessoa?: Pessoa | null) {
+  const { linha, resultado: anterior, etapas } = await fichaParaIncluir(id, c, pessoa);
+  const marca = { por: pessoa?.nome ?? null, por_id: pessoa?.id ?? null, em: agora() };
+  const nova: Etapa = { nome: c.etapa.nome, responsavel: '', descricao: c.etapa.descricao, ferramentas: [], entradas: [], saidas: [], regras: [], excecoes: c.etapa.excecoes, incluida: marca, confirmada: marca };
+  const resultado: ResultadoEntrevista = { ...anterior, ficha: { ...anterior.ficha, etapas: [...etapas.slice(0, c.depois_de + 1), nova, ...etapas.slice(c.depois_de + 1)] } };
+  await salvar(id, { resultado });
+  let tem_fluxograma = false;
+  if (linha.processo_id) {
+    const { data, error } = await supabase().from('fluxogramas').select('id').eq('tenant_id', TENANT_PADRAO).eq('processo_id', linha.processo_id).limit(1);
+    if (error) console.warn('entrevistas: não deu para saber se o processo tem fluxograma:', error.message);
+    tem_fluxograma = !!data?.length;
+  }
+  return { resultado, tem_fluxograma, processo_id: linha.processo_id ?? null };
+}
+
+/** As etapas incluídas à mão que o fluxograma do processo ainda não tem (decisão 279), nas conversas concluídas e não arquivadas. */
+async function etapasNovasDoProcesso(processoId: string, ids?: string[]) {
+  if (!UUID.test(processoId)) throw new ErroApi(404, 'Processo não encontrado');
+  let q = supabase().from('entrevistas').select('id, resultado').eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).eq('status', 'concluida').is('arquivado_em', null);
+  if (ids) q = q.in('id', ids);
+  const { data, error } = await q.limit(500);
+  if (error) throw error;
+  return ((data ?? []) as { id: string; resultado: ResultadoEntrevista | null }[])
+    .map((l) => ({ ...l, novas: (l.resultado?.ficha?.etapas ?? []).filter((e) => e.incluida && !e.incluida.no_fluxograma) }))
+    .filter((l) => l.novas.length > 0);
+}
+
+/** Quantas etapas novas o fluxograma do processo não tem, e os nomes delas, para a etiqueta de aviso. */
+export async function etapasForaDoFluxograma(processoId: string) {
+  const nomes = (await etapasNovasDoProcesso(processoId)).flatMap((l) => l.novas.map((e) => e.nome));
+  return { fora: nomes.length, etapas: nomes.slice(0, 20) };
+}
+
+/**
+ * O fluxograma passa a contar com as etapas incluídas à mão: foi gerado de novo a partir das conversas (`ids`) ou a
+ * pessoa marcou que ele já está atualizado (sem `ids`: todas as conversas do processo).
+ */
+export async function marcarEtapasNoFluxograma(processoId: string, ids?: string[]) {
+  const em = agora();
+  for (const l of await etapasNovasDoProcesso(processoId, ids)) {
+    const r = l.resultado!;
+    const resultado: ResultadoEntrevista = { ...r, ficha: { ...r.ficha, etapas: r.ficha.etapas.map((e) => (e.incluida && !e.incluida.no_fluxograma ? { ...e, incluida: { ...e.incluida, no_fluxograma: em } } : e)) } };
+    await salvar(l.id, { resultado });
+  }
+  return etapasForaDoFluxograma(processoId);
+}
+
 export const ConfirmacaoDasEtapasSchema = z.union([
   z.object({ todas: z.literal(true), total: z.number().int().min(1).max(100) }),
   z.object({ indice: z.number().int().min(0).max(99), nome_atual: z.string().max(300) }),
@@ -409,10 +522,10 @@ export async function alterarDuvida(id: string, c: z.infer<typeof DuvidaSchema>,
 }
 
 /** O conteúdo da etapa, sem as marcas de correção e de confirmação: para saber se a análise refeita mudou a etapa. */
-const conteudoDaEtapa = ({ corrigida: _c, confirmada: _k, ...e }: Etapa) => JSON.stringify([e.nome, e.responsavel, e.descricao, e.ferramentas, e.entradas, e.saidas, e.regras, e.excecoes]);
+const conteudoDaEtapa = ({ corrigida: _c, confirmada: _k, incluida: _i, ...e }: Etapa) => JSON.stringify([e.nome, e.responsavel, e.descricao, e.ferramentas, e.entradas, e.saidas, e.regras, e.excecoes]);
 
-/** As etapas corrigidas por pessoas (decisão 165), para a análise refeita mantê-las. */
-const etapasCorrigidas = (r: ResultadoEntrevista | null | undefined) => (r?.ficha.etapas ?? []).filter((e) => e.corrigida);
+/** As etapas corrigidas ou incluídas por pessoas (decisões 165 e 279), para a análise refeita mantê-las. */
+const etapasCorrigidas = (r: ResultadoEntrevista | null | undefined) => (r?.ficha.etapas ?? []).filter((e) => e.corrigida || e.incluida);
 const mesmoNome = (a: string, b: string) => a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
 
 // --- Voltar para fechar pontos em aberto (decisão 56) ---
@@ -556,7 +669,7 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
       f.objetivo && `Objetivo: ${f.objetivo}`,
       f.gatilho && `O que dá início: ${f.gatilho}`,
       f.resultado && `Resultado: ${f.resultado}`,
-      f.etapas?.length && `Etapas:\n${f.etapas.map((e, k) => `${k + 1}. ${e.corrigida ? '[corrigida por uma pessoa depois da conversa] ' : ''}${e.nome}${e.responsavel ? ` (quem faz: ${e.responsavel})` : ''}${e.descricao ? `: ${e.descricao}` : ''}${lista('ferramentas', e.ferramentas)}${lista('entradas', e.entradas)}${lista('saídas', e.saidas)}${lista('regras', e.regras)}${lista('exceções', e.excecoes)}`).join('\n')}`,
+      f.etapas?.length && `Etapas:\n${f.etapas.map((e, k) => `${k + 1}. ${e.incluida ? '[incluída por uma pessoa depois da conversa: não está na transcrição, mas faz parte do processo e entra no desenho nesta posição] ' : e.corrigida ? '[corrigida por uma pessoa depois da conversa] ' : ''}${e.nome}${e.responsavel ? ` (quem faz: ${e.responsavel})` : ''}${e.descricao ? `: ${e.descricao}` : ''}${lista('ferramentas', e.ferramentas)}${lista('entradas', e.entradas)}${lista('saídas', e.saidas)}${lista('regras', e.regras)}${lista('exceções', e.excecoes)}`).join('\n')}`,
       f.dificuldades?.length && `Dificuldades relatadas: ${f.dificuldades.join('; ')}`,
       f.numeros?.length && `Números relatados pela pessoa: ${f.numeros.map((n) => `${n.valor}${n.sobre ? ` (${n.sobre})` : ''}`).join('; ')}`,
       f.melhorias?.length && `O que a pessoa mudaria no processo: ${f.melhorias.join('; ')}`,
@@ -1464,7 +1577,7 @@ export function montarPedidoAnalise(l: Pick<Linha, 'tema' | 'contexto' | 'turnos
     : '';
   // Etapas que uma pessoa corrigiu na ficha anterior (decisão 165): valem sobre a conversa.
   const corrigidas = anteriores?.corrigidas?.length
-    ? `\n\n<etapas_corrigidas>\nDepois da análise anterior, uma pessoa corrigiu estas etapas da ficha. Elas valem sobre o que está na conversa: mantenha cada uma na ficha nova com o mesmo nome e o mesmo conteúdo, na posição em que ela acontece; só acrescente o que a pessoa disse de novo na continuação, sem contradizer a correção.\n${anteriores.corrigidas.map((e) => `- ${e.nome}${e.responsavel ? ` (quem faz: ${e.responsavel})` : ''}${e.descricao ? `: ${e.descricao}` : ''}${[['ferramentas', e.ferramentas], ['entradas', e.entradas], ['saídas', e.saidas], ['regras', e.regras], ['exceções', e.excecoes]].filter(([, v]) => (v as string[]).length).map(([k, v]) => `; ${k}: ${(v as string[]).join(', ')}`).join('')}`).join('\n')}\n</etapas_corrigidas>`
+    ? `\n\n<etapas_corrigidas>\nDepois da análise anterior, uma pessoa corrigiu ou incluiu estas etapas da ficha. Elas valem sobre o que está na conversa, mesmo as que a conversa não cita: mantenha cada uma na ficha nova com o mesmo nome e o mesmo conteúdo, na posição em que ela acontece; só acrescente o que a pessoa disse de novo na continuação, sem contradizer a correção.\n${anteriores.corrigidas.map((e) => `- ${e.nome}${e.responsavel ? ` (quem faz: ${e.responsavel})` : ''}${e.descricao ? `: ${e.descricao}` : ''}${[['ferramentas', e.ferramentas], ['entradas', e.entradas], ['saídas', e.saidas], ['regras', e.regras], ['exceções', e.excecoes]].filter(([, v]) => (v as string[]).length).map(([k, v]) => `; ${k}: ${(v as string[]).join(', ')}`).join('')}`).join('\n')}\n</etapas_corrigidas>`
     : '';
   const bloco = blocoDosRecados(recados);
   return `<processo>\nTema da entrevista: ${l.tema}\n${l.contexto ? `Contexto: ${l.contexto}\n` : ''}</processo>\n\n${pessoa}<entrevista>\n${transcricaoDaConversa(l.turnos)}\n</entrevista>${bloco ? `\n\n${bloco}` : ''}${antes}${corrigidas}`;
@@ -1571,7 +1684,7 @@ export async function encerrar(id: string, pessoa?: Pessoa | null) {
       // As etapas corrigidas por pessoas (decisão 165) continuam marcadas na ficha nova, pelo nome.
       const corrigidas = etapasCorrigidas(anterior);
       const ficha = corrigidas.length
-        ? { ...r.ficha, etapas: r.ficha.etapas.map((et) => { const c = corrigidas.find((x) => mesmoNome(x.nome, et.nome)); const igual = anterior?.ficha.etapas.find((x) => x.confirmada && conteudoDaEtapa(x) === conteudoDaEtapa(et)); return { ...et, ...(c ? { corrigida: c.corrigida } : {}), ...(igual ? { confirmada: igual.confirmada } : {}) }; }) }
+        ? { ...r.ficha, etapas: r.ficha.etapas.map((et) => { const c = corrigidas.find((x) => mesmoNome(x.nome, et.nome)); const igual = anterior?.ficha.etapas.find((x) => x.confirmada && conteudoDaEtapa(x) === conteudoDaEtapa(et)); return { ...et, ...(c?.corrigida ? { corrigida: c.corrigida } : {}), ...(c?.incluida ? { incluida: c.incluida, confirmada: c.confirmada } : {}), ...(igual ? { confirmada: igual.confirmada } : {}) }; }) }
         : r.ficha;
       resultado = { ...(perfil ? { entrevistado: perfil } : {}), descricao: limparHtml(r.descricao), ficha, ...fecharPendencias(r), ...descartadas, conducao: conducaoDaAnalise(r.conducao, temPedido, recados.length) };
     }

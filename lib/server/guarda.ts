@@ -38,6 +38,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'processos/[id]/copiar': { POST: ['processo', 'ver'] },
   'processos/[id]/icone': { PUT: ['processo', 'editar'] },
   'processos/[id]/fluxograma/tornar-as-is': { POST: ['processo', 'editar'] }, // o To Be vira o As Is (decisão 207)
+  'processos/[id]/fluxograma/etapas-novas': { GET: ['processo', 'ver'], POST: ['processo', 'editar'] }, // etapas incluídas à mão que o fluxograma não tem (decisão 279)
   'processos/[id]/arquivos': { GET: ['processo', 'navegar'] },
   'processos/[id]/conexoes': { GET: 'livre', POST: ['processo', 'editar'], PATCH: ['processo', 'editar'], DELETE: ['processo', 'editar'] },
   'processos/[id]/previa': { GET: ['processo', 'ver'] },
@@ -71,7 +72,8 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'entrevistas/[id]/conversa': { PUT: participar },
   'entrevistas/[id]/duvidas': { PATCH: participar },
   'entrevistas/[id]/encerrar': { POST: participar },
-  'entrevistas/[id]/etapas': { PATCH: participar, POST: participar },
+  'entrevistas/[id]/etapas': { PATCH: participar, POST: participar, PUT: participar },
+  'entrevistas/[id]/etapas/conferir': { POST: participar }, // a Maia confere a etapa que vai ser incluída (decisão 279)
   'entrevistas/[id]/pulso': { POST: participar, DELETE: participar },
   'entrevistas/[id]/retomar': { POST: participar, DELETE: participar },
   'entrevistas/[id]/sessao': { GET: participar, POST: participar },

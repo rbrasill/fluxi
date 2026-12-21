@@ -1,4 +1,4 @@
-import { ConfirmacaoDasEtapasSchema, CorrecaoDaEtapaSchema, confirmarEtapas, corrigirEtapa } from '@/lib/server/entrevistas';
+import { ConfirmacaoDasEtapasSchema, CorrecaoDaEtapaSchema, InclusaoDaEtapaSchema, confirmarEtapas, corrigirEtapa, incluirEtapa } from '@/lib/server/entrevistas';
 import { responder } from '@/lib/server/http';
 import { pessoaEm, pessoaLogada } from '@/lib/server/sessao';
 
@@ -12,3 +12,7 @@ export const PATCH = (req: Request, { params }: Ctx) =>
 /** Confirma uma etapa da ficha, ou todas as que faltam (decisão 166): as mesmas pessoas que corrigem. */
 export const POST = (req: Request, { params }: Ctx) =>
   responder(async () => { const { id } = await params; return confirmarEtapas(id, ConfirmacaoDasEtapasSchema.parse(await req.json()), await pessoaEm('entrevista', id)); });
+
+/** Inclui na ficha uma etapa que faltou na conversa (decisão 279): as mesmas pessoas que corrigem. */
+export const PUT = (req: Request, { params }: Ctx) =>
+  responder(async () => { const { id } = await params; return incluirEtapa(id, InclusaoDaEtapaSchema.parse(await req.json()), await pessoaEm('entrevista', id)); });
