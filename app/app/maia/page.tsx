@@ -390,7 +390,7 @@ function ConteudoPainel() {
             {(c.finalidades ?? []).map((f) => (
               <div key={f.id}><dt>{f.rotulo}{f.ligada ? '' : ' (ainda desligada)'}</dt><dd>{f.resumo} A Maia cobre: {f.topicos.join(', ').toLowerCase()}.</dd></div>
             ))}
-            <div><dt>Onde mudar</dt><dd>Os modelos e a voz mudam pelas variáveis INCFLOW_MODELO_VOZ, INCFLOW_VOZ_ENTREVISTA, INCFLOW_MODELO_CONSULTA e INCFLOW_MODELO_ANALISE, na Vercel. O jeito de conversar, os limites e as frases ficam no código.</dd></div>
+            <div><dt>Onde mudar</dt><dd>A voz e os modelos mudam por variáveis na Vercel: INCFLOW_VOZ_ENTREVISTA, INCFLOW_MODELO_VOZ, INCFLOW_MODELO_ANALISE, INCFLOW_MODELO_SUPERVISOR, INCFLOW_MODELO_CONSULTA, INCFLOW_MODELO_ACOMPANHAMENTO e INCFLOW_MODELO_FLUXO. O jeito de conversar, os limites e as frases ficam no código.</dd></div>
           </dl>
         </details>
       </section>

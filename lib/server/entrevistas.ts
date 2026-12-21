@@ -415,8 +415,9 @@ Exemplos do formato (não do conteúdo):
 No máximo dois avisos. Se a etapa faz sentido como está, devolva a lista vazia. Se você não tem uma sugestão clara, não avise. Não reescreva a etapa, não elogie e não comente o resto do processo.`;
 
 /**
- * A Maia confere a etapa antes de ela entrar (decisões 279 e 280): avisa, não barra. Quem confere primeiro é o
- * GPT-6 Luna (com as reservas da Groq); se nenhum responder, o Claude. Sem a IA no ar, a inclusão segue sem conferência.
+ * A Maia confere a etapa antes de ela entrar (decisões 279, 280 e 284): avisa, não barra. Quem confere primeiro é o
+ * Claude Sonnet; se ele não responder, o GPT-6 Luna (com as reservas da Groq). Sem a IA no ar, a inclusão segue sem
+ * conferência. Os tempos somados cabem no maxDuration (60 s) da rota: 20 s do Sonnet e até três modelos de 12 s.
  */
 export async function conferirInclusaoDaEtapa(id: string, c: Inclusao, pessoa?: Pessoa | null) {
   const { linha, resultado, etapas } = await fichaParaIncluir(id, c, pessoa);
@@ -427,21 +428,28 @@ export async function conferirInclusaoDaEtapa(id: string, c: Inclusao, pessoa?: 
     `<etapa_nova>\nPosição: ${c.depois_de < 0 ? 'no início, antes da etapa 1' : c.depois_de === etapas.length - 1 ? `no fim, depois da etapa ${c.depois_de + 1}` : `entre a etapa ${c.depois_de + 1} e a etapa ${c.depois_de + 2}`}\nNome: ${c.etapa.nome}\n${c.etapa.descricao ? `Descrição: ${c.etapa.descricao}\n` : ''}${c.etapa.excecoes.length ? `Exceções: ${c.etapa.excecoes.join('; ')}\n` : ''}</etapa_nova>`,
   ].join('\n\n');
   const limpar = (avisos: string[]) => avisos.map((a) => a.trim().slice(0, 300)).filter(Boolean).slice(0, 2);
+  const registrar = (g: { provedor: string; modelo: string; custo_usd: number; entrada_tokens: number; saida_tokens: number }) =>
+    registrarUso({ recurso: 'outros', processo_id: linha.processo_id, ...g, pessoa_id: pessoa?.id ?? null });
+  let uso: UsoIa | null = null;
+  // O custo entra mesmo quando a resposta não serve: ela também é cobrada.
+  const registrarClaude = async () => {
+    const u = uso as UsoIa | null;
+    if (u) await registrar({ provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida });
+  };
   try {
-    const { resultado: r } = await completarJson(
-      { prompt: `${SISTEMA_CONFERENCIA_DA_ETAPA}\n\n${pedido}`, schema: SCHEMA_CONFERENCIA_DA_ETAPA, esforco: 'medium', maxTokens: 4000, temperatura: 0.2 },
-      (bruto) => ConferenciaDaEtapaSchema.parse(bruto),
-      (g) => registrarUso({ recurso: 'outros', processo_id: linha.processo_id, ...g, pessoa_id: pessoa?.id ?? null }),
-    );
+    const r = await chamarEstruturado(ConferenciaDaEtapaSchema, SISTEMA_CONFERENCIA_DA_ETAPA, pedido, { modelo: MODELO_CONSULTA, maxTokens: 4000, pensar: false, esforco: 'low', limiteMs: 20_000, aoUsar: (u) => { uso = u; } });
+    await registrarClaude();
     return { conferida: true, avisos: limpar(r.avisos) };
   } catch (e) {
-    console.warn('entrevistas: o GPT não conferiu a etapa nova; tentando o Claude:', e instanceof Error ? e.message : e);
+    console.warn('entrevistas: o Claude não conferiu a etapa nova; tentando o GPT:', e instanceof Error ? e.message : e);
+    await registrarClaude();
   }
   try {
-    let uso: UsoIa | null = null;
-    const r = await chamarEstruturado(ConferenciaDaEtapaSchema, SISTEMA_CONFERENCIA_DA_ETAPA, pedido, { modelo: MODELO_CONSULTA, maxTokens: 4000, pensar: false, esforco: 'low', limiteMs: 25_000, aoUsar: (u) => { uso = u; } });
-    const u = uso as UsoIa | null;
-    if (u) await registrarUso({ recurso: 'outros', processo_id: linha.processo_id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida, pessoa_id: pessoa?.id ?? null });
+    const { resultado: r } = await completarJson(
+      { prompt: `${SISTEMA_CONFERENCIA_DA_ETAPA}\n\n${pedido}`, schema: SCHEMA_CONFERENCIA_DA_ETAPA, esforco: 'medium', maxTokens: 4000, temperatura: 0.2, limiteMs: 12_000 },
+      (bruto) => ConferenciaDaEtapaSchema.parse(bruto),
+      registrar,
+    );
     return { conferida: true, avisos: limpar(r.avisos) };
   } catch (e) {
     console.warn('entrevistas: a conferência da etapa nova falhou:', e instanceof Error ? e.message : e);

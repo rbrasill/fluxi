@@ -174,7 +174,7 @@ A análise custa em média **US$ 0,144** (8.634 tokens de entrada e 4.051 de sa�
 
 **Atualização de 21/12/2026 (decisão 283):** a análise passou para o Claude Opus 5.6 (US$ 4 / 20). Os números abaixo são os do Opus 4.8, da época do estudo.
 
-Pesquisa de 08/12/2026 sobre modelos da OpenAI que pudessem substituir o Opus 4.8 na análise. **Decisão do Rafael: não trocar por enquanto.** A análise continua no Claude Opus 4.8.
+Pesquisa de 08/12/2026 sobre modelos da OpenAI que pudessem substituir o Opus 4.8 na análise. **Decisão do Rafael: não trocar por enquanto.** A análise continuou no Claude Opus 4.8 até 21/12/2026.
 
 Preços por 1M tokens (entrada / saída), conferidos pelo Rafael com a tabela da OpenAI; custo por análise com a média medida acima:
 

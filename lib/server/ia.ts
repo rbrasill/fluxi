@@ -126,9 +126,9 @@ export async function chamarEstruturado<T extends z.ZodTypeAny>(schema: T, siste
       messages: [{ role: 'user', content: conteudo }],
       // O `timeout` vale por tentativa e o SDK tenta de novo quando ele estoura; o `signal` fecha a conta no total.
     }, { timeout: opcoes.limiteMs ?? 290_000, ...(opcoes.limiteMs ? { signal: AbortSignal.timeout(opcoes.limiteMs) } : {}) }); // cabe no maxDuration (300 s) da rota
-    const conteudoLido = conteudoDe(resposta, 'O processo ficou grande demais para gerar de uma vez. Tente uma gravação menor.');
+    // O uso conta antes de conferir a resposta: cortada, recusada ou fora do formato, ela também é cobrada.
     opcoes.aoUsar?.({ modelo: resposta.model, entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens, cache_leitura: resposta.usage.cache_read_input_tokens ?? 0, cache_escrita: resposta.usage.cache_creation_input_tokens ?? 0 });
-    return conteudoLido;
+    return conteudoDe(resposta, 'O processo ficou grande demais para gerar de uma vez. Tente uma gravação menor.');
   } catch (e) {
     throw erroDaIa(e);
   }

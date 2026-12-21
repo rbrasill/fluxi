@@ -2947,7 +2947,7 @@ A Anthropic lançou o Opus 5.6 e o Sonnet 5.6, e o Rafael pediu para atualizar a
 | Fluxograma (decisão 255) | Opus 5.5 | Opus 5.6 |
 | Consultas no meio da conversa (decisão 59) | Sonnet 5.5 | Sonnet 5.6 |
 | Supervisor silencioso (decisão 245) | Sonnet 5.5 | Sonnet 5.6 |
-| Reserva da conferência de etapa, quando o GPT falha (decisão 280) | Sonnet 5.5 | Sonnet 5.6 |
+| Reserva da conferência de etapa, quando o GPT falha (decisão 280; a ordem mudou na 284) | Sonnet 5.5 | Sonnet 5.6 |
 
 - **O raciocínio não desliga mais.** Os 5.6 recusam `disabled` e `between_tools` com erro 400. As quatro chamadas curtas, que rodavam sem raciocínio, passam a usar o raciocínio adaptativo com esforço baixo. O raciocínio conta no limite de tokens, então os limites subiram: consultas, supervisor silencioso e conferência de etapa para 4 mil, conferência das anotações para 8 mil e análise para 24 mil. Só se paga o que é usado.
 - **Tempo durante a ligação.** Medido no banco com os modelos anteriores: consulta com mediana de 3,8 s e máximo de 5,4 s (limite de 12 s); supervisor silencioso, 3,6 s e 6,5 s (12 s); conferência das anotações, 9,7 s e 12,3 s (25 s). Com raciocínio, o 5.6 pode demorar mais. O tempo real ainda não foi medido e aparece no Painel da Maia.
@@ -2956,6 +2956,14 @@ A Anthropic lançou o Opus 5.6 e o Sonnet 5.6, e o Rafael pediu para atualizar a
 - **Retenção de dados.** O Opus 5.6 exige que a Anthropic guarde os dados por 30 dias. Só muda algo para uma conta com retenção zero contratada, em que a API recusaria o pedido.
 - **Como voltar.** As variáveis `INCFLOW_MODELO_ANALISE`, `INCFLOW_MODELO_SUPERVISOR`, `INCFLOW_MODELO_CONSULTA`, `INCFLOW_MODELO_ACOMPANHAMENTO` e `INCFLOW_MODELO_FLUXO` trocam cada modelo na Vercel, sem mexer no código. Se alguma já estiver preenchida lá, vale ela, e não o padrão novo.
 - **A conferir com uso real:** a qualidade da ficha e do fluxograma, comparada com a dos modelos anteriores.
+
+## 284. Conferência da etapa nova: o Sonnet 5.6 na frente, o GPT de reserva (21/12/2026)
+
+Pedido do Rafael. A conferência da etapa que a pessoa inclui na ficha (decisões 279 e 280) passa a ser feita primeiro pelo Claude Sonnet 5.6, com esforço baixo. Se ele não responder, entram o GPT-6 Luna e as reservas da Groq, com a mesma instrução. O modelo segue a variável `INCFLOW_MODELO_CONSULTA`.
+
+- **Tempo:** até 20 s para o Sonnet e até 12 s para cada reserva, para caber nos 60 s da rota.
+- **Custo:** cerca de US$ 0,005 por conferência com o Sonnet, contra US$ 0,0002 com o GPT-6 Luna. A resposta que não serve também é cobrada e agora entra no Painel da Maia.
+- **Revisão dos modelos:** nenhuma chamada do código ficou com modelo antigo. Os nomes antigos que restam são a tabela de preços, que calcula o custo quando uma variável ou a troca automática usa um deles, as regras de compatibilidade em `lib/server/ia.ts` e o histórico em `docs/`. O "Onde mudar" do Painel da Maia e o `.env.example` listam agora todas as variáveis de modelo.
 
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
