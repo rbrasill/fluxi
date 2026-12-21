@@ -9,6 +9,7 @@ export type { EntrevistaQueSai };
 import { carteiroConfigurado, enviarEmail } from './carteiro';
 import { ErroApi } from './http';
 import { chamarEstruturado, type UsoIa } from './ia';
+import { completarJson } from './ia-texto';
 import { emProducao, type Pessoa } from './login';
 import { perfilParaAMaia } from './perfil';
 import { AnaliseRegrasSchema, ConferenciaDePendenciasSchema, INSTRUCAO_CONDUCAO, INSTRUCAO_CONFERENCIA, PedidoConduzidoSchema, RecadosFeitosSchema, blocoDosRecados, SISTEMA_REGRAS, pendenciasConferidas, bancoTemRegras, contextoDaAnalise, guardarSugestoes, montarPedidoRegras, regrasParaAMaia, regrasParaOFluxograma, type RegrasParaAMaia } from './regras';
@@ -380,19 +381,43 @@ async function fichaParaIncluir(id: string, c: Inclusao, pessoa?: Pessoa | null)
 }
 
 const ConferenciaDaEtapaSchema = z.object({
-  avisos: z.array(z.string().describe('Um aviso curto e direto para a pessoa, em uma frase, citando a etapa pelo número quando ajudar')).describe('Vazio quando a etapa nova faz sentido como está. No máximo três'),
+  avisos: z.array(z.string().describe('Um aviso curto: o problema e uma única sugestão, em até 25 palavras')).describe('Vazio quando a etapa nova faz sentido como está. No máximo dois'),
 });
-const SISTEMA_CONFERENCIA_DA_ETAPA = `Você ajuda a manter a lista de etapas de um processo de trabalho, levantada numa entrevista. Uma pessoa que conhece o processo quer incluir uma etapa que faltou. Ela conhece o processo melhor que você: seu papel é só avisar quando algo parece estranho, nunca impedir. Você não conhece a empresa nem o ramo dela, e o processo pode ser de qualquer área.
+const SCHEMA_CONFERENCIA_DA_ETAPA = {
+  nome: 'conferencia_da_etapa',
+  definicao: {
+    type: 'object',
+    properties: { avisos: { type: 'array', items: { type: 'string' }, description: 'Vazio quando a etapa nova faz sentido como está. No máximo dois avisos, cada um com o problema e uma única sugestão, em até 25 palavras.' } },
+    required: ['avisos'],
+    additionalProperties: false,
+  },
+};
+const SISTEMA_CONFERENCIA_DA_ETAPA = `Você ajuda a manter a lista de etapas de um processo de trabalho, levantada numa entrevista. Uma pessoa que conhece o processo quer incluir uma etapa que faltou. Ela conhece o processo melhor que você: seu papel é só avisar quando algo parece claramente fora do lugar, nunca impedir. Você não conhece a empresa nem o ramo dela, e o processo pode ser de qualquer área.
 
-Avise só nestes casos, com no máximo três avisos, cada um em uma frase simples em português do Brasil:
-- A etapa nova repete, ou quase repete, uma etapa que já existe (diga qual).
-- A posição escolhida não combina com as etapas vizinhas: ela depende de algo que só acontece depois, ou outra etapa anterior depende dela (diga onde parece encaixar melhor).
-- O que foi escrito não é uma etapa, e sim o modo de executar outra etapa (um clique, um detalhe de sistema) ou uma regra, uma exceção ou uma observação.
+Avise só nestes casos:
+- A etapa nova repete, ou quase repete, uma etapa que já existe.
+- A posição escolhida não combina com as etapas vizinhas: a etapa nova depende de algo que só acontece depois, ou uma etapa anterior depende dela.
+- O que foi escrito não é uma etapa, e sim o modo de executar outra etapa (um clique, um detalhe de sistema), uma regra, uma exceção ou uma observação.
 - O nome não diz o que fica pronto (verbos vagos como "fazer", "gerenciar", "processar").
 
-Se a etapa faz sentido como está, devolva a lista vazia. Na dúvida, não avise. Não reescreva a etapa, não elogie e não comente o resto do processo.`;
+Como escrever cada aviso, em português do Brasil:
+- No máximo 25 palavras, em uma ou duas frases curtas e diretas.
+- Primeiro o problema, depois uma única sugestão concreta. Escolha a sugestão mais provável e fique só com ela.
+- Chame a etapa que a pessoa está incluindo de "a etapa nova" e as outras pelo número, como "a etapa 4".
+- Não use "talvez", "pode ser que", "ou", parênteses nem hipóteses alternativas.
+- Para sugerir outra posição, diga "antes da etapa N" ou "depois da etapa N".
 
-/** A Maia confere a etapa antes de ela entrar (decisão 279): avisa, não barra. Sem a IA no ar, a inclusão segue sem conferência. */
+Exemplos do formato (não do conteúdo):
+- "A etapa nova usa o que fica pronto na etapa 5. Coloque-a depois da etapa 5."
+- "A etapa nova repete a etapa 3. Confira se não é a mesma."
+- "Isso parece um detalhe de como fazer a etapa 2, e não uma etapa à parte."
+
+No máximo dois avisos. Se a etapa faz sentido como está, devolva a lista vazia. Se você não tem uma sugestão clara, não avise. Não reescreva a etapa, não elogie e não comente o resto do processo.`;
+
+/**
+ * A Maia confere a etapa antes de ela entrar (decisões 279 e 280): avisa, não barra. Quem confere primeiro é o
+ * GPT-6 Luna (com as reservas da Groq); se nenhum responder, o Claude. Sem a IA no ar, a inclusão segue sem conferência.
+ */
 export async function conferirInclusaoDaEtapa(id: string, c: Inclusao, pessoa?: Pessoa | null) {
   const { linha, resultado, etapas } = await fichaParaIncluir(id, c, pessoa);
   const f = resultado.ficha;
@@ -401,12 +426,23 @@ export async function conferirInclusaoDaEtapa(id: string, c: Inclusao, pessoa?: 
     `<etapas_atuais>\n${etapas.map((e, i) => `${i + 1}. ${e.nome}${e.descricao ? `: ${e.descricao}` : ''}`).join('\n') || '(nenhuma)'}\n</etapas_atuais>`,
     `<etapa_nova>\nPosição: ${c.depois_de < 0 ? 'no início, antes da etapa 1' : c.depois_de === etapas.length - 1 ? `no fim, depois da etapa ${c.depois_de + 1}` : `entre a etapa ${c.depois_de + 1} e a etapa ${c.depois_de + 2}`}\nNome: ${c.etapa.nome}\n${c.etapa.descricao ? `Descrição: ${c.etapa.descricao}\n` : ''}${c.etapa.excecoes.length ? `Exceções: ${c.etapa.excecoes.join('; ')}\n` : ''}</etapa_nova>`,
   ].join('\n\n');
+  const limpar = (avisos: string[]) => avisos.map((a) => a.trim().slice(0, 300)).filter(Boolean).slice(0, 2);
+  try {
+    const { resultado: r } = await completarJson(
+      { prompt: `${SISTEMA_CONFERENCIA_DA_ETAPA}\n\n${pedido}`, schema: SCHEMA_CONFERENCIA_DA_ETAPA, esforco: 'medium', maxTokens: 4000, temperatura: 0.2 },
+      (bruto) => ConferenciaDaEtapaSchema.parse(bruto),
+      (g) => registrarUso({ recurso: 'outros', processo_id: linha.processo_id, ...g, pessoa_id: pessoa?.id ?? null }),
+    );
+    return { conferida: true, avisos: limpar(r.avisos) };
+  } catch (e) {
+    console.warn('entrevistas: o GPT não conferiu a etapa nova; tentando o Claude:', e instanceof Error ? e.message : e);
+  }
   try {
     let uso: UsoIa | null = null;
     const r = await chamarEstruturado(ConferenciaDaEtapaSchema, SISTEMA_CONFERENCIA_DA_ETAPA, pedido, { modelo: MODELO_CONSULTA, maxTokens: 600, pensar: false, esforco: 'low', limiteMs: 25_000, aoUsar: (u) => { uso = u; } });
     const u = uso as UsoIa | null;
     if (u) await registrarUso({ recurso: 'outros', processo_id: linha.processo_id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida, pessoa_id: pessoa?.id ?? null });
-    return { conferida: true, avisos: r.avisos.map((a) => a.trim().slice(0, 300)).filter(Boolean).slice(0, 3) };
+    return { conferida: true, avisos: limpar(r.avisos) };
   } catch (e) {
     console.warn('entrevistas: a conferência da etapa nova falhou:', e instanceof Error ? e.message : e);
     return { conferida: false, avisos: [] as string[] };
