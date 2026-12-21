@@ -1111,6 +1111,66 @@ html[data-menu='recolhido'] .side .conta-sair { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .selo-ao-vivo::before, .em-ligacao-icone::after { animation: none; } }
 @media (max-width: 640px) { .nota-ao-vivo { white-space: normal; } }
 
+/* Aba Entrevistas do processo (decisão 282): contadores no padrão da aba Regras e a lista em colunas. As medidas
+   seguem a largura do próprio cartão (container query), porque o menu lateral muda o espaço disponível. */
+.ent-secao { gap: 20px; container-type: inline-size; }
+.ent-contadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.ent-contador strong small { margin-left: 6px; font-size: 14px; font-weight: 500; color: var(--neutro-texto-2); letter-spacing: 0; }
+.ent-contador-acao { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 0; border: 0; background: none; color: var(--maia-700); font-size: 13px; font-weight: 600; }
+.ent-contador-acao:hover { text-decoration: underline; }
+.ponto-convite { background: #F59E0B; }
+.ponto-neutro { background: var(--neutro-rotulo); }
+.ent-cartao { overflow: visible; } /* o menu de três pontinhos da última linha não pode ser cortado */
+.ent-topo { align-items: center; padding-top: 22px; }
+.ent-filtros .ent-filtro { overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.ent-linhas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(200px, 2.2fr) minmax(130px, 1.1fr) minmax(150px, 1.4fr) auto auto; column-gap: 16px; }
+.ent-cabecalho, .ent-linha { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 0 24px; }
+.ent-cabecalho { height: 42px; background: var(--neutro-fundo); border-bottom: 1px solid var(--neutro-borda); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--neutro-rotulo); }
+.ent-linha { padding-top: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--neutro-borda); }
+.ent-linha:last-child { border-bottom: 0; }
+.ent-linha.arquivada { background: #FAFBFC; }
+.ent-pessoa { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.ent-pessoa .avatar { width: 40px; height: 40px; }
+.ent-pessoa-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ent-pessoa-texto strong { font-size: 15px; font-weight: 600; color: var(--neutro-texto); overflow-wrap: anywhere; }
+.ent-pessoa-texto strong em { font-style: normal; font-weight: 500; color: var(--neutro-rotulo); }
+.ent-area { font-size: 13px; color: var(--neutro-texto-2); }
+.ent-finalidade { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; height: 22px; margin-top: 3px; padding: 0 8px; border-radius: var(--canto-p); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ent-finalidade svg { flex: none; }
+.ent-finalidade-regras { background: var(--indigo-100); color: var(--indigo-700); } /* a cor do código RN */
+.ent-finalidade-processo { background: #DDF2FC; color: #075985; } /* a cor do selo Processo */
+.ent-celula { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 14px; }
+.ent-principal { font-weight: 600; color: var(--neutro-texto); }
+.ent-secundario { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--neutro-texto-2); }
+.ent-secundario svg { flex: none; color: var(--neutro-rotulo); }
+.ent-vazio { color: var(--neutro-rotulo); }
+.ent-revisar { color: var(--maia-800); font-weight: 500; }
+.ent-revisar::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--maia-600); }
+.ent-em-dia, .ent-em-dia svg { color: var(--verde-700); }
+.ent-situacao .selo-status { align-self: flex-start; }
+.ent-acao { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.ent-link { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 8px; border-radius: var(--canto-g); color: var(--indigo-700); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.ent-link:hover { background: var(--indigo-50); }
+.ent-nota { white-space: normal; text-align: right; }
+@container (max-width: 820px) {
+  .ent-contadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ent-linhas { display: block; }
+  .ent-cabecalho { display: none; }
+  .ent-linha { grid-template-columns: 1fr auto; grid-template-areas: 'pessoa situacao' 'quando quando' 'resultado resultado' 'acao acao'; gap: 10px 12px; }
+  .ent-linha > .ent-pessoa { grid-area: pessoa; }
+  .ent-linha > .ent-situacao { grid-area: situacao; align-self: start; }
+  .ent-linha > .ent-quando { grid-area: quando; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; padding-left: 54px; }
+  .ent-linha > .ent-resultado { grid-area: resultado; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; padding-left: 54px; }
+  .ent-linha > .ent-acao { grid-area: acao; justify-content: flex-start; padding-left: 46px; }
+  .ent-nota { text-align: left; padding-left: 8px; }
+}
+@container (max-width: 520px) {
+  .ent-topo, .ent-filtros, .ent-linha { padding-left: 16px; padding-right: 16px; }
+  .ent-topo .secao-acoes, .ent-topo .secao-acoes .btn { width: 100%; justify-content: center; }
+  .ent-contador { padding: 14px 16px; }
+  .ent-contador strong { font-size: 24px; }
+}
+
 /* Voltar para fechar pontos em aberto (decisão 56) */
 .lista-pendencias, .lista-pendencias-escolhidas { padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .lista-pendencias .check { align-items: flex-start; font-weight: 500; line-height: 1.45; }
@@ -2489,13 +2549,18 @@ button.regra-selo-restrita:focus-visible { outline: 2px solid var(--indigo-700);
 .regra-linha-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .regra-linha-texto p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--neutro-texto); overflow-wrap: anywhere; }
 .regra-meta { display: flex; align-items: center; gap: 4px 0; flex-wrap: wrap; font-size: 13px; color: var(--neutro-texto-2); }
-.regra-meta > span + span::before { content: '·'; margin: 0 8px; color: var(--neutro-rotulo); }
 .regra-meta a { color: var(--indigo-700); text-decoration: none; }
 .regra-meta a:hover { text-decoration: underline; }
-.regra-origem { display: inline-flex; align-items: center; gap: 5px; }
-.regra-origem > svg { flex: none; color: var(--neutro-rotulo); }
-.regra-confirmada { display: inline-flex; align-items: center; gap: 4px; }
-.regra-confirmada svg { color: var(--verde-700); }
+/* Origem, POP e confirmação numa linha só, separados por "·" (decisão 282). Cada item leva o separador antes dele, e a
+   lista começa 17px para a esquerda, fora da área visível: quando um item quebra para a linha de baixo, o separador
+   dele cai nessa faixa escondida. A folga de 3px em volta guarda o contorno de foco do link. */
+.regra-meta-linha { display: block; overflow: hidden; padding: 3px; margin: -3px; }
+.regra-meta-itens { display: flex; align-items: flex-start; flex-wrap: wrap; row-gap: 4px; margin-left: -17px; line-height: 18px; }
+.regra-meta-itens > span { display: inline-flex; align-items: flex-start; min-width: 0; }
+.regra-meta-itens > span::before { content: '·'; flex: none; width: 17px; text-align: center; color: var(--neutro-rotulo); }
+.regra-meta-itens svg { margin-top: 2px; } /* o ícone acompanha a primeira linha quando o texto quebra */
+.regra-origem > svg { flex: none; margin-right: 5px; color: var(--neutro-rotulo); }
+.regra-confirmada > svg { flex: none; margin-right: 4px; color: var(--verde-700); }
 /* O cadeado das regras (decisão 190) */
 .regra-cadeado { flex: none; color: var(--neutro-rotulo); }
 .dicas-maia li::before { background: var(--maia-100); color: var(--maia-800); }
@@ -2528,8 +2593,6 @@ button.regra-selo-restrita:focus-visible { outline: 2px solid var(--indigo-700);
   .regra-linha { flex-wrap: wrap; }
   .regra-linha .regra-lado { margin-left: auto; }
   .regra-linha .regra-linha-texto { order: 3; flex-basis: 100%; }
-  .regra-meta { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .regra-meta > span + span::before { content: none; }
   .regras-topo { padding: 20px 16px 16px; }
   .regras-topo-acoes { margin-left: 0; width: 100%; flex-wrap: nowrap; }
   .regras-topo-acoes .btn-primary { flex: 1 1 auto; justify-content: center; min-width: 0; }

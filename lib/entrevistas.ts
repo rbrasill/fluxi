@@ -35,6 +35,7 @@ export type EntrevistaDoProcesso = {
   convidado_em: string | null; convite_enviado_em: string | null; iniciada_em: string | null; criado_em: string; encerrado_em: string | null;
   complemento_pendencias: number | null; em_ligacao: boolean; arquivado_em: string | null; arquivado_por: string | null;
   falas: number; duracao_s: number; tem_resultado: boolean; pendencias: number; etapas_a_confirmar: number;
+  etapas: number; regras_para_revisar: number | null; // o total de etapas da ficha e as regras desta conversa ainda para revisar (decisão 282)
 };
 export type ResultadoConvite = { criadas: { id: string; pessoa: string; email_enviado: boolean }[]; repetidas: string[]; carteiro_configurado: boolean };
 

@@ -733,6 +733,7 @@ export async function listarDoProcesso(processoId: string, pessoa?: Pessoa | nul
   // As arquivadas (decisão 72) vão só para gestores e administradores; para os outros, é como se não existissem.
   const linhas = ((data ?? []) as unknown as Record<string, unknown>[]).filter((l) => !l.arquivado_em || ehGestor(pessoa));
   const nomes = await nomesDasPessoas(linhas.flatMap((l) => [l.entrevistado_id as string | null, l.convidado_por as string | null, l.arquivado_por as string | null]));
+  const paraRevisar = await regrasParaRevisarPorEntrevista(processoId);
   return linhas.map(({ turnos, metricas, resultado, entrevistado_id, convidado_por, arquivado_por, complemento, em_ligacao_ate, ...e }) => {
     const r = (resultado as ResultadoEntrevista | null) ?? null;
     const em_ligacao = emLigacao({ status: e.status as string, em_ligacao_ate: em_ligacao_ate as string | null });
@@ -745,8 +746,22 @@ export async function listarDoProcesso(processoId: string, pessoa?: Pessoa | nul
       entrevistado_area: perfilDe(r)?.area || null,
       tem_resultado: !!r, pendencias: r?.pendencias?.length ?? 0,
       etapas_a_confirmar: etapasAConfirmar(r?.ficha?.etapas), // o fluxograma só sai da conversa com todas confirmadas (decisão 166)
+      etapas: r?.ficha?.etapas?.length ?? 0,
+      // As regras desta conversa que ainda esperam revisão na aba Regras (decisão 282); nulo sem as regras no banco.
+      regras_para_revisar: paraRevisar ? paraRevisar.get(e.id as string) ?? 0 : null,
     };
   });
+}
+
+/** Quantas regras sugeridas pela Maia ainda esperam revisão, por entrevista (decisão 282). Nulo sem as regras no banco. */
+async function regrasParaRevisarPorEntrevista(processoId: string) {
+  if (!(await bancoTemRegras())) return null;
+  const { data, error } = await supabase().from('regras').select('entrevista_id')
+    .eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).eq('situacao', 'sugerida').not('entrevista_id', 'is', null);
+  if (error) return null; // a contagem é um apoio da lista: sem ela, a lista sai do mesmo jeito
+  const conta = new Map<string, number>();
+  for (const l of (data ?? []) as { entrevista_id: string }[]) conta.set(l.entrevista_id, (conta.get(l.entrevista_id) ?? 0) + 1);
+  return conta;
 }
 
 /** Painel da Maia (decisão 52, só administradores): como ela está configurada e cada entrevista com tempos, métricas e custos. */

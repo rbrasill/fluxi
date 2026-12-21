@@ -277,7 +277,8 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
                   <span className={`regra-codigo codigo-${r.tipo}`} title={rotuloDoTipo(r.tipo)} aria-label={`${r.codigo}, ${rotuloDoTipo(r.tipo)}`}>{r.codigo}</span>
                   <div className="regra-linha-texto">
                     <p>{r.texto}</p>
-                    <span className="regra-meta">
+                    {/* O separador "·" fica escondido quando o item começa uma linha nova (decisão 282). */}
+                    <span className="regra-meta regra-meta-linha"><span className="regra-meta-itens">
                       {r.origem === 'maia'
                         ? (r.entrevista
                           ? <span className="regra-origem" title="Levantada em entrevista com a Maia"><Icone nome="microfone" tamanho={14} /><span className="sr-only">Da entrevista com </span><Link href={`/app/entrevistas/${r.entrevista.id}?de=regras`}>{r.entrevista.entrevistado ?? 'pessoa entrevistada'}</Link></span>
@@ -285,7 +286,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
                         : <span className="regra-origem" title="Escrita por uma pessoa"><Icone nome="editar" tamanho={14} /><span className="sr-only">Adicionada por </span>{r.criado_por ?? 'alguém da equipe'}</span>}
                       {r.pop && <span>Aplica-se ao {r.pop.rotulo.startsWith('POP') ? r.pop.rotulo : `POP ${r.pop.rotulo}`}</span>}
                       <span className="regra-confirmada"><Icone nome="check" tamanho={14} />{(r.confirmada_por ?? (r.origem === 'manual' ? r.criado_por : null)) ? `Confirmada por ${r.confirmada_por ?? r.criado_por}` : 'Confirmada'}{r.confirmada_em ? ` em ${data(r.confirmada_em)}` : ''}</span>
-                    </span>
+                    </span></span>
                   </div>
                   <div className="regra-lado">
                     {d.pode_restringir
