@@ -279,10 +279,12 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
                     <p>{r.texto}</p>
                     <span className="regra-meta">
                       {r.origem === 'maia'
-                        ? (r.entrevista ? <span>Da <Link href={`/app/entrevistas/${r.entrevista.id}?de=regras`}>entrevista com {r.entrevista.entrevistado ?? 'pessoa entrevistada'}</Link></span> : <span>Sugerida pela Maia</span>)
-                        : <span>Adicionada por {r.criado_por ?? 'alguém da equipe'}</span>}
+                        ? (r.entrevista
+                          ? <span className="regra-origem" title="Levantada em entrevista com a Maia"><Icone nome="microfone" tamanho={14} /><span className="sr-only">Da entrevista com </span><Link href={`/app/entrevistas/${r.entrevista.id}?de=regras`}>{r.entrevista.entrevistado ?? 'pessoa entrevistada'}</Link></span>
+                          : <span>Sugerida pela Maia</span>)
+                        : <span className="regra-origem" title="Escrita por uma pessoa"><Icone nome="editar" tamanho={14} /><span className="sr-only">Adicionada por </span>{r.criado_por ?? 'alguém da equipe'}</span>}
                       {r.pop && <span>Aplica-se ao {r.pop.rotulo.startsWith('POP') ? r.pop.rotulo : `POP ${r.pop.rotulo}`}</span>}
-                      <span className="regra-confirmada"><Icone nome="check" tamanho={14} />{r.origem === 'maia' && r.confirmada_por ? `Confirmada por ${r.confirmada_por}` : 'Confirmada'}{r.confirmada_em ? ` em ${data(r.confirmada_em)}` : ''}</span>
+                      <span className="regra-confirmada"><Icone nome="check" tamanho={14} />{(r.confirmada_por ?? (r.origem === 'manual' ? r.criado_por : null)) ? `Confirmada por ${r.confirmada_por ?? r.criado_por}` : 'Confirmada'}{r.confirmada_em ? ` em ${data(r.confirmada_em)}` : ''}</span>
                     </span>
                   </div>
                   <div className="regra-lado">

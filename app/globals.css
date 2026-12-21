@@ -2492,6 +2492,8 @@ button.regra-selo-restrita:focus-visible { outline: 2px solid var(--indigo-700);
 .regra-meta > span + span::before { content: '·'; margin: 0 8px; color: var(--neutro-rotulo); }
 .regra-meta a { color: var(--indigo-700); text-decoration: none; }
 .regra-meta a:hover { text-decoration: underline; }
+.regra-origem { display: inline-flex; align-items: center; gap: 5px; }
+.regra-origem > svg { flex: none; color: var(--neutro-rotulo); }
 .regra-confirmada { display: inline-flex; align-items: center; gap: 4px; }
 .regra-confirmada svg { color: var(--verde-700); }
 /* O cadeado das regras (decisão 190) */
