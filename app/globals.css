@@ -2273,14 +2273,15 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .ficha-etapa-topo h4 { flex: 1; min-width: 0; }
 .ficha-etapa-menu { flex: none; margin: -6px -6px 0 0; }
 .ficha-etapa-menu .menu-list { top: 40px; }
-.chip-regra.chip-a-confirmar { background: var(--neutro-fundo); color: var(--neutro-texto-2); border: 1px solid var(--neutro-borda); font-weight: 600; }
+.ficha-situacao { display: inline-flex; align-items: center; gap: 5px; width: fit-content; margin-top: -6px; font-size: 12px; font-weight: 500; color: var(--neutro-rotulo); }
+.ficha-situacao.feita { color: var(--verde-700); }
 .quem-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
 .lista-automacao > li > span { display: block; margin-top: 2px; }
 .lista-automacao > li + li { margin-top: 10px; }
 .ficha-etapa-menu > .btn-icon { color: var(--neutro-texto-2); }
 .ficha-etapa-menu > .btn-icon svg { stroke-width: 3; }
 .lista-automacao .automacao-ganho b { font-weight: 600; color: var(--neutro-texto); }
-.pagina-entrevista .ficha-etapa > p { font-size: 14px; line-height: 1.6; color: var(--neutro-texto-2); }
+.pagina-entrevista .ficha-etapa > p { font-size: 14px; line-height: 1.6; color: var(--neutro-texto); }
 .ficha-caixa { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); background: #fff; min-width: 0; }
 .ficha-caixa p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--neutro-texto); }
 .ficha-caixa .ficha-lista { margin: 0; color: var(--neutro-texto); }

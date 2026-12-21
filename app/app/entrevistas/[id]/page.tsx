@@ -784,14 +784,15 @@ function FichaEtapa({ etapa, acoes, confirmando }: { etapa: Etapa; acoes?: React
   return (
     <div className="ficha-etapa">
       <div className="ficha-etapa-topo">
-        <h4>
-          {etapa.nome}
-          {etapa.confirmada && !etapa.corrigida && <span className="chip-regra chip-corrigida" title="Conferida por uma pessoa depois da conversa"><Icone nome="check" tamanho={13} />Confirmada{etapa.confirmada.por ? ` por ${etapa.confirmada.por}` : ''} em {new Date(etapa.confirmada.em).toLocaleDateString('pt-BR')}</span>}
-          {etapa.corrigida && <span className="chip-regra chip-corrigida" title="Corrigida depois da conversa: vale sobre o que a Maia escreveu"><Icone nome="check" tamanho={13} />Corrigida{etapa.corrigida.por ? ` por ${etapa.corrigida.por}` : ''} em {new Date(etapa.corrigida.em).toLocaleDateString('pt-BR')}</span>}
-          {!etapa.confirmada && !etapa.corrigida && <span className="chip-regra chip-a-confirmar">{confirmando ? 'Confirmando…' : 'A confirmar'}</span>}
-        </h4>
+        <h4>{etapa.nome}</h4>
         {acoes}
       </div>
+      {/* A situação da etapa fica sempre abaixo do nome, discreta (decisão 278). */}
+      {etapa.corrigida
+        ? <span className="ficha-situacao feita" title="Corrigida depois da conversa: vale sobre o que a Maia escreveu"><Icone nome="check" tamanho={13} />Corrigida{etapa.corrigida.por ? ` por ${etapa.corrigida.por}` : ''} em {new Date(etapa.corrigida.em).toLocaleDateString('pt-BR')}</span>
+        : etapa.confirmada
+          ? <span className="ficha-situacao feita" title="Conferida por uma pessoa depois da conversa"><Icone nome="check" tamanho={13} />Confirmada{etapa.confirmada.por ? ` por ${etapa.confirmada.por}` : ''} em {new Date(etapa.confirmada.em).toLocaleDateString('pt-BR')}</span>
+          : <span className="ficha-situacao">{confirmando ? 'Confirmando…' : 'A confirmar'}</span>}
       {etapa.descricao && <p>{etapa.descricao}</p>}
       {etapa.excecoes.length > 0 && <div className="ficha-caixa fc-excecao"><span className="ficha-rotulo">{etapa.excecoes.length === 1 ? 'Exceção' : 'Exceções'}</span>{lista(etapa.excecoes)}</div>}
     </div>
