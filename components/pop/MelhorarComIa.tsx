@@ -76,11 +76,6 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
     return () => window.removeEventListener('keydown', tecla, true);
   }, [aberto]);
 
-  // "O que mudou" explica a sugestão; "Para conferir" pede uma conferência na tela (decisão 292). Sem mudança no texto,
-  // o que vem em "mudancas" são só os avisos da Maia, que também são para conferir.
-  const sugestao = estado.fase === 'pronto' ? estado.sugestao : null;
-  const mudou = sugestao && !sugestao.igual ? sugestao.mudancas : [];
-  const conferir = sugestao ? [...(sugestao.conferir ?? []), ...(sugestao.igual ? sugestao.mudancas : [])] : [];
   const titulo = vazio ? 'Escreva o texto para a Maia revisar' : `Melhorar com a Maia: ${rotulo}`;
   return (
     <>
@@ -128,7 +123,7 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
                   </div>
                 )}
                 {estado.sugestao.igual ? (
-                  <p className="aviso">{conferir.length > 0 ? 'A Maia não sugeriu mudanças no texto.' : 'O texto já está bom: a Maia não sugeriu mudanças.'}</p>
+                  <p className="aviso">O texto já está bom: a Maia não sugeriu mudanças.</p>
                 ) : (
                   <div className="ia-comparacao">
                     <div>
@@ -142,16 +137,10 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
                     </div>
                   </div>
                 )}
-                {mudou.length > 0 && (
+                {estado.sugestao.mudancas.length > 0 && (
                   <div className="ia-mudancas">
-                    <span className="ia-rotulo">O que mudou</span>
-                    <ul>{mudou.map((m, i) => <li key={i}>{m}</li>)}</ul>
-                  </div>
-                )}
-                {conferir.length > 0 && (
-                  <div className="ia-mudancas">
-                    <span className="ia-rotulo">Para conferir</span>
-                    <ul>{conferir.map((m, i) => <li key={i}>{m}</li>)}</ul>
+                    <span className="ia-rotulo">{estado.sugestao.igual ? 'Para conferir' : 'O que mudou'}</span>
+                    <ul>{estado.sugestao.mudancas.map((m, i) => <li key={i}>{m}</li>)}</ul>
                   </div>
                 )}
                 <div className="dialog-actions ia-acoes">

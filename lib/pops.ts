@@ -86,7 +86,7 @@ export const copiarPop = (id: string, dados: { processo_id: string; nome?: strin
 /** Sugestão da IA (GPT-6 Luna, com a Groq de reserva) para o texto de um passo ou do objetivo; só aplica se a pessoa escolher. */
 /** `acessos`: login, senha e outros dados de acesso que a Maia achou no texto (decisão 270), com o valor exato; com eles,
  *  `texto` já vem com os valores trocados por asteriscos, e `gravado` diz se a troca já ficou gravada no POP. */
-export type SugestaoIa = { texto: string; mudancas: string[]; /** Nomes de tela que parecem ter erro de digitação (decisão 292). */ conferir?: string[]; igual: boolean; modelo: string; acessos?: { tipo: string; trecho: string }[]; gravado?: boolean };
+export type SugestaoIa = { texto: string; mudancas: string[]; igual: boolean; modelo: string; acessos?: { tipo: string; trecho: string }[]; gravado?: boolean };
 export type PedidoMelhoria = {
   campo: 'passo' | 'objetivo' | 'descricao' | 'atividades'; texto: string;
   pop?: string; procedimento?: string; numero?: number; anterior?: string; seguinte?: string; // POP

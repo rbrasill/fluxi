@@ -3063,7 +3063,7 @@ O Rafael avaliou que as falas por cima não são um indicador: falar e ouvir ao 
 
 **O que continua, sem aparecer:** a transcrição enviada à análise ainda marca a fala dita junto com a Maia, porque costuma ser uma correção e vale mais que o que foi dito antes.
 
-## 292. Aviso de possível erro de digitação em nomes de tela (22/12/2026)
+## 292. Aviso de possível erro de digitação em nomes de tela (22/12/2026, trocada pela 293 no mesmo dia)
 
 Num passo com os campos "DATS PAGTO INICIAL" e "DATA PAGTO FINAL", a melhoria com a Maia (GPT-6 Luna) corrigiu a frase e deixou o "DATS" sem dizer nada. Não foi falha do modelo: a regra manda manter igual o que está em MAIÚSCULAS ou entre aspas, que costuma ser o nome exato na tela, e uma segunda conferência descarta a sugestão que mexe nesses nomes (decisão 30). A Maia não vê o print, e o nome pode estar assim no sistema.
 
@@ -3072,6 +3072,16 @@ Num passo com os campos "DATS PAGTO INICIAL" e "DATA PAGTO FINAL", a melhoria co
 - **Onde aparece:** em "Para conferir", separado de "O que mudou", mesmo quando não há mudança no texto. Vale para passo, objetivo do POP, descrição do processo e perfil.
 - **Quem escreve a frase é o app** (`lib/pop/digitacao.ts`); a Maia só devolve o tipo, o nome e o nome parecido. O app confere se os dois existem no texto ou nos passos vizinhos, descarta o que ela já corrigiu, nunca cita dado de acesso (decisão 270) e mostra no máximo três avisos.
 - **Para não virar ruído:** abreviação (PAGTO, QTD), sigla, código, palavra em outro idioma e falta de acento em MAIÚSCULAS não geram aviso.
+- **Não testado:** o GPT-6 Luna de verdade com a instrução nova; o teste usou respostas simuladas.
+
+## 293. A Maia corrige erro de digitação também em nome de tela (22/12/2026)
+
+O Rafael preferiu a correção direta ao aviso da decisão 292, sem comparar campos. O aviso "Para conferir" sai.
+
+- **Instrução:** corrigir todos os erros de digitação e de ortografia. O nome de tela, campo, botão, menu, aba ou opção com erro evidente de digitação também é corrigido, mesmo em MAIÚSCULAS ou entre aspas ("DATS PAGTO INICIAL" vira "DATA PAGTO INICIAL").
+- **"O que mudou" diz qual nome mudou** e pede para conferir na tela, porque a Maia não vê o print e o nome pode estar escrito daquele jeito no sistema. A troca só vale se a pessoa usar a sugestão.
+- **A conferência dos nomes continua** (`lib/pop/termos-protegidos.ts`), agora com essa exceção: só passa a correção que a Maia declarou e que muda até duas letras por palavra. Código, número, sigla e nome com maiúscula no meio (eSocial) não entram na exceção; nome mudado sem declarar segue descartando a sugestão.
+- **Continuam como estão:** abreviação (PAGTO, QTD), sigla, código, nome de sistema e falta de acento em MAIÚSCULAS, comum em telas de sistema. No texto normal, a acentuação é corrigida como antes.
 - **Não testado:** o GPT-6 Luna de verdade com a instrução nova; o teste usou respostas simuladas.
 
 ## Em aberto
