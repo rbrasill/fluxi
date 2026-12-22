@@ -4,12 +4,14 @@ import { createPortal } from 'react-dom';
 import { Icone } from '@/components/Icone';
 import { ehAdmin, useEu } from '@/lib/auth/eu';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
-import { MAX_CONVITES, perguntasExtrasDe, type Finalidade, type PerguntaExtra } from '@/lib/entrevista/topicos';
+import { RitmoDaMaia } from '@/components/entrevista/RitmoDaMaia';
+import { RITMO_PADRAO, perguntasExtrasDe, type Finalidade, type PerguntaExtra, type Ritmo } from '@/lib/entrevista/topicos';
 import { convidarParaEntrevista, type ResultadoConvite } from '@/lib/entrevistas';
 import { listarConvidaveis, type PessoaConvidavel } from '@/lib/pessoas';
 
-// Convidar para entrevista com a Maia (decisão 53): quem é gestor ou administrador escolhe até três pessoas
-// cadastradas. Cada pessoa recebe um e-mail e ganha a sua entrevista. O convite tem uma finalidade (decisão 89):
+// Convidar para entrevista com a Maia (decisão 53): quem é gestor ou administrador escolhe uma pessoa
+// cadastrada, que recebe um e-mail e ganha a sua entrevista (uma por convite, decisão 289: as perguntas, o que a Maia
+// não pode esquecer e o ritmo dependem de quem vai responder). O convite tem uma finalidade (decisão 89):
 // como o processo funciona ou as regras dele. Nas duas, quem convida pode marcar perguntas extras para a Maia fazer
 // além do roteiro dela (decisões 218 e 288; cada finalidade tem as suas) e escrever o que ela não pode esquecer
 // (decisão 110: são direcionadores, a conversa continua sendo sobre o processo inteiro).
@@ -22,19 +24,24 @@ const OPCOES: { id: Finalidade; icone: 'fluxo' | 'balanca'; rotulo: string; resu
   { id: 'regras', icone: 'balanca', rotulo: 'Regras do processo', resumo: 'Condições, limites, prazos, obrigações e proibições.' },
 ];
 
-export function Convidar({ processoId, processoNome, indisponiveis, finalidadeInicial = 'processo', regrasDisponiveis = false, aoConvidar, aoFechar }: {
+/** O que quem convida escolheu, menos a pessoa: serve para convidar outra em seguida. */
+export type EscolhasDoConvite = { finalidade: Finalidade; perguntas: PerguntaExtra[]; nota: string; ritmo: Ritmo };
+
+export function Convidar({ processoId, processoNome, indisponiveis, finalidadeInicial = 'processo', escolhasIniciais, regrasDisponiveis = false, aoConvidar, aoFechar }: {
   processoId: string; processoNome: string;
   indisponiveis: { id: string; finalidade: Finalidade }[]; // quem já tem entrevista aberta neste processo, e de que finalidade
   finalidadeInicial?: Finalidade;
+  escolhasIniciais?: EscolhasDoConvite; // as do convite anterior, em "Convidar outra pessoa"
   regrasDisponiveis?: boolean; // o ambiente já tem a entrevista de regras de negócio: mostra a escolha da finalidade
-  aoConvidar: (r: ResultadoConvite) => void; aoFechar: () => void;
+  aoConvidar: (r: ResultadoConvite, escolhas: EscolhasDoConvite) => void; aoFechar: () => void;
 }) {
   const admin = ehAdmin(useEu());
   const [pessoas, setPessoas] = useState<PessoaConvidavel[] | null>(null);
   const [busca, setBusca] = useState('');
-  const [marcadas, setMarcadas] = useState<string[]>([]);
-  const [nota, setNota] = useState('');
-  const [perguntasPor, setPerguntasPor] = useState<Record<Finalidade, PerguntaExtra[]>>({ processo: [], regras: [] });
+  const [pessoa, setPessoa] = useState<PessoaConvidavel | null>(null);
+  const [nota, setNota] = useState(escolhasIniciais?.nota ?? '');
+  const [ritmo, setRitmo] = useState<Ritmo>(escolhasIniciais?.ritmo ?? RITMO_PADRAO);
+  const [perguntasPor, setPerguntasPor] = useState<Record<Finalidade, PerguntaExtra[]>>({ processo: [], regras: [], ...(escolhasIniciais ? { [escolhasIniciais.finalidade]: escolhasIniciais.perguntas } : {}) });
   const [verPerguntas, setVerPerguntas] = useState(false);
   const [finalidade, setFinalidade] = useState<Finalidade>(regrasDisponiveis ? finalidadeInicial : 'processo');
   const regras = finalidade === 'regras';
@@ -51,29 +58,24 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
     const q = normalizar(busca.trim());
     return (pessoas ?? []).filter((p) => !q || normalizar(`${p.nome} ${p.email}`).includes(q));
   }, [pessoas, busca]);
-  const cheio = marcadas.length >= MAX_CONVITES;
 
   // Quem já tem entrevista aberta nesta finalidade sai da escolha ao trocar de finalidade.
   function trocarFinalidade(f: Finalidade) {
     setFinalidade(f);
-    const ocupados = indisponiveis.filter((x) => x.finalidade === f).map((x) => x.id);
-    setMarcadas((m) => m.filter((id) => !ocupados.includes(id)));
+    setPessoa((p) => (p && indisponiveis.some((x) => x.finalidade === f && x.id === p.id) ? null : p));
   }
 
-  function alternar(id: string) {
-    setMarcadas((m) => (m.includes(id) ? m.filter((x) => x !== id) : m.length < MAX_CONVITES ? [...m, id] : m));
-  }
   const alternarPergunta = (id: PerguntaExtra) => setPerguntas(perguntas.includes(id) ? perguntas.filter((x) => x !== id) : [...perguntas, id]);
   const todasMarcadas = perguntas.length === sugeridas.length;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
-    if (!marcadas.length) return;
+    if (!pessoa) return;
     setEnviando(true);
     setErro('');
     try {
       // Vão só as perguntas da finalidade escolhida: o que foi marcado na outra não segue junto.
-      aoConvidar(await convidarParaEntrevista(processoId, { pessoas: marcadas, nota: nota.trim() || undefined, finalidade, ...(perguntas.length ? { perguntas } : {}) }));
+      aoConvidar(await convidarParaEntrevista(processoId, { pessoas: [pessoa.id], ritmo, nota: nota.trim() || undefined, finalidade, ...(perguntas.length ? { perguntas } : {}) }), { finalidade, perguntas, nota, ritmo });
     } catch (err) {
       setErro(msg(err));
       setEnviando(false);
@@ -83,7 +85,6 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
   // A numeração acompanha o que aparece: sem a entrevista de regras não há escolha de finalidade.
   const base = regrasDisponiveis ? 1 : 0;
   const passo = (n: number) => <span className="convite-passo" aria-hidden="true">{n}</span>;
-  const contagem = marcadas.length === 0 ? 'Escolha ao menos 1 pessoa' : marcadas.length === 1 ? '1 pessoa escolhida' : `${marcadas.length} pessoas escolhidas`;
 
   // Vai direto no corpo da página: quem abre o diálogo pode estar numa aba escondida (o cartão da visão geral do processo).
   return createPortal(
@@ -93,7 +94,7 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
           <span className="lateral-icone icone-maia"><Icone nome="microfone" tamanho={20} /></span>
           <div className="dialogo-topo-texto">
             <h2 id="convidar-titulo">Convidar para entrevista</h2>
-            <p className="notice">A Maia conversa com cada pessoa sobre <b>{processoNome}</b>.</p>
+            <p className="notice">A Maia conversa com a pessoa sobre <b>{processoNome}</b>.</p>
           </div>
           <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={aoFechar} disabled={enviando} title="Fechar" aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>
         </div>
@@ -116,26 +117,25 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
           )}
 
           <fieldset className="convite-secao">
-            <legend>{passo(base + 1)}Quem você quer entrevistar?<span className="convite-conta" aria-live="polite">{marcadas.length} de {MAX_CONVITES}</span></legend>
-            <p className="convite-ajuda">Até {MAX_CONVITES} pessoas por vez. Cada uma faz a própria entrevista.</p>
+            <legend>{passo(base + 1)}Quem você quer entrevistar?</legend>
             <div className="convite-pessoas">
               <label className="campo-busca">
                 <span className="sr-only">Buscar pessoa</span>
                 <Icone nome="busca" tamanho={18} />
                 <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou e-mail" aria-label="Buscar pessoa" autoFocus />
               </label>
-              <div className="lista-pessoas" role="group" aria-label="Pessoas cadastradas">
+              <div className="lista-pessoas" role="radiogroup" aria-label="Pessoas cadastradas">
                 {pessoas === null && <p className="notice">Carregando…</p>}
                 {pessoas && filtradas.length === 0 && <p className="notice">{pessoas.length ? 'Ninguém com esse nome.' : (admin ? 'Nenhuma pessoa cadastrada ainda. Cadastre em Controle de acesso.' : 'Nenhuma pessoa cadastrada ainda. Peça a um administrador para cadastrar em Controle de acesso.')}</p>}
                 {filtradas.map((p) => {
-                  const marcada = marcadas.includes(p.id);
+                  const marcada = pessoa?.id === p.id;
                   const aberta = abertas.includes(p.id);
                   return (
                     <label key={p.id} className={`pessoa-opcao${marcada ? ' marcada' : ''}${aberta ? ' indisponivel' : ''}`}>
                       <span className={`avatar avatar-${corDoAvatar(p.email || p.nome)}`} aria-hidden="true">{iniciais(p.nome)}</span>
                       <span className="pessoa-opcao-nome">{p.nome}<small>{p.email}</small></span>
                       {aberta && <span className="pessoa-opcao-aviso">Já tem entrevista aberta</span>}
-                      <input type="checkbox" checked={marcada} disabled={aberta || (!marcada && cheio)} onChange={() => alternar(p.id)} />
+                      <input type="radio" name="pessoa" checked={marcada} disabled={aberta} onChange={() => setPessoa(p)} />
                     </label>
                   );
                 })}
@@ -172,16 +172,22 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
             <label className="convite-rotulo" htmlFor="convite-nota">{passo(base + 3)}<span>Algo que a Maia não pode esquecer? <span className="opcional">(opcional)</span></span></label>
             <textarea id="convite-nota" value={nota} onChange={(e) => setNota(e.target.value)} maxLength={500} rows={3} aria-describedby="convite-nota-ajuda"
               placeholder={regras ? 'Ex.: os limites de valor e quem pode autorizar exceções.' : 'Ex.: quem aprova os pedidos e o que acontece quando um é negado.'} />
-            <p className="convite-ajuda" id="convite-nota-ajuda">{regras ? 'A Maia cobre as regras do processo todo e confirma esses pontos com cada pessoa.' : 'A Maia cobre o processo todo e confirma esses pontos com cada pessoa.'}</p>
+            <p className="convite-ajuda" id="convite-nota-ajuda">{regras ? 'A Maia cobre as regras do processo todo e confirma esses pontos na conversa.' : 'A Maia cobre o processo todo e confirma esses pontos na conversa.'}</p>
           </div>
+
+          <fieldset className="convite-secao">
+            <legend>{passo(base + 4)}Ritmo da conversa</legend>
+            <p className="convite-ajuda">A pessoa pode trocar antes de ligar.</p>
+            <RitmoDaMaia valor={ritmo} aoMudar={setRitmo} />
+          </fieldset>
           {erro && <p className="form-erro" role="alert">{erro}</p>}
         </div>
 
         <div className="convite-rodape">
-          <span className="convite-contagem">{contagem}</span>
+          <span className="convite-contagem" aria-live="polite">{pessoa ? `Para ${pessoa.nome}` : 'Escolha uma pessoa'}</span>
           <button type="button" className="btn btn-ghost" onClick={aoFechar} disabled={enviando}>Cancelar</button>
-          <button type="submit" className="btn btn-maia" disabled={enviando || marcadas.length === 0}>
-            <Icone nome="enviar" tamanho={16} />{enviando ? 'Enviando…' : marcadas.length > 1 ? `Enviar ${marcadas.length} convites` : 'Enviar convite'}
+          <button type="submit" className="btn btn-maia" disabled={enviando || !pessoa}>
+            <Icone nome="enviar" tamanho={16} />{enviando ? 'Enviando…' : 'Enviar convite'}
           </button>
         </div>
       </form>

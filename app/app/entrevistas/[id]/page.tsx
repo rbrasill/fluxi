@@ -9,8 +9,9 @@ import { Icone } from '@/components/Icone';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Orbe, type Niveis } from '@/components/entrevista/Orbe';
 import { ehAdmin, ehGestor, souEu, useEu } from '@/lib/auth/eu';
-import { ROTULO_DO_NUMERO, ROTULO_STATUS, etapasAConfirmar, perguntasExtrasDoContexto, type Etapa, type ResultadoEntrevista } from '@/lib/entrevista/topicos';
+import { RITMO_PADRAO, ROTULO_DO_NUMERO, ROTULO_STATUS, etapasAConfirmar, perguntasExtrasDoContexto, type Etapa, type ResultadoEntrevista, type Ritmo } from '@/lib/entrevista/topicos';
 import { MotorEntrevista, RESTRICOES_MICROFONE, type Evento, type Fase } from '@/lib/entrevista/motor';
+import { RitmoDaMaia } from '@/components/entrevista/RitmoDaMaia';
 import { SeloSituacao } from '@/components/entrevista/SeloSituacao';
 import { FaixaArquivado } from '@/components/FaixaArquivado';
 import { ConversaEmLigacao } from '@/components/entrevista/ConversaEmLigacao';
@@ -49,6 +50,8 @@ function EntrevistaPage() {
   const motor = useRef<MotorEntrevista | null>(null);
   const encerrando = useRef(false);
   const [mudo, setMudo] = useState(false);
+  const [ritmoEscolhido, setRitmoEscolhido] = useState<Ritmo | null>(null); // trocado nesta tela; sem troca, vale o guardado (decisão 289)
+  const ritmo = ritmoEscolhido ?? e?.metricas?.ritmo ?? RITMO_PADRAO;
   const [revisando, setRevisando] = useState(false); // a Maia conferindo as anotações antes do resumo (decisão 169)
   const niveis = useRef<Niveis>({ ia: 0, pessoa: 0 }); // volume das duas vozes, para a esfera (fora do estado do React)
 
@@ -99,7 +102,7 @@ function EntrevistaPage() {
     setAviso('');
     setMudo(false);
     encerrando.current = false;
-    const m = new MotorEntrevista(id, aoEvento, e.turnos, e.metricas ?? {}, e.frase_final, e.frase_pausa);
+    const m = new MotorEntrevista(id, aoEvento, e.turnos, e.metricas ?? {}, e.frase_final, e.frase_pausa, ritmo);
     motor.current = m;
     const pronto = microfone.current; // o motor passa a cuidar do microfone (e o desliga ao encerrar)
     microfone.current = null;
@@ -342,6 +345,10 @@ function EntrevistaPage() {
           {e.nota_convite && !complemento && <p className="notice">{e.convidador ?? 'Quem convidou'} pediu para a Maia não deixar de abordar: “{e.nota_convite}”. A conversa vai além disso: é sobre {regras ? 'as regras do processo inteiro' : 'o processo inteiro'}.</p>}
           {aviso && <p className="notice">{aviso}</p>}
           {retomando && !complemento && <p className="notice">Esta entrevista está pausada, com {e.turnos.length} falas. Ao continuar, a Maia retoma de onde vocês pararam.</p>}
+          <fieldset className="ligar-ritmo">
+            <legend>Ritmo da conversa</legend>
+            <RitmoDaMaia valor={ritmo} aoMudar={setRitmoEscolhido} />
+          </fieldset>
           {erro && <div className="entrevista-erro" role="alert"><span>{erro.texto}</span></div>}
           <div className="fluxo-acoes">
             {complemento && e.turnos.length === complemento.a_partir_do_turno && <button className="btn btn-ghost" onClick={() => void desistir()} title="Fica com o resultado que já existe">Deixar como está</button>}

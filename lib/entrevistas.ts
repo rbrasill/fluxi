@@ -1,5 +1,5 @@
 // Cliente da API da entrevista por voz com a Maia (decisões 39, 41 e 53).
-import type { Complemento, Etapa, Finalidade, Metricas, ResultadoEntrevista, StatusEntrevista, Turno } from './entrevista/topicos';
+import type { Complemento, Etapa, Finalidade, Metricas, ResultadoEntrevista, Ritmo, StatusEntrevista, Turno } from './entrevista/topicos';
 import { ErroCliente } from './fluxogramas';
 
 export type Entrevista = {
@@ -58,8 +58,8 @@ export const arquivarEntrevista = (id: string) => api<{ ok: true }>(`/api/entrev
 export const restaurarEntrevista = (id: string) => api<{ ok: true }>(`/api/entrevistas/${id}/restaurar`, { method: 'POST' });
 /** As entrevistas de um processo. */
 export const listarEntrevistasDoProcesso = (processoId: string) => api<EntrevistaDoProcesso[]>(`/api/processos/${processoId}/entrevistas`);
-/** Convida até três pessoas para entrevistas sobre o processo (gestores e administradores). */
-export const convidarParaEntrevista = (processoId: string, dados: { pessoas: string[]; nota?: string; finalidade?: Finalidade; /** Perguntas extras marcadas (decisões 218 e 288), da lista da finalidade. */ perguntas?: string[] }) =>
+/** Convida uma pessoa para uma entrevista sobre o processo (gestores e administradores; uma por convite, decisão 289). */
+export const convidarParaEntrevista = (processoId: string, dados: { pessoas: [string]; ritmo?: Ritmo; nota?: string; finalidade?: Finalidade; /** Perguntas extras marcadas (decisões 218 e 288), da lista da finalidade. */ perguntas?: string[] }) =>
   api<ResultadoConvite>(`/api/processos/${processoId}/entrevistas`, { method: 'POST', body: JSON.stringify(dados) });
 /** Entrevista imediata (decisão 74): abre na hora a entrevista de quem está logado sobre o processo, sem convite (só quem pode). */
 export const iniciarEntrevistaAgora = (processoId: string, finalidade: Finalidade = 'processo') =>
@@ -69,7 +69,7 @@ export const reenviarConvite = (id: string) => api<{ ok: true }>(`/api/entrevist
 /** Aquece no servidor a rota que abre a sessão (sem custo: não chama a OpenAI). */
 export const aquecerSessaoDeVoz = (id: string) => { void fetch(`/api/entrevistas/${id}/sessao`).catch(() => {}); };
 /** Abre a sessão de voz no GPT-Live: manda a oferta WebRTC e recebe a resposta. */
-export const abrirSessaoDeVoz = (id: string, sdp: string) => api<{ sdp: string; continuando: boolean; openai_ms?: number; complemento?: boolean; supervisao?: boolean; acompanhamento?: boolean }>(`/api/entrevistas/${id}/sessao`, { method: 'POST', body: JSON.stringify({ sdp }) });
+export const abrirSessaoDeVoz = (id: string, sdp: string, ritmo?: Ritmo) => api<{ sdp: string; continuando: boolean; openai_ms?: number; complemento?: boolean; supervisao?: boolean; acompanhamento?: boolean }>(`/api/entrevistas/${id}/sessao`, { method: 'POST', body: JSON.stringify({ sdp, ritmo }) });
 /** Guarda a conversa transcrita e as métricas (durante a sessão e no fim). */
 export const salvarConversa = (id: string, dados: { turnos: Turno[]; metricas?: Metricas; em_ligacao?: boolean }) =>
   api<{ ok: true }>(`/api/entrevistas/${id}/conversa`, { method: 'PUT', body: JSON.stringify(dados), keepalive: JSON.stringify(dados).length < 60_000 });

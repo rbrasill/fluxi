@@ -4,7 +4,7 @@ import { Icone } from '@/components/Icone';
 import { Etiqueta, Indicador, Indicadores } from '@/components/maia/Indicador';
 import { dividir, dolares, emDinheiro, emDolar, valor } from '@/lib/dinheiro';
 import { nomeDoModelo } from '@/lib/maia';
-import { PRECO_VOZ_USD_MIN, resumoMetricas, type Conducao, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
+import { PRECO_VOZ_USD_MIN, RITMOS, resumoMetricas, type Conducao, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
 
 // Indicadores, custos e diagnóstico de uma entrevista (decisão 52): aparecem só no Painel da Maia, para
 // administradores. Quem é entrevistado vê a ligação e o resultado, sem número nenhum.
@@ -150,6 +150,12 @@ export function DetalhesTecnicos({ m }: { m: Metricas }) {
           {fechadas !== undefined && <small>{fechadas} de {sessoes} desligadas com confirmação da OpenAI</small>}
         </dd>
       </div>
+      {m.ritmo && (
+        <div>
+          <dt>Ritmo da conversa{sessoes > 1 ? ' (última sessão)' : ''}</dt>
+          <dd><span>{RITMOS.find((x) => x.id === m.ritmo)?.nome ?? m.ritmo}</span></dd>
+        </div>
+      )}
       {m.conexao_ms !== undefined && (
         <div>
           <dt>Abertura da ligação{sessoes > 1 ? ' (última sessão)' : ''}</dt>

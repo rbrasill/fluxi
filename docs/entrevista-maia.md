@@ -22,6 +22,10 @@ No convite de mapeamento do processo, quem convida pode marcar até dez pergunta
 
 No convite de regras de negócio há outras dez (decisão 288): a regra que não está escrita, a mais descumprida, a decisão sem regra clara, o caso urgente, o que varia por tipo de caso, a contradição entre regras, a que gera dúvida, a que quem começa costuma errar, a que mudou e a que não faz mais sentido. O que não é regra na resposta fica no resumo, em "Perguntas de quem convidou:".
 
+## Ritmo da conversa (decisão 289)
+
+Calma (padrão), Equilibrada ou Ágil: quanto a Maia espera numa pausa da pessoa antes de falar. Quem convida deixa um escolhido e a pessoa pode trocar na tela de ligar. Vale a ligação inteira; pausar e continuar permite trocar.
+
 ## O que sai no fim
 
 O Claude Opus 5.6 (esforço médio; decisões 164 e 283) lê a conversa inteira e escreve:
@@ -97,7 +101,7 @@ Depois da sessão começar, ela fala em 0,4 a 0,8 s. O servidor ficou em cerca d
 
 ## Entrevistas por convite, dentro do processo (decisões 49 e 53; fase 1 feita em 09/11/2026)
 
-A fase 1 está implementada: convite pelo processo (até três pessoas, uma entrevista por pessoa), e-mail pelo carteiro, só a pessoa convidada liga, seção "Entrevistas com a Maia" no processo, aviso no Início. A fase 2 é a síntese das entrevistas do processo. O texto abaixo é o registro da decisão original.
+A fase 1 está implementada: convite pelo processo (uma pessoa por convite, decisão 289), e-mail pelo carteiro, só a pessoa convidada liga, seção "Entrevistas com a Maia" no processo, aviso no Início. A fase 2 é a síntese das entrevistas do processo. O texto abaixo é o registro da decisão original.
 
 ### Registro original (decisão 49)
 

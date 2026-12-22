@@ -4,7 +4,7 @@ import type { Conducao, Finalidade, StatusEntrevista } from './entrevista/topico
 import { ErroCliente } from './fluxogramas';
 
 export type ConfiguracaoMaia = {
-  nome: string; /** A voz está configurada neste ambiente. */ ativa?: boolean; apresentacao: string; modelo_voz: string; voz: string; /** low, medium ou high; nulo quando o modelo de voz não tem o ajuste (decisão 287). */ pressa_para_falar?: string | null; preco_voz_usd_min: number;
+  nome: string; /** A voz está configurada neste ambiente. */ ativa?: boolean; apresentacao: string; modelo_voz: string; voz: string; /** O modelo de voz aceita o ritmo da conversa (decisão 289). */ aceita_ritmo?: boolean; preco_voz_usd_min: number;
   modelo_consulta: string; modelo_supervisor: string; modelo_acompanhamento?: string | null; modelo_analise: string; frase_final: string; frase_pausa: string;
   sessao_min: number; inatividade_min: number; max_consultas: number;
   /** As finalidades da entrevista (decisão 89), com os assuntos que a Maia cobre em cada uma; `ligada`: já disponível neste ambiente. */

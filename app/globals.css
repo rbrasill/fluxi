@@ -2638,7 +2638,6 @@ button.regra-selo-restrita:focus-visible { outline: 2px solid var(--indigo-700);
 .convite-secao > legend, .convite-rotulo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; font-size: 16px; font-weight: 600; color: var(--neutro-texto); }
 .convite-secao > legend .opcional, .convite-rotulo .opcional { font-weight: 400; }
 .convite-passo { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--neutro-texto); color: #fff; font-size: 13px; font-weight: 700; }
-.convite-conta { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--neutro-texto-2); }
 .convite-ajuda { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--neutro-texto-2); }
 .convite-secao > legend + .convite-ajuda { margin: 4px 0 0 34px; }
 .convite-finalidades { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
@@ -2655,7 +2654,7 @@ button.regra-selo-restrita:focus-visible { outline: 2px solid var(--indigo-700);
 .convite-pessoas { margin-top: 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); overflow: hidden; }
 .convite-pessoas .campo-busca { border: 0; border-bottom: 1px solid var(--neutro-borda); border-radius: 0; background: var(--surface); }
 .convite-pessoas .campo-busca:focus-within { box-shadow: inset 0 0 0 2px var(--maia-300); }
-.convite-pessoas .lista-pessoas { gap: 2px; min-height: 132px; max-height: 232px; padding: 6px; border: 0; border-radius: 0; }
+.convite-pessoas .lista-pessoas { gap: 2px; min-height: 112px; max-height: 208px; padding: 6px; border: 0; border-radius: 0; }
 .convite-perguntas { margin-top: 14px; border: 1px solid var(--maia-200); border-radius: var(--canto); overflow: hidden; }
 .convite-perguntas-topo { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; background: var(--maia-50); color: var(--neutro-texto); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .convite-perguntas-topo > svg { flex: none; color: var(--maia-600); }
@@ -2674,8 +2673,23 @@ button.regra-selo-restrita:focus-visible { outline: 2px solid var(--indigo-700);
 .convite-link { min-height: 36px; padding: 0 8px; border: 0; border-radius: var(--canto-p); background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--maia-700); cursor: pointer; }
 .convite-link:hover { text-decoration: underline; }
 .convite-link:focus-visible { outline: 3px solid var(--maia-300); }
-.convite-secao textarea { margin-top: 14px; width: 100%; min-height: 104px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--canto); font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; }
+.convite-secao textarea { margin-top: 14px; width: 100%; min-height: 84px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--canto); font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; }
 .convite-secao textarea:focus { outline: 0; border-color: var(--maia-600); box-shadow: 0 0 0 3px var(--maia-200); }
+.ritmo { display: flex; flex-direction: column; gap: 10px; }
+.convite-secao > .ritmo { margin-top: 14px; }
+.ritmo-opcoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ritmo-opcao { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); font-size: 15px; font-weight: 600; color: var(--neutro-texto); cursor: pointer; }
+.ritmo-opcao:hover { border-color: var(--maia-300); }
+.ritmo-opcao.marcada { border-color: var(--maia-600); background: var(--maia-50); box-shadow: inset 0 0 0 1px var(--maia-600); }
+.ritmo-opcao input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--maia-600); }
+.ritmo-opcao:has(input:focus-visible) { outline: 3px solid var(--maia-300); outline-offset: 2px; }
+.ritmo-opcao input:focus-visible { outline: 0; }
+.ritmo-texto { margin: 0; min-height: 2.9em; font-size: 14px; line-height: 1.45; color: var(--neutro-texto-2); }
+.ligar-ritmo { margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--neutro-borda); min-width: 0; }
+.ligar-ritmo > legend { float: left; width: 100%; margin-bottom: 10px; padding: 0; font-size: 15px; font-weight: 600; color: var(--neutro-texto); }
+.ligar-ritmo > .ritmo { clear: both; }
+/* No celular as três cabem lado a lado sem a bolinha; a marcada fica no contorno, no fundo e na explicação. */
+@media (max-width: 480px) { .ritmo-opcao { position: relative; padding: 8px 4px; font-size: 14px; } .ritmo-opcao input { position: absolute; opacity: 0; } }
 .convite-rodape { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 16px 28px; border-top: 1px solid var(--neutro-borda); background: var(--neutro-fundo); }
 .convite-rodape .convite-contagem { margin-right: auto; }
 @media (max-width: 560px) {

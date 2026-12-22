@@ -15,7 +15,7 @@ export const GET = (_: Request, { params }: Ctx) => responder(async () => {
     return lista.filter((e) => e.entrevistado_id === a.pessoa!.id);
   });
 
-/** Convida até três pessoas para entrevistas sobre este processo (uma por pessoa): gestores e administradores. */
+/** Convida uma pessoa para uma entrevista sobre este processo: gestores e administradores. */
 export const POST = (req: Request, { params }: Ctx) =>
   responder(async () => {
     const quem = await exigirGestor();

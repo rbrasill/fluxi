@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Icone } from '@/components/Icone';
 import { avisar, confirmar } from '@/components/Dialogos';
-import { Convidar } from '@/components/entrevista/Convidar';
+import { Convidar, type EscolhasDoConvite } from '@/components/entrevista/Convidar';
 import { SeloSituacao } from '@/components/entrevista/SeloSituacao';
 import { ehGestor, podeIniciarSemConvite, souEu, useEu } from '@/lib/auth/eu';
 import { useAcompanharEntrevistas } from '@/lib/entrevista/acompanhar';
@@ -54,7 +54,9 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ger
   const gestor = gerencia ?? ehGestor(eu);
   const [iniciando, setIniciando] = useState(false);
   const [lista, setLista] = useState<EntrevistaDoProcesso[] | null>(null);
-  const [convidando, setConvidando] = useState<false | { finalidade?: Finalidade }>(false);
+  const [convidando, setConvidando] = useState<false | { finalidade?: Finalidade; escolhas?: EscolhasDoConvite }>(false);
+  // As escolhas do convite que acabou de sair, para convidar outra pessoa sem marcar tudo de novo (decisão 289).
+  const [ultimoConvite, setUltimoConvite] = useState<{ aviso: string; escolhas: EscolhasDoConvite } | null>(null);
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todas');
@@ -76,16 +78,17 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ger
   useEffect(() => { if (totalAtivas !== null) aoContar?.(totalAtivas); }, [totalAtivas]); // eslint-disable-line react-hooks/exhaustive-deps
   useAcompanharEntrevistas(lista, () => listarEntrevistasDoProcesso(processoId).then(setLista).catch(() => {})); // se falhar, fica a lista que já estava
 
-  function convidou(r: ResultadoConvite) {
+  function convidou(r: ResultadoConvite, escolhas: EscolhasDoConvite) {
     setConvidando(false);
     void carregar();
     const semEmail = r.criadas.filter((c) => !c.email_enviado).map((c) => c.pessoa);
     const partes: string[] = [];
-    if (r.criadas.length) partes.push(`${r.criadas.length === 1 ? 'Convite enviado' : `${r.criadas.length} convites enviados`} para ${r.criadas.map((c) => c.pessoa).join(', ')}.`);
-    if (!r.carteiro_configurado && r.criadas.length) partes.push('O envio de convites por e-mail ainda não está configurado (SMTP_USUARIO e SMTP_SENHA na Vercel): avise as pessoas por outro meio ou configure e use "Reenviar convite".');
+    if (r.criadas.length) partes.push(`Convite enviado para ${r.criadas.map((c) => c.pessoa).join(', ')}.`);
+    if (!r.carteiro_configurado && r.criadas.length) partes.push('O envio de convites por e-mail ainda não está configurado (SMTP_USUARIO e SMTP_SENHA na Vercel): avise a pessoa por outro meio ou configure e use "Reenviar convite".');
     else if (semEmail.length) partes.push(`O e-mail de ${semEmail.join(', ')} não pôde ser enviado: use "Reenviar convite".`);
     if (r.repetidas.length) partes.push(`${r.repetidas.join(', ')} já ${r.repetidas.length === 1 ? 'tinha' : 'tinham'} entrevista aberta neste processo.`);
     setAviso(partes.join(' '));
+    setUltimoConvite(r.criadas.length ? { aviso: partes.join(' '), escolhas } : null);
     aoChamarAtencao?.();
   }
 
@@ -226,6 +229,7 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ger
         <div className="aviso retomar" role="status">
           <span>{aviso}</span>
           {arquivadas.length > 0 && filtroAtual !== 'arquivadas' && /arquivada/i.test(aviso) && !/restaurada/i.test(aviso) && <button type="button" className="btn" onClick={() => filtrar('arquivadas')}>Ver arquivadas</button>}
+          {ultimoConvite?.aviso === aviso && gestor && !arquivado && <button type="button" className="btn" onClick={() => setConvidando({ finalidade: ultimoConvite.escolhas.finalidade, escolhas: ultimoConvite.escolhas })}>Convidar outra pessoa</button>}
         </div>
       )}
       <div className="cartao lista-pops-cartao ent-cartao">
@@ -291,7 +295,7 @@ export function EntrevistasDoProcesso({ processoId, processoNome, arquivado, ger
         )}
       </div>
       {convidando && (
-        <Convidar processoId={processoId} processoNome={processoNome} indisponiveis={abertas} finalidadeInicial={convidando.finalidade} regrasDisponiveis={regrasDisponiveis} aoConvidar={convidou} aoFechar={() => setConvidando(false)} />
+        <Convidar processoId={processoId} processoNome={processoNome} indisponiveis={abertas} finalidadeInicial={convidando.finalidade} escolhasIniciais={convidando.escolhas} regrasDisponiveis={regrasDisponiveis} aoConvidar={convidou} aoFechar={() => setConvidando(false)} />
       )}
     </section>
   );

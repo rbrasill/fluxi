@@ -8,7 +8,7 @@
 import { abrirSessaoDeVoz, acompanharEntrevista, consultarDuranteEntrevista, pulsoDaLigacao, salvarConversa, supervisionarEntrevista, urlsDasPartesDoAudio } from '@/lib/entrevistas';
 import { Conversa, metricasDaConversa } from './conversa';
 import { SomDeConsulta } from './som-de-consulta';
-import { FRASE_CONFERENCIA, LIMITES_ENTREVISTA, type Consulta, type Metricas, type Turno } from './topicos';
+import { FRASE_CONFERENCIA, LIMITES_ENTREVISTA, type Consulta, type Metricas, type Turno, type Ritmo } from './topicos';
 
 export type Fase = 'parado' | 'conectando' | 'falando' | 'ouvindo' | 'juntos' | 'encerrando';
 export type Evento =
@@ -163,7 +163,7 @@ export class MotorEntrevista {
   private saindo = false;
   private aoSair = () => { this.enviar({ type: 'session.close' }); this.saindo = true; void pulsoDaLigacao(this.id, false).catch(() => {}); void this.salvar(); };
 
-  constructor(private id: string, private aoEvento: (e: Evento) => void, private anteriores: Turno[] = [], private metricasAnteriores: Metricas = {}, private fraseFinal = 'Vamos concluir por aqui', private frasePausa = 'A gente continua depois') {
+  constructor(private id: string, private aoEvento: (e: Evento) => void, private anteriores: Turno[] = [], private metricasAnteriores: Metricas = {}, private fraseFinal = 'Vamos concluir por aqui', private frasePausa = 'A gente continua depois', private ritmo?: Ritmo) {
     // Ao continuar, a sessão nova começa depois do fim da conversa já salva.
     const fim = anteriores.reduce((m, t) => Math.max(m, t.fim_ms ?? t.inicio_ms ?? 0), 0);
     this.base_ms = anteriores.length ? fim + 2000 : 0;
@@ -244,7 +244,7 @@ export class MotorEntrevista {
       setTimeout(r, 800);
     });
     this.conexaoEtapas.oferta_ms = etapa();
-    const { sdp, openai_ms, complemento, supervisao, acompanhamento } = await abrirSessaoDeVoz(this.id, pc.localDescription!.sdp);
+    const { sdp, openai_ms, complemento, supervisao, acompanhamento } = await abrirSessaoDeVoz(this.id, pc.localDescription!.sdp, this.ritmo);
     this.conexaoEtapas.servidor_ms = etapa();
     this.temSupervisao = !!supervisao;
     this.temAcompanhamento = !!acompanhamento;

@@ -3021,6 +3021,26 @@ O convite de mapeamento já oferecia dez perguntas para quem convida marcar (dec
 - **Onde fica guardado:** na mesma linha do contexto da entrevista, sem migração.
 - **Não testado:** nenhuma entrevista real de regras com as perguntas marcadas. Marcar as dez alonga a conversa.
 
+## 289. Ritmo da conversa à escolha e uma pessoa por convite (22/12/2026)
+
+**Ritmo.** O `speech_eagerness` (decisão 287) deixa de ser um ajuste escondido e vira uma escolha, com os nomes e os textos do Rafael:
+
+| Opção | GPT-Live | Texto na tela |
+|---|---|---|
+| Calma (padrão) | `low` | A Maia demora um pouco mais para responder, priorizando uma conversa mais tranquila e sem interrupções. |
+| Equilibrada | `medium` | A Maia mantém um ritmo intermediário, equilibrando naturalidade e agilidade na conversa. |
+| Ágil | `high` | A Maia responde mais rapidamente, tornando a conversa mais dinâmica, com maior possibilidade de antecipar uma resposta. |
+
+- **Onde:** no convite, quem convida deixa um ritmo escolhido; na tela de ligar, a pessoa entrevistada confirma ou troca. Quem inicia a própria entrevista escolhe nessa mesma tela. Só aparece a explicação da opção marcada.
+- **No meio da entrevista:** o ritmo vale a ligação inteira. Para trocar, pausar e continuar.
+- **Onde fica guardado:** em `metricas.ritmo`, sem migração. É o da última ligação e aparece nos detalhes da conversa, no Painel da Maia.
+- **A variável `INCFLOW_VOZ_PRESSA` saiu**, para não haver dois lugares mandando no mesmo ajuste. Ela não existia na Vercel.
+- **Se a OpenAI recusar o campo,** a ligação abre sem ele e o motivo vai para o registro do servidor. Antes, a ligação não abriria.
+
+**Uma pessoa por convite.** Eram até três (decisão 53). As perguntas marcadas, o que a Maia não pode esquecer e o ritmo dependem de quem vai responder. Dos 17 convites na base, todos tinham ido para uma pessoa só. Depois do envio, "Convidar outra pessoa" reabre o convite com as mesmas escolhas, para ouvir várias pessoas sobre os mesmos pontos sem marcar tudo de novo.
+
+**Não testado:** ligação real em nenhum dos três ritmos.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
@@ -3033,6 +3053,7 @@ O convite de mapeamento já oferecia dez perguntas para quem convida marcar (dec
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
 - Importar fluxograma (decisão 220): validar em produção com arquivos reais do Bizagi (o diálogo foi testado fora da produção, com arquivos públicos); a prévia depende do visualizador do draw.io (`viewer.diagrams.net`) estar no ar e, sem ele, o diálogo avisa e deixa importar
+- Ritmo da conversa (decisão 289): comparar os três em entrevistas reais (reação, falas sobrepostas, interrupções) com a de 21/12, para confirmar que a diferença se percebe e que Calma é o melhor padrão
 - Perguntas extras da entrevista de regras (decisão 288): validar numa entrevista real como a Maia encaixa as perguntas marcadas, quanto a conversa alonga e o que vai para "Perguntas de quem convidou" no resumo
 - Perguntas extras do convite (decisões 218 e 219, em produção desde 08/12/2026): validar numa entrevista real como a Maia faz as dez perguntas marcadas, se ela pergunta a etapa de cada dificuldade e o que a análise devolve em "Números relatados", "Melhorias" e "Dificuldades"; depois, se fizer sentido, somar os números por processo no Painel da Maia
 - Teste antigo da gravação em pedaços (`partes`, decisão 173): falha em 4 pontos de um ambiente de teste, já antes da decisão 218; investigar quando houver tempo

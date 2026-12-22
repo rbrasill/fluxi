@@ -138,13 +138,24 @@ export type Turno = { quem: 'ia' | 'pessoa'; texto: string; inicio_ms?: number; 
 
 export type StatusEntrevista = 'convidada' | 'em_andamento' | 'processando' | 'concluida' | 'erro';
 export const ROTULO_STATUS: Record<StatusEntrevista, string> = { convidada: 'Convidada', em_andamento: 'Em andamento', processando: 'Gerando o resultado', concluida: 'Concluída', erro: 'Erro ao gerar o resultado' };
-/** Até quantas pessoas um convite pode chamar de uma vez (uma entrevista por pessoa; decisão 53). */
-export const MAX_CONVITES = 3;
+/**
+ * O ritmo da conversa com a Maia (decisão 289), com os nomes e os textos do Rafael: quanto ela espera numa pausa da
+ * pessoa antes de falar. `pressa` é o valor do GPT-Live (`speech_eagerness`), que vale a ligação inteira.
+ */
+export const RITMOS = [
+  { id: 'calma', nome: 'Calma', pressa: 'low', explicacao: 'A Maia demora um pouco mais para responder, priorizando uma conversa mais tranquila e sem interrupções.' },
+  { id: 'equilibrada', nome: 'Equilibrada', pressa: 'medium', explicacao: 'A Maia mantém um ritmo intermediário, equilibrando naturalidade e agilidade na conversa.' },
+  { id: 'agil', nome: 'Ágil', pressa: 'high', explicacao: 'A Maia responde mais rapidamente, tornando a conversa mais dinâmica, com maior possibilidade de antecipar uma resposta.' },
+] as const;
+export type Ritmo = (typeof RITMOS)[number]['id'];
+export const IDS_DOS_RITMOS = RITMOS.map((r) => r.id) as [Ritmo, ...Ritmo[]];
+export const RITMO_PADRAO: Ritmo = 'calma';
 /** Quantas conversas entram de uma vez num fluxograma gerado pela IA (decisão 63). */
 export const MAX_CONVERSAS_FLUXO = 5;
 
 /** Medidas da conversa (as da especificação de voz full duplex do Rafael). */
 export type Metricas = {
+  ritmo?: Ritmo; // o ritmo escolhido no convite e, depois de ligar, o da última ligação (decisão 289)
   duracao_s?: number; // tempo de sessão de voz cobrado (soma das sessões)
   reacao_ms?: number[]; // do fim de uma fala da pessoa ao início da resposta seguinte da IA
   sobreposicoes?: number; // falas da pessoa feitas enquanto a IA falava

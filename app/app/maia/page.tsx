@@ -365,7 +365,7 @@ function ConteudoPainel() {
           <div>
             <h3><Icone nome="microfone" tamanho={18} />Voz e conversa</h3>
             <dl>
-              <div><dt>Modelo de voz<Etiqueta>{nomeDoModelo(c.modelo_voz)}</Etiqueta></dt><dd>Voz “{c.voz}”. {dolares(c.preco_voz_usd_min)} por minuto de ligação, cobrado por segundo.{c.pressa_para_falar === 'low' ? ' Espera mais nas pausas antes de falar.' : c.pressa_para_falar === 'high' ? ' Responde mais cedo nas pausas.' : ''}</dd></div>
+              <div><dt>Modelo de voz<Etiqueta>{nomeDoModelo(c.modelo_voz)}</Etiqueta></dt><dd>Voz “{c.voz}”. {dolares(c.preco_voz_usd_min)} por minuto de ligação, cobrado por segundo.{c.aceita_ritmo ? ' O ritmo (calma, equilibrada ou ágil) é escolhido em cada entrevista.' : ''}</dd></div>
               <div><dt>Consultas em tempo real<Etiqueta>{nomeDoModelo(c.modelo_consulta)}</Etiqueta></dt><dd>Tira dúvidas de conhecimento geral quando a Maia diz “deixa eu ver aqui”. Até {c.max_consultas} por sessão.</dd></div>
               {c.modelo_acompanhamento && <div><dt>Acompanhamento da entrevista<Etiqueta>{nomeDoModelo(c.modelo_acompanhamento)}</Etiqueta></dt><dd>Acompanha a conversa e sugere à Maia uma pergunta por vez, sem interromper a pessoa.</dd></div>}
             </dl>
@@ -390,7 +390,7 @@ function ConteudoPainel() {
             {(c.finalidades ?? []).map((f) => (
               <div key={f.id}><dt>{f.rotulo}{f.ligada ? '' : ' (ainda desligada)'}</dt><dd>{f.resumo} A Maia cobre: {f.topicos.join(', ').toLowerCase()}.</dd></div>
             ))}
-            <div><dt>Onde mudar</dt><dd>A voz e os modelos mudam por variáveis na Vercel: INCFLOW_VOZ_ENTREVISTA, INCFLOW_VOZ_PRESSA, INCFLOW_MODELO_VOZ, INCFLOW_MODELO_ANALISE, INCFLOW_MODELO_SUPERVISOR, INCFLOW_MODELO_CONSULTA, INCFLOW_MODELO_ACOMPANHAMENTO e INCFLOW_MODELO_FLUXO. O jeito de conversar, os limites e as frases ficam no código.</dd></div>
+            <div><dt>Onde mudar</dt><dd>A voz e os modelos mudam por variáveis na Vercel: INCFLOW_VOZ_ENTREVISTA, INCFLOW_MODELO_VOZ, INCFLOW_MODELO_ANALISE, INCFLOW_MODELO_SUPERVISOR, INCFLOW_MODELO_CONSULTA, INCFLOW_MODELO_ACOMPANHAMENTO e INCFLOW_MODELO_FLUXO. O jeito de conversar, os limites e as frases ficam no código.</dd></div>
           </dl>
         </details>
       </section>

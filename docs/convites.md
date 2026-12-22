@@ -1,6 +1,6 @@
 # Convites para entrevista com a Maia (decisão 53)
 
-A entrevista com a Maia nasce dentro do processo, por convite: um administrador ou gestor escolhe até três pessoas cadastradas, e cada uma recebe um e-mail com o botão para abrir a sua entrevista. Só a pessoa convidada conversa com a Maia naquela entrevista.
+A entrevista com a Maia nasce dentro do processo, por convite: um administrador ou gestor escolhe uma pessoa cadastrada, que recebe um e-mail com o botão para abrir a sua entrevista (uma por convite desde a decisão 289; "Convidar outra pessoa" repete as escolhas). Só a pessoa convidada conversa com a Maia naquela entrevista.
 
 O e-mail do convite sai pelo mesmo carteiro do código de login (`docs/login.md`): o próprio servidor confere os dados, monta o e-mail e entrega por SMTP numa caixa do e-mail da empresa (decisão 273).
 
@@ -8,7 +8,7 @@ O e-mail do convite sai pelo mesmo carteiro do código de login (`docs/login.md`
 
 | Parte | Faz |
 |---|---|
-| Servidor (`lib/server/entrevistas.ts`) | cria a entrevista `convidada` para cada pessoa, com o tema (o nome do processo) e o contexto (organização, área, descrição do processo e a nota de quem convidou), e pede ao carteiro para entregar o convite; se o carteiro falhar ou não estiver configurado, o convite fica criado "sem e-mail" e dá para reenviar |
+| Servidor (`lib/server/entrevistas.ts`) | cria a entrevista `convidada` para a pessoa, com o tema (o nome do processo) e o contexto (organização, área, descrição do processo e a nota de quem convidou), e pede ao carteiro para entregar o convite; se o carteiro falhar ou não estiver configurado, o convite fica criado "sem e-mail" e dá para reenviar |
 | E-mail (`lib/server/emails.ts`) | confere o domínio do e-mail (`@meuinc.com.br`) e o link (só https, só para o host do app ou o de `INC_APP_URL`, só `/app/entrevistas/…`) e monta o e-mail, em HTML e em texto simples, com o texto da finalidade |
 | Carteiro (`lib/server/carteiro.ts`) | entrega por SMTP com `SMTP_USUARIO` e `SMTP_SENHA` (a mesma caixa do login) |
 | Link | `https://incflow.vercel.app/app/entrevistas/<id>`: a pessoa entra com o código de login e cai direto na entrevista; o endereço do app vem de `INC_APP_URL` ou da origem do pedido |

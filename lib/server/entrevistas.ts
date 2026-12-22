@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_CONVITES, MAX_PENDENCIAS, EXTRAS_SOBRE_A_PESSOA, IDS_DAS_PERGUNTAS_EXTRAS, PRECO_VOZ_USD_MIN, TOPICOS, TOPICOS_REGRAS, conducaoDaAnalise, etapasAConfirmar, limparMarcasDeSom, linhaDasPerguntasExtras, perguntasExtrasDoContexto, semPerguntasExtras, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
+import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_PENDENCIAS, EXTRAS_SOBRE_A_PESSOA, IDS_DAS_PERGUNTAS_EXTRAS, IDS_DOS_RITMOS, PRECO_VOZ_USD_MIN, RITMOS, RITMO_PADRAO, TOPICOS, TOPICOS_REGRAS, conducaoDaAnalise, etapasAConfirmar, limparMarcasDeSom, linhaDasPerguntasExtras, perguntasExtrasDoContexto, semPerguntasExtras, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type Ritmo, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { armazenamento, conferirTamanho } from './armazenamento';
 import { contextoDoProcesso } from './contexto-do-processo';
@@ -24,9 +24,8 @@ import { TENANT_PADRAO, supabase } from './supabase';
 
 const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1.2'; // US$ 0,05 por minuto de sessão de áudio (decisões 170 e 285)
 const VOZ = process.env.INCFLOW_VOZ_ENTREVISTA || 'bossa'; // vozes em português do Brasil: bossa e tempo
-// Quão cedo a Maia fala numa pausa da pessoa (decisão 287): "low" espera mais, "medium" é o padrão da OpenAI e "high"
-// responde antes. Vale a ligação inteira. Só vai no pedido do GPT-Live 1.2 em diante, e "medium" não é enviado.
-const PRESSA_PARA_FALAR = ['low', 'medium', 'high'].find((x) => x === process.env.INCFLOW_VOZ_PRESSA) ?? 'low';
+// O ritmo da conversa (decisões 287 e 289), escolhido no convite e antes de ligar, vai como `speech_eagerness`. Só o
+// GPT-Live 1.2 em diante aceita o campo; "medium" é o padrão da OpenAI e não é enviado.
 const MODELO_ACEITA_PRESSA = !/^gpt-live-1(\.[01])?$/.test(MODELO_VOZ);
 const MODELO_ANALISE = process.env.INCFLOW_MODELO_ANALISE || 'claude-opus-5-6'; // a análise no fim da conversa (decisões 164 e 283)
 const MODELO_SUPERVISOR = process.env.INCFLOW_MODELO_SUPERVISOR || 'claude-opus-5-6'; // a conferência antes do resumo final (decisões 168 e 283)
@@ -77,10 +76,11 @@ async function salvar(id: string, dados: Partial<Linha>) {
   if (error) throw error;
 }
 
-// --- Convites (decisão 53): a entrevista nasce dentro do processo, uma por pessoa, até três por vez ---
+// --- Convites (decisões 53 e 289): a entrevista nasce dentro do processo, e cada convite é para uma pessoa ---
 
 export const ConviteSchema = z.object({
-  pessoas: z.array(z.string().regex(UUID, 'Pessoa inválida.')).min(1, 'Escolha ao menos uma pessoa.').max(MAX_CONVITES, `Convide até ${MAX_CONVITES} pessoas por vez.`),
+  pessoas: z.array(z.string().regex(UUID, 'Pessoa inválida.')).min(1, 'Escolha uma pessoa.').max(1, 'Convide uma pessoa por vez.'),
+  ritmo: z.enum(IDS_DOS_RITMOS).optional(), // o ritmo da conversa (decisão 289): a pessoa pode trocar antes de ligar
   nota: z.string().trim().max(500, 'A nota pode ter até 500 caracteres.').optional(),
   finalidade: z.enum(['processo', 'regras']).optional(), // sem o campo, mapeamento de processo
   // Perguntas extras marcadas por quem convida (decisões 218 e 288): valem as da lista da finalidade do convite.
@@ -181,8 +181,8 @@ export const emLigacao = (l: { status: string; em_ligacao_ate?: string | null })
 const MSG_EM_LIGACAO = 'A pessoa está conversando com a Maia agora. A entrevista fica disponível quando a ligação terminar.';
 
 /**
- * Convida até três pessoas para entrevistas sobre um processo: uma entrevista por pessoa, com o tema e o
- * contexto montados do próprio processo. Quem convida é gestor ou administrador (a rota confere). Quem já
+ * Convida uma pessoa para uma entrevista sobre um processo, com o tema e o contexto montados do próprio processo
+ * e o ritmo da conversa escolhido por quem convida. Quem convida é gestor ou administrador (a rota confere). Quem já
  * tem uma entrevista aberta neste processo não recebe outra. O e-mail sai pelo carteiro.
  */
 export async function convidar(processoId: string, d: z.infer<typeof ConviteSchema>, quem: Pessoa | null, origem: string) {
@@ -213,7 +213,7 @@ export async function convidar(processoId: string, d: z.infer<typeof ConviteSche
   for (const pessoa of pessoas) {
     if (jaTem.has(pessoa.id)) { repetidas.push(pessoa.nome); continue; }
     const { data, error: e3 } = await db.from('entrevistas')
-      .insert({ tenant_id: TENANT_PADRAO, processo_id: processo.id, tema: processo.nome, contexto, motor: 'gpt-live', status: 'convidada', turnos: [], cobertos: [], anotacoes: [], sessoes: [], metricas: {}, entrevistado_id: pessoa.id, convidado_por: quem?.id ?? null, convidado_em: agora(), nota_convite: nota, ...(temFinalidade ? { finalidade } : {}) })
+      .insert({ tenant_id: TENANT_PADRAO, processo_id: processo.id, tema: processo.nome, contexto, motor: 'gpt-live', status: 'convidada', turnos: [], cobertos: [], anotacoes: [], sessoes: [], metricas: d.ritmo ? { ritmo: d.ritmo } : {}, entrevistado_id: pessoa.id, convidado_por: quem?.id ?? null, convidado_em: agora(), nota_convite: nota, ...(temFinalidade ? { finalidade } : {}) })
       .select('id').single();
     if (e3) throw e3;
     const id = (data as { id: string }).id;
@@ -807,7 +807,7 @@ export async function painel(id?: string) {
   }
   return {
     configuracao: {
-      nome: NOME_IA, ativa: !!process.env.OPENAI_API_KEY, apresentacao: `Eu sou a ${NOME_IA}, trabalho ${COM_QUEM}`, modelo_voz: MODELO_VOZ, voz: VOZ, pressa_para_falar: MODELO_ACEITA_PRESSA ? PRESSA_PARA_FALAR : null, preco_voz_usd_min: PRECO_VOZ_USD_MIN,
+      nome: NOME_IA, ativa: !!process.env.OPENAI_API_KEY, apresentacao: `Eu sou a ${NOME_IA}, trabalho ${COM_QUEM}`, modelo_voz: MODELO_VOZ, voz: VOZ, aceita_ritmo: MODELO_ACEITA_PRESSA, preco_voz_usd_min: PRECO_VOZ_USD_MIN,
       modelo_consulta: MODELO_CONSULTA, modelo_supervisor: MODELO_SUPERVISOR, modelo_acompanhamento: process.env.INCFLOW_ACOMPANHAMENTO !== '0' ? MODELO_ACOMPANHAMENTO : null, modelo_analise: MODELO_ANALISE, frase_final: FRASE_FINAL, frase_pausa: FRASE_PAUSA, ...LIMITES_ENTREVISTA,
       // As duas finalidades da entrevista (decisão 89): cada uma com os assuntos que a Maia cobre.
       finalidades: FINALIDADES.map((f) => ({ ...f, topicos: (f.id === 'regras' ? TOPICOS_REGRAS : TOPICOS).map((t) => t.nome), ligada: f.id === 'processo' || regrasLigadas })),
@@ -1175,13 +1175,18 @@ export function historicoParaSessao(turnos: Turno[]) {
 }
 
 /** Abre uma sessão de voz: recebe a oferta WebRTC do navegador e devolve a resposta da OpenAI. */
-export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | null) {
+export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | null, ritmoPedido?: Ritmo) {
   const linha = await carregar(id);
   exigirAtiva(linha);
   if (linha.status !== 'em_andamento' && linha.status !== 'convidada') throw new ErroApi(409, 'Esta entrevista já foi encerrada.');
   exigirEntrevistado(linha, pessoa); // só a pessoa convidada abre a sessão (decisão 49)
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new ErroApi(503, 'A entrevista por voz ainda não está configurada (falta OPENAI_API_KEY).');
+  // O ritmo (decisão 289): o que a pessoa deixou marcado antes de ligar. Guardado antes de abrir a sessão, para a tela
+  // lembrar dele quando ela pausar e voltar.
+  const ritmo = ritmoPedido ?? linha.metricas?.ritmo ?? RITMO_PADRAO;
+  if (linha.metricas?.ritmo !== ritmo) await salvar(id, { metricas: { ...linha.metricas, ritmo } });
+  const pressa = RITMOS.find((x) => x.id === ritmo)!.pressa;
   // Só é continuação se a pessoa já falou (decisão 247): com a ligação reiniciada antes disso, a Maia "lembrava" de uma
   // conversa que não tinha acontecido. Sem fala dela, a conversa começa de novo, pela abertura.
   const continuando = linha.turnos.some((t) => t.quem === 'pessoa');
@@ -1195,7 +1200,7 @@ export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | nul
     model: MODELO_VOZ,
     instructions: instrucoesDaSessao(linha, continuando, nome, complemento, perfil, regras),
     audio: { output: { voice: VOZ } },
-    ...(MODELO_ACEITA_PRESSA && PRESSA_PARA_FALAR !== 'medium' ? { speech_eagerness: PRESSA_PARA_FALAR } : {}),
+    ...(MODELO_ACEITA_PRESSA && pressa !== 'medium' ? { speech_eagerness: pressa } : {}),
     delegation: { type: 'client' }, // as consultas ("deixa eu ver aqui") quem faz é o app, com o Claude (decisão 44)
     store: false,
     ...(continuando ? { input: historicoParaSessao(linha.turnos) } : {}),
@@ -1203,18 +1208,27 @@ export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | nul
     // entregar o resultado de uma consulta.
     client: { data_channel: { allowed_client_events: ['session.close', 'session.commentary.append', 'session.thinking.append'] } },
   };
-  let r: Response;
+  type Resposta = { session?: { id?: string }; transport?: { sdp?: string }; error?: { message?: string; param?: string | null } };
+  const pedir = async (sessao: Record<string, unknown>) => {
+    try {
+      const r = await fetch(URL_SESSOES, {
+        method: 'POST', signal: AbortSignal.timeout(20_000),
+        headers: { authorization: `Bearer ${chave}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ session: sessao, transport: { type: 'webrtc', sdp } }),
+      });
+      return { r, j: await r.json().catch(() => ({})) as Resposta };
+    } catch (e) {
+      throw new ErroApi(502, `Sem conexão com a OpenAI (${e instanceof Error ? e.message : e}).`);
+    }
+  };
   const inicio = Date.now();
-  try {
-    r = await fetch(URL_SESSOES, {
-      method: 'POST', signal: AbortSignal.timeout(20_000),
-      headers: { authorization: `Bearer ${chave}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ session, transport: { type: 'webrtc', sdp } }),
-    });
-  } catch (e) {
-    throw new ErroApi(502, `Sem conexão com a OpenAI (${e instanceof Error ? e.message : e}).`);
+  let { r, j } = await pedir(session);
+  // Se a OpenAI recusar o campo do ritmo, a ligação abre sem ele: perder o ajuste é melhor do que não conversar.
+  if (r.status === 400 && 'speech_eagerness' in session && /speech_eagerness/.test(`${j.error?.param ?? ''} ${j.error?.message ?? ''}`)) {
+    console.error(`[voz] a OpenAI recusou o ritmo da conversa (${pressa}): ${j.error?.message ?? ''}`);
+    const { speech_eagerness: _, ...semRitmo } = session;
+    ({ r, j } = await pedir(semRitmo));
   }
-  const j = await r.json().catch(() => ({})) as { session?: { id?: string }; transport?: { sdp?: string }; error?: { message?: string } };
   if (r.status === 401) throw new ErroApi(502, 'A OpenAI recusou a chave (OPENAI_API_KEY).');
   if (!r.ok || !j.transport?.sdp) throw new ErroApi(502, `A OpenAI não abriu a sessão de voz (${r.status}${j.error?.message ? `: ${j.error.message}` : ''}).`);
   const openai_ms = Date.now() - inicio; // quanto da abertura foi a OpenAI (o resto é a Vercel e a rede)
