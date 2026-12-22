@@ -10,7 +10,7 @@ import { BotaoVoltar } from '@/components/BotaoVoltar';
 import { LateralQueAcompanha } from '@/components/LateralQueAcompanha';
 import { ComentariosDoPasso } from '@/components/pop/ComentariosDoPasso';
 import { ResponsavelDoPop } from '@/components/pop/ResponsavelDoPop';
-import { TempoEFrequencia } from '@/components/pop/TempoEFrequencia';
+import { TempoEFrequencia, TempoEFrequenciaLeitura } from '@/components/pop/TempoEFrequencia';
 import { textoDaFrequencia, textoDoTempo } from '@/lib/pop/tempo';
 import { comentarPasso, editarComentario, listarComentarios, marcarEntendido, type ComentarioDoPasso, type ComentariosDoPop } from '@/lib/comentarios';
 import { Icone } from '@/components/Icone';
@@ -78,6 +78,7 @@ function EditorPop() {
   const [destaque, setDestaque] = useState<string | null>(null); // passo recém-movido, destacado por alguns segundos
   const [etapaAtual, setEtapaAtual] = useState<number | null>(null); // a etapa que está na tela, marcada no índice
   const [movendo, setMovendo] = useState(false);
+  const [tempoInvalido, setTempoInvalido] = useState<string | null>(null); // o campo do tempo ou da frequência com valor que não vale (decisão 298)
   const [tentouPublicar, setTentouPublicar] = useState(false); // tentou publicar com campo obrigatório vazio
   const [maisAcoes, setMaisAcoes] = useState(false); // o menu "Mais ações" do cabeçalho (decisão 194)
   const [vendoAcessos, setVendoAcessos] = useState(false);
@@ -431,7 +432,7 @@ function EditorPop() {
     if (Object.keys(pendente.current).length) return avisar('Não foi possível salvar as alterações.', 'Tente de novo antes de publicar.');
     // Identificação, executor, tempo e frequência são obrigatórios para publicar (decisões 228, 229 e 232): leva a
     // pessoa até o primeiro que falta, com a mensagem embaixo de cada um.
-    const falta = !pop!.identificacao.trim() ? 'identificacao' : !c.executor.trim() ? 'executor' : !textoDoTempo(c.tempo) ? 'tempo-dias' : !textoDaFrequencia(c.frequencia) ? 'frequencia' : null;
+    const falta = !pop!.identificacao.trim() ? 'identificacao' : !c.executor.trim() ? 'executor' : tempoInvalido?.startsWith('tempo-') ? tempoInvalido : !textoDoTempo(c.tempo) ? 'tempo-dias' : !textoDaFrequencia(c.frequencia) ? 'frequencia' : tempoInvalido;
     if (falta) {
       setTentouPublicar(true);
       const el = document.getElementById(falta);
@@ -547,6 +548,7 @@ function EditorPop() {
   const passosEscritos = c.procedimentos.reduce((n, p) => n + p.passos.filter((x) => textoPuro(x.texto) || x.imagem_caminho).length, 0);
   const indice: { alvo: string; nome: string; feito: boolean; conta?: string }[] = [
     { alvo: 'pos-cabecalho', nome: 'Identificação', feito: !!pop.identificacao.trim() },
+    ...(semEdicao && !c.tempo && !c.frequencia ? [] : [{ alvo: 'pos-tempo', nome: 'Tempo e frequência', feito: !tempoInvalido && !!textoDoTempo(c.tempo) && !!textoDaFrequencia(c.frequencia) }]),
     { alvo: 'pos-objetivo', nome: 'Objetivo', feito: !!textoPuro(c.objetivo) },
     { alvo: 'pos-envolvidos', nome: 'Envolvidos', feito: c.envolvidos.some((e) => e.area.trim() || e.cargo.trim()), conta: c.envolvidos.length ? String(c.envolvidos.length) : undefined },
     { alvo: 'pos-procedimentos', nome: 'Procedimentos', feito: passosEscritos > 0, conta: `${c.procedimentos.length} ${c.procedimentos.length === 1 ? 'etapa' : 'etapas'}` },
@@ -676,6 +678,10 @@ function EditorPop() {
         </div>
       </section>
 
+      {/* Tempo e frequência (decisões 212 e 298): a estimativa de quem executa, abaixo da Identificação. */}
+      {semEdicao ? <TempoEFrequenciaLeitura tempo={c.tempo} frequencia={c.frequencia} />
+        : <TempoEFrequencia tempo={c.tempo} frequencia={c.frequencia} faltaTempo={tentouPublicar && !textoDoTempo(c.tempo)} faltaFrequencia={tentouPublicar && !textoDaFrequencia(c.frequencia)} aoMudar={(novo) => setConteudo(novo)} aoInvalidar={setTempoInvalido} />}
+
       <section inert={semEdicao} className="cartao pop-sec" id="pos-objetivo" data-pos="objetivo">
         <div className="sec-titulo">
           <div className="sec-cabeca">
@@ -799,10 +805,8 @@ function EditorPop() {
 
       </div>
 
-      <LateralQueAcompanha className="proc-coluna pop-lateral" rotulo="Responsável, tempo e frequência, página pública e índice">
+      <LateralQueAcompanha className="proc-coluna pop-lateral" rotulo="Responsável, página pública e índice">
         <ResponsavelDoPop popId={pop.id} publicadoEm={pop.publicado_em} arquivado={arquivado} />
-        {/* Tempo e frequência (decisão 212): a estimativa de quem executa. Salva com o POP, mas fica fora do documento publicado. */}
-        <TempoEFrequencia tempo={c.tempo} frequencia={c.frequencia} bloqueado={semEdicao} faltaTempo={tentouPublicar && !textoDoTempo(c.tempo)} faltaFrequencia={tentouPublicar && !textoDaFrequencia(c.frequencia)} aoMudar={(novo) => setConteudo(novo)} />
         <PaginaPublica
           variante="cartao"
           estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : pop.link_publico_ativo ? 'online' : 'offline'}

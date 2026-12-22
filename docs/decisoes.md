@@ -3129,6 +3129,17 @@ Num teste, o Rafael atualizou a página duas vezes logo depois de ligar (3 s e 7
 - **Limite:** uma ligação que dura menos de 5 s continua sem gravação.
 - **Verificado:** no Chromium, com o microfone simulado, o primeiro pedaço sai aos 5 s e a junção dos pedaços toca. Falta uma ligação real.
 
+## 298. Tempo e frequência abaixo da Identificação, com limites de horas e minutos (22/12/2026)
+
+O Rafael pediu para tirar o tempo e a frequência da coluna lateral do POP. O layout foi validado em protótipo, na proporção dos outros cartões.
+
+- **Onde:** um cartão próprio na coluna principal, entre a Identificação e o Objetivo. Tempo à esquerda, frequência à direita, e uma faixa de resumo embaixo ("1 hora e 52 minutos por execução → a cada 2 meses"). Com algo em branco, a faixa diz o que falta. O índice "Nesta página" ganha o item.
+- **Limites:** horas de 0 a 23 e minutos de 0 a 59. Acima disso o valor não vale: "Horas: use de 0 a 23. 48 horas são 2 dias." Substitui a conversão automática dos minutos (decisão 213).
+- **Valor fora do limite:** fica na tela com o aviso, não é salvo (o POP guarda o último valor válido) e impede publicar; o botão Publicar leva ao campo. O mesmo vale agora para o número da frequência.
+- **POP salvo antes com horas acima de 23:** aparece com o tempo equivalente (1 dia, 999 horas e 59 minutos vira 42 dias, 15 horas e 59 minutos). Nada muda no banco até alguém editar o tempo.
+- **Dia de 24 horas:** a conta usa o dia corrido, não a jornada de trabalho.
+- **Quem só vê o POP:** o cartão mostra os dois valores, sem campos.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

@@ -1,52 +1,59 @@
 'use client';
-import { useState } from 'react';
-import { FREQUENCIAS_COMUNS, UNIDADES_DE_FREQUENCIA, frequenciaComum, nomeDaUnidade, textoDaFrequencia, textoDoTempo, type Frequencia, type Tempo, type UnidadeDeFrequencia } from '@/lib/pop/tempo';
+import { useEffect, useState } from 'react';
+import { Icone } from '@/components/Icone';
+import { FREQUENCIAS_COMUNS, UNIDADES_DE_FREQUENCIA, avisoDoLimite, dentroDosLimites, frequenciaComum, nomeDaUnidade, textoDaFrequencia, textoDoTempo, type Frequencia, type Tempo, type UnidadeDeFrequencia } from '@/lib/pop/tempo';
 
-// Tempo e frequência do POP (decisão 212), na coluna lateral: quanto tempo a atividade leva e de quanto em quanto
-// tempo ela acontece, na percepção de quem executa. Quem edita o POP informa; quem só vê, lê. Os dois são
-// obrigatórios para publicar (decisão 232): `faltaTempo` e `faltaFrequencia` mostram o aviso embaixo de cada um.
+// Tempo e frequência do POP (decisão 212), num cartão abaixo da Identificação (decisão 298): quanto tempo a atividade
+// leva e de quanto em quanto tempo ela acontece, na percepção de quem executa. Quem edita o POP informa; quem só vê,
+// lê. Os dois são obrigatórios para publicar (decisão 232): `faltaTempo` e `faltaFrequencia` mostram o aviso embaixo
+// de cada um.
 
 const numero = (texto: string) => { const n = Number(texto.replace(',', '.')); return texto.trim() && Number.isFinite(n) ? n : null; };
 const chave = (f: { cada: number; unidade: UnidadeDeFrequencia }) => `${f.unidade}:${f.cada}`;
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const CAMPOS = ['dias', 'horas', 'minutos'] as const;
+type Partes = { dias: number; horas: number; minutos: number };
 
-export function TempoEFrequencia({ tempo, frequencia, bloqueado, faltaTempo = false, faltaFrequencia = false, aoMudar }: {
+/** Quem só vê o POP: os valores, sem os campos. Sem nada informado, o cartão não aparece. */
+export function TempoEFrequenciaLeitura({ tempo, frequencia }: { tempo: Tempo | undefined; frequencia: Frequencia | undefined }) {
+  if (!tempo && !frequencia) return null;
+  return (
+    <section className="cartao pop-sec" id="pos-tempo" aria-labelledby="titulo-tempo-frequencia">
+      <h2 id="titulo-tempo-frequencia">Tempo e frequência</h2>
+      <div className="pop-identificacao">
+        <div className="campo-fixo"><span className="campo-fixo-rotulo">Tempo de execução</span><span className="campo-fixo-valor">{textoDoTempo(tempo) || 'Não informado'}</span></div>
+        <div className="campo-fixo"><span className="campo-fixo-rotulo">Frequência</span><span className="campo-fixo-valor">{textoDaFrequencia(frequencia) || 'Não informada'}</span></div>
+      </div>
+    </section>
+  );
+}
+
+export function TempoEFrequencia({ tempo, frequencia, faltaTempo = false, faltaFrequencia = false, aoMudar, aoInvalidar }: {
   tempo: Tempo | undefined;
   frequencia: Frequencia | undefined;
-  /** Quem só vê o POP: mostra os valores, sem os campos. */
-  bloqueado: boolean;
   /** Tentou publicar sem o tempo ou sem a frequência. */
   faltaTempo?: boolean;
   faltaFrequencia?: boolean;
   /** `undefined` tira a informação do POP. */
   aoMudar: (novo: { tempo?: Tempo | undefined; frequencia?: Frequencia | undefined }) => void;
+  /** O id do campo com valor que não vale (fica na tela, mas não é salvo); nulo quando está tudo certo. */
+  aoInvalidar: (campo: string | null) => void;
 }) {
   // "Outra": a pessoa escolheu informar "a cada N …", mesmo que o valor coincida com uma das frequências comuns.
   const [outra, setOutra] = useState(false);
   const [cadaDigitado, setCadaDigitado] = useState<string | null>(null);
 
-  if (bloqueado) {
-    if (!tempo && !frequencia) return null;
-    return (
-      <section className="cartao cartao-lateral tempo-frequencia" aria-labelledby="titulo-tempo-frequencia">
-        <h3 id="titulo-tempo-frequencia">Tempo e frequência</h3>
-        <dl className="tempo-frequencia-leitura">
-          <div><dt>Tempo de execução</dt><dd>{textoDoTempo(tempo) || 'Não informado'}</dd></div>
-          <div><dt>Frequência</dt><dd>{textoDaFrequencia(frequencia) || 'Não informada'}</dd></div>
-        </dl>
-      </section>
-    );
-  }
-
-  // Três números inteiros, cada um com o seu nome: ninguém precisa converter nem usar vírgula (decisão 213).
-  const atual = tempo ?? { dias: 0, horas: 0, minutos: 0 };
-  function mudarTempo(campo: 'dias' | 'horas' | 'minutos', texto: string) {
-    const n = Math.min(999, Number(texto.replace(/\D/g, '').slice(0, 3)) || 0);
-    let novo = { ...atual, [campo]: n };
-    // 90 minutos viram 1 hora e 30 minutos.
-    if (novo.minutos > 59) novo = { ...novo, horas: Math.min(999, novo.horas + Math.floor(novo.minutos / 60)), minutos: novo.minutos % 60 };
+  // Três números inteiros, cada um com o seu nome: ninguém precisa converter nem usar vírgula (decisão 213). Horas vão
+  // até 23 e minutos até 59 (decisão 298): acima disso o valor fica na tela com o aviso e não é salvo.
+  const [foraDoLimite, setForaDoLimite] = useState<Partes | null>(null);
+  const atual: Partes = foraDoLimite ?? (tempo ? dentroDosLimites(tempo) : { dias: 0, horas: 0, minutos: 0 });
+  const avisos = (['horas', 'minutos'] as const).map((campo) => ({ campo, texto: avisoDoLimite(campo, atual[campo]) })).filter((a) => a.texto);
+  function mudarTempo(campo: keyof Partes, texto: string) {
+    const novo = { ...atual, [campo]: Number(texto.replace(/\D/g, '').slice(0, 3)) || 0 };
+    if (avisoDoLimite('horas', novo.horas) || avisoDoLimite('minutos', novo.minutos)) return setForaDoLimite(novo);
+    setForaDoLimite(null);
     aoMudar({ tempo: novo.dias + novo.horas + novo.minutos > 0 ? novo : undefined });
   }
-  const CAMPOS = [['dias', 'Dias'], ['horas', 'Horas'], ['minutos', 'Minutos']] as const;
 
   const comum = frequenciaComum(frequencia);
   const sobDemanda = !!frequencia && 'sob_demanda' in frequencia;
@@ -83,28 +90,42 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, faltaTempo = fa
     else if (u !== qtd.por) aoMudar({ frequencia: { vezes: qtd.vezes, por: u } });
   }
 
-  return (
-    <section className="cartao cartao-lateral tempo-frequencia" aria-labelledby="titulo-tempo-frequencia">
-      <h3 id="titulo-tempo-frequencia">Tempo e frequência</h3>
-      <p className="lateral-texto">Estimativa de quem executa a atividade. Os campos com <span className="obrigatorio">*</span> são obrigatórios para publicar.</p>
+  const campoInvalido = avisos.length ? `tempo-${avisos[0].campo}` : cadaInvalido || vezesInvalido ? 'frequencia-numero' : null;
+  useEffect(() => { aoInvalidar(campoInvalido); }, [campoInvalido]); // eslint-disable-line react-hooks/exhaustive-deps
 
-      <div className="tempo-campo" role="group" aria-labelledby="rotulo-tempo">
-        <span className="tempo-rotulo" id="rotulo-tempo">Tempo de execução <span className="obrigatorio" aria-hidden="true">*</span></span>
-        <div className="tempo-partes">
- {CAMPOS.map(([campo, nome]) => (
-            <label key={campo} className="tempo-parte">
-              <input id={`tempo-${campo}`} aria-required="true" aria-invalid={faltaTempo && !tempo} aria-describedby={faltaTempo && !tempo ? 'erro-tempo' : undefined} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="0" value={atual[campo] ? String(atual[campo]) : ''}
-                onChange={(e) => mudarTempo(campo, e.target.value)} onFocus={(e) => e.target.select()} />
-              <span>{nome}</span>
-            </label>
-          ))}
+  const t = avisos.length ? '' : textoDoTempo(tempo), f = cadaInvalido || vezesInvalido ? '' : textoDaFrequencia(frequencia);
+  const semTempo = faltaTempo && !tempo && !avisos.length;
+  return (
+    <section className="cartao pop-sec tempo-frequencia" id="pos-tempo" data-pos="tempo" aria-labelledby="titulo-tempo-frequencia">
+      <div className="tempo-topo">
+        <div className="sec-cabeca">
+          <h2 id="titulo-tempo-frequencia">Tempo e frequência</h2>
+          <p>Informe quanto tempo leva e com que frequência acontece.</p>
         </div>
-        <p className="tempo-resumo" aria-live="polite">{tempo ? textoDoTempo(tempo) : 'Preencha só o que precisar. Ex.: 1 hora e 50 minutos.'}</p>
-        {faltaTempo && !tempo && <p className="tempo-erro" id="erro-tempo" role="alert">Informe o tempo de execução para publicar o POP.</p>}
+        <span className="tempo-selo">Estimativa</span>
+      </div>
+
+      <div className="tempo-corpo">
+      <div className="tempo-campo" role="group" aria-labelledby="rotulo-tempo">
+        <span className="tempo-rotulo" id="rotulo-tempo"><Icone nome="relogio" tamanho={17} /><span>Tempo de execução <span className="obrigatorio" aria-hidden="true">*</span></span></span>
+        <div className="tempo-partes">
+          {CAMPOS.map((campo) => {
+            const aviso = avisos.some((a) => a.campo === campo);
+            return (
+              <label key={campo} className="tempo-parte" data-invalido={aviso || semTempo || undefined}>
+                <input id={`tempo-${campo}`} aria-required="true" aria-invalid={aviso || semTempo} aria-describedby={aviso ? `erro-tempo-${campo}` : semTempo ? 'erro-tempo' : undefined} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="0" value={atual[campo] ? String(atual[campo]) : ''}
+                  onChange={(e) => mudarTempo(campo, e.target.value)} onFocus={(e) => e.target.select()} />
+                <span>{campo}</span>
+              </label>
+            );
+          })}
+        </div>
+        {avisos.map((a) => <p key={a.campo} className="tempo-erro" id={`erro-tempo-${a.campo}`} role="alert">{a.texto}</p>)}
+        {semTempo && <p className="tempo-erro" id="erro-tempo" role="alert">Informe o tempo de execução para publicar o POP.</p>}
       </div>
 
       <div className="tempo-campo" role="group" aria-labelledby="rotulo-frequencia">
-        <span className="tempo-rotulo" id="rotulo-frequencia">Frequência <span className="obrigatorio" aria-hidden="true">*</span></span>
+        <span className="tempo-rotulo" id="rotulo-frequencia"><Icone nome="repetir" tamanho={17} /><span>Frequência <span className="obrigatorio" aria-hidden="true">*</span></span></span>
         <select id="frequencia" value={escolha} aria-label="Com que frequência acontece" aria-required="true" aria-invalid={faltaFrequencia && !frequencia} aria-describedby={faltaFrequencia && !frequencia ? 'erro-frequencia-falta' : undefined} onChange={(e) => escolher(e.target.value)}>
           <option value="">Escolha a frequência…</option>
           {FREQUENCIAS_COMUNS.map((f) => <option key={chave(f)} value={chave(f)}>{f.nome}</option>)}
@@ -113,9 +134,9 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, faltaTempo = fa
           <option value="sob_demanda">Sob demanda</option>
         </select>
         {personalizada && (
-          <div className="tempo-linha tempo-a-cada">
+          <div className="tempo-linha">
             <span>A cada</span>
-            <input type="text" inputMode="numeric" className="tempo-numero" value={cada} aria-label="A cada quantos" aria-invalid={cadaInvalido} aria-describedby={cadaInvalido ? 'erro-frequencia' : undefined}
+            <input type="text" inputMode="numeric" id="frequencia-numero" className="tempo-numero" value={cada} aria-label="A cada quantos" aria-invalid={cadaInvalido} aria-describedby={cadaInvalido ? 'erro-frequencia' : undefined}
               onChange={(e) => mudarCada(e.target.value, acada.unidade)} onBlur={() => !cadaInvalido && setCadaDigitado(null)} />
             <select value={acada.unidade} aria-label="Unidade da frequência" onChange={(e) => mudarCada(cada, e.target.value as UnidadeDeFrequencia)}>
               {UNIDADES_DE_FREQUENCIA.map((u) => <option key={u} value={u}>{nomeDaUnidade(u, 2)}</option>)}
@@ -123,8 +144,8 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, faltaTempo = fa
           </div>
         )}
         {vezes && (
-          <div className="tempo-linha tempo-a-cada">
-            <input type="text" inputMode="numeric" className="tempo-numero" value={vezesDigitado} aria-label="Quantas vezes" aria-invalid={vezesInvalido} aria-describedby={vezesInvalido ? 'erro-frequencia' : undefined}
+          <div className="tempo-linha">
+            <input type="text" inputMode="numeric" id="frequencia-numero" className="tempo-numero" value={vezesDigitado} aria-label="Quantas vezes" aria-invalid={vezesInvalido} aria-describedby={vezesInvalido ? 'erro-frequencia' : undefined}
               onChange={(e) => mudarVezes(e.target.value, qtd.por)} onBlur={() => !vezesInvalido && setCadaDigitado(null)} />
             <span>{qtd.vezes >= 2 ? 'vezes' : 'vez'} por</span>
             <select value={qtd.por} aria-label="Período" onChange={(e) => mudarVezes(vezesDigitado, e.target.value as UnidadeDeFrequencia)}>
@@ -133,8 +154,17 @@ export function TempoEFrequencia({ tempo, frequencia, bloqueado, faltaTempo = fa
           </div>
         )}
         {faltaFrequencia && !frequencia && <p className="tempo-erro" id="erro-frequencia-falta" role="alert">Escolha a frequência para publicar o POP.</p>}
-        {vezesInvalido && <p className="tempo-erro" id="erro-frequencia" role="alert">Informe um número inteiro, de 1 a 999.</p>}
-        {cadaInvalido && <p className="tempo-erro" id="erro-frequencia" role="alert">Informe um número inteiro, de 1 a 999.</p>}
+        {(vezesInvalido || cadaInvalido) && <p className="tempo-erro" id="erro-frequencia" role="alert">Informe um número inteiro, de 1 a 999.</p>}
+      </div>
+      </div>
+
+      <div className={`tempo-resumo${t && f ? '' : ' falta'}`} aria-live="polite">
+        <Icone nome={t && f ? 'check' : 'info'} tamanho={18} />
+        {avisos.length ? <p>Corrija o tempo de execução.</p>
+          : t && f ? <p><span><strong>{t}</strong> por execução</span><Icone nome="seta-direita" tamanho={16} /><strong>{minuscula(f)}</strong></p>
+          : t ? <p><span><strong>{t}</strong> por execução.</span> Falta informar a frequência.</p>
+          : f ? <p><strong>{f}.</strong> Falta informar o tempo.</p>
+          : <p>Falta informar o tempo e a frequência.</p>}
       </div>
     </section>
   );

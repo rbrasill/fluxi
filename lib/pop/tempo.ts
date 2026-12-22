@@ -14,7 +14,16 @@ export type UnidadeDeFrequencia = (typeof UNIDADES_DE_FREQUENCIA)[number];
  * converter (decisão 213). O formato antigo, de um número com unidade ("1,5 hora"), é aceito e convertido.
  */
 const inteiro = (max: number) => z.number().int().min(0).max(max);
-const TempoNovo = z.object({ dias: inteiro(999), horas: inteiro(999), minutos: inteiro(59) }).refine((t) => t.dias + t.horas + t.minutos > 0, 'Informe o tempo.');
+/** O máximo de cada campo do tempo (decisão 298): 24 horas já são 1 dia, e 60 minutos já são 1 hora. */
+export const LIMITES_DO_TEMPO = { dias: 999, horas: 23, minutos: 59 } as const;
+/** O mesmo tempo dentro dos limites: 48 horas e 70 minutos viram 2 dias, 1 hora e 10 minutos. */
+export function dentroDosLimites(t: { dias: number; horas: number; minutos: number }) {
+  const horas = t.horas + Math.floor(t.minutos / 60);
+  return { dias: Math.min(LIMITES_DO_TEMPO.dias, t.dias + Math.floor(horas / 24)), horas: horas % 24, minutos: t.minutos % 60 };
+}
+// A tela não aceita valor fora do limite. Aqui ele é convertido, e não recusado: um POP salvo antes da decisão 298
+// (com 999 horas, por exemplo) continua abrindo e salvando.
+const TempoNovo = z.object({ dias: inteiro(999), horas: inteiro(999), minutos: inteiro(999) }).refine((t) => t.dias + t.horas + t.minutos > 0, 'Informe o tempo.').transform(dentroDosLimites);
 export function doFormatoAntigo(t: { valor: number; unidade: UnidadeDeTempo }) {
   const minutos = Math.round(t.valor * (t.unidade === 'minuto' ? 1 : 60 * (t.unidade === 'hora' ? 1 : 24)));
   if (t.unidade === 'dia') return { dias: Math.floor(minutos / 1440), horas: Math.floor((minutos % 1440) / 60), minutos: minutos % 60 };
@@ -49,6 +58,13 @@ export function textoDoTempo(valor: Tempo | null | undefined) {
   const t = lido.data;
   const partes = ([['dia', t.dias], ['hora', t.horas], ['minuto', t.minutos]] as const).filter(([, n]) => n > 0).map(([u, n]) => `${numero(n)} ${nomeDaUnidade(u, n)}`);
   return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}` : partes[0] ?? '';
+}
+
+/** O aviso de um campo do tempo acima do limite, com a conta feita; vazio se o valor cabe no campo. */
+export function avisoDoLimite(campo: 'horas' | 'minutos', n: number) {
+  if (n <= LIMITES_DO_TEMPO[campo]) return '';
+  const certo = textoDoTempo({ dias: 0, horas: 0, minutos: 0, [campo]: n });
+  return `${campo === 'horas' ? 'Horas' : 'Minutos'}: use de 0 a ${LIMITES_DO_TEMPO[campo]}. ${n} ${campo} são ${certo}.`;
 }
 
 /** As frequências mais comuns, com o nome que as pessoas usam. O que não está aqui vira "A cada N …". */
