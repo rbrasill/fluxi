@@ -4,14 +4,14 @@ import { createPortal } from 'react-dom';
 import { Icone } from '@/components/Icone';
 import { ehAdmin, useEu } from '@/lib/auth/eu';
 import { corDoAvatar, iniciais } from '@/lib/iniciais';
-import { MAX_CONVITES, PERGUNTAS_EXTRAS, type Finalidade, type PerguntaExtra } from '@/lib/entrevista/topicos';
+import { MAX_CONVITES, perguntasExtrasDe, type Finalidade, type PerguntaExtra } from '@/lib/entrevista/topicos';
 import { convidarParaEntrevista, type ResultadoConvite } from '@/lib/entrevistas';
 import { listarConvidaveis, type PessoaConvidavel } from '@/lib/pessoas';
 
 // Convidar para entrevista com a Maia (decisão 53): quem é gestor ou administrador escolhe até três pessoas
 // cadastradas. Cada pessoa recebe um e-mail e ganha a sua entrevista. O convite tem uma finalidade (decisão 89):
-// como o processo funciona ou as regras dele. No mapeamento do processo, quem convida pode marcar perguntas extras
-// para a Maia fazer além do roteiro dela (decisão 218) e, nas duas finalidades, escrever o que ela não pode esquecer
+// como o processo funciona ou as regras dele. Nas duas, quem convida pode marcar perguntas extras para a Maia fazer
+// além do roteiro dela (decisões 218 e 288; cada finalidade tem as suas) e escrever o que ela não pode esquecer
 // (decisão 110: são direcionadores, a conversa continua sendo sobre o processo inteiro).
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Tente de novo em instantes.');
@@ -34,10 +34,14 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
   const [busca, setBusca] = useState('');
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [nota, setNota] = useState('');
-  const [perguntas, setPerguntas] = useState<PerguntaExtra[]>([]);
+  const [perguntasPor, setPerguntasPor] = useState<Record<Finalidade, PerguntaExtra[]>>({ processo: [], regras: [] });
   const [verPerguntas, setVerPerguntas] = useState(false);
   const [finalidade, setFinalidade] = useState<Finalidade>(regrasDisponiveis ? finalidadeInicial : 'processo');
   const regras = finalidade === 'regras';
+  // Cada finalidade tem a sua lista e as suas marcas: trocar e voltar não perde o que já foi marcado.
+  const sugeridas = perguntasExtrasDe(finalidade);
+  const perguntas = perguntasPor[finalidade];
+  const setPerguntas = (lista: PerguntaExtra[]) => setPerguntasPor((p) => ({ ...p, [finalidade]: lista }));
   const abertas = indisponiveis.filter((x) => x.finalidade === finalidade).map((x) => x.id);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -59,8 +63,8 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
   function alternar(id: string) {
     setMarcadas((m) => (m.includes(id) ? m.filter((x) => x !== id) : m.length < MAX_CONVITES ? [...m, id] : m));
   }
-  const alternarPergunta = (id: PerguntaExtra) => setPerguntas((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-  const todasMarcadas = perguntas.length === PERGUNTAS_EXTRAS.length;
+  const alternarPergunta = (id: PerguntaExtra) => setPerguntas(perguntas.includes(id) ? perguntas.filter((x) => x !== id) : [...perguntas, id]);
+  const todasMarcadas = perguntas.length === sugeridas.length;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -68,16 +72,15 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
     setEnviando(true);
     setErro('');
     try {
-      // As perguntas extras só valem no mapeamento do processo; o que foi marcado antes de trocar para regras não vai.
-      aoConvidar(await convidarParaEntrevista(processoId, { pessoas: marcadas, nota: nota.trim() || undefined, finalidade, ...(!regras && perguntas.length ? { perguntas } : {}) }));
+      // Vão só as perguntas da finalidade escolhida: o que foi marcado na outra não segue junto.
+      aoConvidar(await convidarParaEntrevista(processoId, { pessoas: marcadas, nota: nota.trim() || undefined, finalidade, ...(perguntas.length ? { perguntas } : {}) }));
     } catch (err) {
       setErro(msg(err));
       setEnviando(false);
     }
   }
 
-  // A numeração acompanha o que aparece: sem a entrevista de regras não há escolha de finalidade, e as perguntas
-  // extras só existem no mapeamento do processo.
+  // A numeração acompanha o que aparece: sem a entrevista de regras não há escolha de finalidade.
   const base = regrasDisponiveis ? 1 : 0;
   const passo = (n: number) => <span className="convite-passo" aria-hidden="true">{n}</span>;
   const contagem = marcadas.length === 0 ? 'Escolha ao menos 1 pessoa' : marcadas.length === 1 ? '1 pessoa escolhida' : `${marcadas.length} pessoas escolhidas`;
@@ -140,35 +143,33 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
             </div>
           </fieldset>
 
-          {!regras && (
-            <fieldset className="convite-secao">
-              <legend>{passo(base + 2)}<span>Perguntas que a Maia deve fazer <span className="opcional">(opcional)</span></span></legend>
-              <p className="convite-ajuda">Além do roteiro dela, a Maia pode fazer estas perguntas. Marque as que fazem sentido.</p>
-              <div className={`convite-perguntas${verPerguntas ? ' aberta' : ''}`}>
-                <button type="button" className="convite-perguntas-topo" aria-expanded={verPerguntas} aria-controls="convite-perguntas-lista" onClick={() => setVerPerguntas((v) => !v)}>
-                  <Icone nome="tarefas" tamanho={18} />
-                  <span className="convite-perguntas-resumo"><b>{PERGUNTAS_EXTRAS.length} perguntas sugeridas</b><span> · {perguntas.length === 0 ? 'nenhuma marcada' : perguntas.length === 1 ? '1 marcada' : `${perguntas.length} marcadas`}</span></span>
-                  <span className="convite-perguntas-acao">{verPerguntas ? 'Ocultar' : 'Ver perguntas'}<Icone nome="seta-baixo" tamanho={16} /></span>
-                </button>
-                {verPerguntas && (
-                  <div id="convite-perguntas-lista" className="convite-perguntas-lista">
-                    {PERGUNTAS_EXTRAS.map((p) => (
-                      <label key={p.id} className="convite-pergunta">
-                        <input type="checkbox" checked={perguntas.includes(p.id)} onChange={() => alternarPergunta(p.id)} />
-                        <span>{p.pergunta}</span>
-                      </label>
-                    ))}
-                    <div className="convite-perguntas-rodape">
-                      <button type="button" className="convite-link" onClick={() => setPerguntas(todasMarcadas ? [] : PERGUNTAS_EXTRAS.map((p) => p.id))}>{todasMarcadas ? 'Desmarcar todas' : 'Marcar todas'}</button>
-                    </div>
+          <fieldset className="convite-secao">
+            <legend>{passo(base + 2)}<span>Perguntas que a Maia deve fazer <span className="opcional">(opcional)</span></span></legend>
+            <p className="convite-ajuda">Além do roteiro dela, a Maia pode fazer estas perguntas. Marque as que fazem sentido.</p>
+            <div className={`convite-perguntas${verPerguntas ? ' aberta' : ''}`}>
+              <button type="button" className="convite-perguntas-topo" aria-expanded={verPerguntas} aria-controls="convite-perguntas-lista" onClick={() => setVerPerguntas((v) => !v)}>
+                <Icone nome="tarefas" tamanho={18} />
+                <span className="convite-perguntas-resumo"><b>{sugeridas.length} perguntas sugeridas</b><span> · {perguntas.length === 0 ? 'nenhuma marcada' : perguntas.length === 1 ? '1 marcada' : `${perguntas.length} marcadas`}</span></span>
+                <span className="convite-perguntas-acao">{verPerguntas ? 'Ocultar' : 'Ver perguntas'}<Icone nome="seta-baixo" tamanho={16} /></span>
+              </button>
+              {verPerguntas && (
+                <div id="convite-perguntas-lista" className="convite-perguntas-lista">
+                  {sugeridas.map((p) => (
+                    <label key={p.id} className="convite-pergunta">
+                      <input type="checkbox" checked={perguntas.includes(p.id)} onChange={() => alternarPergunta(p.id)} />
+                      <span>{p.pergunta}</span>
+                    </label>
+                  ))}
+                  <div className="convite-perguntas-rodape">
+                    <button type="button" className="convite-link" onClick={() => setPerguntas(todasMarcadas ? [] : sugeridas.map((p) => p.id))}>{todasMarcadas ? 'Desmarcar todas' : 'Marcar todas'}</button>
                   </div>
-                )}
-              </div>
-            </fieldset>
-          )}
+                </div>
+              )}
+            </div>
+          </fieldset>
 
           <div className="convite-secao">
-            <label className="convite-rotulo" htmlFor="convite-nota">{passo(base + (regras ? 2 : 3))}<span>Algo que a Maia não pode esquecer? <span className="opcional">(opcional)</span></span></label>
+            <label className="convite-rotulo" htmlFor="convite-nota">{passo(base + 3)}<span>Algo que a Maia não pode esquecer? <span className="opcional">(opcional)</span></span></label>
             <textarea id="convite-nota" value={nota} onChange={(e) => setNota(e.target.value)} maxLength={500} rows={3} aria-describedby="convite-nota-ajuda"
               placeholder={regras ? 'Ex.: os limites de valor e quem pode autorizar exceções.' : 'Ex.: quem aprova os pedidos e o que acontece quando um é negado.'} />
             <p className="convite-ajuda" id="convite-nota-ajuda">{regras ? 'A Maia cobre as regras do processo todo e confirma esses pontos com cada pessoa.' : 'A Maia cobre o processo todo e confirma esses pontos com cada pessoa.'}</p>

@@ -14,8 +14,8 @@ export const TOPICOS = [
 ] as const;
 
 /**
- * Perguntas extras do convite (decisão 218): quem convida marca as que a Maia deve fazer além do roteiro dela, só no
- * mapeamento do processo. O início, o que chega, as etapas, a entrega e as decisões não estão aqui: a Maia já pergunta
+ * Perguntas extras do convite no mapeamento do processo (decisão 218): quem convida marca as que a Maia deve fazer além
+ * do roteiro dela. As da entrevista de regras estão em PERGUNTAS_EXTRAS_REGRAS. O início, o que chega, as etapas, a entrega e as decisões não estão aqui: a Maia já pergunta
  * sempre, assim como as dificuldades e a etapa em que acontecem (decisão 219). `pergunta` é o texto que quem
  * convida lê; `para_a_maia` diz o que levantar e como perguntar; a Maia troca "tarefa" pelo nome que a pessoa dá à
  * unidade de trabalho dela (o pedido, o contrato, a nota), ou pela tarefa de que ela estiver falando.
@@ -32,14 +32,34 @@ export const PERGUNTAS_EXTRAS = [
   { id: 'faltas', pergunta: 'Quais informações ou recursos costumam faltar para você realizar seu trabalho?', para_a_maia: 'que informações ou recursos (um dado, um documento, um acesso, uma ferramenta) costumam faltar para ela trabalhar, em que etapa fazem falta e o que ela faz quando faltam' },
   { id: 'dependencia', pergunta: 'Existe alguma etapa do processo que depende de uma única pessoa ou área para avançar? Qual?', para_a_maia: 'se alguma etapa só anda quando uma única pessoa ou área age, qual é e o que acontece quando essa pessoa ou área não está disponível; se ela não souber de outras partes do processo, vale só a parte que ela conhece' },
 ] as const;
-export type PerguntaExtra = (typeof PERGUNTAS_EXTRAS)[number]['id'];
-export const IDS_DAS_PERGUNTAS_EXTRAS = PERGUNTAS_EXTRAS.map((p) => p.id) as [PerguntaExtra, ...PerguntaExtra[]];
+/**
+ * Perguntas extras do convite na entrevista de regras de negócio (decisão 288), escolhidas pelo Rafael. Os tipos de
+ * regra que a Maia já procura (condições, limites, prazos, exceções, consequências) não estão aqui: estas buscam a
+ * regra que a pessoa não lembra de citar. Os ids não se repetem entre as duas listas, porque o contexto guarda só o id.
+ */
+export const PERGUNTAS_EXTRAS_REGRAS = [
+  { id: 'nao_escrita', pergunta: 'Que regra todo mundo segue, mas não está escrita em lugar nenhum?', para_a_maia: 'as regras que as pessoas seguem por costume ou porque alguém falou, sem estar em manual, contrato ou sistema; pergunte também quem define ou ensina essa regra' },
+  { id: 'descumprida', pergunta: 'Qual regra é mais descumprida hoje? Das últimas dez vezes, em quantas isso aconteceu?', para_a_maia: 'qual regra mais deixa de ser cumprida e em que situação; depois peça o número, ancorado no que é recente: das últimas dez vezes, em quantas aconteceu; se alguém autoriza, pergunte quem' },
+  { id: 'sem_regra', pergunta: 'Em que situação você precisa decidir sem ter uma regra clara?', para_a_maia: 'uma situação em que ela decide por conta própria porque não há regra clara, o que ela costuma levar em conta e se existe um jeito de decidir que todos seguem; se cada um decide de um jeito, é isso que interessa saber' },
+  { id: 'urgencia', pergunta: 'O que muda nas regras quando o caso é urgente?', para_a_maia: 'o que passa a ser permitido, dispensado ou adiado num caso urgente, quem autoriza e o que faz um caso ser urgente' },
+  { id: 'varia', pergunta: 'Alguma regra muda conforme o tipo de cliente, o produto, o valor ou o local? Como?', para_a_maia: 'que regra muda de um tipo de caso para outro (o cliente, o produto, o valor, o local ou outra diferença que exista neste processo) e o que vale em cada um; cite só as diferenças que cabem neste processo' },
+  { id: 'contradicao', pergunta: 'Já aconteceu de duas regras se contradizerem, ou de outra área seguir uma regra diferente? Qual vale?', para_a_maia: 'um caso em que duas regras não batiam, ou em que outra área fazia diferente, qual das duas vale hoje e quem decide quando isso acontece' },
+  { id: 'duvida', pergunta: 'Qual regra gera mais dúvida ou discussão na equipe?', para_a_maia: 'que regra as pessoas entendem de jeitos diferentes, em que ponto elas divergem e qual é o entendimento que vale' },
+  { id: 'iniciante', pergunta: 'Que regra quem está começando costuma errar?', para_a_maia: 'que regra quem é novo no trabalho costuma errar ou desconhecer, qual é o jeito certo e o que acontece quando erra' },
+  { id: 'mudou', pergunta: 'Alguma regra mudou nos últimos meses? O que valia antes e o que vale agora?', para_a_maia: 'que regra mudou há pouco tempo, o que valia antes, o que vale agora e desde quando; confirme só a que vale hoje' },
+  { id: 'sem_sentido', pergunta: 'Existe alguma regra que não faz mais sentido ou só atrapalha?', para_a_maia: 'que regra ela acha que não faz mais sentido ou só atrapalha, e por quê; só ouça, sem opinar, defender a regra nem prometer mudança; confirme se essa regra continua valendo hoje; faça perto do fim' },
+] as const;
+export type PerguntaExtra = (typeof PERGUNTAS_EXTRAS)[number]['id'] | (typeof PERGUNTAS_EXTRAS_REGRAS)[number]['id'];
+const TODAS_AS_EXTRAS = [...PERGUNTAS_EXTRAS, ...PERGUNTAS_EXTRAS_REGRAS];
+export const IDS_DAS_PERGUNTAS_EXTRAS = TODAS_AS_EXTRAS.map((p) => p.id) as [PerguntaExtra, ...PerguntaExtra[]];
+/** As perguntas extras que o convite oferece em cada finalidade. */
+export const perguntasExtrasDe = (finalidade: Finalidade) => (finalidade === 'regras' ? PERGUNTAS_EXTRAS_REGRAS : PERGUNTAS_EXTRAS);
 /** As perguntas extras que tratam do trabalho da própria pessoa: antes delas, a Maia diz que não é avaliação. */
 export const EXTRAS_SOBRE_A_PESSOA: PerguntaExtra[] = ['ausencia', 'tempo', 'parados'];
 const ROTULO_DAS_EXTRAS = 'Perguntas extras de quem convidou: ';
-/** A linha do contexto da entrevista com as perguntas marcadas, legível para quem lê e com o id de cada uma. */
-export function linhaDasPerguntasExtras(ids: readonly string[]) {
-  const marcadas = PERGUNTAS_EXTRAS.filter((p) => ids.includes(p.id));
+/** A linha do contexto da entrevista com as perguntas marcadas, legível para quem lê e com o id de cada uma. Só entram as da finalidade do convite. */
+export function linhaDasPerguntasExtras(ids: readonly string[], finalidade: Finalidade) {
+  const marcadas = perguntasExtrasDe(finalidade).filter((p) => ids.includes(p.id));
   return marcadas.length ? `${ROTULO_DAS_EXTRAS}${marcadas.map((p) => `[${p.id}] ${p.pergunta}`).join(' ')}` : '';
 }
 /** As perguntas extras marcadas no convite, lidas do contexto da entrevista (na ordem da lista). */
@@ -47,7 +67,7 @@ export function perguntasExtrasDoContexto(contexto: string | null | undefined) {
   const linha = (contexto ?? '').split('\n').find((l) => l.startsWith(ROTULO_DAS_EXTRAS));
   if (!linha) return [];
   const ids = new Set([...linha.matchAll(/\[([a-z_]+)\]/g)].map((m) => m[1]));
-  return PERGUNTAS_EXTRAS.filter((p) => ids.has(p.id));
+  return TODAS_AS_EXTRAS.filter((p) => ids.has(p.id));
 }
 /** O contexto sem a linha das perguntas extras. */
 export const semPerguntasExtras = (contexto: string) => contexto.split('\n').filter((l) => !l.startsWith(ROTULO_DAS_EXTRAS)).join('\n');

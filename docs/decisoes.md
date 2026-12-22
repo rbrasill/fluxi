@@ -2998,6 +2998,29 @@ Na entrevista de teste de 21/12 com o GPT-Live 1.2, a Maia atropelou o Rafael du
 - **Não testado:** nenhuma ligação real com `low`. Se a OpenAI recusar o campo, a ligação não abre e o erro aparece na tela; a saída é `INCFLOW_VOZ_PRESSA=medium`. Conferir na próxima entrevista se ela ainda entra por cima, o tempo de reação e as falas sobrepostas, contra a entrevista de 21/12 (reação mediana de 0 s, máxima de 3,4 s).
 - **Outros pontos da mesma entrevista, registrados sem mudança:** a análise do Opus 5.6 (49 s, US$ 0,21) não apontou uma contradição do entrevistado (o cadastro trava por falta de documento, mas ninguém chega sem documento); a Maia escolheu a pausa quando a pessoa pediu para encerrar; e respondeu "não" quando a pessoa perguntou se o supervisor tinha falado com ela. O Rafael pediu para não ajustar as instruções da Maia por ora.
 
+## 288. Dez perguntas sugeridas também na entrevista de regras (22/12/2026)
+
+O convite de mapeamento já oferecia dez perguntas para quem convida marcar (decisões 218 e 219); o de regras só tinha o campo livre. O Rafael pediu o mesmo nas regras e escolheu dez entre quinze propostas:
+
+1. Que regra todo mundo segue, mas não está escrita em lugar nenhum?
+2. Qual regra é mais descumprida hoje? Das últimas dez vezes, em quantas isso aconteceu?
+3. Em que situação você precisa decidir sem ter uma regra clara?
+4. O que muda nas regras quando o caso é urgente?
+5. Alguma regra muda conforme o tipo de cliente, o produto, o valor ou o local? Como?
+6. Já aconteceu de duas regras se contradizerem, ou de outra área seguir uma regra diferente? Qual vale?
+7. Qual regra gera mais dúvida ou discussão na equipe?
+8. Que regra quem está começando costuma errar?
+9. Alguma regra mudou nos últimos meses? O que valia antes e o que vale agora?
+10. Existe alguma regra que não faz mais sentido ou só atrapalha?
+
+- **O critério:** nenhuma repete o que a Maia já procura sozinha (condições, limites, prazos, exceções, consequências). Elas buscam a regra que a pessoa não lembra de citar.
+- **No convite:** a mesma lista recolhida do mapeamento. Cada finalidade tem as suas perguntas e as suas marcas: trocar de finalidade e voltar não perde o que foi marcado, e só vão as da finalidade escolhida.
+- **Na conversa:** a Maia faz cada uma quando o assunto aparece ou, no máximo, antes do repasse das regras, uma por vez e com as palavras do processo. A resposta que traz regra é levada até o fundo como as outras. Ao falar de descumprimento, erro ou discordância, ela pergunta da situação, não de pessoas, e não pede nomes. Na última pergunta, só ouve.
+- **Supervisor silencioso:** aponta a pergunta marcada que ainda não foi feita quando a conversa está perto do repasse.
+- **No resultado:** a lista de regras continua só com regras. O que a pessoa respondeu e não é regra (qual é mais descumprida, qual gera dúvida, onde não há regra clara) vai para um parágrafo do resumo, "Perguntas de quem convidou:", sem nomes de pessoas. De uma regra que mudou, entra só a que vale hoje. Pergunta marcada que não foi feita nem respondida vira pendência.
+- **Onde fica guardado:** na mesma linha do contexto da entrevista, sem migração.
+- **Não testado:** nenhuma entrevista real de regras com as perguntas marcadas. Marcar as dez alonga a conversa.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
@@ -3010,6 +3033,7 @@ Na entrevista de teste de 21/12 com o GPT-Live 1.2, a Maia atropelou o Rafael du
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
 - Importar fluxograma (decisão 220): validar em produção com arquivos reais do Bizagi (o diálogo foi testado fora da produção, com arquivos públicos); a prévia depende do visualizador do draw.io (`viewer.diagrams.net`) estar no ar e, sem ele, o diálogo avisa e deixa importar
+- Perguntas extras da entrevista de regras (decisão 288): validar numa entrevista real como a Maia encaixa as perguntas marcadas, quanto a conversa alonga e o que vai para "Perguntas de quem convidou" no resumo
 - Perguntas extras do convite (decisões 218 e 219, em produção desde 08/12/2026): validar numa entrevista real como a Maia faz as dez perguntas marcadas, se ela pergunta a etapa de cada dificuldade e o que a análise devolve em "Números relatados", "Melhorias" e "Dificuldades"; depois, se fizer sentido, somar os números por processo no Painel da Maia
 - Teste antigo da gravação em pedaços (`partes`, decisão 173): falha em 4 pontos de um ambiente de teste, já antes da decisão 218; investigar quando houver tempo
 - Tempo e frequência do POP (decisões 212 a 217): somar o tempo dos POPs e mostrar na tela do processo; total por mês (tempo × frequência, com a regra de "a cada N dias" e "vezes por período"); para relatórios entre vários processos ou áreas, uma coluna própria com migração (decisão 214)

@@ -83,7 +83,7 @@ export const ConviteSchema = z.object({
   pessoas: z.array(z.string().regex(UUID, 'Pessoa inválida.')).min(1, 'Escolha ao menos uma pessoa.').max(MAX_CONVITES, `Convide até ${MAX_CONVITES} pessoas por vez.`),
   nota: z.string().trim().max(500, 'A nota pode ter até 500 caracteres.').optional(),
   finalidade: z.enum(['processo', 'regras']).optional(), // sem o campo, mapeamento de processo
-  // Perguntas extras marcadas por quem convida (decisão 218): só valem no mapeamento do processo.
+  // Perguntas extras marcadas por quem convida (decisões 218 e 288): valem as da lista da finalidade do convite.
   perguntas: z.array(z.enum(IDS_DAS_PERGUNTAS_EXTRAS)).max(IDS_DAS_PERGUNTAS_EXTRAS.length).optional(),
 });
 export const IniciarSchema = z.object({ finalidade: z.enum(['processo', 'regras']).optional() });
@@ -104,14 +104,14 @@ async function processoDoConvite(id: string) {
  * O contexto que a Maia lê antes de falar: organização e área, a descrição do processo e as observações de quem
  * convidou. As observações ficam guardadas com o rótulo "Pedido de quem convidou", o mesmo das entrevistas antigas.
  */
-export function contextoDoConvite(p: ProcessoDoConvite, nota: string, perguntas: readonly string[] = []) {
+export function contextoDoConvite(p: ProcessoDoConvite, nota: string, perguntas: readonly string[] = [], finalidade: Finalidade = 'processo') {
   const partes: string[] = [];
   const onde = [p.area?.organizacao?.nome, p.area?.nome].filter(Boolean).join(', área ');
   if (onde) partes.push(`Organização e área: ${onde}.`);
   const descricao = textoPuro(p.descricao ?? '').replace(/\s+/g, ' ').trim();
   if (descricao) partes.push(`Descrição do processo no cadastro: ${descricao.slice(0, 1500)}`);
   // As perguntas extras (decisão 218) vão antes do pedido, que é o último por poder ter mais de uma linha.
-  const extras = linhaDasPerguntasExtras(perguntas);
+  const extras = linhaDasPerguntasExtras(perguntas, finalidade);
   if (extras) partes.push(extras);
   if (nota.trim()) partes.push(`Pedido de quem convidou: ${nota.trim()}`);
   return partes.join('\n');
@@ -204,7 +204,7 @@ export async function convidar(processoId: string, d: z.infer<typeof ConviteSche
   if (e2) throw e2;
   const jaTem = new Set(((abertas ?? []) as { entrevistado_id: string }[]).map((x) => x.entrevistado_id));
   const nota = (d.nota ?? '').trim();
-  const contexto = contextoDoConvite(processo, nota, finalidade === 'processo' ? d.perguntas ?? [] : []);
+  const contexto = contextoDoConvite(processo, nota, d.perguntas ?? [], finalidade);
   const convidadoPor = quem?.nome ?? NOME_EQUIPE;
   // Sem o carteiro dos convites em produção, os convites nascem sem e-mail (a tela avisa; dá para reenviar depois).
   const carteiro = carteiroConfigurado() || !emProducao();
@@ -966,6 +966,20 @@ function instrucoesDeRegras(l: Pick<Linha, 'tema' | 'contexto'>, continuando: bo
   const sobreAsObservacoes = temPedido
     ? '\n- As observações de quem convidou não ficam de fora. Cada ponto que ainda não foi tratado pede, antes do repasse final, uma pergunta sua sobre ele (pode dizer que foi um pedido de quem convidou) e a confirmação da pessoa; ela ter citado o assunto de passagem não conta. O ponto que não é sobre regra (por exemplo, que trabalho manual poderia ser automatizado) também é perguntado, com as palavras do pedido: uma pergunta, uma ou duas de aprofundamento sobre o que a pessoa citar (onde acontece, quanto tempo toma) e a confirmação do que você entendeu. É a única parte da conversa em que você pode perguntar como o trabalho é feito; ele não entra no repasse das regras. Se a observação cita um caso, use-o para testar as regras: pergunte por quais regras um caso assim passa e, olhando o que ele tem de particular (o que a observação destaca nele), se alguma regra muda por causa disso; depois, o que vale nos casos comuns.'
     : '';
+  // As perguntas extras marcadas no convite (decisão 288): um acréscimo às regras do processo, feito no momento certo.
+  const extras = complemento ? [] : perguntasExtrasDoContexto(l.contexto);
+  const secaoDasExtras = extras.length ? `# Perguntas extras de quem convidou
+Quem convidou marcou as perguntas abaixo para você fazer além do levantamento das regras. São um acréscimo: o assunto da conversa continua sendo as regras do processo inteiro.
+- Quando: faça cada uma quando a conversa chegar no assunto a que ela se liga. As que não tiverem aparecido, faça na parte de ampliar, depois de percorrer os assuntos que a pessoa citou e antes do repasse das regras. Nenhuma fica de fora: o assunto ter aparecido de passagem não conta. Elas não substituem as suas perguntas de ampliação.
+- Como: uma por vez, com as suas palavras e as situações deste processo; não leia a pergunta como está escrita nem faça várias seguidas como um questionário. Se a pessoa já respondeu ao longo da conversa, não pergunte de novo: diga em uma frase o que você entendeu e peça confirmação.
+- Da resposta para a regra: quando a resposta trouxer uma regra, leve até o fundo como as outras (a quem vale, o valor ou o prazo, a exceção e quem autoriza) e peça confirmação. Quando não trouxer regra (uma opinião, uma dificuldade, um número, "não tem"), agradeça em poucas palavras e siga; ela não entra no repasse das regras.
+- Não é para apontar ninguém: ao perguntar sobre regra descumprida, erro ou discordância, fale da situação, não de pessoas, e não peça nomes. Se a pessoa hesitar, diga em uma frase que é para entender a regra, e não para avaliar alguém.
+- Número: peça uma vez só e aceite uma estimativa; "não sei" é uma resposta.
+- Se uma pergunta não couber neste processo, pergunte uma vez do jeito que couber e siga.
+Perguntas marcadas:
+${extras.map((x, i) => `${i + 1}. ${x.pergunta} O que levantar: ${x.para_a_maia}.`).join('\n')}
+
+` : '';
   // Um caminho, não um roteiro fixo (decisão 111): a ordem se adapta à conversa; o destino é a visão geral das regras.
   const roteiro = complemento ? '' : `# Caminho da conversa
 Um caminho que costuma funcionar. Adapte à conversa e à pessoa; o que não muda é onde ela precisa chegar: a visão geral das regras do processo, e não as regras de um caso ou de um assunto só.
@@ -973,7 +987,7 @@ Um caminho que costuma funcionar. Adapte à conversa e à pessoa; o que não mud
 2. Visão geral: em que assuntos o processo tem regra, antes de aprofundar qualquer uma.
 3. Assunto por assunto: as regras de cada um, aprofundadas (os valores, as condições, as exceções).
 ${temPedido ? `4. Observações de quem convidou: os pontos que ainda não foram tratados.
-5` : '4'}. Ampliar: perguntas suas sobre o que ainda não apareceu e faz sentido neste processo.
+5` : '4'}. Ampliar: perguntas suas sobre o que ainda não apareceu e faz sentido neste processo${extras.length ? ', e as perguntas extras de quem convidou que ainda não foram feitas' : ''}.
 ${temPedido ? '6' : '5'}. Conferência, pergunta de fechamento, repasse das regras e despedida.
 
 `;
@@ -1008,7 +1022,7 @@ ${complemento
     : 'Sair da conversa com uma visão geral e completa das regras de negócio e de comportamento do processo: as regras de todas as partes dele e dos diferentes casos que ele atende, e não só as de uma situação, de um exemplo ou de um assunto. Cada regra dita com clareza, com a condição, o valor ou o prazo, e confirmada pela pessoa. '}Uma regra é algo que alguém pode cumprir ou descumprir ("só entra no sorteio o cupom recebido até o fechamento da urna"); uma etapa é só o que se faz ("o apoio leva a urna ao palco"). Etapas interessam apenas como caminho para chegar à regra. Também interessa o que querem dizer as palavras de que as regras dependem (as definições). Tipos de regra que costumam aparecer (servem para você reconhecer uma regra e lembrar do que procurar; não são uma lista a cumprir, e nem todo processo tem todos):
 ${TOPICOS_REGRAS_TEXTO}
 
-${roteiro}# Como conduzir
+${roteiro}${secaoDasExtras}# Como conduzir
 - ${continuando ? retomada : abertura}${complemento ? '' : `
 - Comece pela visão geral, antes de aprofundar qualquer regra: descubra em que assuntos o processo tem regra. Se a pessoa citar um assunto só, pergunte "E além disso?" até ter os principais ou até ela dizer que são só esses. Depois diga em uma frase os assuntos que ela citou (os exemplos que você deu na pergunta não contam) e avise que vai passar por eles, um de cada vez. Se o mapa ficou curto (um ou dois assuntos, ou "é só isso"), não insista na hora: comece pelo que ela citou, que é o que ela conhece melhor, e abra os outros assuntos depois (veja "Ampliar"). Se ela já chegar contando uma regra, acompanhe: feche essa regra e abra a visão geral em seguida.${confirmadas ? ' Como este processo já tem regras confirmadas (estão em "O que vamos levantar"), diga em uma frase os assuntos que elas já cobrem e pergunte que outros assuntos do processo têm regra: a conversa serve para completar a visão, não para repetir o que já está confirmado.' : ''}
 - Percorra os assuntos um por um. Em cada um, levante as regras e aprofunde cada regra (veja abaixo); fechado o assunto, passe ao seguinte, dizendo qual é. A conversa não pode ficar numa regra só, num assunto só nem num caso só: se um assunto estiver rendendo muito, feche o essencial dele e siga, para dar tempo de ver o processo inteiro. Mas amplitude não substitui profundidade: regra citada sem o valor, a condição ou o prazo ainda não foi levantada.
@@ -1040,7 +1054,7 @@ ${roteiro}# Como conduzir
 
 # Ritmo e encerramento
 - A entrevista termina quando os assuntos estiverem cobertos, não pelo tempo. Antes de resumir, repasse os assuntos e explore o que ainda estiver em aberto, uma pergunta por vez. Se a pessoa não souber responder, pergunte em uma frase quem saberia (a área ou o cargo) e siga para o próximo ponto.
-${complemento ? '' : `- Antes do repasse final, pare e confira, com o seu julgamento: os assuntos que a pessoa citou foram percorridos?${temPedido ? ' Cada ponto das observações de quem convidou foi perguntado e confirmado, inclusive o que não é sobre regra?' : ''} Você fez as suas perguntas de ampliação, sobre os tipos de regra que cabem neste processo e não tinham aparecido? Ficou algum grupo de coisas citado sem a lista, algum número sem a base ou alguma palavra de que uma regra depende sem explicação? Pergunte o que faltar, uma pergunta por vez. Não é para cumprir uma lista nem para fazer pergunta que não cabe: é para não sair com uma visão parcial. Mesmo que a pessoa pareça ter concluído, faça essa conferência antes de encerrar.
+${complemento ? '' : `- Antes do repasse final, pare e confira, com o seu julgamento: os assuntos que a pessoa citou foram percorridos?${temPedido ? ' Cada ponto das observações de quem convidou foi perguntado e confirmado, inclusive o que não é sobre regra?' : ''}${extras.length ? ' Cada pergunta extra de quem convidou foi feita?' : ''} Você fez as suas perguntas de ampliação, sobre os tipos de regra que cabem neste processo e não tinham aparecido? Ficou algum grupo de coisas citado sem a lista, algum número sem a base ou alguma palavra de que uma regra depende sem explicação? Pergunte o que faltar, uma pergunta por vez. Não é para cumprir uma lista nem para fazer pergunta que não cabe: é para não sair com uma visão parcial. Mesmo que a pessoa pareça ter concluído, faça essa conferência antes de encerrar.
 `}- Se a pessoa perguntar "alguma dúvida?", "mais alguma coisa?" ou "é isso?", é um convite para perguntar: faça as perguntas que ainda faltam, uma por vez.
 ${complemento ? '' : `- Depois da conferência, faça a pergunta de fechamento olhando o processo inteiro, com as suas palavras (por exemplo: "Pensando no processo todo, e não só no que a gente conversou: ficou de fora alguma regra importante?"). Se até aqui a conversa só tratou de um assunto ou de um caso, ela ainda não acabou: volte a ampliar.
 `}- ${complemento ? 'Com os pontos da lista cobertos' : 'Com os assuntos cobertos e a conferência feita'}, repasse as regras que você ouviu de um jeito fácil de acompanhar: uma regra por frase curta, na ordem dos assuntos, dizendo "primeira", "segunda", "terceira" (aqui pode enumerar); valores de uma mesma lista vão juntos em uma frase só. Diga cada regra completa (a quem vale, o que exige e o valor ou o prazo), sem comentários no meio, e pergunte no fim se alguma está errada e se faltou alguma. Depois da confirmação ou das correções, despeça-se em uma ou duas frases, como numa conversa de verdade, dizendo "${FRASE_FINAL.toLowerCase()}". Por exemplo: "Ótimo, ficou bem claro o que vale nesse processo. Então ${FRASE_FINAL.toLowerCase()}. Muito obrigada pela conversa!" A despedida é sempre a última coisa da conversa: antes do repasse confirmado, não agradeça pela conversa nem diga "${FRASE_FINAL.toLowerCase()}".
@@ -1387,13 +1401,14 @@ Quando vale mandar uma pergunta:
 - Conversa estreita: a conversa está há muito tempo num assunto só ou num caso só, e a pessoa citou outros assuntos que ainda não foram percorridos.
 - Dúvida de <duvidas> que ainda não foi perguntada, quando o assunto dela já apareceu na conversa.
 - Comportamento não perguntado: a consultora já percorreu os assuntos que a pessoa citou, ou começou a repassar as regras, e em nenhum momento perguntou como as pessoas devem agir ao executar o processo (postura, comunicação, cuidado, sigilo; o que é esperado e o que é inaceitável nas situações delicadas). Mande uma pergunta só sobre isso, com as palavras do processo e sem citar uma regra ("Na hora de fazer esse trabalho, o que é esperado de quem executa e o que é inaceitável?"). Não vale se a pessoa já contou alguma regra desse tipo ou já disse que não há.
-- Pedido de quem convidou: o bloco <processo> pode trazer "Pedido de quem convidou", com pontos que a conversa não pode deixar de abordar. Ponto que a consultora ainda não perguntou de forma direta, quando ela já percorreu os assuntos que a pessoa citou ou começou a repassar as regras. Vale mesmo quando o ponto não é sobre regra (que trabalho manual poderia ser automatizado, por exemplo): é a única pergunta sua que pode não ser sobre uma regra. Escreva a pergunta com as palavras do pedido, e não cite uma regra nela.
+- Pedido de quem convidou: o bloco <processo> pode trazer "Pedido de quem convidou", com pontos que a conversa não pode deixar de abordar. Ponto que a consultora ainda não perguntou de forma direta, quando ela já percorreu os assuntos que a pessoa citou ou começou a repassar as regras. Vale mesmo quando o ponto não é sobre regra (que trabalho manual poderia ser automatizado, por exemplo): junto com a pergunta extra, é a única pergunta sua que pode não ser sobre uma regra. Escreva a pergunta com as palavras do pedido, e não cite uma regra nela.
+- Pergunta extra de quem convidou: o bloco <processo> pode trazer "Perguntas extras de quem convidou", com perguntas que a consultora tem de fazer. A que ainda não foi feita de forma direta, quando ela já percorreu os assuntos que a pessoa citou ou começou a repassar as regras. Vale mesmo quando a resposta pode ser uma opinião ou um número. Escreva a pergunta com as situações deste processo, sem citar pessoas.
 
 Quando não mandar nada (lista vazia):
 - A conversa está indo bem, ou a consultora já perguntou (ou está perguntando) aquilo.
 - A regra já tem o que precisa, mesmo dita com outras palavras ou em outro momento.
 - A pessoa disse que não sabe, que não tem regra sobre aquilo ou que é com outra área.
-- O que falta é como se faz (etapas, telas, sistemas): não é regra. A exceção é o ponto do pedido de quem convidou.
+- O que falta é como se faz (etapas, telas, sistemas): não é regra. As exceções são o ponto do pedido e a pergunta extra de quem convidou.
 - A regra já está em <regras_confirmadas> e a pessoa não disse nada diferente.
 - A pessoa está ditando uma lista de regras ou de valores: espere ela terminar. O que vem depois do ponto em que ela está ainda vai chegar.
 - A conversa termina no meio de uma fala da pessoa: olhe só para o que já ficou para trás nessa fala.
