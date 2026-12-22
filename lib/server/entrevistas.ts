@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_PENDENCIAS, EXTRAS_SOBRE_A_PESSOA, IDS_DAS_PERGUNTAS_EXTRAS, IDS_DOS_RITMOS, PRECO_VOZ_USD_MIN, RITMOS, RITMO_PADRAO, TOPICOS, TOPICOS_REGRAS, conducaoDaAnalise, etapasAConfirmar, limparMarcasDeSom, linhaDasPerguntasExtras, perguntasExtrasDoContexto, semPerguntasExtras, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type Ritmo, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
+import { FINALIDADES, FRASE_CONFERENCIA, LIMITES_ENTREVISTA, MAX_PENDENCIAS, EXTRAS_SOBRE_A_PESSOA, IDS_DAS_PERGUNTAS_EXTRAS, IDS_DOS_RITMOS, PRECO_VOZ_USD_MIN, RITMOS, RITMO_PADRAO, TOPICOS, TOPICOS_REGRAS, conducaoDaAnalise, etapasAConfirmar, ligacoesDe, limparMarcasDeSom, linhaDasPerguntasExtras, perguntasExtrasDoContexto, semPerguntasExtras, resumoMetricas, transcricaoDaConversa, type Complemento, type Finalidade, type Metricas, type Etapa, type PerfilEntrevistado, type ResultadoEntrevista, type Ritmo, type StatusEntrevista, type Turno } from '@/lib/entrevista/topicos';
 import { lerTexto, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { armazenamento, conferirTamanho } from './armazenamento';
 import { contextoDoProcesso } from './contexto-do-processo';
@@ -826,6 +826,7 @@ export async function painel(id?: string) {
         conducao: res?.conducao ?? null, // como a Maia conduziu (decisão 267); as anteriores não têm
         ...e, finalidade: finalidadeDe(e), arquivada: !!e.arquivado_em, em_ligacao: emLigacao({ status: e.status as string, em_ligacao_ate: em_ligacao_ate as string | null }), entrevistado: nomes.get(entrevistado_id as string) ?? null, processo: (processo as unknown as ProcessoEmbutido)?.nome ?? null, falas: ((turnos as Turno[] | null) ?? []).length,
         duracao_s: m.duracao_s ?? 0, sessoes: m.sessoes ?? (m.duracao_s ? 1 : 0), pausas: m.pausas ?? 0, consultas: r.consultas,
+        ligacoes: ligacoesDe(m), // com o ritmo de cada uma (decisão 290)
         reacao_mediana_ms: r.reacao_mediana_ms ?? null, conexao_ms: m.conexao_ms ?? null,
         custo_voz_usd: r.custo_voz_usd, custo_consultas_usd: r.custo_consultas_usd, custo_analise_usd: r.custo_analise_usd, custo_total_usd: r.custo_total_usd,
         erros: m.erros?.length ?? 0,
@@ -1223,11 +1224,13 @@ export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | nul
   };
   const inicio = Date.now();
   let { r, j } = await pedir(session);
+  let ritmoValeu = MODELO_ACEITA_PRESSA;
   // Se a OpenAI recusar o campo do ritmo, a ligação abre sem ele: perder o ajuste é melhor do que não conversar.
   if (r.status === 400 && 'speech_eagerness' in session && /speech_eagerness/.test(`${j.error?.param ?? ''} ${j.error?.message ?? ''}`)) {
     console.error(`[voz] a OpenAI recusou o ritmo da conversa (${pressa}): ${j.error?.message ?? ''}`);
     const { speech_eagerness: _, ...semRitmo } = session;
     ({ r, j } = await pedir(semRitmo));
+    ritmoValeu = false;
   }
   if (r.status === 401) throw new ErroApi(502, 'A OpenAI recusou a chave (OPENAI_API_KEY).');
   if (!r.ok || !j.transport?.sdp) throw new ErroApi(502, `A OpenAI não abriu a sessão de voz (${r.status}${j.error?.message ? `: ${j.error.message}` : ''}).`);
@@ -1243,7 +1246,7 @@ export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | nul
   });
   // `supervisao`: a conversa tem a conferência das anotações antes do resumo final (decisão 168).
   // `acompanhamento`: o supervisor silencioso olha a conversa enquanto ela acontece (decisão 245).
-  return { sdp: j.transport.sdp, continuando, openai_ms, complemento: !!complemento, supervisao: temSupervisao(linha, !!complemento), acompanhamento: temAcompanhamento(linha, !!complemento) };
+  return { sdp: j.transport.sdp, continuando, openai_ms, complemento: !!complemento, supervisao: temSupervisao(linha, !!complemento), acompanhamento: temAcompanhamento(linha, !!complemento), ritmo: ritmoValeu ? ritmo : null };
 }
 
 // --- Consulta durante a conversa: a IA pede ("deixa eu ver aqui"), o Claude responde, ela fala (decisão 44) ---
@@ -1529,6 +1532,9 @@ export const ConversaSchema = z.object({
       lacunas: z.number().int().min(0).max(10).optional(),
     })).max(60).optional(),
     sessoes: z.number().optional(),
+    ligacoes: z.array(z.object({
+      ritmo: z.enum(IDS_DOS_RITMOS).nullable(), duracao_s: z.number().min(0), respostas: z.number().int().min(0), espera_ms: z.number().min(0), sobreposicoes: z.number().int().min(0),
+    })).max(50).optional(),
     bases_ms: z.array(z.number().min(0)).max(50).optional(),
     eventos: z.record(z.string(), z.number()).optional(),
     desconhecidos: z.array(z.string().max(200)).max(50).optional(),

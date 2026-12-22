@@ -1,6 +1,7 @@
 // Cliente do Painel da Maia (decisão 52): só administradores. Custos, tempos e métricas das entrevistas e
 // a configuração da Maia, para acompanhar o uso sem mostrar nada disso a quem é entrevistado.
-import type { Conducao, Finalidade, StatusEntrevista } from './entrevista/topicos';
+import { ZERO, emDinheiro, somar, type Dinheiro } from './dinheiro';
+import { PRECO_VOZ_USD_MIN, RITMOS, type Conducao, type Finalidade, type Ligacao, type StatusEntrevista } from './entrevista/topicos';
 import { ErroCliente } from './fluxogramas';
 
 export type ConfiguracaoMaia = {
@@ -29,6 +30,8 @@ export type EntrevistaPainel = {
   respostas: number; respostas_lentas: number;
   /** Como a Maia conduziu a conversa (decisão 267); nula nas entrevistas analisadas antes disso. */
   conducao: Conducao | null;
+  /** Cada ligação da entrevista, com o ritmo dela (decisão 290); vazia nas anteriores à escolha do ritmo. */
+  ligacoes: Ligacao[];
 };
 /** Uma entrevista excluída (decisão 274): a conversa saiu, mas o tempo e o custo continuam nos totais. */
 export type EntrevistaExcluida = {
@@ -52,6 +55,31 @@ export async function obterEntrevistaDoPainel(id: string): Promise<{ entrevista:
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new ErroCliente(j.erro || `Erro ${r.status}`, r.status, j.codigo);
   return j;
+}
+
+/**
+ * Os três ritmos lado a lado (decisão 290). Quem trocou de ritmo ao pausar conta nos dois, em cada um só com o tempo
+ * daquela parte. O custo da espera é o tempo até a Maia responder, pelo preço do minuto de voz: compara os ritmos sem
+ * depender do tamanho do processo.
+ */
+export function comparacaoDosRitmos(lista: Pick<EntrevistaPainel, 'ligacoes' | 'cotacao'>[]) {
+  return RITMOS.map(({ id, nome }) => {
+    const t = { id, nome, entrevistas: 0, duracao_s: 0, respostas: 0, espera_ms: 0, sobreposicoes: 0, voz: ZERO as Dinheiro, espera: ZERO as Dinheiro };
+    for (const x of lista) {
+      const ligacoes = x.ligacoes.filter((l) => l.ritmo === id && l.duracao_s > 0);
+      if (!ligacoes.length) continue;
+      t.entrevistas++;
+      for (const l of ligacoes) {
+        t.duracao_s += l.duracao_s;
+        t.respostas += l.respostas;
+        t.espera_ms += l.espera_ms;
+        t.sobreposicoes += l.sobreposicoes;
+        t.voz = somar(t.voz, emDinheiro((l.duracao_s / 60) * PRECO_VOZ_USD_MIN, x.cotacao));
+        t.espera = somar(t.espera, emDinheiro((l.espera_ms / 60_000) * PRECO_VOZ_USD_MIN, x.cotacao));
+      }
+    }
+    return t;
+  });
 }
 
 // "claude-opus-5-6" vira "Claude Opus 5.6"; "gpt-live-1.2", "GPT Live 1.2".

@@ -9,7 +9,7 @@ import { ROTULO_STATUS } from '@/lib/entrevista/topicos';
 import { SoAdministradores } from '@/components/SoAdministradores';
 import { useAcompanharEntrevistas } from '@/lib/entrevista/acompanhar';
 import { ZERO, cotacaoEmReais, dividir, dolares, emDinheiro, emDolar, somar, valor, type Dinheiro } from '@/lib/dinheiro';
-import { nomeDoModelo, obterPainelDaMaia, type EntrevistaExcluida, type EntrevistaPainel, type PainelMaia } from '@/lib/maia';
+import { comparacaoDosRitmos, nomeDoModelo, obterPainelDaMaia, type EntrevistaExcluida, type EntrevistaPainel, type PainelMaia } from '@/lib/maia';
 
 // Painel da Maia (decisão 52, layout da decisão 264), só administradores: os indicadores do período, o resumo por
 // mês, o custo de cada entrevista e como a Maia está configurada. Os valores aparecem em reais, pela cotação do
@@ -227,6 +227,8 @@ function ConteudoPainel() {
 
       {t.n > 0 && <ConducaoDaMaia c={t.conducao} n={t.n} />}
 
+      {t.n > 0 && c.aceita_ritmo && <RitmoDasConversas lista={doPeriodo} />}
+
       {meses.length > 0 && (
         <section className="pm-cartao" aria-labelledby="pm-meses">
           <div className="pm-cartao-topo">
@@ -395,6 +397,54 @@ function ConteudoPainel() {
         </details>
       </section>
     </div>
+  );
+}
+
+/** Os três ritmos da conversa lado a lado (decisão 290): quanto duram, quanto custam e como a conversa corre em cada um. */
+function RitmoDasConversas({ lista }: { lista: EntrevistaPainel[] }) {
+  const ritmos = comparacaoDosRitmos(lista);
+  const umaCasa = (x: number) => x.toFixed(1).replace('.', ',');
+  const comRitmo = lista.filter((x) => x.ligacoes.some((l) => l.ritmo && l.duracao_s > 0)).length;
+  return (
+    <section className="pm-cartao" aria-labelledby="pm-ritmo">
+      <div className="pm-cartao-topo">
+        <div>
+          <h2 id="pm-ritmo">Ritmo da conversa</h2>
+          <p>Médias por entrevista em cada ritmo.</p>
+        </div>
+      </div>
+      {comRitmo === 0 ? <p className="pm-nota">Nenhuma entrevista com ritmo registrado.</p> : (
+        <>
+          <div className="tabela-rolagem">
+            <table className="pm-tabela">
+              <thead>
+                <tr>
+                  <th scope="col">Ritmo</th><th scope="col" className="col-num">Entrevistas</th><th scope="col" className="col-num">Tempo de voz</th><th scope="col" className="col-num">Voz</th>
+                  <th scope="col" className="col-num">Demora da Maia</th><th scope="col" className="col-num">Custo da espera</th><th scope="col" className="col-num">Falas por cima</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ritmos.map((r) => (
+                  <tr key={r.id}>
+                    <th scope="row">{r.nome}</th>
+                    <td className="col-num">{r.entrevistas}</td>
+                    <td className="col-num">{r.entrevistas ? `${umaCasa(r.duracao_s / 60 / r.entrevistas)} min` : '—'}</td>
+                    <td className="col-num">{r.entrevistas ? valor(dividir(r.voz, r.entrevistas)) : '—'}</td>
+                    <td className="col-num">{r.respostas ? `${umaCasa(r.espera_ms / r.respostas / 1000)} s` : '—'}</td>
+                    <td className="col-num">{r.respostas ? valor(dividir(r.espera, r.entrevistas)) : '—'}</td>
+                    <td className="col-num">{r.entrevistas ? `${umaCasa(r.sobreposicoes / (r.duracao_s / 60))} por min` : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="pm-nota">
+            <Icone nome="info" tamanho={15} />
+            <span>O custo da espera é o tempo até a Maia responder, pelo preço da voz. Quem trocou de ritmo conta em cada um, só com aquela parte.{comRitmo < lista.length && ` ${comRitmo} de ${plural(lista.length, 'entrevista tem', 'entrevistas têm')} ritmo registrado.`}</span>
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 

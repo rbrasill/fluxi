@@ -24,7 +24,7 @@ No convite de regras de negócio há outras dez (decisão 288): a regra que não
 
 ## Ritmo da conversa (decisão 289)
 
-Calma (padrão), Equilibrada ou Ágil: quanto a Maia espera numa pausa da pessoa antes de falar. Quem convida deixa um escolhido e a pessoa pode trocar na tela de ligar. Vale a ligação inteira; pausar e continuar permite trocar.
+Calma (padrão), Equilibrada ou Ágil: quanto a Maia espera numa pausa da pessoa antes de falar. Quem convida deixa um escolhido e a pessoa pode trocar na tela de ligar. Vale a ligação inteira; pausar e continuar permite trocar. O Painel da Maia compara os três (decisão 290): tempo, custo, demora para responder e falas por cima.
 
 ## O que sai no fim
 

@@ -8,7 +8,7 @@
 import { abrirSessaoDeVoz, acompanharEntrevista, consultarDuranteEntrevista, pulsoDaLigacao, salvarConversa, supervisionarEntrevista, urlsDasPartesDoAudio } from '@/lib/entrevistas';
 import { Conversa, metricasDaConversa } from './conversa';
 import { SomDeConsulta } from './som-de-consulta';
-import { FRASE_CONFERENCIA, LIMITES_ENTREVISTA, type Consulta, type Metricas, type Turno, type Ritmo } from './topicos';
+import { FRASE_CONFERENCIA, LIMITES_ENTREVISTA, ligacoesDe, type Consulta, type Ligacao, type Metricas, type Turno, type Ritmo } from './topicos';
 
 export type Fase = 'parado' | 'conectando' | 'falando' | 'ouvindo' | 'juntos' | 'encerrando';
 export type Evento =
@@ -93,6 +93,7 @@ export class MotorEntrevista {
   private duracaoAnterior_s: number;
   private base_ms = 0; // onde esta sessão começa na linha do tempo da conversa (para achar uma fala na gravação; decisão 89)
   private usoSessao_s = 0;
+  private ritmoDaLigacao: Ritmo | null = null;
   private eventos: Record<string, number> = {};
   private desconhecidos: string[] = [];
   private erros: string[] = [];
@@ -244,8 +245,9 @@ export class MotorEntrevista {
       setTimeout(r, 800);
     });
     this.conexaoEtapas.oferta_ms = etapa();
-    const { sdp, openai_ms, complemento, supervisao, acompanhamento } = await abrirSessaoDeVoz(this.id, pc.localDescription!.sdp, this.ritmo);
+    const { sdp, openai_ms, complemento, supervisao, acompanhamento, ritmo } = await abrirSessaoDeVoz(this.id, pc.localDescription!.sdp, this.ritmo);
     this.conexaoEtapas.servidor_ms = etapa();
+    this.ritmoDaLigacao = ritmo ?? null; // o que valeu de fato: nulo quando a ligação abriu sem o ajuste
     this.temSupervisao = !!supervisao;
     this.temAcompanhamento = !!acompanhamento;
     if (typeof openai_ms === 'number') this.conexaoEtapas.openai_ms = openai_ms;
@@ -674,6 +676,12 @@ export class MotorEntrevista {
 
   // --- conversa e métricas ---
 
+  /** Os números desta ligação sozinha, com o ritmo dela (decisão 290). */
+  private estaLigacao(turnos: Turno[], sessao_s: number): Ligacao {
+    const { reacao_ms = [], sobreposicoes = 0 } = metricasDaConversa(turnos.filter((t) => (t.inicio_ms ?? 0) >= this.base_ms));
+    return { ritmo: this.ritmoDaLigacao, duracao_s: Math.round(sessao_s), respostas: reacao_ms.length, espera_ms: reacao_ms.reduce((a, b) => a + b, 0), sobreposicoes };
+  }
+
   private metricas(): Metricas {
     const turnos = this.conversa.turnos();
     const sessao_s = this.usoSessao_s || (this.inicioSessao ? (performance.now() - this.inicioSessao) / 1000 : 0);
@@ -681,6 +689,7 @@ export class MotorEntrevista {
       ...metricasDaConversa(turnos),
       duracao_s: Math.round(this.duracaoAnterior_s + sessao_s),
       sessoes: (this.metricasAnteriores.sessoes ?? 0) + 1,
+      ligacoes: [...ligacoesDe(this.metricasAnteriores), this.estaLigacao(turnos, sessao_s)].slice(-50),
       // Uma base por sessão, na ordem das gravações. Conversa começada antes desta marca: as sessões antigas ficam em 0.
       bases_ms: [...(this.metricasAnteriores.bases_ms ?? Array<number>(this.metricasAnteriores.sessoes ?? 0).fill(0)), this.base_ms].slice(-50),
       eventos: somar(this.metricasAnteriores.eventos, this.eventos), // de todas as sessões (as sessões fechadas aparecem em session.closed)

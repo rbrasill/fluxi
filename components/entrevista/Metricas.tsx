@@ -4,7 +4,7 @@ import { Icone } from '@/components/Icone';
 import { Etiqueta, Indicador, Indicadores } from '@/components/maia/Indicador';
 import { dividir, dolares, emDinheiro, emDolar, valor } from '@/lib/dinheiro';
 import { nomeDoModelo } from '@/lib/maia';
-import { PRECO_VOZ_USD_MIN, RITMOS, resumoMetricas, type Conducao, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
+import { PRECO_VOZ_USD_MIN, RITMOS, ligacoesDe, resumoMetricas, type Conducao, type Consulta, type Metricas } from '@/lib/entrevista/topicos';
 
 // Indicadores, custos e diagnóstico de uma entrevista (decisão 52): aparecem só no Painel da Maia, para
 // administradores. Quem é entrevistado vê a ligação e o resultado, sem número nenhum.
@@ -128,6 +128,8 @@ export function DetalhesTecnicos({ m }: { m: Metricas }) {
   const sinais = Object.entries(m.apoios_por_sinal ?? {}).sort((x, y) => y[1] - x[1]);
   const sessoes = m.sessoes ?? 1;
   const fechadas = m.eventos?.['session.closed'];
+  // Os ritmos das ligações, na ordem, sem repetir o que não mudou de uma para a outra.
+  const ritmos = ligacoesDe(m).map((l) => l.ritmo).filter((r) => r !== null).filter((r, i, lista) => r !== lista[i - 1]);
   const numero = (n: number) => n.toLocaleString('pt-BR');
   const etapas = c ? [['Microfone', c.microfone_ms], ['Conexão', c.oferta_ms], ['Servidor', c.servidor_ms], ['OpenAI', c.openai_ms], ['Início da sessão', c.inicio_ms]].filter((x): x is [string, number] => typeof x[1] === 'number') : [];
   if (!a && m.conexao_ms === undefined && !sinais.length) return null;
@@ -150,10 +152,10 @@ export function DetalhesTecnicos({ m }: { m: Metricas }) {
           {fechadas !== undefined && <small>{fechadas} de {sessoes} desligadas com confirmação da OpenAI</small>}
         </dd>
       </div>
-      {m.ritmo && (
+      {ritmos.length > 0 && (
         <div>
-          <dt>Ritmo da conversa{sessoes > 1 ? ' (última sessão)' : ''}</dt>
-          <dd><span>{RITMOS.find((x) => x.id === m.ritmo)?.nome ?? m.ritmo}</span></dd>
+          <dt>Ritmo da conversa</dt>
+          <dd><span>{ritmos.map((r) => RITMOS.find((x) => x.id === r)?.nome ?? r).join(', depois ')}</span></dd>
         </div>
       )}
       {m.conexao_ms !== undefined && (

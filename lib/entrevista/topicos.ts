@@ -154,7 +154,14 @@ export const RITMO_PADRAO: Ritmo = 'calma';
 export const MAX_CONVERSAS_FLUXO = 5;
 
 /** Medidas da conversa (as da especificação de voz full duplex do Rafael). */
+/**
+ * O que cada ligação da entrevista teve, com o ritmo dela (decisão 290): a pessoa pode pausar e voltar em outro ritmo,
+ * e o Painel da Maia compara os ritmos por ligação. `espera_ms` soma as esperas até a Maia responder. `ritmo` nulo: a
+ * ligação abriu sem o ajuste.
+ */
+export type Ligacao = { ritmo: Ritmo | null; duracao_s: number; respostas: number; espera_ms: number; sobreposicoes: number };
 export type Metricas = {
+  ligacoes?: Ligacao[];
   ritmo?: Ritmo; // o ritmo escolhido no convite e, depois de ligar, o da última ligação (decisão 289)
   duracao_s?: number; // tempo de sessão de voz cobrado (soma das sessões)
   reacao_ms?: number[]; // do fim de uma fala da pessoa ao início da resposta seguinte da IA
@@ -343,6 +350,17 @@ export function resumoMetricas(m: Metricas) {
     custo_consultas_usd,
     custo_total_usd: custo_voz_usd + custo_analise_usd + custo_consultas_usd,
   };
+}
+
+/**
+ * As ligações da entrevista. A que foi feita numa ligação só, já com ritmo mas antes de as ligações serem guardadas
+ * uma a uma, sai dos números da própria entrevista; as mais antigas não têm ritmo e ficam de fora.
+ */
+export function ligacoesDe(m: Metricas): Ligacao[] {
+  if (m.ligacoes) return m.ligacoes;
+  if (!m.ritmo || !m.duracao_s || (m.sessoes ?? 1) !== 1) return [];
+  const reacoes = m.reacao_ms ?? [];
+  return [{ ritmo: m.ritmo, duracao_s: m.duracao_s, respostas: reacoes.length, espera_ms: reacoes.reduce((a, b) => a + b, 0), sobreposicoes: m.sobreposicoes ?? 0 }];
 }
 
 /** Quantas etapas da ficha ainda esperam a confirmação de uma pessoa (decisão 166). */
