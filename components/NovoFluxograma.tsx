@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { avisar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
-import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { PreviaDoImportado } from '@/components/PreviaDoImportado';
 import type { Importado } from '@/lib/importar/index.mjs';
@@ -75,13 +74,13 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   const [erro, setErro] = useState('');
   const ocupado = etapa !== '';
 
-  // As conversas já vêm todas marcadas (até o limite): o fluxograma do processo junta o que cada pessoa contou.
+  // As conversas já vêm todas marcadas, sem limite (decisão 294): o fluxograma do processo junta o que cada pessoa contou.
   useEffect(() => {
     listarEntrevistasDoProcesso(processoId)
-      .then((l) => { const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em); /* as de mapeamento primeiro: as de regras de negócio só ajudam nas decisões (decisão 255) */ const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras')); setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0)); /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ setConversas(prontas); setMarcadas(prontas.slice(0, MAX_CONVERSAS_FLUXO).map((x) => x.id)); })
+      .then((l) => { const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em); /* as de mapeamento primeiro: as de regras de negócio só ajudam nas decisões (decisão 255) */ const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras')); setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0)); /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ setConversas(prontas); setMarcadas(prontas.map((x) => x.id)); })
       .catch(() => setConversas([]));
   }, [processoId]);
-  const alternar = (id: string) => setMarcadas((m) => (m.includes(id) ? m.filter((x) => x !== id) : m.length < MAX_CONVERSAS_FLUXO ? [...m, id] : m));
+  const alternar = (id: string) => setMarcadas((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
 
   async function lerArquivoTexto(f: File) {
     setTexto(await f.text());
@@ -284,7 +283,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
                         const marcada = marcadas.includes(c.id);
                         return (
                           <label key={c.id} className={`pessoa-opcao${marcada ? ' marcada' : ''}`}>
-                            <input type="checkbox" checked={marcada} disabled={ocupado || (!marcada && marcadas.length >= MAX_CONVERSAS_FLUXO)} onChange={() => alternar(c.id)} />
+                            <input type="checkbox" checked={marcada} disabled={ocupado} onChange={() => alternar(c.id)} />
                             <span className="pessoa-opcao-nome"><span>{c.entrevistado ?? 'Pessoa entrevistada'}{c.finalidade === 'regras' && <span className="chip-regra chip-maia chip-finalidade">Regras de negócio</span>}</span><small>{quandoFoiAEntrevista(c)}{c.duracao_s ? ` · ${duracao(c.duracao_s)}` : ''}</small></span>
                             {c.pendencias > 0 && <span className="pessoa-opcao-aviso">{c.pendencias} em aberto</span>}
                           </label>
@@ -349,7 +348,14 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         {erro && <p className="form-erro" role="alert">{erro}</p>}
         {etapa && <p className="form-etapa" role="status"><span className="spinner" />{etapa}</p>}
 
-        <div className="dialog-actions">
+        <div className="dialog-actions ia-acoes">
+          {/* Só quando há o que escolher: com uma conversa, o aviso não ajuda a decidir nada. */}
+          {modo === 'ia' && fonte === 'maia' && conversas && conversas.length > 1 && (
+            <p className="notice nota-das-conversas" aria-live="polite">
+              <b>{marcadas.length === 1 ? '1 conversa marcada' : `${marcadas.length} conversas marcadas`}</b>
+              <span>Quanto mais conversas, maior o tempo e o custo da análise da Maia.</span>
+            </p>
+          )}
           <button type="button" className="btn" onClick={aoFechar} disabled={ocupado}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={ocupado || !podeEnviar}>
             {substituir ? 'Substituir fluxograma' : modo === 'ia' ? 'Gerar fluxograma' : modo === 'importar' ? 'Importar e abrir' : 'Criar e abrir'}

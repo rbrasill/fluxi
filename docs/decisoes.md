@@ -3084,6 +3084,16 @@ O Rafael preferiu a correção direta ao aviso da decisão 292, sem comparar cam
 - **Continuam como estão:** abreviação (PAGTO, QTD), sigla, código, nome de sistema e falta de acento em MAIÚSCULAS, comum em telas de sistema. No texto normal, a acentuação é corrigida como antes.
 - **Não testado:** o GPT-6 Luna de verdade com a instrução nova; o teste usou respostas simuladas.
 
+## 294. Fluxograma a partir de quantas conversas forem precisas (22/12/2026)
+
+O diálogo de gerar o fluxograma com a Maia aceitava no máximo cinco conversas (decisão 63). Num processo com seis, a sexta ficava bloqueada sem explicação. O limite sai da tela e do servidor.
+
+- **Todas vêm marcadas**, como antes vinham as cinco primeiras. Quem gera desmarca as que não ajudam.
+- **Aviso no rodapé**, ao lado dos botões, só quando há mais de uma conversa: a quantidade marcada e "Quanto mais conversas, maior o tempo e o custo da análise da Maia."
+- **O que ainda limita é o tempo:** a geração tem até 5 minutos. Se as conversas não couberem, a mensagem diz o que fazer: "A Maia não conseguiu ler todas as conversas de uma vez. Desmarque algumas e gere de novo."
+- **Referência:** as cinco gerações registradas, de 16 a 21/12, custaram de US$ 0,12 a US$ 0,33. Uma conversa típica tem uns 15 mil caracteres.
+- **Não testado:** geração real com mais de cinco conversas.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

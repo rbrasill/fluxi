@@ -2,7 +2,6 @@ import { exigirEm } from '@/lib/server/sessao';
 import { z } from 'zod';
 import { gerarXml } from '@/lib/fluxo/gerar-xml';
 import { decisoesDeUmCaminhoSo } from '@/lib/fluxo/conferir';
-import { MAX_CONVERSAS_FLUXO } from '@/lib/entrevista/topicos';
 import { custoAnalise, marcarEtapasNoFluxograma, textoParaFluxograma } from '@/lib/server/entrevistas';
 import { registrarUso } from '@/lib/server/custos';
 import { contextoDoProcesso } from '@/lib/server/contexto-do-processo';
@@ -17,7 +16,7 @@ export const maxDuration = 300;
 const Pedido = z.object({
   nome: z.string().trim().max(200).optional(),
   texto: z.string().trim().max(400_000).optional(),
-  entrevistas: z.array(z.string().uuid()).min(1, 'Escolha pelo menos uma conversa.').max(MAX_CONVERSAS_FLUXO, `Escolha até ${MAX_CONVERSAS_FLUXO} conversas.`).optional(),
+  entrevistas: z.array(z.string().uuid()).min(1, 'Escolha pelo menos uma conversa.').optional(), // sem limite de quantidade (decisão 294)
   origem: z.enum(['descricao', 'transcricao', 'entrevista']),
   processo_id: z.string().uuid().optional(),
   substituir: z.boolean().optional(), // o processo já tem fluxograma: troca o desenho

@@ -150,8 +150,6 @@ export const RITMOS = [
 export type Ritmo = (typeof RITMOS)[number]['id'];
 export const IDS_DOS_RITMOS = RITMOS.map((r) => r.id) as [Ritmo, ...Ritmo[]];
 export const RITMO_PADRAO: Ritmo = 'calma';
-/** Quantas conversas entram de uma vez num fluxograma gerado pela IA (decisão 63). */
-export const MAX_CONVERSAS_FLUXO = 5;
 
 /** Medidas da conversa (as da especificação de voz full duplex do Rafael). */
 /**

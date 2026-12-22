@@ -210,6 +210,8 @@ const INTRO_ENTREVISTA = `Conversas sobre o processo, feitas por voz: a Maia (en
 - Conversas de regras de negócio (tipo "regras de negócio"): trazem a lista das regras que saíram da conversa, cada uma com a situação (confirmada por uma pessoa ou ainda sugerida), e a transcrição. Só as regras da lista valem: a transcrição serve para entender o contexto delas, e o que a pessoa disse ali e não virou regra da lista (uma regra descartada na revisão ou de acesso restrito, por exemplo) não entra no desenho. Regra "sugerida" ainda não foi validada: use só para redigir melhor uma decisão que o mapeamento já mostra, nunca para criar uma decisão. Elas não descrevem a sequência do trabalho: as etapas, a ordem e os responsáveis saem só das conversas de mapeamento. Use as regras para acertar as decisões do desenho: a pergunta do gateway, os rótulos das saídas e o caminho de uma decisão que o mapeamento citou sem detalhar. Crie uma decisão a partir de uma regra só quando ela diz claramente que o caminho se divide numa etapa que existe no mapeamento, e para onde vai cada lado. Regra que não muda o caminho (prazo, documento exigido, cálculo, definição) não entra no desenho. Não crie etapa, raia nem responsável que só aparece na conversa de regras. Se uma regra e o mapeamento se contradisserem, desenhe o que o mapeamento descreveu.
 - O nome da empresa se escreve INC (na transcrição pode aparecer "Ínqui", que é como se fala).`;
 
+const MSG_CONVERSAS_DEMAIS = 'A Maia não conseguiu ler todas as conversas de uma vez. Desmarque algumas e gere de novo.';
+
 /** `contexto`: o bloco <processo> (área, descrição e Mapa de conexões), quando o texto ainda não o traz. */
 export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcricao' | 'entrevista', contexto = '', aoUsar?: (uso: UsoIa) => void): Promise<Fluxo> {
   if (!process.env.ANTHROPIC_API_KEY) throw new ErroApi(503, 'A geração pela Maia ainda não está configurada (falta ANTHROPIC_API_KEY). Crie o fluxograma manualmente por enquanto.');
@@ -230,7 +232,7 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
       system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: `${intro}\n\n${contexto ? `${contexto}\n\n` : ''}<texto>\n${texto}\n</texto>` }],
     }, { timeout: 290_000 }); // cabe no maxDuration (300 s) da rota
-    const gerado = conteudoDe(resposta, 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
+    const gerado = conteudoDe(resposta, origem === 'entrevista' ? MSG_CONVERSAS_DEMAIS : 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
     aoUsar?.({ modelo: resposta.model, entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens, cache_leitura: resposta.usage.cache_read_input_tokens ?? 0, cache_escrita: resposta.usage.cache_creation_input_tokens ?? 0 });
     // O desenho gerado sai sem caixas de comentário, de qualquer origem (decisões 253 e 258): o que a IA mandar mesmo assim é descartado.
     const fluxo = { ...gerado, anotacoes: [] };
@@ -239,6 +241,9 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
     const raias = fluxo.raias.filter((r) => usadas.has(r.id));
     return raias.length ? { ...fluxo, raias } : fluxo;
   } catch (e) {
+    // As conversas não têm limite (decisão 294): se a leitura não coube no tempo ou no modelo, a saída é marcar menos.
+    const naoCoube = e instanceof Anthropic.APIUserAbortError || e instanceof Anthropic.APIConnectionTimeoutError || (e instanceof Anthropic.BadRequestError && /prompt is too long/i.test(e.message));
+    if (origem === 'entrevista' && naoCoube) throw new ErroApi(504, MSG_CONVERSAS_DEMAIS, 'conversas_demais');
     throw erroDaIa(e);
   }
 }

@@ -492,6 +492,8 @@ input.passo-num:focus { outline: none; border-color: var(--primary); background:
 .aviso.aviso-acesso .aviso-acoes { align-self: center; }
 .ia-acoes { align-items: center; flex-wrap: wrap; }
 .ia-acoes .notice { margin-right: auto; }
+.nota-das-conversas { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: 13px; line-height: 1.4; }
+.nota-das-conversas b { font-weight: 600; color: var(--neutro-texto); }
 @media (max-width: 700px) { .ia-comparacao { grid-template-columns: minmax(0, 1fr); } }
 /* Ordem dos passos sugerida pela IA (decisão 237): a lista nova, com o número antigo de quem mudou de lugar. */
 .ia-ordem { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; }
