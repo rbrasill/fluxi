@@ -44,14 +44,15 @@ export function TempoEFrequencia({ tempo, frequencia, faltaTempo = false, faltaF
   const [cadaDigitado, setCadaDigitado] = useState<string | null>(null);
 
   // Três números inteiros, cada um com o seu nome: ninguém precisa converter nem usar vírgula (decisão 213). Horas vão
-  // até 23 e minutos até 59 (decisão 298): acima disso o valor fica na tela com o aviso e não é salvo.
-  const [foraDoLimite, setForaDoLimite] = useState<Partes | null>(null);
-  const atual: Partes = foraDoLimite ?? (tempo ? dentroDosLimites(tempo) : { dias: 0, horas: 0, minutos: 0 });
-  const avisos = (['horas', 'minutos'] as const).map((campo) => ({ campo, texto: avisoDoLimite(campo, atual[campo]) })).filter((a) => a.texto);
+  // até 23 e minutos até 59 (decisão 298): o campo não aceita o que passa disso, fica como estava e diz o porquê.
+  const [recusado, setRecusado] = useState('');
+  const atual: Partes = tempo ? dentroDosLimites(tempo) : { dias: 0, horas: 0, minutos: 0 };
   function mudarTempo(campo: keyof Partes, texto: string) {
-    const novo = { ...atual, [campo]: Number(texto.replace(/\D/g, '').slice(0, 3)) || 0 };
-    if (avisoDoLimite('horas', novo.horas) || avisoDoLimite('minutos', novo.minutos)) return setForaDoLimite(novo);
-    setForaDoLimite(null);
+    const n = Number(texto.replace(/\D/g, '').slice(0, 3)) || 0;
+    const aviso = campo === 'dias' ? '' : avisoDoLimite(campo, n);
+    setRecusado(aviso);
+    if (aviso) return;
+    const novo = { ...atual, [campo]: n };
     aoMudar({ tempo: novo.dias + novo.horas + novo.minutos > 0 ? novo : undefined });
   }
 
@@ -90,11 +91,11 @@ export function TempoEFrequencia({ tempo, frequencia, faltaTempo = false, faltaF
     else if (u !== qtd.por) aoMudar({ frequencia: { vezes: qtd.vezes, por: u } });
   }
 
-  const campoInvalido = avisos.length ? `tempo-${avisos[0].campo}` : cadaInvalido || vezesInvalido ? 'frequencia-numero' : null;
+  const campoInvalido = cadaInvalido || vezesInvalido ? 'frequencia-numero' : null;
   useEffect(() => { aoInvalidar(campoInvalido); }, [campoInvalido]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const t = avisos.length ? '' : textoDoTempo(tempo), f = cadaInvalido || vezesInvalido ? '' : textoDaFrequencia(frequencia);
-  const semTempo = faltaTempo && !tempo && !avisos.length;
+  const t = textoDoTempo(tempo), f = cadaInvalido || vezesInvalido ? '' : textoDaFrequencia(frequencia);
+  const semTempo = faltaTempo && !tempo;
   return (
     <section className="cartao pop-sec tempo-frequencia" id="pos-tempo" data-pos="tempo" aria-labelledby="titulo-tempo-frequencia">
       <div className="tempo-topo">
@@ -109,18 +110,15 @@ export function TempoEFrequencia({ tempo, frequencia, faltaTempo = false, faltaF
       <div className="tempo-campo" role="group" aria-labelledby="rotulo-tempo">
         <span className="tempo-rotulo" id="rotulo-tempo"><Icone nome="relogio" tamanho={17} /><span>Tempo de execução <span className="obrigatorio" aria-hidden="true">*</span></span></span>
         <div className="tempo-partes">
-          {CAMPOS.map((campo) => {
-            const aviso = avisos.some((a) => a.campo === campo);
-            return (
-              <label key={campo} className="tempo-parte" data-invalido={aviso || semTempo || undefined}>
-                <input id={`tempo-${campo}`} aria-required="true" aria-invalid={aviso || semTempo} aria-describedby={aviso ? `erro-tempo-${campo}` : semTempo ? 'erro-tempo' : undefined} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="0" value={atual[campo] ? String(atual[campo]) : ''}
-                  onChange={(e) => mudarTempo(campo, e.target.value)} onFocus={(e) => e.target.select()} />
-                <span>{campo}</span>
-              </label>
-            );
-          })}
+          {CAMPOS.map((campo) => (
+            <label key={campo} className="tempo-parte" data-invalido={semTempo || undefined}>
+              <input id={`tempo-${campo}`} aria-required="true" aria-invalid={semTempo} aria-describedby={semTempo ? 'erro-tempo' : undefined} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="0" value={atual[campo] ? String(atual[campo]) : ''}
+                onChange={(e) => mudarTempo(campo, e.target.value)} onFocus={(e) => e.target.select()} />
+              <span>{campo}</span>
+            </label>
+          ))}
         </div>
-        {avisos.map((a) => <p key={a.campo} className="tempo-erro" id={`erro-tempo-${a.campo}`} role="alert">{a.texto}</p>)}
+        <p className="tempo-limite" role="status">{recusado}</p>
         {semTempo && <p className="tempo-erro" id="erro-tempo" role="alert">Informe o tempo de execução para publicar o POP.</p>}
       </div>
 
@@ -160,8 +158,7 @@ export function TempoEFrequencia({ tempo, frequencia, faltaTempo = false, faltaF
 
       <div className={`tempo-resumo${t && f ? '' : ' falta'}`} aria-live="polite">
         <Icone nome={t && f ? 'check' : 'info'} tamanho={18} />
-        {avisos.length ? <p>Corrija o tempo de execução.</p>
-          : t && f ? <p><span><strong>{t}</strong> por execução</span><Icone nome="seta-direita" tamanho={16} /><strong>{minuscula(f)}</strong></p>
+        {t && f ? <p><span><strong>{t}</strong> por execução</span><Icone nome="seta-direita" tamanho={16} /><strong>{minuscula(f)}</strong></p>
           : t ? <p><span><strong>{t}</strong> por execução.</span> Falta informar a frequência.</p>
           : f ? <p><strong>{f}.</strong> Falta informar o tempo.</p>
           : <p>Falta informar o tempo e a frequência.</p>}

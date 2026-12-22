@@ -3134,8 +3134,8 @@ Num teste, o Rafael atualizou a página duas vezes logo depois de ligar (3 s e 7
 O Rafael pediu para tirar o tempo e a frequência da coluna lateral do POP. O layout foi validado em protótipo, na proporção dos outros cartões.
 
 - **Onde:** um cartão próprio na coluna principal, entre a Identificação e o Objetivo. Tempo à esquerda, frequência à direita, e uma faixa de resumo embaixo ("1 hora e 52 minutos por execução → a cada 2 meses"). Com algo em branco, a faixa diz o que falta. O índice "Nesta página" ganha o item.
-- **Limites:** horas de 0 a 23 e minutos de 0 a 59. Acima disso o valor não vale: "Horas: use de 0 a 23. 48 horas são 2 dias." Substitui a conversão automática dos minutos (decisão 213).
-- **Valor fora do limite:** fica na tela com o aviso, não é salvo (o POP guarda o último valor válido) e impede publicar; o botão Publicar leva ao campo. O mesmo vale agora para o número da frequência.
+- **Limites:** horas de 0 a 23 e minutos de 0 a 59. O campo não aceita o que passa disso: o dígito a mais não entra e o valor anterior fica. Embaixo aparece o motivo, em texto discreto, até a próxima alteração do tempo (não some ao sair do campo, para ninguém deixar "2" pensando que ficou "26"): "Horas vão até 23. 26 horas são 1 dia e 2 horas." Substitui a conversão automática dos minutos (decisão 213). A primeira versão aceitava digitar e mostrava erro em vermelho; o Rafael pediu para bloquear.
+- **Número da frequência fora de 1 a 999:** não é salvo e impede publicar; o botão Publicar leva ao campo.
 - **POP salvo antes com horas acima de 23:** aparece com o tempo equivalente (1 dia, 999 horas e 59 minutos vira 42 dias, 15 horas e 59 minutos). Nada muda no banco até alguém editar o tempo.
 - **Dia de 24 horas:** a conta usa o dia corrido, não a jornada de trabalho.
 - **Quem só vê o POP:** o cartão mostra os dois valores, sem campos.

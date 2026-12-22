@@ -3022,6 +3022,8 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .tempo-parte:focus-within, .tempo-campo select:focus, .tempo-campo .tempo-numero:focus { outline: none; border-color: var(--indigo-500); box-shadow: 0 0 0 3px var(--indigo-300); }
 .tempo-parte[data-invalido], .tempo-campo select[aria-invalid="true"], .tempo-campo .tempo-numero[aria-invalid="true"] { border-color: var(--danger, #D3383E); }
 .tempo-erro { margin: 0; font-size: 12px; font-weight: 500; line-height: 1.45; color: var(--danger, #D3383E); }
+.tempo-limite { margin: 0; font-size: 13px; line-height: 1.45; color: var(--neutro-texto-2); }
+.tempo-limite:empty { display: none; }
 .tempo-resumo { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: var(--canto); background: #F3F4FF; }
 .tempo-resumo svg { flex: none; color: var(--indigo-700); }
 .tempo-resumo p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 14px; line-height: 1.45; color: var(--neutro-texto); }

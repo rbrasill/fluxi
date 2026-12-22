@@ -21,7 +21,7 @@ export function dentroDosLimites(t: { dias: number; horas: number; minutos: numb
   const horas = t.horas + Math.floor(t.minutos / 60);
   return { dias: Math.min(LIMITES_DO_TEMPO.dias, t.dias + Math.floor(horas / 24)), horas: horas % 24, minutos: t.minutos % 60 };
 }
-// A tela não aceita valor fora do limite. Aqui ele é convertido, e não recusado: um POP salvo antes da decisão 298
+// Os campos da tela não aceitam valor fora do limite. Aqui ele é convertido, e não recusado: um POP salvo antes da decisão 298
 // (com 999 horas, por exemplo) continua abrindo e salvando.
 const TempoNovo = z.object({ dias: inteiro(999), horas: inteiro(999), minutos: inteiro(999) }).refine((t) => t.dias + t.horas + t.minutos > 0, 'Informe o tempo.').transform(dentroDosLimites);
 export function doFormatoAntigo(t: { valor: number; unidade: UnidadeDeTempo }) {
@@ -60,11 +60,11 @@ export function textoDoTempo(valor: Tempo | null | undefined) {
   return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}` : partes[0] ?? '';
 }
 
-/** O aviso de um campo do tempo acima do limite, com a conta feita; vazio se o valor cabe no campo. */
+/** Por que o campo do tempo não aceitou o valor, com a conta feita; vazio se o valor cabe no campo. */
 export function avisoDoLimite(campo: 'horas' | 'minutos', n: number) {
   if (n <= LIMITES_DO_TEMPO[campo]) return '';
   const certo = textoDoTempo({ dias: 0, horas: 0, minutos: 0, [campo]: n });
-  return `${campo === 'horas' ? 'Horas' : 'Minutos'}: use de 0 a ${LIMITES_DO_TEMPO[campo]}. ${n} ${campo} são ${certo}.`;
+  return `${campo === 'horas' ? 'Horas' : 'Minutos'} vão até ${LIMITES_DO_TEMPO[campo]}. ${n} ${campo} são ${certo}.`;
 }
 
 /** As frequências mais comuns, com o nome que as pessoas usam. O que não está aqui vira "A cada N …". */

@@ -78,7 +78,7 @@ function EditorPop() {
   const [destaque, setDestaque] = useState<string | null>(null); // passo recém-movido, destacado por alguns segundos
   const [etapaAtual, setEtapaAtual] = useState<number | null>(null); // a etapa que está na tela, marcada no índice
   const [movendo, setMovendo] = useState(false);
-  const [tempoInvalido, setTempoInvalido] = useState<string | null>(null); // o campo do tempo ou da frequência com valor que não vale (decisão 298)
+  const [frequenciaInvalida, setFrequenciaInvalida] = useState<string | null>(null); // o campo do número da frequência, quando o valor não vale (decisão 298)
   const [tentouPublicar, setTentouPublicar] = useState(false); // tentou publicar com campo obrigatório vazio
   const [maisAcoes, setMaisAcoes] = useState(false); // o menu "Mais ações" do cabeçalho (decisão 194)
   const [vendoAcessos, setVendoAcessos] = useState(false);
@@ -432,7 +432,7 @@ function EditorPop() {
     if (Object.keys(pendente.current).length) return avisar('Não foi possível salvar as alterações.', 'Tente de novo antes de publicar.');
     // Identificação, executor, tempo e frequência são obrigatórios para publicar (decisões 228, 229 e 232): leva a
     // pessoa até o primeiro que falta, com a mensagem embaixo de cada um.
-    const falta = !pop!.identificacao.trim() ? 'identificacao' : !c.executor.trim() ? 'executor' : tempoInvalido?.startsWith('tempo-') ? tempoInvalido : !textoDoTempo(c.tempo) ? 'tempo-dias' : !textoDaFrequencia(c.frequencia) ? 'frequencia' : tempoInvalido;
+    const falta = !pop!.identificacao.trim() ? 'identificacao' : !c.executor.trim() ? 'executor' : !textoDoTempo(c.tempo) ? 'tempo-dias' : !textoDaFrequencia(c.frequencia) ? 'frequencia' : frequenciaInvalida;
     if (falta) {
       setTentouPublicar(true);
       const el = document.getElementById(falta);
@@ -548,7 +548,7 @@ function EditorPop() {
   const passosEscritos = c.procedimentos.reduce((n, p) => n + p.passos.filter((x) => textoPuro(x.texto) || x.imagem_caminho).length, 0);
   const indice: { alvo: string; nome: string; feito: boolean; conta?: string }[] = [
     { alvo: 'pos-cabecalho', nome: 'Identificação', feito: !!pop.identificacao.trim() },
-    ...(semEdicao && !c.tempo && !c.frequencia ? [] : [{ alvo: 'pos-tempo', nome: 'Tempo e frequência', feito: !tempoInvalido && !!textoDoTempo(c.tempo) && !!textoDaFrequencia(c.frequencia) }]),
+    ...(semEdicao && !c.tempo && !c.frequencia ? [] : [{ alvo: 'pos-tempo', nome: 'Tempo e frequência', feito: !frequenciaInvalida && !!textoDoTempo(c.tempo) && !!textoDaFrequencia(c.frequencia) }]),
     { alvo: 'pos-objetivo', nome: 'Objetivo', feito: !!textoPuro(c.objetivo) },
     { alvo: 'pos-envolvidos', nome: 'Envolvidos', feito: c.envolvidos.some((e) => e.area.trim() || e.cargo.trim()), conta: c.envolvidos.length ? String(c.envolvidos.length) : undefined },
     { alvo: 'pos-procedimentos', nome: 'Procedimentos', feito: passosEscritos > 0, conta: `${c.procedimentos.length} ${c.procedimentos.length === 1 ? 'etapa' : 'etapas'}` },
@@ -680,7 +680,7 @@ function EditorPop() {
 
       {/* Tempo e frequência (decisões 212 e 298): a estimativa de quem executa, abaixo da Identificação. */}
       {semEdicao ? <TempoEFrequenciaLeitura tempo={c.tempo} frequencia={c.frequencia} />
-        : <TempoEFrequencia tempo={c.tempo} frequencia={c.frequencia} faltaTempo={tentouPublicar && !textoDoTempo(c.tempo)} faltaFrequencia={tentouPublicar && !textoDaFrequencia(c.frequencia)} aoMudar={(novo) => setConteudo(novo)} aoInvalidar={setTempoInvalido} />}
+        : <TempoEFrequencia tempo={c.tempo} frequencia={c.frequencia} faltaTempo={tentouPublicar && !textoDoTempo(c.tempo)} faltaFrequencia={tentouPublicar && !textoDaFrequencia(c.frequencia)} aoMudar={(novo) => setConteudo(novo)} aoInvalidar={setFrequenciaInvalida} />}
 
       <section inert={semEdicao} className="cartao pop-sec" id="pos-objetivo" data-pos="objetivo">
         <div className="sec-titulo">
