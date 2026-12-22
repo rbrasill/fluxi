@@ -400,7 +400,7 @@ function ConteudoPainel() {
   );
 }
 
-/** Os três ritmos da conversa lado a lado (decisão 290): quanto duram, quanto custam e como a conversa corre em cada um. */
+/** Os três ritmos da conversa lado a lado (decisão 290): quanto duram, quanto custam e quanto a Maia demora para responder em cada um. */
 function RitmoDasConversas({ lista }: { lista: EntrevistaPainel[] }) {
   const ritmos = comparacaoDosRitmos(lista);
   const umaCasa = (x: number) => x.toFixed(1).replace('.', ',');
@@ -420,7 +420,7 @@ function RitmoDasConversas({ lista }: { lista: EntrevistaPainel[] }) {
               <thead>
                 <tr>
                   <th scope="col">Ritmo</th><th scope="col" className="col-num">Entrevistas</th><th scope="col" className="col-num">Tempo de voz</th><th scope="col" className="col-num">Voz</th>
-                  <th scope="col" className="col-num">Demora da Maia</th><th scope="col" className="col-num">Custo da espera</th><th scope="col" className="col-num">Falas por cima</th>
+                  <th scope="col" className="col-num">Demora da Maia</th><th scope="col" className="col-num">Custo da espera</th>
                 </tr>
               </thead>
               <tbody>
@@ -432,7 +432,6 @@ function RitmoDasConversas({ lista }: { lista: EntrevistaPainel[] }) {
                     <td className="col-num">{r.entrevistas ? valor(dividir(r.voz, r.entrevistas)) : '—'}</td>
                     <td className="col-num">{r.respostas ? `${umaCasa(r.espera_ms / r.respostas / 1000)} s` : '—'}</td>
                     <td className="col-num">{r.respostas ? valor(dividir(r.espera, r.entrevistas)) : '—'}</td>
-                    <td className="col-num">{r.entrevistas ? `${umaCasa(r.sobreposicoes / (r.duracao_s / 60))} por min` : '—'}</td>
                   </tr>
                 ))}
               </tbody>

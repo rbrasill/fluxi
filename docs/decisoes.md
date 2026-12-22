@@ -3053,6 +3053,16 @@ A voz é cobrada por minuto de ligação, com o silêncio incluído: se a Maia e
 - **As entrevistas anteriores ficam de fora,** porque não têm ritmo. As excluídas também: o custo delas continua nos totais (decisão 274), mas o ritmo sai com a conversa.
 - **Nos detalhes de cada conversa,** o ritmo aparece na ordem das ligações ("Calma, depois Ágil").
 
+## 291. Sai a informação de falas por cima da Maia (22/12/2026)
+
+O Rafael avaliou que as falas por cima não são um indicador: falar e ouvir ao mesmo tempo é característica do GPT-Live. A informação sai de toda a plataforma:
+
+- **Painel da Maia:** a coluna do bloco "Ritmo da conversa" (decisão 290) e a medida "Falas por cima da Maia" nos detalhes de cada conversa.
+- **Conversa transcrita e o arquivo baixado:** a marca "(por cima da Maia)" ao lado da fala.
+- **Métricas:** a contagem deixa de ser calculada e guardada. As que já estão no banco ficam lá, sem uso.
+
+**O que continua, sem aparecer:** a transcrição enviada à análise ainda marca a fala dita junto com a Maia, porque costuma ser uma correção e vale mais que o que foi dito antes.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
@@ -3065,7 +3075,7 @@ A voz é cobrada por minuto de ligação, com o silêncio incluído: se a Maia e
 - Biblioteca de formas (decisão 223): migração 0046 aplicada em 09/12; conferir em produção o editor sem a biblioteca do INCFlow (o painel de formas e a troca pelo menu não puderam ser testados fora da produção). Para depois: a organização enviar a biblioteca dela e definir um padrão para todos os fluxogramas
 - Fusion no editor (decisão 221): não pôde ser testado fora da produção (o ambiente de desenvolvimento bloqueia o draw.io embutido). Conferir no preview: a Biblioteca de Processos aberta por padrão, se o "Estilo padrão automático" do Fusion não passa por cima das cores e da fonte padrão do INCFlow, o salvamento automático e a miniatura, e se a barra do INCFlow não fica redundante com a barra nova
 - Importar fluxograma (decisão 220): validar em produção com arquivos reais do Bizagi (o diálogo foi testado fora da produção, com arquivos públicos); a prévia depende do visualizador do draw.io (`viewer.diagrams.net`) estar no ar e, sem ele, o diálogo avisa e deixa importar
-- Ritmo da conversa (decisão 289): comparar os três em entrevistas reais (reação, falas sobrepostas, interrupções) com a de 21/12, para confirmar que a diferença se percebe e que Calma é o melhor padrão
+- Ritmo da conversa (decisão 289): comparar os três em entrevistas reais (reação, interrupções) com a de 21/12, para confirmar que a diferença se percebe e que Calma é o melhor padrão
 - Perguntas extras da entrevista de regras (decisão 288): validar numa entrevista real como a Maia encaixa as perguntas marcadas, quanto a conversa alonga e o que vai para "Perguntas de quem convidou" no resumo
 - Perguntas extras do convite (decisões 218 e 219, em produção desde 08/12/2026): validar numa entrevista real como a Maia faz as dez perguntas marcadas, se ela pergunta a etapa de cada dificuldade e o que a análise devolve em "Números relatados", "Melhorias" e "Dificuldades"; depois, se fizer sentido, somar os números por processo no Painel da Maia
 - Teste antigo da gravação em pedaços (`partes`, decisão 173): falha em 4 pontos de um ambiente de teste, já antes da decisão 218; investigar quando houver tempo

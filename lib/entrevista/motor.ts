@@ -2,7 +2,7 @@
 // por WebRTC ao mesmo tempo nos dois sentidos (full duplex): a IA continua ouvindo enquanto fala, e quem
 // decide parar, encaixar uma correção ou seguir falando é o próprio modelo. O microfone usa o cancelamento
 // de eco do navegador. Pelo canal de dados chegam os pedaços de transcrição dos dois lados (com o tempo de
-// cada um); daqui sai a conversa, as métricas (reação, falas sobrepostas, duração) e a gravação.
+// cada um); daqui sai a conversa, as métricas (reação, duração) e a gravação.
 // Quando a IA quer verificar algo ("deixa eu ver aqui"), o GPT-Live avisa e o app pergunta ao Claude,
 // devolvendo a resposta para ela falar (decisão 44).
 import { abrirSessaoDeVoz, acompanharEntrevista, consultarDuranteEntrevista, pulsoDaLigacao, salvarConversa, supervisionarEntrevista, urlsDasPartesDoAudio } from '@/lib/entrevistas';
@@ -678,8 +678,8 @@ export class MotorEntrevista {
 
   /** Os números desta ligação sozinha, com o ritmo dela (decisão 290). */
   private estaLigacao(turnos: Turno[], sessao_s: number): Ligacao {
-    const { reacao_ms = [], sobreposicoes = 0 } = metricasDaConversa(turnos.filter((t) => (t.inicio_ms ?? 0) >= this.base_ms));
-    return { ritmo: this.ritmoDaLigacao, duracao_s: Math.round(sessao_s), respostas: reacao_ms.length, espera_ms: reacao_ms.reduce((a, b) => a + b, 0), sobreposicoes };
+    const { reacao_ms = [] } = metricasDaConversa(turnos.filter((t) => (t.inicio_ms ?? 0) >= this.base_ms));
+    return { ritmo: this.ritmoDaLigacao, duracao_s: Math.round(sessao_s), respostas: reacao_ms.length, espera_ms: reacao_ms.reduce((a, b) => a + b, 0) };
   }
 
   private metricas(): Metricas {

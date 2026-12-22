@@ -949,7 +949,6 @@ a.ref-origem:hover strong { text-decoration: underline; }
 
 /* Entrevista só com o GPT-Live, fora do processo (decisão 41) */
 .field textarea { padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--canto); font: inherit; font-size: 14px; font-weight: 500; resize: vertical; }
-.conversa-lida .sobreposta { padding-left: 10px; border-left: 3px solid #b45309; }
 .conversa-tempo { display: inline-block; min-width: 44px; margin-right: 6px; font-family: ui-monospace, 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); }
 .diagnostico summary { cursor: pointer; font-size: 13px; color: var(--muted); }
 
@@ -2401,7 +2400,6 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .conversa-lida .ia b { color: var(--maia-700); }
 .conversa-lida b small { display: block; font-size: 11px; font-weight: 400; color: var(--neutro-texto-2); }
 .conversa-fala { min-width: 0; color: var(--neutro-texto); overflow-wrap: anywhere; }
-.conversa-lida .sobreposta { padding-left: 0; border-left: 0; }
 .conversa-lida p.apoio .conversa-fala { font-size: 13px; color: var(--neutro-texto-2); }
 @media (max-width: 560px) { .conversa-lida p { grid-template-columns: 52px minmax(0, 1fr); } .conversa-lida p .conversa-fala { grid-column: 1 / -1; } }
 .entrevista-erro { border-color: var(--vermelho-100); background: var(--vermelho-50); color: var(--vermelho-800); }

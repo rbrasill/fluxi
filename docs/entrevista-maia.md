@@ -24,7 +24,7 @@ No convite de regras de negócio há outras dez (decisão 288): a regra que não
 
 ## Ritmo da conversa (decisão 289)
 
-Calma (padrão), Equilibrada ou Ágil: quanto a Maia espera numa pausa da pessoa antes de falar. Quem convida deixa um escolhido e a pessoa pode trocar na tela de ligar. Vale a ligação inteira; pausar e continuar permite trocar. O Painel da Maia compara os três (decisão 290): tempo, custo, demora para responder e falas por cima.
+Calma (padrão), Equilibrada ou Ágil: quanto a Maia espera numa pausa da pessoa antes de falar. Quem convida deixa um escolhido e a pessoa pode trocar na tela de ligar. Vale a ligação inteira; pausar e continuar permite trocar. O Painel da Maia compara os três (decisão 290): tempo, custo e demora para responder.
 
 ## O que sai no fim
 
@@ -72,7 +72,7 @@ Os testes custaram de US$ 0,13 a 0,42; uma entrevista de 20 minutos sai por volt
 
 ## Indicadores acompanhados
 
-No **Painel da Maia** (menu, só administradores; decisão 52), para cada entrevista: reação da IA (mediana e máxima), falas por cima da IA, tempo de fala de cada lado, sinais de escuta (e quantas vezes cada um, para ver vício), maior silêncio, pesquisas (quantas, espera e custo), custo da voz, da análise e total; nos detalhes, as etapas da conexão (microfone, conexão, servidor e OpenAI, início da sessão) e o tempo até ela começar a falar. O painel mostra o acumulado de todas as entrevistas, o resumo por mês e como a Maia está configurada. Quem é entrevistado vê só a ligação e o resultado, sem números.
+No **Painel da Maia** (menu, só administradores; decisão 52), para cada entrevista: reação da IA (mediana e máxima), tempo de fala de cada lado, sinais de escuta (e quantas vezes cada um, para ver vício), maior silêncio, pesquisas (quantas, espera e custo), custo da voz, da análise e total; nos detalhes, as etapas da conexão (microfone, conexão, servidor e OpenAI, início da sessão) e o tempo até ela começar a falar. O painel mostra o acumulado de todas as entrevistas, o resumo por mês e como a Maia está configurada. Quem é entrevistado vê só a ligação e o resultado, sem números.
 
 ## Testes reais
 

@@ -4,7 +4,7 @@
 // Como a conversa é full duplex, os trechos podem se sobrepor: a fala da pessoa feita enquanto a IA falava
 // (ou numa pausa curta de uma fala dela que não era pergunta) fica marcada como sobreposta. Os "aham",
 // "sei" e "uhum" da IA são falas de apoio (decisão 42): não cortam a fala da pessoa nem contam como resposta.
-// Daqui saem também as métricas de reação e de sobreposição.
+// Daqui saem também as métricas da conversa.
 import { limparMarcasDeSom } from './topicos';
 import type { Metricas, Turno } from './topicos';
 
@@ -104,7 +104,7 @@ export class Conversa {
  * Se a IA emendou antes do fim marcado da fala (até REACAO_EMENDOU_MS antes: o fim da transcrição é
  * aproximado), a reação conta como zero; mais cedo que isso, a IA já estava falando e não é reação.
  */
-export function metricasDaConversa(turnos: Turno[]): Pick<Metricas, 'reacao_ms' | 'sobreposicoes' | 'falas_pessoa' | 'falas_ia' | 'apoios' | 'apoios_por_sinal' | 'tempo_pessoa_s' | 'tempo_ia_s' | 'silencio_max_ms'> {
+export function metricasDaConversa(turnos: Turno[]): Pick<Metricas, 'reacao_ms' | 'falas_pessoa' | 'falas_ia' | 'apoios' | 'apoios_por_sinal' | 'tempo_pessoa_s' | 'tempo_ia_s' | 'silencio_max_ms'> {
   const reais = turnos.filter((t) => !t.apoio);
   const dur = (t: Turno) => Math.max(0, (t.fim_ms ?? 0) - (t.inicio_ms ?? 0));
   // Maior silêncio: o maior intervalo em que ninguém estava falando.
@@ -127,7 +127,6 @@ export function metricasDaConversa(turnos: Turno[]): Pick<Metricas, 'reacao_ms' 
   }
   return {
     reacao_ms,
-    sobreposicoes: turnos.filter((t) => t.quem === 'pessoa' && t.sobreposta).length,
     falas_pessoa: turnos.filter((t) => t.quem === 'pessoa').length,
     falas_ia: reais.filter((t) => t.quem === 'ia').length,
     apoios: turnos.filter((t) => t.quem === 'ia' && t.apoio).length,

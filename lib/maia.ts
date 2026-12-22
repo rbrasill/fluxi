@@ -64,7 +64,7 @@ export async function obterEntrevistaDoPainel(id: string): Promise<{ entrevista:
  */
 export function comparacaoDosRitmos(lista: Pick<EntrevistaPainel, 'ligacoes' | 'cotacao'>[]) {
   return RITMOS.map(({ id, nome }) => {
-    const t = { id, nome, entrevistas: 0, duracao_s: 0, respostas: 0, espera_ms: 0, sobreposicoes: 0, voz: ZERO as Dinheiro, espera: ZERO as Dinheiro };
+    const t = { id, nome, entrevistas: 0, duracao_s: 0, respostas: 0, espera_ms: 0, voz: ZERO as Dinheiro, espera: ZERO as Dinheiro };
     for (const x of lista) {
       const ligacoes = x.ligacoes.filter((l) => l.ritmo === id && l.duracao_s > 0);
       if (!ligacoes.length) continue;
@@ -73,7 +73,6 @@ export function comparacaoDosRitmos(lista: Pick<EntrevistaPainel, 'ligacoes' | '
         t.duracao_s += l.duracao_s;
         t.respostas += l.respostas;
         t.espera_ms += l.espera_ms;
-        t.sobreposicoes += l.sobreposicoes;
         t.voz = somar(t.voz, emDinheiro((l.duracao_s / 60) * PRECO_VOZ_USD_MIN, x.cotacao));
         t.espera = somar(t.espera, emDinheiro((l.espera_ms / 60_000) * PRECO_VOZ_USD_MIN, x.cotacao));
       }

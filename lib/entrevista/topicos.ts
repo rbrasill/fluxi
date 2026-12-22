@@ -159,13 +159,12 @@ export const MAX_CONVERSAS_FLUXO = 5;
  * e o Painel da Maia compara os ritmos por ligação. `espera_ms` soma as esperas até a Maia responder. `ritmo` nulo: a
  * ligação abriu sem o ajuste.
  */
-export type Ligacao = { ritmo: Ritmo | null; duracao_s: number; respostas: number; espera_ms: number; sobreposicoes: number };
+export type Ligacao = { ritmo: Ritmo | null; duracao_s: number; respostas: number; espera_ms: number };
 export type Metricas = {
   ligacoes?: Ligacao[];
   ritmo?: Ritmo; // o ritmo escolhido no convite e, depois de ligar, o da última ligação (decisão 289)
   duracao_s?: number; // tempo de sessão de voz cobrado (soma das sessões)
   reacao_ms?: number[]; // do fim de uma fala da pessoa ao início da resposta seguinte da IA
-  sobreposicoes?: number; // falas da pessoa feitas enquanto a IA falava
   falas_pessoa?: number;
   falas_ia?: number; // respostas da IA (sem os apoios)
   apoios?: number; // "aham", "sei", "uhum" da IA
@@ -333,7 +332,6 @@ export function resumoMetricas(m: Metricas) {
     reacao_mediana_ms: mediana(reacoes),
     reacao_media_ms: reacoes.length ? reacoes.reduce((a, b) => a + b, 0) / reacoes.length : undefined,
     reacao_max_ms: reacoes.length ? Math.max(...reacoes) : undefined,
-    sobreposicoes: m.sobreposicoes ?? 0,
     falas_pessoa: m.falas_pessoa ?? 0,
     falas_ia: m.falas_ia ?? 0,
     apoios: m.apoios ?? 0,
@@ -360,7 +358,7 @@ export function ligacoesDe(m: Metricas): Ligacao[] {
   if (m.ligacoes) return m.ligacoes;
   if (!m.ritmo || !m.duracao_s || (m.sessoes ?? 1) !== 1) return [];
   const reacoes = m.reacao_ms ?? [];
-  return [{ ritmo: m.ritmo, duracao_s: m.duracao_s, respostas: reacoes.length, espera_ms: reacoes.reduce((a, b) => a + b, 0), sobreposicoes: m.sobreposicoes ?? 0 }];
+  return [{ ritmo: m.ritmo, duracao_s: m.duracao_s, respostas: reacoes.length, espera_ms: reacoes.reduce((a, b) => a + b, 0) }];
 }
 
 /** Quantas etapas da ficha ainda esperam a confirmação de uma pessoa (decisão 166). */

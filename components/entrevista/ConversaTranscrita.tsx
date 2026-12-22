@@ -12,7 +12,7 @@ import type { Entrevista } from '@/lib/entrevistas';
 // momento aparece em um bloco ligado ao ponto em que começou, acompanhando o áudio palavra a palavra. A gravação
 // é uma por sessão de voz; a linha do tempo da conversa soma as sessões e `bases_ms` diz onde cada uma começa.
 
-type Fala = { i: number; quem: 'ia' | 'pessoa'; apoio: boolean; sobreposta: boolean; s: number; e: number; texto: string };
+type Fala = { i: number; quem: 'ia' | 'pessoa'; apoio: boolean; s: number; e: number; texto: string };
 type Parte = { url: string; base: number; falas: Fala[]; estimada: number; numero: number }; // `numero`: a sessão de voz (1, 2…)
 type Onda = { env: Float32Array; hz: number; dur: number };
 
@@ -33,7 +33,7 @@ function partesDaConversa(audios: string[], sessoes: (number | null)[] | undefin
       const texto = limparMarcasDeSom(t.texto).trim();
       if (!texto) return;
       const s = (t.inicio_ms - base) / 1000;
-      falas.push({ i, quem: t.quem, apoio: !!t.apoio, sobreposta: !!t.sobreposta, s, e: Math.max(s + 0.4, ((t.fim_ms ?? t.inicio_ms) - base) / 1000), texto });
+      falas.push({ i, quem: t.quem, apoio: !!t.apoio, s, e: Math.max(s + 0.4, ((t.fim_ms ?? t.inicio_ms) - base) / 1000), texto });
     });
     falas.sort((a, b) => a.s - b.s);
     const estimada = falas.reduce((m, f) => Math.max(m, f.e), 0) + 1.5;
@@ -174,9 +174,9 @@ const ListaDeFalas = memo(function ListaDeFalas({ turnos, quem, complemento }: {
           {complemento && i === complemento.a_partir_do_turno && i > 0 && (
             <p className="conversa-divisor">Continuação para fechar {complemento.pendencias.length === 1 ? 'um ponto que ficou' : `${complemento.pendencias.length} pontos que ficaram`} em aberto · {new Date(complemento.escolhidas_em).toLocaleDateString('pt-BR')}</p>
           )}
-          <p className={`${t.quem}${t.sobreposta ? ' sobreposta' : ''}${t.apoio ? ' apoio' : ''}`}>
+          <p className={`${t.quem}${t.apoio ? ' apoio' : ''}`}>
             <span className="conversa-tempo">{t.inicio_ms !== undefined ? mmss(t.inicio_ms / 1000) : ''}</span>
-            <b>{t.quem === 'ia' ? 'Maia' : quem}{t.sobreposta ? <small> (por cima da Maia)</small> : null}</b>
+            <b>{t.quem === 'ia' ? 'Maia' : quem}</b>
             <span className="conversa-fala">{limparMarcasDeSom(t.texto)}</span>
           </p>
         </Fragment>
@@ -423,7 +423,7 @@ function Reprodutor({ partes, variasSessoes, quem, aoBaixar }: { partes: Parte[]
               <div key={fala.i} className={`rep-fala ${fala.quem}${falando ? '' : ' passada'}`}>
                 <div className="rep-fala-topo">
                   <strong>{quemFala}</strong>
-                  <span>{mmss(parte.base / 1000 + fala.s)}{fala.sobreposta ? ' · por cima da Maia' : ''}</span>
+                  <span>{mmss(parte.base / 1000 + fala.s)}</span>
                 </div>
                 <TextoNoTempo texto={fala.texto} atual={atual} />
               </div>

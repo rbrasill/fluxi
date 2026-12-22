@@ -1500,7 +1500,6 @@ export const ConversaSchema = z.object({
   metricas: z.object({
     duracao_s: z.number().min(0).optional(),
     reacao_ms: z.array(z.number()).max(2000).optional(),
-    sobreposicoes: z.number().optional(),
     falas_pessoa: z.number().optional(),
     falas_ia: z.number().optional(),
     apoios: z.number().optional(),
@@ -1533,7 +1532,7 @@ export const ConversaSchema = z.object({
     })).max(60).optional(),
     sessoes: z.number().optional(),
     ligacoes: z.array(z.object({
-      ritmo: z.enum(IDS_DOS_RITMOS).nullable(), duracao_s: z.number().min(0), respostas: z.number().int().min(0), espera_ms: z.number().min(0), sobreposicoes: z.number().int().min(0),
+      ritmo: z.enum(IDS_DOS_RITMOS).nullable(), duracao_s: z.number().min(0), respostas: z.number().int().min(0), espera_ms: z.number().min(0),
     })).max(50).optional(),
     bases_ms: z.array(z.number().min(0)).max(50).optional(),
     eventos: z.record(z.string(), z.number()).optional(),

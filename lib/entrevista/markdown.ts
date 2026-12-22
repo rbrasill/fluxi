@@ -65,7 +65,7 @@ export function conversaEmMarkdown(d: DadosDoMarkdown) {
     if (!texto) return;
     const quem = t.quem === 'ia' ? 'Maia' : d.nomePessoa;
     const quando = t.inicio_ms !== undefined ? `[${tempo(t.inicio_ms)}] ` : '';
-    out.push(`**${quando}${quem}:**${t.sobreposta ? ' _(por cima da Maia)_' : ''} ${texto}`, '');
+    out.push(`**${quando}${quem}:** ${texto}`, '');
   });
   out.push('---', '', `_Exportado do INCFlow em ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}._`, '');
   return out.join('\n');
