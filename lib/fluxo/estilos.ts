@@ -23,10 +23,10 @@ const GATEWAY =
   AMARELO + 'fontColor=#B88A00;fontSize=11;' + FONTE;
 // O gateway exclusivo com o "X": só um caminho é seguido, entre várias alternativas.
 export const ESTILO_GATEWAY_X = GATEWAY + 'outline=none;symbol=none;gwType=exclusive;';
-// A legenda dos dois gateways menos conhecidos: um texto curto, pequeno e cinza ao lado do losango, no estilo das
+// A legenda dos gateways menos conhecidos: um texto curto, pequeno e cinza ao lado do losango, no estilo das
 // legendas da folha da biblioteca, para quem lê o fluxograma saber o que o símbolo quer dizer.
 export const ESTILO_LEGENDA = 'text;html=1;whiteSpace=wrap;rounded=0;strokeColor=none;fillColor=none;fontColor=#7B8CA4;fontSize=10;spacing=0;' + FONTE;
-export const LEGENDA_DO_GATEWAY = { alternativas: 'Apenas um caminho é seguido', evento: 'Vale o evento que ocorrer primeiro' };
+export const LEGENDA_DO_GATEWAY = { alternativas: 'Apenas um caminho é seguido', evento: 'Vale o evento que ocorrer primeiro', paralelo: 'Todos os caminhos são seguidos simultaneamente', juncao: 'Continua quando todos os caminhos terminarem' };
 // A pergunta do gateway: a "Condição do gateway" da biblioteca, um texto solto ao lado do losango.
 export const ESTILO_PERGUNTA = 'text;html=1;whiteSpace=wrap;rounded=0;strokeColor=none;fillColor=none;fontColor=#1F1D5C;fontSize=12;fontStyle=1;spacing=0;' + FONTE;
 

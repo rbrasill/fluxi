@@ -1,5 +1,39 @@
 import type { Fluxo } from './schema';
 
+/**
+ * Tira do desenho da IA o losango paralelo que não faz nada ou que está no lugar errado (decisão 295):
+ *  - com uma chegada e uma saída, ele não abre nem junta caminhos;
+ *  - juntando caminhos que nenhum paralelo ou inclusivo abriu antes (as saídas "Sim" e "Não" de uma decisão, por
+ *    exemplo), o processo ficaria parado, à espera de um caminho que não vem.
+ * Quem chegava nele passa a ligar direto na etapa seguinte, com o mesmo rótulo.
+ */
+export function arrumarParalelos<T extends Pick<Fluxo, 'nos' | 'conexoes'>>(fluxo: T): T {
+  let { nos, conexoes } = fluxo;
+  const tipo = new Map(nos.map((n) => [n.id, n.tipo]));
+  const chegam = (id: string) => conexoes.filter((c) => c.para === id && c.de !== id);
+  const saem = (id: string) => conexoes.filter((c) => c.de === id && c.para !== id);
+  const abertoAntes = (id: string) => {
+    const vistos = new Set<string>([id]), fila = [id];
+    while (fila.length) {
+      for (const c of chegam(fila.pop()!)) {
+        if (vistos.has(c.de)) continue;
+        vistos.add(c.de);
+        if (['gateway_paralelo', 'gateway_inclusivo'].includes(tipo.get(c.de) ?? '') && new Set(saem(c.de).map((s) => s.para)).size > 1) return true;
+        fila.push(c.de);
+      }
+    }
+    return false;
+  };
+  for (;;) {
+    const sobra = nos.find((n) => n.tipo === 'gateway_paralelo' && saem(n.id).length === 1 && chegam(n.id).length > 0 && (chegam(n.id).length === 1 || !abertoAntes(n.id)));
+    if (!sobra) return { ...fluxo, nos, conexoes };
+    const destino = saem(sobra.id)[0].para;
+    const religadas = chegam(sobra.id).map((c) => ({ ...c, para: destino })).filter((c) => c.de !== destino);
+    nos = nos.filter((n) => n.id !== sobra.id);
+    conexoes = [...conexoes.filter((c) => c.de !== sobra.id && c.para !== sobra.id), ...religadas];
+  }
+}
+
 const DECISOES = new Set(['gateway_exclusivo', 'gateway_inclusivo', 'gateway_evento']);
 
 /**

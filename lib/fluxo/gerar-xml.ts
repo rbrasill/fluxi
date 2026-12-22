@@ -505,13 +505,15 @@ export function gerarXml(fluxo: FluxoDesenho, opcoes: { biblioteca?: 'inc' | 'ne
       ...cantos(x, y, medida, [110, 92], ['acima-esq', 'acima-dir', 'abaixo-esq', 'abaixo-dir']),
     ]));
   }
-  // A legenda dos dois gateways menos conhecidos (decisão 258): um texto pequeno e cinza, num canto livre do losango,
+  // O paralelo tem dois usos, com o mesmo símbolo (decisão 295): abrir os caminhos ou esperar que todos cheguem.
+  const soJunta = (n: FluxoDesenho['nos'][number]) => (saidas.get(n.id)?.length ?? 0) <= 1 && setas.filter((s) => s.para === n.id).length > 1;
+  // A legenda dos gateways menos conhecidos (decisões 258 e 295): um texto pequeno e cinza, num canto livre do losango,
   // que diz em poucas palavras o que o símbolo significa. É um texto à parte, como a pergunta: pode ser movido ou apagado.
   for (const n of nos) {
-    const legenda = n.tipo === 'gateway_evento' ? LEGENDA_DO_GATEWAY.evento : entreAlternativas(n) ? LEGENDA_DO_GATEWAY.alternativas : '';
+    const legenda = n.tipo === 'gateway_evento' ? LEGENDA_DO_GATEWAY.evento : n.tipo === 'gateway_paralelo' ? (soJunta(n) ? LEGENDA_DO_GATEWAY.juncao : LEGENDA_DO_GATEWAY.paralelo) : entreAlternativas(n) ? LEGENDA_DO_GATEWAY.alternativas : '';
     if (!legenda) continue;
     const [x, y] = centro(n.id);
-    const ordem = n.tipo === 'gateway_evento' ? ['acima-dir', 'acima-esq', 'abaixo-dir', 'abaixo-esq'] as const : ['abaixo-esq', 'abaixo-dir', 'acima-esq', 'acima-dir'] as const;
+    const ordem = n.tipo === 'gateway_evento' || n.tipo === 'gateway_paralelo' ? ['acima-dir', 'acima-esq', 'abaixo-dir', 'abaixo-esq'] as const : ['abaixo-esq', 'abaixo-dir', 'acima-esq', 'acima-dir'] as const;
     textoSolto(n.id, 'l', legenda, ESTILO_LEGENDA, acomodar(n.id, cantos(x, y, (w) => medir(legenda.length, w, 5.4, 13), [104, 92], [...ordem])));
   }
 

@@ -2,6 +2,7 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
+import { arrumarParalelos } from '@/lib/fluxo/conferir';
 import { FluxoSchema, type Fluxo } from '@/lib/fluxo/schema';
 import { ErroApi } from './http';
 
@@ -22,7 +23,7 @@ Elementos (Biblioteca de Processos da INC):
 - "link_saida": o processo continua em outro processo (texto: nome desse processo). "link_entrada": o fluxo vem de outro processo.
 - "tarefa": atividade executada por uma área. Texto: verbo no infinitivo + objeto, até 8 palavras (ex.: "Analisar crédito do cliente").
 - "gateway_exclusivo": decisão em que só um caminho é seguido. Texto: pergunta curta terminada em "?". Há duas formas, e elas não se misturam, porque cada uma tem o seu desenho. A condicional, de sim ou não ("Termo está correto?"): as saídas são "Sim" e "Não", e ela sai desenhada como o losango simples. A escolha entre alternativas ("Qual a forma de pagamento?"): cada saída leva o nome da alternativa ("Pix", "Boleto"), e ela sai desenhada como o losango com "X". Nunca escreva pergunta de sim ou não com saídas que são alternativas ("Pagamento foi por Pix?" com "Pix" e "Boleto"): quando as saídas são alternativas, a pergunta é aberta. Quando a decisão se resolve com sim ou não, use sempre "Sim" e "Não", e não outras palavras.
-- "gateway_paralelo": todos os caminhos seguem ao mesmo tempo; use um para abrir e outro para juntar. Não é pergunta: deixe o texto vazio.
+- "gateway_paralelo": caminhos que acontecem ao mesmo tempo. Não é pergunta: deixe o texto vazio. Ele tem dois usos: abrir (uma chegada e duas ou mais saídas) e juntar (duas ou mais chegadas e uma saída). Com uma chegada e uma saída, ele não existe. Abra só quando o texto diz que as etapas acontecem ao mesmo tempo ou que uma não espera a outra; "depois" e "em seguida" são sequência. Junte só quando a etapa seguinte precisa que todos os caminhos tenham terminado: se ela depende de um só, continue direto por ele e encerre o outro caminho no próprio "fim". Os caminhos que saem de uma decisão ("Sim" e "Não", por exemplo) nunca se juntam num "gateway_paralelo": ligue cada um direto na etapa em que eles se encontram.
 - "gateway_inclusivo": um ou mais caminhos seguem, conforme as condições atendidas. Texto: pergunta curta; cada saída rotulada com a condição.
 - "gateway_evento": o caminho depende de qual evento acontece primeiro; cada saída rotulada com o evento.
 
@@ -235,7 +236,7 @@ export async function extrairFluxo(texto: string, origem: 'descricao' | 'transcr
     const gerado = conteudoDe(resposta, origem === 'entrevista' ? MSG_CONVERSAS_DEMAIS : 'O processo ficou grande demais para gerar de uma vez. Tente dividir o texto.');
     aoUsar?.({ modelo: resposta.model, entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens, cache_leitura: resposta.usage.cache_read_input_tokens ?? 0, cache_escrita: resposta.usage.cache_creation_input_tokens ?? 0 });
     // O desenho gerado sai sem caixas de comentário, de qualquer origem (decisões 253 e 258): o que a IA mandar mesmo assim é descartado.
-    const fluxo = { ...gerado, anotacoes: [] };
+    const fluxo = arrumarParalelos({ ...gerado, anotacoes: [] });
     // Raia que a IA criou e não usou em nenhum nó sairia desenhada em branco.
     const usadas = new Set(fluxo.nos.map((n) => n.raia));
     const raias = fluxo.raias.filter((r) => usadas.has(r.id));
