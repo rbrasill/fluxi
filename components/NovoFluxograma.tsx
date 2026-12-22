@@ -180,8 +180,8 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         <h2 id="novo-titulo">{substituir ? 'Gerar o fluxograma de novo com a Maia' : 'Fluxograma do processo'}<span className={`fluxo-etiqueta etiqueta-no-titulo ${tipo === 'to_be' ? 'etiqueta-to-be' : 'etiqueta-as-is'}`}>{TIPOS_DE_FLUXOGRAMA[tipo].rotulo}</span></h2>
         {substituir && <p className="aviso">O desenho atual será substituído pelo que a Maia gerar. Se quiser só ajustar, abra o fluxograma e edite.</p>}
         <label className="field">
-          Nome {modo === 'ia' && <span className="opcional">· opcional, a Maia sugere</span>}{modo === 'importar' && <span className="opcional">· opcional, vem do arquivo</span>}
-          <input autoFocus value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do fluxograma" disabled={ocupado} />
+          <span>Nome{modo !== 'manual' && <span className="opcional"> (opcional)</span>}</span>
+          <input autoFocus value={nome} onChange={(e) => setNome(e.target.value)} placeholder={modo === 'ia' ? 'Em branco, a Maia sugere um nome' : modo === 'importar' ? 'Em branco, o nome vem do arquivo' : 'Nome do fluxograma'} disabled={ocupado} />
         </label>
 
         {!substituir && (
