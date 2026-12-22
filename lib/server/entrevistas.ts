@@ -24,6 +24,10 @@ import { TENANT_PADRAO, supabase } from './supabase';
 
 const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1.2'; // US$ 0,05 por minuto de sessão de áudio (decisões 170 e 285)
 const VOZ = process.env.INCFLOW_VOZ_ENTREVISTA || 'bossa'; // vozes em português do Brasil: bossa e tempo
+// Quão cedo a Maia fala numa pausa da pessoa (decisão 287): "low" espera mais, "medium" é o padrão da OpenAI e "high"
+// responde antes. Vale a ligação inteira. Só vai no pedido do GPT-Live 1.2 em diante, e "medium" não é enviado.
+const PRESSA_PARA_FALAR = ['low', 'medium', 'high'].find((x) => x === process.env.INCFLOW_VOZ_PRESSA) ?? 'low';
+const MODELO_ACEITA_PRESSA = !/^gpt-live-1(\.[01])?$/.test(MODELO_VOZ);
 const MODELO_ANALISE = process.env.INCFLOW_MODELO_ANALISE || 'claude-opus-5-6'; // a análise no fim da conversa (decisões 164 e 283)
 const MODELO_SUPERVISOR = process.env.INCFLOW_MODELO_SUPERVISOR || 'claude-opus-5-6'; // a conferência antes do resumo final (decisões 168 e 283)
 const MODELO_CONSULTA = process.env.INCFLOW_MODELO_CONSULTA || 'claude-sonnet-5-6'; // as consultas no meio da conversa (decisões 59 e 283)
@@ -803,7 +807,7 @@ export async function painel(id?: string) {
   }
   return {
     configuracao: {
-      nome: NOME_IA, ativa: !!process.env.OPENAI_API_KEY, apresentacao: `Eu sou a ${NOME_IA}, trabalho ${COM_QUEM}`, modelo_voz: MODELO_VOZ, voz: VOZ, preco_voz_usd_min: PRECO_VOZ_USD_MIN,
+      nome: NOME_IA, ativa: !!process.env.OPENAI_API_KEY, apresentacao: `Eu sou a ${NOME_IA}, trabalho ${COM_QUEM}`, modelo_voz: MODELO_VOZ, voz: VOZ, pressa_para_falar: MODELO_ACEITA_PRESSA ? PRESSA_PARA_FALAR : null, preco_voz_usd_min: PRECO_VOZ_USD_MIN,
       modelo_consulta: MODELO_CONSULTA, modelo_supervisor: MODELO_SUPERVISOR, modelo_acompanhamento: process.env.INCFLOW_ACOMPANHAMENTO !== '0' ? MODELO_ACOMPANHAMENTO : null, modelo_analise: MODELO_ANALISE, frase_final: FRASE_FINAL, frase_pausa: FRASE_PAUSA, ...LIMITES_ENTREVISTA,
       // As duas finalidades da entrevista (decisão 89): cada uma com os assuntos que a Maia cobre.
       finalidades: FINALIDADES.map((f) => ({ ...f, topicos: (f.id === 'regras' ? TOPICOS_REGRAS : TOPICOS).map((t) => t.nome), ligada: f.id === 'processo' || regrasLigadas })),
@@ -1177,6 +1181,7 @@ export async function abrirSessao(id: string, sdp: string, pessoa?: Pessoa | nul
     model: MODELO_VOZ,
     instructions: instrucoesDaSessao(linha, continuando, nome, complemento, perfil, regras),
     audio: { output: { voice: VOZ } },
+    ...(MODELO_ACEITA_PRESSA && PRESSA_PARA_FALAR !== 'medium' ? { speech_eagerness: PRESSA_PARA_FALAR } : {}),
     delegation: { type: 'client' }, // as consultas ("deixa eu ver aqui") quem faz é o app, com o Claude (decisão 44)
     store: false,
     ...(continuando ? { input: historicoParaSessao(linha.turnos) } : {}),
