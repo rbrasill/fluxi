@@ -2304,8 +2304,8 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .entrevista-cabecalho h1 { margin: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 30px; font-weight: 700; }
 .entrevista-cabecalho .page-meta { margin: 0; font-size: 15px; }
 .entrevista-cabecalho .page-meta strong { color: var(--neutro-texto); font-weight: 600; }
-.avatar-maia { background: #0E1525; }
-.avatar-maia span { width: 30px; height: 30px; border-radius: 999px; border: 3px solid transparent; background: linear-gradient(#0E1525, #0E1525) padding-box, conic-gradient(from 200deg, var(--maia-300), var(--maia-600), var(--maia-400), var(--maia-300)) border-box; }
+/* A esfera da Maia parada (decisão 296): um quadro do mesmo desenho da ligação. */
+.avatar-maia { border-radius: 50%; background: url('/maia-esfera.webp') center / cover no-repeat; }
 .selo-concluida { background: var(--verde-100); color: var(--verde-700); }
 .pagina-entrevista { gap: 20px; }
 .entrevista-grade { grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); }

@@ -3117,6 +3117,7 @@ O Rafael trouxe a referência de um círculo de cores em que só o interior se m
 - **O que não muda:** a esfera reage só à voz da Maia (decisão 86); enquanto a pessoa fala, fica quase parada.
 - **Técnica:** WebGL direto, sem biblioteca nova. Se o navegador não tiver WebGL, ou perder a placa de vídeo no meio, fica o círculo parado com as mesmas cores. Quem pede menos movimento no sistema vê uma versão mais lenta.
 - **Tela de espera do resultado:** usa a mesma esfera e também passou para o fundo claro.
+- **Ícone ao lado do nome da entrevista:** o quadrado preto com o anel deu lugar à mesma esfera, pequena e parada (`public/maia-esfera.webp`, um quadro do próprio desenho).
 - **Não testado:** ligação real, com a voz da Maia de verdade.
 
 ## Em aberto

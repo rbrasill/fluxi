@@ -248,7 +248,7 @@ function EntrevistaPage() {
       { tipo: 'entrevista', nome: e.entrevistado || e.tema || 'Entrevista' },
     ]} />
     <div className="page-head proc-cabecalho entrevista-cabecalho">
-      <span className="proc-avatar avatar-maia" aria-hidden="true"><span /></span>
+      <span className="proc-avatar avatar-maia" aria-hidden="true" />
       <div className="proc-titulo">
         <h1>{e.tema || 'Entrevista'}{regras && <span className="chip-regra chip-maia chip-finalidade">Regras de negócio</span>}{e.status === 'concluida' && !arquivada && !comCartaoDaPessoa && <span className="selo-status selo-concluida">Entrevista concluída</span>}</h1>
         {!e.processo && e.contexto && <p>{e.contexto}</p>}
