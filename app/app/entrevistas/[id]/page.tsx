@@ -487,7 +487,7 @@ function Resultado({ e, aviso, erro, cabecalho, minha, gestor, arquivada, aoRepr
       {erro && <div className="entrevista-erro" role="alert"><span>{erro.texto}</span>{erro.repetir && <button className="btn" onClick={erro.repetir}>Tentar de novo</button>}</div>}
 
       {e.status === 'processando' && !parado && (
-        <div className="cartao entrevista-vivo escuro"><Orbe modo="processando" /><h2 className="entrevista-estado">{regras ? 'Separando as regras de negócio da conversa…' : 'Gerando a descrição e a ficha do processo…'}</h2><p className="entrevista-sub">Pode levar um minuto. A página atualiza sozinha.</p></div>
+        <div className="cartao entrevista-vivo"><Orbe modo="processando" /><h2 className="entrevista-estado">{regras ? 'Separando as regras de negócio da conversa…' : 'Gerando a descrição e a ficha do processo…'}</h2><p className="entrevista-sub">Pode levar um minuto. A página atualiza sozinha.</p></div>
       )}
       {(e.status === 'erro' || parado) && (
         <div className="cartao">

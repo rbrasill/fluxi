@@ -955,12 +955,9 @@ a.ref-origem:hover strong { text-decoration: underline; }
 .diagnostico summary { cursor: pointer; font-size: 13px; color: var(--muted); }
 
 /* A esfera da IA e o cartão escuro da conversa (decisão 42) */
-.orbe { display: block; max-width: 100%; }
-.entrevista-vivo.escuro { background: radial-gradient(120% 90% at 50% 0%, #5A0E36 0%, #33071F 55%, #1C0412 100%); border-color: #6B1442; color: #FDF2F8; } /* a Maia em rosa (decisão 96) */
-.entrevista-vivo.escuro .entrevista-estado { color: #fff; }
-.entrevista-vivo.escuro .entrevista-sub, .entrevista-vivo.escuro .notice { color: #F9C6DF; }
-.entrevista-vivo.escuro .entrevista-erro { background: rgba(180, 35, 24, .25); border-color: rgba(245, 181, 176, .35); color: #ffd6d2; }
-.entrevista-vivo.escuro .entrevista-erro .btn, .entrevista-vivo.escuro .btn:not(.btn-parar) { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .22); color: #eef0fa; }
+/* A esfera da Maia (decisão 296). O fundo só aparece sem WebGL: o mesmo rosa, parado. */
+.orbe { display: block; max-width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; }
+.orbe:not([data-vivo='1']) { background: radial-gradient(circle at 30% 25%, #FFE4DA 0%, #FBB6D4 26%, #F472B6 52%, #DB2777 80%, #7A1F6E 100%); }
 .conversa-lida p.apoio { font-size: 12px; color: var(--muted); }
 .conversa-lida p.apoio b { color: var(--muted); font-weight: 600; }
 .entrevista-legenda { max-width: 520px; }
@@ -2419,7 +2416,7 @@ html[data-menu='recolhido'] .side .nav a.conta-perfil { justify-content: center;
 .ligacao-tempo .rec-dot { width: 9px; height: 9px; background: var(--vermelho-600); }
 .ligacao-corpo { flex: 1; width: 100%; max-width: 980px; margin: 0 auto; padding: 32px; display: flex; flex-direction: column; }
 .ligacao-palco { align-items: center; gap: 18px; padding: 44px 44px 40px; border-radius: var(--canto); text-align: center; }
-.ligacao-esfera { width: 100%; display: grid; place-items: center; padding: 28px 0; border-radius: var(--canto); background: #0A0D1F; }
+.ligacao-esfera { width: 100%; display: grid; place-items: center; padding: 44px 0; border-radius: var(--canto); background: #F4F3F2; }
 .ligacao-estado { margin: 6px 0 0; padding: 6px 16px; border-radius: 999px; background: var(--maia-100); color: var(--maia-800); font-size: 15px; font-weight: 600; }
 .ligacao-estado.falando { background: var(--maia-600); color: #fff; }
 .ligacao-palco[data-fase='processando'] .ligacao-estado { background: #EEF0F3; color: var(--neutro-texto); }
