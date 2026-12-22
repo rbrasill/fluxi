@@ -439,7 +439,7 @@ function RitmoDasConversas({ lista }: { lista: EntrevistaPainel[] }) {
           </div>
           <p className="pm-nota">
             <Icone nome="info" tamanho={15} />
-            <span>O custo da espera é o tempo até a Maia responder, pelo preço da voz. Quem trocou de ritmo conta em cada um, só com aquela parte.{comRitmo < lista.length && ` ${comRitmo} de ${plural(lista.length, 'entrevista tem', 'entrevistas têm')} ritmo registrado.`}</span>
+            <span>O custo da espera é o tempo até a Maia responder, pelo preço da voz. Quem trocou de ritmo conta em cada um, só com aquela parte.{comRitmo < lista.length && ` Ritmo registrado em ${comRitmo} de ${plural(lista.length, 'entrevista', 'entrevistas')}.`}</span>
           </p>
         </>
       )}
