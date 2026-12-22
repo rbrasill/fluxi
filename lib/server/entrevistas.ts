@@ -1872,7 +1872,7 @@ export async function urlDeUploadAudio(id: string, pessoa?: Pessoa | null, chave
 
 // --- A gravação guardada aos poucos (decisão 173) ---
 // A gravação fica na memória do navegador até a sessão terminar; se a página fecha antes, ela se perdia inteira.
-// Agora, durante a ligação, o navegador envia cada pedaço (10 s) para `partes-<chave>/00001.webm`, `00002.webm`…
+// Agora, durante a ligação, o navegador envia cada pedaço (5 s) para `partes-<chave>/00001.webm`, `00002.webm`…
 // Quando a sessão termina bem, o navegador envia a gravação inteira (`conversa-<chave>.webm`) e os pedaços são
 // apagados. Se a sessão não terminou (a página fechou), os pedaços são juntados na ordem, na primeira vez que
 // alguém abre a entrevista fora da ligação. Os pedaços são a sequência de bytes de um mesmo WebM: juntar é concatenar.
@@ -1880,12 +1880,12 @@ export async function urlDeUploadAudio(id: string, pessoa?: Pessoa | null, chave
 const RE_CHAVE = /^\d{13}$/; // o instante em que a gravação começou (ms): identifica a sessão e ordena os arquivos
 const RE_PASTA_DE_PARTES = /^partes-(\d{13})$/;
 const RE_PARTE = /^(\d{5})\.webm$/;
-const MAX_PARTES = 2000; // 10 s cada: mais de 5 horas
+const MAX_PARTES = 2000; // 5 s cada: mais de 2 horas e meia (a sessão para sozinha bem antes)
 const pastaDasPartes = (id: string, chave: string) => `${pastaDoAudio(id)}/partes-${chave}`;
 
 export const PartesDoAudioSchema = z.object({ chave: z.string().regex(RE_CHAVE), de: z.number().int().min(1).max(MAX_PARTES), quantas: z.number().int().min(1).max(30) });
 
-/** URLs assinadas para o navegador enviar os próximos pedaços da gravação (várias de uma vez, para não pedir a cada 10 s). */
+/** URLs assinadas para o navegador enviar os próximos pedaços da gravação (várias de uma vez, para não pedir a cada pedaço). */
 export async function urlsDasPartes(id: string, p: z.infer<typeof PartesDoAudioSchema>, pessoa?: Pessoa | null) {
   const linha = await carregar(id);
   exigirEntrevistado(linha, pessoa);

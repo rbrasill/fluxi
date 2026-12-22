@@ -26,6 +26,7 @@ type Mensagem = { type: string; delta?: string; start_ms?: number; end_ms?: numb
 /** O microfone como a ligação precisa: mono, com cancelamento de eco (a voz da Maia sai pela caixa de som). */
 export const RESTRICOES_MICROFONE: MediaTrackConstraints = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 const SALVAR_MS = 15_000; // guarda a conversa durante a sessão (nada se perde se a página fechar) e avisa que a ligação continua (decisão 69)
+const PEDACO_MS = 5_000; // o tamanho de cada pedaço da gravação: é o máximo de áudio que se perde se a página fechar (decisão 297)
 const LIMITE_MS = LIMITES_ENTREVISTA.sessao_min * 60_000; // teto de uma sessão (custo): pausa sozinha
 const INATIVIDADE_MS = LIMITES_ENTREVISTA.inatividade_min * 60_000; // ninguém falou nesse tempo: pausa sozinha (a sessão parada também é cobrada)
 const NIVEL_VOZ = 0.02; // volume (RMS) a partir do qual alguém está falando
@@ -118,7 +119,7 @@ export class MotorEntrevista {
   private inatividadeMs = (globalThis as { __entrevistaInatividadeMs?: number }).__entrevistaInatividadeMs ?? INATIVIDADE_MS;
   private fimPedido = false;
   private fimTipo: 'fim' | 'pausa' | null = null; // o que a frase dela pediu; a despedida dita depois da pausa vale sobre a pausa
-  // A gravação guardada aos poucos (decisão 173): cada pedaço (10 s) vai para o Storage durante a ligação.
+  // A gravação guardada aos poucos (decisão 173): cada pedaço (5 s) vai para o Storage durante a ligação.
   /** Identifica a gravação desta sessão (o instante em que começou): o arquivo inteiro e os pedaços levam esse nome. */
   readonly chaveDaGravacao = String(Date.now());
   private nPartes = 0;
@@ -735,7 +736,7 @@ export class MotorEntrevista {
       this.filaDePartes.push({ n: ++this.nPartes, blob: e.data });
       void this.enviarPartes();
     });
-    this.gravador.start(10_000);
+    this.gravador.start(PEDACO_MS);
   }
 
   /**
@@ -749,7 +750,7 @@ export class MotorEntrevista {
       while (this.filaDePartes.length && !this.partesParadas) {
         const { n, blob } = this.filaDePartes[0];
         if (!this.urlsDasPartes.has(n)) {
-          // Pede as URLs de 30 pedaços (5 minutos) de uma vez, para não chamar o servidor a cada 10 s.
+          // Pede as URLs de 30 pedaços (2 minutos e meio) de uma vez, para não chamar o servidor a cada pedaço.
           for (const u of (await urlsDasPartesDoAudio(this.id, this.chaveDaGravacao, n, 30)).urls) this.urlsDasPartes.set(u.n, u.url);
         }
         const r = await fetch(this.urlsDasPartes.get(n)!, { method: 'PUT', body: blob, headers: { 'content-type': 'audio/webm' } });
