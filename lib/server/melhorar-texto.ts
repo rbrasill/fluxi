@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { INSTRUCAO_DADOS_DE_ACESSO, contemAlgum, contemTodos, dadosNoTexto, ocultarDados, type DadoDeAcesso } from '@/lib/pop/dados-de-acesso';
+import { TIPOS_DE_TERMO, avisosDeDigitacao } from '@/lib/pop/digitacao';
 import { termosAlterados } from '@/lib/pop/termos-protegidos';
 import { lerTexto, mapearTrechos, normalizarHtml, paraHtml, textoPuro } from '@/lib/pop/texto-rico';
 import { chaveRef } from '@/lib/referencias';
@@ -24,7 +25,7 @@ export type PedidoMelhoria = {
   seguinte?: string; // texto do passo seguinte (contexto)
 };
 
-const Resposta = z.object({ texto: z.string(), mudancas: z.array(z.string()), acessos: z.array(z.object({ tipo: z.string(), trecho: z.string() })).default([]) });
+const Resposta = z.object({ texto: z.string(), mudancas: z.array(z.string()), acessos: z.array(z.object({ tipo: z.string(), trecho: z.string() })).default([]), digitacao: z.array(z.object({ tipo: z.enum(TIPOS_DE_TERMO).catch('termo'), termo: z.string(), comparado: z.string() })).default([]) });
 
 const SCHEMA = {
   nome: 'texto_revisado',
@@ -46,8 +47,22 @@ const SCHEMA = {
           additionalProperties: false,
         },
       },
+      digitacao: {
+        type: 'array',
+        description: 'Nomes de tela que você manteve iguais, mas que parecem ter erro de digitação (vazio se não houver).',
+        items: {
+          type: 'object',
+          properties: {
+            tipo: { type: 'string', enum: [...TIPOS_DE_TERMO], description: 'O que o nome é; "termo" quando não der para saber.' },
+            termo: { type: 'string', description: 'O nome que parece errado, copiado exatamente como está no texto, sem as aspas.' },
+            comparado: { type: 'string', description: 'O outro nome parecido, do texto ou dos passos vizinhos, que mostra o erro, copiado exatamente e sem as aspas; vazio se não houver.' },
+          },
+          required: ['tipo', 'termo', 'comparado'],
+          additionalProperties: false,
+        },
+      },
     },
-    required: ['texto', 'mudancas', 'acessos'],
+    required: ['texto', 'mudancas', 'acessos', 'digitacao'],
     additionalProperties: false,
   },
 };
@@ -136,6 +151,7 @@ Regras:
 - Melhorar é reescrever a forma, nunca o conteúdo: toda informação do texto original tem de continuar no texto novo, e nada pode ser acrescentado.
 - NÃO invente nada: nada de passos, campos, valores, prazos, nomes ou regras que não estejam no texto. Não remova informação.
 - Mantenha exatamente como estão: nomes de sistemas e portais (ex.: RM, TOTVS, Fluig, Agidesk, eSocial, Approvo, Gov.br), telas, abas, menus, botões, campos e opções; siglas e códigos (ex.: ASO, CID, S-2220, B31, NR-7, "02 - Alteração de Função"); textos em MAIÚSCULAS ou entre aspas (costumam ser o nome exato na tela: não mude nem a acentuação); links, caminhos de pasta (ex.: Z:\\Pasta\\Arquivo) e de menu (ex.: "Administração de Pessoal > Funcionário", "A → B").
+- Erro de digitação num desses nomes: não corrija no texto, porque o nome pode estar assim na tela e você não vê o print. Aponte em "digitacao" quando for evidente que uma letra foi trocada, faltou ou sobrou, principalmente quando outro nome parecido mostra a forma certa (ex.: o texto cita os campos "CODGO DO CLIENTE" e "CÓDIGO DO PRODUTO": o termo é "CODGO DO CLIENTE" e o comparado, "CÓDIGO DO PRODUTO"). Não aponte abreviação (PAGTO, NUM, QTD, DT), sigla, código, palavra em outro idioma, falta de acento em MAIÚSCULAS nem nome que você só não conhece. Na dúvida, não aponte. Não fale disso em "mudancas".
 - Texto muito curto ou que é só uma referência ao print (ex.: "2", "caminho pasta"): devolva igual.
 - Mantenha a estrutura: títulos e linhas em branco (<p></p>). A ordem do conteúdo só muda para deixar a sequência lógica, como dito acima, e o que estava sob um título continua sob ele.
 - Mantenha a formatação: devolva HTML usando só estas tags: <p>, <br>, <strong>, <em>, <u>, <s>, <ul>, <ol>, <li>, <table>, <tbody>, <tr>, <th>, <td>, <span style="color: #RRGGBB"> e <mark data-color="#RRGGBB">. Trechos em negrito, coloridos ou marcados continuam assim; listas continuam listas; tabelas mantêm as linhas e colunas.
@@ -175,7 +191,7 @@ export async function melhorarTexto(p: PedidoMelhoria, aoGastar?: (gasto: GastoD
       const final = restaurarReferencias(texto, refs);
       // A troca é por trecho de texto: um valor que a sugestão partiu na formatação não sairia inteiro.
       if (trechos.length && contemAlgum(ocultarDados(final, trechos), trechos)) throw new Error('a sugestão partiu um dado de acesso');
-      return { texto: final, mudancas: r.mudancas.map((m) => m.trim()).filter(Boolean).slice(0, 6), acessos };
+      return { texto: final, mudancas: r.mudancas.map((m) => m.trim()).filter(Boolean).slice(0, 6), acessos, conferir: avisosDeDigitacao(r.digitacao, { original: textoPuro(html), sugestao: textoPuro(texto), contexto: `${curto(p.anterior)}\n${curto(p.seguinte)}`, ocultos: trechos }) };
     },
     aoGastar,
   );
@@ -186,5 +202,5 @@ export async function melhorarTexto(p: PedidoMelhoria, aoGastar?: (gasto: GastoD
   // Com dados de acesso (decisão 270), a sugestão já vem com os valores trocados por asteriscos. Os valores voltam
   // para a tela (são do próprio texto da pessoa) para ela trocar no texto aberto; quem grava a troca no POP é a rota.
   const acessos: DadoDeAcesso[] = resultado.acessos;
-  return { texto: ocultarDados(resultado.texto, acessos.map((a) => a.trecho)), mudancas, igual, modelo, acessos };
+  return { texto: ocultarDados(resultado.texto, acessos.map((a) => a.trecho)), mudancas, conferir: resultado.conferir, igual, modelo, acessos };
 }
