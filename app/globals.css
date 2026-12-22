@@ -2645,11 +2645,11 @@ button.regra-selo-restrita:focus-visible { outline: 2px solid var(--indigo-700);
 .convite-finalidade:hover { border-color: var(--maia-300); }
 .convite-finalidade > svg { flex: none; margin-top: 2px; }
 .convite-finalidade > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.convite-finalidade strong { font-size: 16px; font-weight: 600; color: var(--neutro-texto); }
+.convite-finalidade strong { padding-right: 20px; font-size: 16px; font-weight: 600; color: var(--neutro-texto); }
 .convite-finalidade small { font-size: 14px; line-height: 1.45; color: var(--neutro-texto-2); }
 .convite-finalidade.marcada { border-color: var(--maia-600); background: var(--maia-50); box-shadow: inset 0 0 0 1px var(--maia-600); }
 .convite-finalidade.marcada > svg, .convite-finalidade-check { color: var(--maia-600); }
-.convite-finalidade-check { margin-left: auto; flex: none; display: grid; }
+.convite-finalidade-check { position: absolute; top: 16px; right: 14px; display: grid; }
 .convite-finalidade:has(input:focus-visible) { outline: 3px solid var(--maia-300); outline-offset: 2px; }
 .convite-pessoas { margin-top: 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); overflow: hidden; }
 .convite-pessoas .campo-busca { border: 0; border-bottom: 1px solid var(--neutro-borda); border-radius: 0; background: var(--surface); }

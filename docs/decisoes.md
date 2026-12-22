@@ -3039,6 +3039,8 @@ O convite de mapeamento já oferecia dez perguntas para quem convida marcar (dec
 
 **Uma pessoa por convite.** Eram até três (decisão 53). As perguntas marcadas, o que a Maia não pode esquecer e o ritmo dependem de quem vai responder. Dos 17 convites na base, todos tinham ido para uma pessoa só. Depois do envio, "Convidar outra pessoa" reabre o convite com as mesmas escolhas, para ouvir várias pessoas sobre os mesmos pontos sem marcar tudo de novo.
 
+**Textos do popup, revistos pelo Rafael no mesmo dia:** "Como o processo funciona" (etapas, atividades realizadas, pessoas responsáveis, sistemas utilizados e informações necessárias em cada etapa) e "Quais são as regras do processo" (critérios, condições, prazos, limites e exceções que devem ser seguidos durante o processo). Saiu a linha "A pessoa pode trocar antes de ligar."; a troca continua possível.
+
 **Não testado:** ligação real em nenhum dos três ritmos.
 
 ## Em aberto

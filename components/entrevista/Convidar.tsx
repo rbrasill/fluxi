@@ -20,8 +20,8 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : 'Tente de novo em 
 const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // Os nomes das finalidades como o convite mostra: o que a Maia vai descobrir, em palavras de quem convida.
 const OPCOES: { id: Finalidade; icone: 'fluxo' | 'balanca'; rotulo: string; resumo: string }[] = [
-  { id: 'processo', icone: 'fluxo', rotulo: 'Como o processo funciona', resumo: 'Etapas, responsáveis, sistemas, entradas e saídas.' },
-  { id: 'regras', icone: 'balanca', rotulo: 'Regras do processo', resumo: 'Condições, limites, prazos, obrigações e proibições.' },
+  { id: 'processo', icone: 'fluxo', rotulo: 'Como o processo funciona', resumo: 'Etapas, atividades realizadas, pessoas responsáveis, sistemas utilizados e informações necessárias em cada etapa.' },
+  { id: 'regras', icone: 'balanca', rotulo: 'Quais são as regras do processo', resumo: 'Critérios, condições, prazos, limites e exceções que devem ser seguidos durante o processo.' },
 ];
 
 /** O que quem convida escolheu, menos a pessoa: serve para convidar outra em seguida. */
@@ -177,7 +177,6 @@ export function Convidar({ processoId, processoNome, indisponiveis, finalidadeIn
 
           <fieldset className="convite-secao">
             <legend>{passo(base + 4)}Ritmo da conversa</legend>
-            <p className="convite-ajuda">A pessoa pode trocar antes de ligar.</p>
             <RitmoDaMaia valor={ritmo} aoMudar={setRitmo} />
           </fieldset>
           {erro && <p className="form-erro" role="alert">{erro}</p>}
