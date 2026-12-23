@@ -3151,10 +3151,24 @@ O Rafael pediu um PDF com as etapas do processo, juntando várias entrevistas. N
 - **Conferência antes de salvar:** nada é gravado sem a pessoa ver. Ela responde às divergências (ou escolhe "Não informar") e decide se troca a descrição pela sugestão curta. A descrição é uma só, a mesma na página e no PDF.
 - **Gerar de novo:** o que alguém editou ou incluiu à mão é mantido; o resto é substituído.
 - **Sem nome de pessoa:** a Maia usa o cargo ou o setor. Ao salvar, o servidor procura os nomes das pessoas cadastradas; se achar, avisa, e a pessoa corrige ou confirma que não é um nome.
-- **PDF:** textura no topo (imagem enviada pelo Rafael), logo da INC e a fonte da plataforma (Plus Jakarta Sans, licença aberta, em `templates/processo/fontes`). É montado na hora, sem IA. Na página pública, sai a versão publicada.
+- **PDF:** textura no topo (imagem enviada pelo Rafael), logo da INC e a fonte da plataforma (Plus Jakarta Sans, licença aberta, em `templates/processo/fontes`). O desenho das etapas está na decisão 300. É montado na hora, sem IA. Na página pública, sai a versão publicada.
 - **Custos:** entram no painel como "Etapas do processo".
 - **Banco:** coluna `processos.etapas` (migração 0049). Sem ela, a seção não aparece e o resto segue igual.
 - **Verificado:** geração com respostas de IA simuladas sobre conversas reais, telas a 1440 e 390 px e PDF com casos extremos. Falta a primeira geração de verdade, que depende da migração e das chaves de produção.
+
+## 300. Desenho do PDF das etapas do processo (23/12/2026)
+
+O Rafael validou o desenho das etapas no PDF em vários exemplos, antes de qualquer mudança no código. Vale só para o PDF: a página do processo e a página pública seguem como na decisão 299.
+
+- **Número:** fica num círculo branco com sombra, em azul-marinho.
+- **Título da etapa:** fica num cartão branco de cantos arredondados, com a mesma sombra do número.
+- **Equipe:** em azul, com o ícone de pessoa. A palavra "PROCESSO", no topo, usa o mesmo azul.
+- **Linha:** feita de pontos redondos, com o mesmo espaço entre eles. Desce de uma etapa à outra e termina numa seta que aponta para o próximo número.
+- **Subetapa:** o caminho sai da linha numa curva suave e termina num círculo vazio ao lado do nome. Na última subetapa do processo, a linha acaba nela.
+- **Sombra:** a referência do Rafael foi a "shadow-medium" (cinza neutra, curta e caída para baixo). Um contorno cinza bem claro mantém o cartão e o círculo visíveis na página branca e na impressão.
+- **Quebra de página:** nenhuma etapa ou subetapa fica dividida entre duas páginas. A etapa curta vai junto com as subetapas; a longa leva pelo menos a primeira. O título "Etapas do processo" não fica sozinho no fim da página.
+- **Como é feito:** o pdfmake não tem sombra, ponto redondo nem curva. O texto é montado normalmente e o resto é desenhado no fundo da página, nas posições medidas (`lib/processo/pdf.ts`). A sombra é uma pilha de formas quase transparentes, para sair igual em qualquer leitor de PDF.
+- **Verificado:** o exemplo aprovado e casos extremos (40 etapas com subetapas, descrição longa, sem descrição, etapa só com o nome, nomes de mais de uma linha, emoji e símbolos).
 
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
