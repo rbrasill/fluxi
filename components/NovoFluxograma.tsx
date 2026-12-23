@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { avisar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { PreviaDoImportado } from '@/components/PreviaDoImportado';
+import { useAoVoltar } from '@/components/processo/janela';
 import type { Importado } from '@/lib/importar/index.mjs';
 import { TIPOS_DE_FLUXOGRAMA, criar, gerarComIa, transcreverAudio, type BibliotecaDeFormas, type TipoDeFluxograma } from '@/lib/fluxogramas';
 
@@ -75,11 +76,13 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   const ocupado = etapa !== '';
 
   // As conversas já vêm todas marcadas, sem limite (decisão 294): o fluxograma do processo junta o que cada pessoa contou.
-  useEffect(() => {
-    listarEntrevistasDoProcesso(processoId)
-      .then((l) => { const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em); /* as de mapeamento primeiro: as de regras de negócio só ajudam nas decisões (decisão 255) */ const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras')); setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0)); /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ setConversas(prontas); setMarcadas(prontas.map((x) => x.id)); })
-      .catch(() => setConversas([]));
-  }, [processoId]);
+  const conhecidas = useRef<Set<string> | null>(null); // as conversas que já apareceram na lista (nulo: ainda não carregou)
+  const carregarConversas = useCallback(() => listarEntrevistasDoProcesso(processoId)
+      .then((l) => { const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em); /* as de mapeamento primeiro: as de regras de negócio só ajudam nas decisões (decisão 255) */ const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras')); setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0)); /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ const antes = conhecidas.current; conhecidas.current = new Set(prontas.map((x) => x.id)); setConversas(prontas); /* na primeira vez, todas marcadas; depois fica o que a pessoa escolheu, e a que acabou de ficar pronta entra marcada */ setMarcadas((m) => prontas.filter((x) => (antes ? m.includes(x.id) || !antes.has(x.id) : true)).map((x) => x.id)); })
+      .catch(() => { if (!conhecidas.current) setConversas([]); }), [processoId]);
+  useEffect(() => { void carregarConversas(); }, [carregarConversas]);
+  // A pessoa confirmou as etapas de uma conversa em outra aba e voltou: a lista se atualiza sozinha.
+  useAoVoltar(() => { if (!ocupado && conhecidas.current) void carregarConversas(); });
   const alternar = (id: string) => setMarcadas((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
 
   async function lerArquivoTexto(f: File) {

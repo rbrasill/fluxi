@@ -42,9 +42,14 @@ export async function paraPdf(id: string) {
 
 /** Os nomes das pessoas cadastradas, para conferir que nenhum ficou nas etapas. */
 export async function nomesCadastrados() {
-  const { data, error } = await supabase().from('pessoas').select('nome').eq('tenant_id', TENANT_PADRAO).limit(2000);
-  if (error) throw error;
-  return ((data ?? []) as { nome: string | null }[]).map((p) => p.nome ?? '').filter(Boolean);
+  // O banco devolve no máximo 1.000 linhas por consulta: lê em páginas, para nenhuma pessoa ficar fora da conferência.
+  const nomes: string[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await supabase().from('pessoas').select('nome').eq('tenant_id', TENANT_PADRAO).order('id').range(de, de + 999);
+    if (error) throw error;
+    nomes.push(...((data ?? []) as { nome: string | null }[]).map((p) => p.nome ?? '').filter(Boolean));
+    if ((data ?? []).length < 1000) return nomes;
+  }
 }
 
 /**

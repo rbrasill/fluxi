@@ -49,8 +49,8 @@ const iguais = (a: string, b: string) => {
   return x.length > 0 && x.length === y.length && timingSafeEqual(x, y);
 };
 
-/** Conta o pedido na janela; passou do máximo: 429 com o tempo até a janela acabar. */
-async function limitar(chave: string, [maximo, janela_s]: [number, number], mensagem = 'Muitas tentativas. Aguarde um pouco e tente de novo.') {
+/** Conta o pedido na janela; passou do máximo: 429 com o tempo até a janela acabar. Serve também a outras rotas sem login. */
+export async function limitar(chave: string, [maximo, janela_s]: [number, number], mensagem = 'Muitas tentativas. Aguarde um pouco e tente de novo.') {
   const { data, error } = await supabase().rpc('login_contar', { p_chave: chave, p_janela_s: janela_s });
   if (error) throw error;
   const linha = (Array.isArray(data) ? data[0] : data) as { contagem: number; fim: string } | null;

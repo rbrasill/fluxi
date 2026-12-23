@@ -37,3 +37,15 @@ export function useJanela<T extends HTMLElement>(aoEsc: () => void) {
   }, [anterior]);
   return caixa;
 }
+
+/** Chama `f` quando a pessoa volta para esta aba (depois de resolver algo em outra, por exemplo). */
+export function useAoVoltar(f: () => void) {
+  const atual = useRef(f);
+  useEffect(() => { atual.current = f; });
+  useEffect(() => {
+    const voltou = () => { if (document.visibilityState === 'visible') atual.current(); };
+    window.addEventListener('focus', voltou);
+    document.addEventListener('visibilitychange', voltou);
+    return () => { window.removeEventListener('focus', voltou); document.removeEventListener('visibilitychange', voltou); };
+  }, []);
+}

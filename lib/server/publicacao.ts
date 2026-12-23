@@ -270,10 +270,13 @@ async function processoNoAr(link: string) {
   return { data, pub, area: data.area as unknown as { nome: string; organizacao: { nome: string } | null } | null };
 }
 
-/** O que o PDF público das etapas precisa (decisão 299): a versão publicada, sem os POPs, as referências e o mapa. */
+/**
+ * O que o PDF público das etapas precisa (decisão 299): a versão publicada, sem os POPs, as referências e o mapa.
+ * `versao` identifica o que está publicado: muda a cada publicação.
+ */
 export async function etapasPublicasParaPdf(link: string) {
   const { pub, area } = await processoNoAr(link);
-  return { nome: pub.nome, descricao: pub.descricao ?? '', etapas: pub.etapas ?? [], onde: { organizacao: area?.organizacao?.nome ?? null, area: area?.nome ?? null } };
+  return { nome: pub.nome, descricao: pub.descricao ?? '', etapas: pub.etapas ?? [], onde: { organizacao: area?.organizacao?.nome ?? null, area: area?.nome ?? null }, versao: pub.versao_hash };
 }
 
 /** A página pública do processo (decisão 35): descrição, fluxograma e os POPs publicados e no ar. */

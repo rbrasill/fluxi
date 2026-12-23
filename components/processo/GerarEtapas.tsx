@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErroCliente } from '@/lib/fluxogramas';
 import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
@@ -8,7 +8,7 @@ import { textoPuro } from '@/lib/pop/texto-rico';
 import { comRespostas, type EtapasGuardadas, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { atualizarProcesso, gerarEtapas } from '@/lib/processos';
 import { gravarEtapas } from './gravar';
-import { useJanela } from './janela';
+import { useAoVoltar, useJanela } from './janela';
 
 // A Maia monta as etapas do processo (decisão 299), em dois momentos: a pessoa escolhe as fontes e, com a proposta pronta,
 // responde onde as conversas não concordam e decide se troca a descrição. Só então as etapas são salvas.
@@ -28,24 +28,33 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
   const [comPops, setComPops] = useState(pops > 0);
   const [proposta, setProposta] = useState<PropostaDeEtapas | null>(null);
   const [respostas, setRespostas] = useState<(number | null)[]>([]);
-  const [descricaoNova, setDescricaoNova] = useState(true);
+  const atual = textoPuro(descricao).replace(/\s+/g, ' ').trim();
+  // Com uma descrição já escrita, ela fica: trocar pela sugestão da Maia é uma escolha da pessoa (a troca perde a formatação).
+  const [descricaoNova, setDescricaoNova] = useState(!atual);
   const [ocupado, setOcupado] = useState<'' | 'gerando' | 'salvando'>('');
   const [erro, setErro] = useState('');
-  const atual = textoPuro(descricao).replace(/\s+/g, ' ').trim();
 
   // As mesmas conversas do fluxograma: concluídas, fora de ligação, não arquivadas e com as etapas confirmadas.
+  const vivo = useRef(true);
+  const conhecidas = useRef<Set<string> | null>(null); // as conversas que já apareceram na lista (nulo: ainda não carregou)
+  const carregar = useCallback(() => listarEntrevistasDoProcesso(processoId).then((l) => {
+    if (!vivo.current) return;
+    const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em);
+    const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras'));
+    const antes = conhecidas.current;
+    conhecidas.current = new Set(prontas.map((x) => x.id));
+    setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0));
+    setConversas(prontas);
+    // Na primeira vez, todas marcadas. Depois, fica o que a pessoa escolheu, e a conversa que acabou de ficar pronta entra marcada.
+    setMarcadas((m) => prontas.filter((x) => (antes ? m.includes(x.id) || !antes.has(x.id) : true)).map((x) => x.id));
+  }), [processoId]);
   useEffect(() => {
-    let vivo = true;
-    listarEntrevistasDoProcesso(processoId).then((l) => {
-      if (!vivo) return;
-      const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em);
-      const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras'));
-      setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0));
-      setConversas(prontas);
-      setMarcadas(prontas.map((x) => x.id));
-    }).catch(() => { if (vivo) { setConversas([]); setErro('Não foi possível carregar as conversas. Feche e abra de novo.'); } });
-    return () => { vivo = false; };
-  }, [processoId]);
+    vivo.current = true;
+    carregar().catch(() => { if (vivo.current) { setConversas([]); setErro('Não foi possível carregar as conversas. Feche e abra de novo.'); } });
+    return () => { vivo.current = false; };
+  }, [carregar]);
+  // A pessoa confirmou as etapas de uma conversa em outra aba e voltou: a lista se atualiza sozinha.
+  useAoVoltar(() => { if (!proposta && !ocupado && conhecidas.current) void carregar().catch(() => {}); });
 
   const temMapeamento = !!conversas?.some((c) => marcadas.includes(c.id) && c.finalidade !== 'regras');
   const faltam = proposta ? respostas.filter((r) => r === null).length : 0;
@@ -57,7 +66,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
     try {
       const p = await gerarEtapas(processoId, { entrevistas: marcadas, fluxograma: fluxograma && temFluxograma, pops: comPops && pops > 0 });
       setRespostas(p.divergencias.map(() => null));
-      setDescricaoNova(true);
+      setDescricaoNova(!atual);
       setProposta(p);
     } catch (e) { setErro(e instanceof Error ? e.message : 'Algo deu errado.'); }
     setOcupado('');

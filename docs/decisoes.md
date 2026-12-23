@@ -3158,7 +3158,7 @@ O Rafael pediu um PDF com as etapas do processo, juntando várias entrevistas. N
 
 ## 300. Desenho do PDF das etapas do processo (23/12/2026)
 
-O Rafael validou o desenho das etapas no PDF em vários exemplos, antes de qualquer mudança no código. Vale só para o PDF: a página do processo e a página pública seguem como na decisão 299.
+O Rafael validou o desenho das etapas no PDF em vários exemplos, antes de qualquer mudança no código. Nasceu só para o PDF; a página pública, a prévia e as versões passaram a usar o mesmo desenho na decisão 303. A lista da página do processo segue como na decisão 299.
 
 - **Número:** fica num círculo branco com sombra, em azul-marinho.
 - **Título da etapa:** fica num cartão branco de cantos arredondados, com a mesma sombra do número.
@@ -3222,6 +3222,17 @@ A pedido do Rafael, tudo o que entrou no dia (decisões 299 a 301) foi revisado:
 - A conferência de nomes lê até mil pessoas cadastradas.
 
 **Verificado:** geração com IA simulada sobre as conversas reais (68 conferências), funções de texto (26), gravação sem tocar o banco (9), janelas no navegador a 1440 e 390 px (57), PDFs dos casos anteriores iguais aos de antes e os casos novos (tabelas, símbolos, nome comprido), checagem de tipos e build.
+
+## 303. Etapas do processo: os pontos que a revisão deixou para decidir (23/12/2026)
+
+O Rafael mandou ajustar todos os pontos que a revisão (decisão 302) tinha deixado em aberto.
+
+- **Descrição ao gerar:** com uma descrição já escrita, vem marcado "Manter a atual". Trocar pela sugestão da Maia passa a ser uma escolha de quem confere, porque a troca perde a formatação. Sem descrição, a sugestão entra como antes.
+- **Página pública, prévia e versões:** as etapas usam o desenho do PDF (decisão 300): número em círculo com sombra, título em cartão, quem faz em azul, linha de pontos redondos com seta até a próxima etapa e subetapa saindo numa curva até um círculo vazio. A lista recolhida da página do processo não mudou.
+- **PDF público:** cada endereço pode pedir 30 PDFs a cada 5 minutos (o mesmo contador do login), e o PDF já montado fica 10 minutos na memória do servidor. A página no ar continua sendo conferida a cada pedido: fora do ar ou arquivado, o PDF não sai, mesmo guardado. Publicar de novo troca o documento na hora.
+- **Lista de conversas:** nas janelas de gerar as etapas e de gerar o fluxograma, a lista se atualiza quando a pessoa volta para a aba. A conversa que ficou pronta entra marcada, e o que a pessoa tinha desmarcado continua desmarcado.
+- **Conferência de nomes:** lê todas as pessoas cadastradas, em páginas de mil.
+- **Verificado:** janelas no navegador a 1440 e 390 px (65 conferências), o PDF público com banco simulado (11), a página pública nas duas larguras, checagem de tipos e build.
 
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
