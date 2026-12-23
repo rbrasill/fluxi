@@ -15,7 +15,7 @@ import { useAoVoltar, useJanela } from './janela';
 
 const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** "Etapa 6 · Gerar o boleto" ou "Atividade 5.2 · Aprovar a negociação": onde a dúvida fica no processo. */
+/** "Etapa 6 · Conferir o pedido" ou "Atividade 5.2 · Registrar a entrega": onde a dúvida fica no processo. */
 function lugarDoPasso(etapas: EtapaDoProcesso[], id: string) {
   for (const [i, e] of etapas.entries()) {
     if (e.id === id) return `Etapa ${i + 1} · ${e.nome}`;

@@ -53,7 +53,7 @@ const EtapasDaMaiaSchema = z.object({
     atividade: z.number().int().describe('O número da atividade dentro da etapa, a partir de 1; 0 quando a resposta pertence à própria etapa'),
     frase_do_texto: z.string().describe('Só quando a dúvida é com um texto de <etapas_editadas>: a frase desse texto que traz a informação em dúvida, copiada exatamente como está, inteira. Vazia nos outros casos'),
     opcoes: z.array(z.object({
-      resposta: z.string().describe('A resposta em si, em poucas palavras, na mesma forma das outras opções da pergunta. Ex.: "Oito dias" e "Três dias"; "No mesmo dia" e "No dia seguinte". Nunca "Manter como está" nem outra frase que não diga a resposta'),
+      resposta: z.string().describe('A resposta em si, em poucas palavras, na mesma forma das outras opções da pergunta. Ex.: "Dois dias" e "Cinco dias"; "No mesmo dia" e "No dia seguinte". Nunca "Manter como está" nem outra frase que não diga a resposta'),
       origem: z.string().describe('Quem disse, pelo cargo ou pela área, nunca pelo nome. Ex.: "Analista de compras", "Coordenadora do financeiro". Para as outras fontes: "Fluxograma" ou "POP". Vazio quando a resposta só está no texto editado e nenhuma fonte diz o mesmo'),
       conversa: z.number().int().describe('O número da conversa de onde a resposta veio (o atributo "numero" de <conversa>); 0 quando não veio de uma conversa'),
       no_texto: z.boolean().describe('Verdadeiro na opção que diz o que o texto editado já traz (ver "frase_do_texto"). Falso nas outras'),
@@ -64,6 +64,8 @@ const EtapasDaMaiaSchema = z.object({
 type DaMaia = z.infer<typeof EtapasDaMaiaSchema>;
 
 const SISTEMA = `Você organiza processos de trabalho. Recebe conversas em que pessoas de uma empresa contaram como um processo acontece, cada uma do seu ponto de vista, e às vezes também o fluxograma e os procedimentos (POPs) do processo. Devolve uma descrição breve e as etapas do processo inteiro, com as atividades de cada uma, para quem precisa entender como ele funciona.
+
+O processo pode ser de qualquer ramo: obra, indústria, comércio, serviço, escritório ou outro. Os exemplos destas instruções só mostram a forma de escrever. O assunto, os cargos, os prazos e as palavras vêm sempre das fontes deste processo.
 
 Como ler as conversas:
 - Cada conversa diz o seu tipo: "mapeamento do processo" ou "regras de negócio". A de mapeamento traz o resumo que a entrevistadora (a Maia, uma IA) escreveu no fim e a transcrição inteira. A transcrição é a fonte; o resumo organiza o que foi dito.
@@ -123,10 +125,10 @@ Divergências:
 - No texto da etapa ou da atividade a que a dúvida pertence, no lugar exato em que a informação em dúvida entraria, escreva a marca da divergência: {{A}} para a primeira da lista "divergencias", {{B}} para a segunda, e assim por diante. A marca fica sozinha entre duas frases, ou no começo ou no fim do texto, e aparece uma vez só. O texto tem de fazer sentido sem ela. No texto que ficaria vazio, escreva só a marca.
 - Cada opção traz a frase pronta para entrar no lugar da marca: completa, terminada com ponto, e que faça sentido ali, depois da frase anterior e antes da seguinte.
 - Quem vai escolher não leu as conversas, e é o texto que precisa ajudá-la a decidir. Escreva para ela como um bom texto de tela: palavras do dia a dia, frases curtas, voz ativa, uma ideia por frase, sem termo técnico e sem enrolar.
-- "pergunta" é curta e direta e diz do que se trata. "resposta" diz a resposta em si ("Oito dias"), e não "Manter como está". As respostas de uma mesma pergunta têm a mesma forma, para dar para comparar: "Oito dias" e "Três dias", e não "Oito dias" e "O banco pede três dias para enviar o arquivo". Se elas não cabem na mesma forma, é sinal de que falam de coisas diferentes.
+- "pergunta" é curta e direta e diz do que se trata. "resposta" diz a resposta em si ("Dois dias"), e não "Manter como está". As respostas de uma mesma pergunta têm a mesma forma, para dar para comparar: "Dois dias" e "Cinco dias", e não "Dois dias" e "O fornecedor pede cinco dias para entregar". Se elas não cabem na mesma forma, é sinal de que falam de coisas diferentes.
 - "origem" diz quem falou, pelo cargo. "conversa" diz de qual conversa veio. Não copie falas das conversas em nenhum campo.
 - "contexto" explica a diferença sem tomar partido: o que cada um disse, pelo cargo, e quem é que executa aquela parte do processo, quando isso ajuda a pesar (quem executa costuma saber o detalhe; quem coordena, a regra). Ex.: "A coordenadora disse que o pedido é aprovado em dois dias. O analista, que aprova o pedido, disse que aprova no mesmo dia."
-- Antes de apontar a divergência, confira se as fontes falam da mesma coisa: "três dias para enviar o arquivo" e "oito dias até ficar disponível" podem ser os dois verdade. Se forem coisas diferentes, não é divergência: escreva as duas no texto. Se não der para saber, aponte e diga isso em "contexto".
+- Antes de apontar a divergência, confira se as fontes falam da mesma coisa: "dois dias para separar o pedido" e "cinco dias até a entrega" podem ser os dois verdade. Se forem coisas diferentes, não é divergência: escreva as duas no texto. Se não der para saber, aponte e diga isso em "contexto".
 - Jeitos diferentes de contar a mesma coisa não são divergência. Sem divergência, devolva a lista vazia e nenhuma marca. No máximo 6, as que mais importam.
 
 Etapas já editadas (<etapas_editadas>, quando vier):
@@ -146,7 +148,7 @@ Regras:
 - Linguagem simples, clara e direta. Frases curtas, uma ideia por frase, voz ativa. Português do Brasil.
 - Conte o que acontece, na terceira pessoa do presente ("A equipe confere o pedido"). Não dê ordens ("Confira o pedido").
 - Mude só a forma, nunca o conteúdo. Não acrescente nem tire informação: condições, prazos, valores, sistemas e exceções continuam lá, com os mesmos números, escritos do mesmo jeito (o que está em algarismos continua em algarismos).
-- Mantenha iguais os nomes de sistemas, bancos, documentos e siglas.
+- Mantenha iguais os nomes de sistemas, empresas, documentos e siglas.
 - "nome": verbo no infinitivo + objeto, até 8 palavras. "equipe": devolva igual, mesmo quando vem vazia.
 - Nunca escreva o nome de uma pessoa.
 - Sem travessão, sem listas e sem formatação. No máximo três frases por texto.
