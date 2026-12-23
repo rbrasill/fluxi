@@ -3541,8 +3541,9 @@ button.etapas-linha:hover .etapas-nome strong { color: var(--indigo-700); }
 .etapas-pub h4 { font-size: 15px; line-height: 1.35; }
 .etapas-pub p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--neutro-texto); overflow-wrap: anywhere; white-space: pre-line; }
 .etapas-pub-bloco > .etapas-equipe, .etapas-pub-bloco > p { padding-left: 17px; }
-.etapas-equipe { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: #4468B0; overflow-wrap: anywhere; }
-.etapas-equipe svg { flex: none; }
+/* Num nome de equipe com mais de uma linha, o ícone fica na primeira. */
+.etapas-equipe { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 14px; font-weight: 600; line-height: 1.4; color: #4468B0; overflow-wrap: anywhere; }
+.etapas-equipe svg { flex: none; margin-top: 2px; }
 /* A linha: um trecho por bloco, que alcança o bloco seguinte. No primeiro, começa abaixo do número. */
 .etapas-pub-linha { position: absolute; left: -31.5px; top: 0; bottom: -14px; width: 3px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3' height='5.2'%3E%3Ccircle cx='1.5' cy='1.5' r='1.25' fill='%23C6C8DA'/%3E%3C/svg%3E") top left / 3px 5.2px repeat-y; }
 .etapas-pub-bloco:first-child .etapas-pub-linha { top: 48px; }
