@@ -3309,6 +3309,16 @@ Ajuste pedido pelo Rafael, com uma página de referência e a imagem da textura.
 - **Fora desta mudança:** a página pública, a prévia e as versões continuam com o título em cartão branco.
 - **Verificado:** PDF com os dados atuais e com os casos extremos (mesmo número de páginas de antes); cores medidas na página (#F9F8F6 no cabeçalho, #FAFAF7 no cartão, branco no círculo); título de três linhas e os cantos do cartão a 400 dpi; PDF da página pública; checagem de tipos e build.
 
+## 310. Título da etapa na página pública com o tom e a textura do PDF (23/12/2026)
+
+O Rafael pediu levar para a página pública o ajuste da decisão 309.
+
+- **Onde:** página pública, prévia e versões publicadas do processo, que usam o mesmo componente.
+- **O que muda:** o cartão do título da etapa fica em #FAFAF7, com as ondas da textura na parte direita, sumindo para a esquerda. O número continua no círculo branco.
+- **Como:** é a mesma imagem do PDF, servida de `public/processo/titulo.png`, porque a página pública abre sem login. No computador ela ocupa 62% do cartão; no celular, o cartão inteiro, sem passar dele. A imagem cobre a faixa sem esticar e fica por trás do texto.
+- **Vale para todos os processos:** a Renegociação é só o exemplo usado nos testes, aqui e nas decisões 307 a 309.
+- **Verificado:** testes de tela a 1440 e 390 px na prévia (tom, textura, título comprido, número e ausência de rolagem lateral), imagem aberta sem login, checagem de tipos e build.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

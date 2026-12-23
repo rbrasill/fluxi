@@ -3568,7 +3568,10 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-pub-bloco { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .etapas-pub { --sombra-da-etapa: 0 4px 6px -1px rgb(10 13 18 / .1), 0 2px 4px -2px rgb(10 13 18 / .1); }
 .etapas-pub h3, .etapas-pub h4 { margin: 0; font-weight: 700; color: #1F2B47; overflow-wrap: anywhere; }
-.etapas-pub h3 { position: relative; z-index: 1; align-self: stretch; margin-bottom: 6px; padding: 9px 16px; border: 1px solid #F0F1F4; border-radius: 10px; background: #fff; box-shadow: var(--sombra-da-etapa); font-size: 17px; line-height: 1.35; }
+.etapas-pub h3 { position: relative; z-index: 1; overflow: hidden; align-self: stretch; margin-bottom: 6px; padding: 9px 16px; border: 1px solid #F0F1F4; border-radius: 10px; background: #FAFAF7; box-shadow: var(--sombra-da-etapa); font-size: 17px; line-height: 1.35; }
+/* O cartão do título como no PDF (decisões 309 e 310): o tom #FAFAF7 e as ondas da textura do meio para a direita. A imagem
+   já tem esse tom no fundo e some para a esquerda; ela cobre a faixa sem esticar, e o texto fica por cima. */
+.etapas-pub h3::after { content: ''; position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; width: max(62%, 285px); max-width: 100%; background: url(/processo/titulo.png) right center / cover no-repeat; pointer-events: none; }
 .etapas-pub h4 { font-size: 15px; line-height: 1.35; }
 .etapas-pub-sub-num { margin-right: 3px; color: #4468B0; }
 .etapas-pub p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--neutro-texto); overflow-wrap: anywhere; white-space: pre-line; }
