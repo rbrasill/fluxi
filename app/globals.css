@@ -3476,27 +3476,52 @@ a.custos-nome:hover { text-decoration: underline; }
 .etapas-proc h3 { margin: 0; font-size: 16px; }
 .etapas-proc .notice, .dialogo-gerar-etapas .etapas-bloco > .notice { margin: 0; }
 .etapas-lista, .etapas-pub, .etapas-mini { list-style: none; margin: 0; padding: 0; }
+/* A lista (decisão 306): um cartão só, uma etapa por linha. `--col` é a coluna do número e `--vao` a distância até o texto;
+   a linha de pontos desce pelo meio do número e entra em cada subetapa (`--y`: a altura do nome dela no cartão). */
+.etapas-lista { --col: 42px; --vao: 18px; --y: 27px; --entre: 10px; border: 1px solid var(--neutro-borda); border-width: 1px 0; }
+.etapas-lista > li { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); column-gap: var(--vao); padding: 9px 4px; }
 .etapas-lista > li + li { border-top: 1px solid var(--neutro-borda); }
-.etapas-linha { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 4px; border: 0; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
-button.etapas-linha:hover .etapas-nome strong { color: var(--indigo-700); }
+.etapas-lista > li.aberta { padding: 16px 4px 8px; }
+.etapas-num { display: flex; align-items: center; justify-content: center; height: 42px; border-radius: 10px; background: #EEF0FA; font-size: 16px; font-weight: 600; color: #475069; }
+.etapas-lado, .etapas-antes { position: relative; min-width: 0; }
+.etapas-topo { display: flex; align-items: center; gap: 8px; min-height: 42px; }
+.aberta .etapas-topo { align-items: flex-start; }
+.etapas-linha { flex: 1; min-width: 0; min-height: 42px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.etapas-linha strong { font-size: 15.5px; font-weight: 600; color: var(--neutro-texto); overflow-wrap: anywhere; }
+button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-linha-fixa { cursor: default; }
-.etapas-linha:focus-visible, .etapas-acoes button:focus-visible, .etapas-todas:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; border-radius: var(--canto-p); }
-.etapas-linha > svg { flex: none; color: var(--neutro-rotulo); transition: transform .15s; }
-.etapas-linha[aria-expanded="true"] > svg { transform: rotate(180deg); }
-.etapas-num { flex: none; width: 30px; font-size: 20px; font-weight: 800; line-height: 1.1; color: #075985; }
-.etapas-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.etapas-nome strong { font-size: 15px; font-weight: 600; color: var(--neutro-texto); overflow-wrap: anywhere; }
-.etapas-nome small { display: inline-flex; align-items: flex-start; gap: 5px; font-size: 13px; line-height: 1.35; font-weight: 400; color: var(--neutro-texto-2); }
-.etapas-nome small svg { flex: none; margin-top: 2px; }
-.etapas-corpo { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 4px 16px 48px; }
-.etapas-corpo[hidden] { display: none; }
-.etapas-corpo p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--neutro-texto); overflow-wrap: anywhere; white-space: pre-line; }
-.etapas-acoes { display: flex; flex-wrap: wrap; gap: 0 18px; }
-.etapas-acoes button, .etapas-todas { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--indigo-700); cursor: pointer; }
-.etapas-acoes button:hover, .etapas-todas:hover { text-decoration: underline; }
-/* Cada subetapa começa com uma linha sutil, mais curta e mais clara que a das etapas, e o caminho até ela é o do PDF. */
-.etapas-sub { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; box-sizing: border-box; padding: 16px 0 0 48px; border-top: 1px solid #EEF0F4; }
-.etapas-galho { position: absolute; left: 0; top: 15px; overflow: visible; }
+.etapas-lista small { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 13.5px; line-height: 1.4; font-weight: 400; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
+.etapas-lista small svg { flex: none; margin-top: 3px; }
+.etapas-lista button:focus-visible, .etapas-todas:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; border-radius: var(--canto-p); }
+.etapas-seta, .etapas-lapis, .etapas-ordem button { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--neutro-texto-2); cursor: pointer; }
+.etapas-seta:hover, .etapas-ordem button:hover:not(:disabled) { background: #F0F1F5; }
+.etapas-seta svg { transition: transform .15s; }
+.aberta .etapas-seta svg { transform: rotate(180deg); }
+.etapas-editar { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px 0 12px; border: 0; border-radius: 9px; background: #EEF0F4; font: inherit; font-size: 14px; font-weight: 600; color: var(--indigo-700); cursor: pointer; }
+.etapas-editar:hover { background: #E2E5EA; }
+.etapas-lista p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: var(--neutro-texto); overflow-wrap: anywhere; white-space: pre-line; }
+.etapas-rotulo { display: flex; align-items: center; gap: 9px; margin-top: 18px; color: var(--neutro-texto-2); }
+.etapas-rotulo span { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.etapas-rotulo b { min-width: 24px; padding: 2px 7px; border-radius: 7px; background: #EEF0F4; font-size: 12px; font-weight: 600; text-align: center; }
+.etapas-subs { list-style: none; display: flex; flex-direction: column; gap: var(--entre); margin: 12px 0 0; padding: 0; }
+.etapas-sub { position: relative; padding: 10px 12px 14px 22px; border-radius: 10px; background: #F7F8FB; }
+.etapas-sub-topo { display: flex; align-items: flex-start; gap: 10px; }
+.etapas-sub-topo strong { flex: 1; min-width: 0; padding-top: 6px; font-size: 15px; line-height: 1.4; font-weight: 600; color: var(--neutro-texto); overflow-wrap: anywhere; }
+.etapas-chip { flex: none; margin-top: 4px; padding: 3px 8px; border-radius: 7px; background: #E9EBFB; font-size: 12.5px; line-height: 1.45; font-weight: 600; color: var(--indigo-700); }
+.etapas-lapis { margin: -3px -4px -3px 0; }
+.etapas-lapis:hover { background: #E9EBF0; color: var(--indigo-700); }
+.etapas-lista .etapas-sub p { margin-top: 6px; font-size: 14px; color: #4B566A; }
+/* A linha vai do número até a última subetapa, em trechos: cada um termina onde sai o caminho seguinte, sempre com pontos inteiros. */
+.etapas-trilho { position: absolute; left: calc(var(--col) / -2 - var(--vao) - 1.5px); top: calc(var(--y) - 11px); bottom: calc(-1 * (var(--entre) + var(--y) - 11px)); width: 3px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3' height='5.2'%3E%3Ccircle cx='1.5' cy='1.5' r='1.35' fill='%23C6C8DA'/%3E%3C/svg%3E") top left / 3px 5.2px no-repeat round; }
+.etapas-trilho-topo { top: 51px; bottom: calc(-1 * (12px + var(--y) - 11px)); }
+.etapas-galho { position: absolute; left: calc(var(--col) / -2 - var(--vao) - 1.5px); top: calc(var(--y) - 11px); overflow: visible; }
+.etapas-galho-celular { display: none; }
+.etapas-rodape { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.etapas-mais, .etapas-todas { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--indigo-700); cursor: pointer; }
+.etapas-mais:hover, .etapas-todas:hover { text-decoration: underline; }
+.etapas-ordem { display: flex; gap: 2px; margin-left: auto; }
+.etapas-ordem[aria-busy="true"] { opacity: .5; }
+.etapas-ordem button:disabled { color: #C3C8D0; cursor: default; }
 .etapas-pe { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .etapas-todas { margin-left: auto; }
 .etapas-excluir { margin-right: auto; color: var(--danger); }
@@ -3539,6 +3564,7 @@ button.etapas-linha:hover .etapas-nome strong { color: var(--indigo-700); }
 .etapas-pub h3, .etapas-pub h4 { margin: 0; font-weight: 700; color: #1F2B47; overflow-wrap: anywhere; }
 .etapas-pub h3 { position: relative; z-index: 1; align-self: stretch; margin-bottom: 6px; padding: 9px 16px; border: 1px solid #F0F1F4; border-radius: 10px; background: #fff; box-shadow: var(--sombra-da-etapa); font-size: 17px; line-height: 1.35; }
 .etapas-pub h4 { font-size: 15px; line-height: 1.35; }
+.etapas-pub-sub-num { margin-right: 3px; color: #4468B0; }
 .etapas-pub p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--neutro-texto); overflow-wrap: anywhere; white-space: pre-line; }
 .etapas-pub-bloco > .etapas-equipe, .etapas-pub-bloco > p { padding-left: 17px; }
 /* Num nome de equipe com mais de uma linha, o ícone fica na primeira. */
@@ -3553,8 +3579,21 @@ button.etapas-linha:hover .etapas-nome strong { color: var(--indigo-700); }
 .etapas-pub-sub > .etapas-equipe, .etapas-pub-sub > p { padding-left: 0; }
 .etapas-pub-galho { position: absolute; left: -31.5px; top: -1px; overflow: visible; }
 @media (max-width: 640px) {
-  .etapas-corpo { padding-left: 4px; }
-  .etapas-acoes button, .etapas-todas { min-height: 44px; }
+  .etapas-lista { --col: 36px; --vao: 12px; --y: 28px; }
+  .etapas-lista > li, .etapas-lista > li.aberta { padding: 10px 0; }
+  .etapas-num { height: 40px; font-size: 15px; }
+  .etapas-topo { gap: 4px; }
+  .etapas-lista small { font-size: 13px; }
+  .etapas-editar { width: 44px; min-height: 44px; padding: 0; }
+  .etapas-editar span { display: none; }
+  .etapas-seta { width: 36px; height: 44px; }
+  .etapas-sub { padding: 12px 10px 16px 18px; }
+  .etapas-lapis, .etapas-ordem button { width: 44px; height: 44px; }
+  .etapas-lapis { margin: -7px -4px -6px 0; }
+  .etapas-mais, .etapas-todas { min-height: 44px; }
+  .etapas-trilho-topo { top: 49px; }
+  .etapas-galho { display: none; }
+  .etapas-galho-celular { display: block; }
   .etapas-proc .sec-titulo-acoes { margin-left: 0; flex-wrap: wrap; }
   .etapas-descricoes { grid-template-columns: minmax(0, 1fr); }
   .etapas-pub h3 { padding: 8px 12px; font-size: 16px; }

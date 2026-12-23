@@ -11,7 +11,7 @@ import { gravarEtapas } from './gravar';
 import { useJanela } from './janela';
 
 // "Etapas do processo" na Visão geral (decisão 299): como o processo acontece, em texto. A lista fica recolhida, com o nome
-// e quem faz; ao abrir uma etapa aparecem o texto e as subetapas. Quem edita o processo gera com a Maia, corrige, inclui
+// e quem faz; ao abrir uma etapa aparecem o texto e as subetapas, numeradas e ligadas pela linha de pontos do PDF (decisão 306). Quem edita o processo gera com a Maia, corrige, inclui
 // e exclui; cada mudança é gravada na hora, e a página pública só muda quando alguém publica o processo.
 
 const L = LIMITES_DAS_ETAPAS;
@@ -36,6 +36,10 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
   const [abertas, setAbertas] = useState<string[]>([]);
   const [edicao, setEdicao] = useState<Edicao | null>(null);
   const [gerando, setGerando] = useState(false);
+  const [movendo, setMovendo] = useState(false);
+  const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState(''); // para o leitor de tela: onde a etapa foi parar
+  const lista = useRef<HTMLOListElement>(null);
   const todas = etapas.length > 0 && etapas.every((e) => abertas.includes(e.id));
 
   if (leitura && !etapas.length) return null;
@@ -46,6 +50,27 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
     const g = await gravarEtapas(processoId, novas, guardadas?.salvo_em ?? null);
     if (g) aoMudar(g);
     return !!g;
+  }
+
+  /** As setas do rodapé da etapa: troca de lugar com a vizinha e grava na hora. */
+  async function moverEtapa(de: number, para: number) {
+    if (movendo) return;
+    const { id, nome } = etapas[de];
+    setErro('');
+    setMovendo(true);
+    try {
+      if (await gravar(mover(etapas, de, para))) {
+        setAviso(`${nome} agora é a etapa ${para + 1}.`);
+        // O foco continua na seta; se a etapa chegou à ponta e a seta se desligou, vai para a outra.
+        requestAnimationFrame(() => {
+          const setas = [...(lista.current?.querySelectorAll<HTMLButtonElement>(`[data-etapa="${CSS.escape(id)}"] .etapas-ordem button`) ?? [])];
+          const [sobe, desce] = setas;
+          const usada = para < de ? sobe : desce;
+          (usada?.disabled ? setas.find((b) => !b.disabled) : usada)?.focus();
+        });
+      }
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível mudar a ordem. Tente de novo.'); }
+    setMovendo(false);
   }
 
   return (
@@ -60,34 +85,57 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
 
       {etapas.length === 0 && <p className="notice etapas-vazio">Nenhuma etapa cadastrada.</p>}
       {etapas.length > 0 && (
-        <ol className="etapas-lista" role="list">
+        <ol className="etapas-lista" role="list" ref={lista}>
           {etapas.map((e, i) => {
             const aberta = abertas.includes(e.id);
-            const cabecalho = <><span className="etapas-num">{i + 1}</span><span className="etapas-nome"><strong>{e.nome}</strong><Equipe nome={e.equipe} /></span></>;
+            const numero = <span className="etapas-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>;
+            const cabecalho = <><strong><span className="sr-only">Etapa {i + 1}: </span>{e.nome}</strong><Equipe nome={e.equipe} /></>;
             // Quem só lê não abre uma etapa que não tem nada dentro.
-            if (leitura && !e.texto && !e.subetapas.length) return <li key={e.id}><div className="etapas-linha etapas-linha-fixa">{cabecalho}</div></li>;
+            if (leitura && !e.texto && !e.subetapas.length) return <li key={e.id}>{numero}<div className="etapas-linha etapas-linha-fixa">{cabecalho}</div></li>;
             return (
-              <li key={e.id}>
-                <button type="button" className="etapas-linha" aria-expanded={aberta} aria-controls={`etapa-${e.id}`} onClick={() => alternar(e.id)}>
-                  {cabecalho}
-                  <Icone nome="seta-baixo" tamanho={18} />
-                </button>
-                <div className="etapas-corpo" id={`etapa-${e.id}`} hidden={!aberta}>
-                  {e.texto && <p>{e.texto}</p>}
-                  {!leitura && (
-                    <div className="etapas-acoes">
-                      <button type="button" onClick={() => setEdicao({ mae: null, passo: e })}><Icone nome="editar" tamanho={14} />Editar etapa</button>
-                      {e.subetapas.length < L.subetapas && <button type="button" onClick={() => setEdicao({ mae: e.id, passo: null })}><Icone nome="mais" tamanho={14} />Adicionar subetapa</button>}
+              <li key={e.id} data-etapa={e.id} className={aberta ? 'aberta' : undefined}>
+                {numero}
+                <div className="etapas-lado">
+                  <div className="etapas-antes">
+                    {aberta && e.subetapas.length > 0 && <span className="etapas-trilho etapas-trilho-topo" aria-hidden="true" />}
+                    <div className="etapas-topo">
+                      <button type="button" className="etapas-linha" aria-expanded={aberta} onClick={() => alternar(e.id)}>{cabecalho}</button>
+                      {aberta && !leitura && <button type="button" className="etapas-editar" aria-label="Editar etapa" onClick={() => setEdicao({ mae: null, passo: e })}><Icone nome="editar" tamanho={16} /><span>Editar etapa</span></button>}
+                      {/* A seta repete o botão do nome, para quem usa o mouse: fica fora do Tab e do leitor de tela. */}
+                      <button type="button" className="etapas-seta" tabIndex={-1} aria-hidden="true" onClick={() => alternar(e.id)}><Icone nome="seta-baixo" tamanho={18} /></button>
+                    </div>
+                    {aberta && e.texto && <p>{e.texto}</p>}
+                    {aberta && e.subetapas.length > 0 && <div className="etapas-rotulo"><Icone nome="bifurcacao" tamanho={16} /><span>Subetapas</span><b>{e.subetapas.length}</b></div>}
+                  </div>
+                  {aberta && e.subetapas.length > 0 && (
+                    <ol className="etapas-subs" role="list">
+                      {e.subetapas.map((s, k) => (
+                        <li className="etapas-sub" key={s.id}>
+                          {k < e.subetapas.length - 1 && <span className="etapas-trilho" aria-hidden="true" />}
+                          <Galho largura={46.4} raio={4.2} className="etapas-galho" />
+                          <Galho largura={37.4} raio={4.2} className="etapas-galho etapas-galho-celular" />
+                          <div className="etapas-sub-topo">
+                            <span className="etapas-chip">{i + 1}.{k + 1}</span>
+                            <strong>{s.nome}</strong>
+                            {!leitura && <button type="button" className="etapas-lapis" aria-label={`Editar subetapa: ${s.nome}`} title="Editar subetapa" onClick={() => setEdicao({ mae: e.id, passo: s })}><Icone nome="editar" tamanho={17} /></button>}
+                          </div>
+                          <Equipe nome={s.equipe} />
+                          {s.texto && <p>{s.texto}</p>}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {aberta && !leitura && (
+                    <div className="etapas-rodape">
+                      {e.subetapas.length < L.subetapas && <button type="button" className="etapas-mais" onClick={() => setEdicao({ mae: e.id, passo: null })}><Icone nome="mais" tamanho={15} />Adicionar subetapa</button>}
+                      {etapas.length > 1 && (
+                        <span className="etapas-ordem" aria-busy={movendo}>
+                          <button type="button" aria-label="Subir etapa" title="Subir etapa" disabled={i === 0} onClick={() => void moverEtapa(i, i - 1)}><Icone nome="seta-cima" tamanho={17} /></button>
+                          <button type="button" aria-label="Descer etapa" title="Descer etapa" disabled={i === etapas.length - 1} onClick={() => void moverEtapa(i, i + 1)}><Icone nome="seta-para-baixo" tamanho={17} /></button>
+                        </span>
+                      )}
                     </div>
                   )}
-                  {e.subetapas.map((s) => (
-                    <div className="etapas-sub" key={s.id}>
-                      <Galho largura={40} acima={10.4} className="etapas-galho" />
-                      <span className="etapas-nome"><strong>{s.nome}</strong><Equipe nome={s.equipe} /></span>
-                      {s.texto && <p>{s.texto}</p>}
-                      {!leitura && <div className="etapas-acoes"><button type="button" onClick={() => setEdicao({ mae: e.id, passo: s })}><Icone nome="editar" tamanho={14} />Editar subetapa</button></div>}
-                    </div>
-                  ))}
                 </div>
               </li>
             );
@@ -95,6 +143,8 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
         </ol>
       )}
 
+      {erro && <p className="form-erro" role="alert">{erro}</p>}
+      <span className="sr-only" role="status">{aviso}</span>
       {((!leitura && etapas.length < L.etapas) || etapas.length > 1) && (
         <div className="etapas-pe">
           {!leitura && etapas.length < L.etapas && <button type="button" className="btn btn-tracejado" onClick={() => setEdicao({ mae: null, passo: null })}><Icone nome="mais" tamanho={16} />Adicionar etapa</button>}

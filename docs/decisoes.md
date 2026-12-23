@@ -3253,6 +3253,18 @@ Pedido do Rafael, para quem edita reconhecer na tela o que vai sair no PDF.
 - **Linha sutil:** cada subetapa começa com uma linha fina, mais curta e mais clara que a que separa as etapas.
 - **Ícone de quem faz:** num nome de equipe com mais de uma linha, fica na primeira.
 
+## 306. Etapas na página do processo: layout novo e subetapas numeradas (23/12/2026)
+
+O Rafael notou que "Editar etapa" e "Editar subetapa" só se diferenciavam pela palavra. A partir de uma referência que ele mandou, o layout foi validado em HTML antes de ir para o código.
+
+- **Lista:** um cartão só, com uma etapa por linha e um traço fino entre elas. Etapas em cartões separados foram testadas e descartadas, porque ocupavam muito espaço.
+- **Etapa:** número com dois dígitos num quadrado lilás. Aberta, mostra "Editar etapa" no topo, com fundo cinza claro (no celular, só o lápis com o fundo).
+- **Subetapas:** cartões cinza-claros, com o total em cima e um lápis no canto de cada um. A linha de pontos do PDF sai do número da etapa e entra em cada subetapa por uma curva, até um círculo na borda do cartão.
+- **Número da subetapa:** 2.1, 2.2 e assim por diante, igual na página do processo, na página pública, na prévia, nas versões e no PDF. Acompanha a posição: mudar a ordem muda o número.
+- **Setas de ordem:** no rodapé da etapa aberta, "Subir etapa" e "Descer etapa" (os mesmos nomes do POP) gravam na hora, sem marcar a etapa como editada. A posição também continua na janela de edição.
+- **Nome mantido:** "subetapa". "Atividade paralela" ou "simultânea" diria que as coisas acontecem ao mesmo tempo, o que quase nunca é o caso, e "paralelo" já tem sentido próprio no fluxograma (decisão 295).
+- **Verificado:** testes de tela a 1440 e 390 px, tela de quem só lê, PDF com as etapas reais e os casos extremos (mesmo número de páginas de antes), checagem de tipos e build.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

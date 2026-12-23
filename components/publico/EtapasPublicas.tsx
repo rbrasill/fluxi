@@ -33,7 +33,7 @@ export function EtapasPublicas({ etapas, pdf }: { etapas: EtapaPublica[] | undef
                   <div className="etapas-pub-bloco etapas-pub-sub" key={k}>
                     {(!ultima || k < e.subetapas.length - 1) && <span className="etapas-pub-linha" aria-hidden="true" />}
                     <Galho largura={56} className="etapas-pub-galho" />
-                    <h4>{s.nome}</h4>
+                    <h4><span className="etapas-pub-sub-num">{i + 1}.{k + 1}</span> {s.nome}</h4>
                     <Equipe nome={s.equipe} />
                     {s.texto && <p>{s.texto}</p>}
                   </div>

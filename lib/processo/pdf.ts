@@ -24,7 +24,7 @@ type Bloco = Record<string, unknown>;
 type Passo = { nome: string; equipe: string; texto: string };
 type Posicao = { pg: number; y: number };
 /** Uma etapa ou uma subetapa, com a altura medida e, depois, o lugar em que ficou. */
-type Parte = { etapa: number; sub: boolean; passo: Passo; altura: number; pg: number; y: number; cartao: number; fim: number; inteira: boolean };
+type Parte = { etapa: number; sub: boolean; /** O número da subetapa ("9.2"); vazio na etapa. */ numero: string; passo: Passo; altura: number; pg: number; y: number; cartao: number; fim: number; inteira: boolean };
 
 const TINTA = '#12263F', SUAVE = '#4A5A70', TITULO = '#1F2B47', MARINHO = '#0A1172', AZUL = '#4468B0', BRANCO = '#ffffff';
 const PONTO = '#C6C8DA', ARO = '#A9ADC9', SOMBRA = '#0A0D12', CONTORNO = '#F0F1F4';
@@ -147,8 +147,8 @@ const corpo = (t: string): Bloco[] => (t ? [{ text: comGlifos(t), fontSize: 10, 
 const marca = (id: string): Bloco => ({ id, text: ' ', fontSize: 0.1, lineHeight: 0.01 });
 
 /** O texto de uma parte. As marcas: `a` no começo, `b` no fim do cartão do título (só na etapa) e `c` no fim. */
-function conteudo({ sub, passo }: Parte, k: number): Bloco {
-  if (sub) return { margin: [TEXTO + RECUO - MARGEM, 0, 0, 0], stack: [marca(`a${k}`), forte(passo.nome, 12.5, [0, 0, 0, 3]), ...equipe(passo.equipe, passo.texto ? 3.5 : 0), ...corpo(passo.texto), marca(`c${k}`)] };
+function conteudo({ sub, passo, numero }: Parte, k: number): Bloco {
+  if (sub) return { margin: [TEXTO + RECUO - MARGEM, 0, 0, 0], stack: [marca(`a${k}`), { columns: [{ ...forte(numero, 12.5, [0, 0, 0, 0]), color: AZUL, width: 'auto' }, { ...forte(passo.nome, 12.5, [0, 0, 0, 0]), width: '*' }], columnGap: 6, margin: [0, 0, 0, 3] }, ...equipe(passo.equipe, passo.texto ? 3.5 : 0), ...corpo(passo.texto), marca(`c${k}`)] };
   const abaixo = [...equipe(passo.equipe, passo.texto ? 4 : 0), ...corpo(passo.texto)];
   return { margin: [TEXTO - MARGEM, 0, 0, 0], stack: [marca(`a${k}`), forte(passo.nome, 14.5, [0, 6.5, RESPIRO, 6.5]), marca(`b${k}`), ...(abaixo.length ? [{ stack: abaixo, margin: [0, 8, 0, 0] }] : []), marca(`c${k}`)] };
 }
@@ -272,8 +272,8 @@ export async function gerarPdfDoProcesso(d: DadosDoPdf): Promise<Buffer> {
   const noRodape = nome.length > 80 ? `${nome.slice(0, 79).trimEnd()}…` : nome; // o rodapé tem duas linhas: o resto do nome seria cortado
   const temDescricao = !!textoPuro(d.descricao).trim();
   const descricao = (margem: number[]): Bloco[] => (temDescricao ? [{ stack: ajustarGlifos(textoRicoPdf(d.descricao)), fontSize: 11.5, lineHeight: 1.4, color: TINTA, margin: margem }] : []);
-  const nova = (etapa: number, sub: boolean, passo: Passo): Parte => ({ etapa, sub, passo, altura: 0, pg: 1, y: 0, cartao: 0, fim: 0, inteira: true });
-  const partes = d.etapas.flatMap((e, i) => [nova(i, false, e), ...e.subetapas.map((s) => nova(i, true, s))]);
+  const nova = (etapa: number, passo: Passo, numero = ''): Parte => ({ etapa, sub: !!numero, numero, passo, altura: 0, pg: 1, y: 0, cartao: 0, fim: 0, inteira: true });
+  const partes = d.etapas.flatMap((e, i) => [nova(i, e), ...e.subetapas.map((s, k) => nova(i, s, `${i + 1}.${k + 1}`))]);
 
   // Cada montagem recebe blocos novos: o pdfmake guarda anotações nos que já usou.
   const base = (extra: Bloco): Bloco => ({ pageSize: 'A4', pageMargins: [MARGEM, TOPO, MARGEM, BAIXO], info: { title: `Etapas do processo: ${nome}` }, defaultStyle: { font: 'Jakarta', fontSize: 10, color: TINTA }, images: imagens, ...extra });
