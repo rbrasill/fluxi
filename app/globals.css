@@ -3486,17 +3486,17 @@ button.etapas-linha:hover .etapas-nome strong { color: var(--indigo-700); }
 .etapas-num { flex: none; width: 30px; font-size: 20px; font-weight: 800; line-height: 1.1; color: #075985; }
 .etapas-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .etapas-nome strong { font-size: 15px; font-weight: 600; color: var(--neutro-texto); overflow-wrap: anywhere; }
-.etapas-nome small { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 400; color: var(--neutro-texto-2); }
-.etapas-nome small svg { flex: none; }
+.etapas-nome small { display: inline-flex; align-items: flex-start; gap: 5px; font-size: 13px; line-height: 1.35; font-weight: 400; color: var(--neutro-texto-2); }
+.etapas-nome small svg { flex: none; margin-top: 2px; }
 .etapas-corpo { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 4px 16px 48px; }
 .etapas-corpo[hidden] { display: none; }
 .etapas-corpo p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--neutro-texto); overflow-wrap: anywhere; white-space: pre-line; }
 .etapas-acoes { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .etapas-acoes button, .etapas-todas { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--indigo-700); cursor: pointer; }
 .etapas-acoes button:hover, .etapas-todas:hover { text-decoration: underline; }
-.etapas-sub { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 0 0 42px; }
-.etapas-galho { position: absolute; left: 2px; top: -4px; width: 28px; height: 22px; box-sizing: border-box; border: 0 dotted #BDB8CC; border-left-width: 2px; border-bottom-width: 2px; border-bottom-left-radius: 10px; }
-.etapas-galho::after { content: ''; position: absolute; right: -8px; bottom: -6px; border: 5px solid transparent; border-left: 7px solid #BDB8CC; border-right: 0; }
+/* Cada subetapa começa com uma linha sutil, mais curta e mais clara que a das etapas, e o caminho até ela é o do PDF. */
+.etapas-sub { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; box-sizing: border-box; padding: 16px 0 0 48px; border-top: 1px solid #EEF0F4; }
+.etapas-galho { position: absolute; left: 0; top: 15px; overflow: visible; }
 .etapas-pe { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .etapas-todas { margin-left: auto; }
 .etapas-excluir { margin-right: auto; color: var(--danger); }

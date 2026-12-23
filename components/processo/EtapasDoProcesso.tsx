@@ -5,6 +5,7 @@ import { Icone } from '@/components/Icone';
 import { IconeIa } from '@/components/IconeIa';
 import { LIMITES_DAS_ETAPAS, type EtapaDoProcesso, type EtapasGuardadas, type Passo } from '@/lib/processo/etapas';
 import { urlPdfDasEtapas } from '@/lib/processos';
+import { Galho } from './Galho';
 import { GerarEtapas } from './GerarEtapas';
 import { gravarEtapas } from './gravar';
 import { useJanela } from './janela';
@@ -81,7 +82,7 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
                   )}
                   {e.subetapas.map((s) => (
                     <div className="etapas-sub" key={s.id}>
-                      <span className="etapas-galho" aria-hidden="true" />
+                      <Galho largura={40} acima={10.4} className="etapas-galho" />
                       <span className="etapas-nome"><strong>{s.nome}</strong><Equipe nome={s.equipe} /></span>
                       {s.texto && <p>{s.texto}</p>}
                       {!leitura && <div className="etapas-acoes"><button type="button" onClick={() => setEdicao({ mae: e.id, passo: s })}><Icone nome="editar" tamanho={14} />Editar subetapa</button></div>}

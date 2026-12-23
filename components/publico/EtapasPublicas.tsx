@@ -1,4 +1,5 @@
 import { Icone } from '@/components/Icone';
+import { Galho } from '@/components/processo/Galho';
 import type { EtapaPublica } from '@/lib/processo/etapas';
 
 // As etapas do processo para leitura (decisão 299), com o mesmo desenho do PDF (decisões 300 e 303): o número num círculo,
@@ -6,14 +7,6 @@ import type { EtapaPublica } from '@/lib/processo/etapas';
 // curva, até um círculo vazio. Usadas na página pública, na prévia e nas versões publicadas do processo.
 
 const Equipe = ({ nome }: { nome: string }) => (nome ? <span className="etapas-equipe"><Icone nome="pessoa" tamanho={15} />{nome}</span> : null);
-
-/** O caminho da linha até a subetapa: a curva em pontos redondos e o círculo vazio ao lado do nome. */
-const Galho = () => (
-  <svg className="etapas-pub-galho" width="56" height="16" viewBox="0 0 56 16" aria-hidden="true" focusable="false">
-    <path d="M1.5 0 C1.5 7 6 11 14 11 H44" fill="none" stroke="#C6C8DA" strokeWidth="2.8" strokeLinecap="round" strokeDasharray="0 5.2" />
-    <circle cx="51" cy="11" r="3.3" fill="none" stroke="#A9ADC9" strokeWidth="1.4" />
-  </svg>
-);
 
 export function EtapasPublicas({ etapas, pdf }: { etapas: EtapaPublica[] | undefined; pdf?: string }) {
   if (!etapas?.length) return null;
@@ -39,7 +32,7 @@ export function EtapasPublicas({ etapas, pdf }: { etapas: EtapaPublica[] | undef
                 {e.subetapas.map((s, k) => (
                   <div className="etapas-pub-bloco etapas-pub-sub" key={k}>
                     {(!ultima || k < e.subetapas.length - 1) && <span className="etapas-pub-linha" aria-hidden="true" />}
-                    <Galho />
+                    <Galho largura={56} className="etapas-pub-galho" />
                     <h4>{s.nome}</h4>
                     <Equipe nome={s.equipe} />
                     {s.texto && <p>{s.texto}</p>}
