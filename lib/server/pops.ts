@@ -563,8 +563,8 @@ export type BaseDocumento = { nome: string; codigo: string; identificacao: strin
 /** O que o documento leva além do conteúdo: o link do fluxograma publicado e a organização (rodapé). */
 export type ContextoDoDocumento = { linkFluxograma: string | null; organizacao: string | null; arquivos?: ArquivoDoDocumento[] };
 
-/** Gera o PDF do POP a partir do conteúdo (com as imagens já nos caminhos finais). `origem` é a base dos links públicos das referências. O POP sai só em PDF (decisão 79). */
-export async function gerarDocumento(base: BaseDocumento, contexto: ContextoDoDocumento, origem: string) {
+/** Gera o PDF do POP a partir do conteúdo (com as imagens já nos caminhos finais). `origem` é a base dos links públicos das referências. O POP sai só em PDF (decisão 79). `referenciasResolvidas`: quem já consultou as referências do texto passa o resultado, para não consultar de novo. */
+export async function gerarDocumento(base: BaseDocumento, contexto: ContextoDoDocumento, origem: string, referenciasResolvidas?: Awaited<ReturnType<typeof referencias.resolverDosTextos>>) {
   const caminhos = [...new Set(base.conteudo.procedimentos.flatMap((p) => p.passos.map((s) => s.imagem_caminho)).filter(Boolean) as string[])];
   const imagens = new Map<string, Uint8Array>();
   await Promise.all(caminhos.map(async (c) => {
@@ -583,7 +583,7 @@ export async function gerarDocumento(base: BaseDocumento, contexto: ContextoDoDo
     organizacao: contexto.organizacao,
     link_fluxograma: contexto.linkFluxograma,
     arquivos: contexto.arquivos ?? [],
-    referencias: referencias.paraDocumento(await referencias.resolverDosTextos(referencias.textosDoPop(base.conteudo).map((t) => t.valor)), origem),
+    referencias: referencias.paraDocumento(referenciasResolvidas ?? await referencias.resolverDosTextos(referencias.textosDoPop(base.conteudo).map((t) => t.valor)), origem),
   };
   const nomeBase = `POP ${base.identificacao ? `${base.identificacao} ` : ''}${base.nome}`.replace(/[\\/:*?"<>|]+/g, ' ').trim();
   return { arquivo: await gerarPdf(dados, imagens), nomeArquivo: `${nomeBase}.pdf` };

@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto';
 import { gerarPdfDoProcesso, nomeDoPdf } from '@/lib/processo/pdf';
 import { baixar } from '@/lib/server/arquivo';
 import { ipDoPedido } from '@/lib/server/ip';
 import { limitar } from '@/lib/server/login';
-import { pdfGuardado } from '@/lib/server/pdf-guardado';
+import { chaveDoPdf, pdfGuardado } from '@/lib/server/pdf-guardado';
 import { etapasPublicasParaPdf } from '@/lib/server/publicacao';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +18,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ link: st
   return baixar('pdf', async () => {
     const { versao, ...p } = await etapasPublicasParaPdf(link);
     await limitar(`pdf-processo:${ipDoPedido(req)}`, LIMITE, 'Muitos pedidos de PDF em pouco tempo. Aguarde alguns minutos e tente de novo.');
-    const chave = createHash('sha256').update(JSON.stringify([link, versao, p.nome, p.onde])).digest('hex');
-    return { arquivo: await pdfGuardado(chave, () => gerarPdfDoProcesso(p)), nomeArquivo: nomeDoPdf(p.nome) };
+    return pdfGuardado(chaveDoPdf('processo', link, versao, p.nome, p.onde), async () => ({ arquivo: await gerarPdfDoProcesso(p), nomeArquivo: nomeDoPdf(p.nome) }));
   }, { publico: true });
 }

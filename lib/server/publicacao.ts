@@ -10,6 +10,7 @@ import type { EtapaPublica } from '@/lib/processo/etapas';
 import * as conexoes from './conexoes';
 import * as fluxogramas from './fluxogramas';
 import { ErroApi } from './http';
+import { chaveDoPdf, pdfGuardado } from './pdf-guardado';
 import * as pops from './pops';
 import * as processos from './processos';
 import * as referencias from './referencias';
@@ -245,11 +246,20 @@ export async function documentoDaVersao(id: string, versao: string, origem: stri
   return { ...doc, nomeArquivo: doc.nomeArquivo.replace(/\.pdf$/, ` v${publicacao.versao}.pdf`) };
 }
 
-/** PDF da versão publicada (o que está na página pública). */
-export async function documentoPublico(link: string, origem: string) {
+/**
+ * PDF da versão publicada (o que está na página pública). A página no ar é conferida a cada pedido; `antesDeMontar` roda
+ * logo depois (é onde a rota conta o pedido no limite). O PDF já montado é reaproveitado enquanto nada do que entra nele
+ * mudar: a versão publicada, os arquivos que ainda valem, o fluxograma, a organização e a situação das referências.
+ */
+export async function documentoPublico(link: string, origem: string, antesDeMontar?: () => Promise<void>) {
   const { id, publicacao, fluxo, processo } = await versaoPublicada(link);
-  const arquivos = await pops.arquivosDoDocumento(id, publicacao.arquivos ?? [], origem);
-  return pops.gerarDocumento(publicacao, { linkFluxograma: fluxo ? pops.linkDoFluxograma(origem, fluxo.link_publico) : null, organizacao: processo?.area?.organizacao?.nome ?? null, arquivos }, origem);
+  await antesDeMontar?.();
+  const [arquivos, refs] = await Promise.all([
+    pops.arquivosDoDocumento(id, publicacao.arquivos ?? [], origem),
+    referencias.resolverDosTextos(referencias.textosDoPop(publicacao.conteudo).map((t) => t.valor)),
+  ]);
+  const contexto = { linkFluxograma: fluxo ? pops.linkDoFluxograma(origem, fluxo.link_publico) : null, organizacao: processo?.area?.organizacao?.nome ?? null, arquivos };
+  return pdfGuardado(chaveDoPdf('pop', link, origem, publicacao, contexto, refs), () => pops.gerarDocumento(publicacao, contexto, origem, refs));
 }
 
 /** Abre um arquivo pela página pública do POP: só os da versão publicada, com a página no ar, e que não expiraram. */
