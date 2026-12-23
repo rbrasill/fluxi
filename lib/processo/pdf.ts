@@ -178,15 +178,20 @@ async function medir(documento: Bloco): Promise<Map<string, Posicao>> {
 /**
  * Escolhe antes de quais partes a página vira, a partir de onde o título "Etapas do processo" ficou. A etapa leva a primeira
  * atividade junto, a não ser que as duas sejam longas; as outras atividades seguem na página seguinte quando não cabem.
- * Assim a página não fica com um vazio grande. O título não fica sozinho no fim da página.
+ * Assim a página não fica com um vazio grande. O título não fica sozinho no fim da página, nem a marca de fim no começo
+ * de outra: a última parte vai junto com ela.
  */
 function paginar(partes: Parte[], titulo: Posicao, alturaDoTitulo: number) {
+  // A marca de fim vem logo depois da última parte e fica na mesma página que ela (decisão 311).
+  const fim = (k: number) => (k === partes.length - 1 ? ALTURA_DA_MARCA_DO_FIM : 0);
   const junto = (k: number) => {
     const p = partes[k];
-    if (p.sub) return p.altura;
+    if (p.sub) return p.altura + fim(k);
     const primeira = partes[k + 1]?.sub ? partes[k + 1] : null;
-    const comAPrimeira = p.altura + (primeira ? ESPACO.sub + primeira.altura : 0);
-    return comAPrimeira <= ALTURA_COM_A_PRIMEIRA ? comAPrimeira : p.altura;
+    if (!primeira) return p.altura + fim(k);
+    const comAPrimeira = p.altura + ESPACO.sub + primeira.altura;
+    // A etapa curta leva a primeira atividade junto e, se essa atividade for a última parte, a marca de fim também.
+    return comAPrimeira <= ALTURA_COM_A_PRIMEIRA ? comAPrimeira + fim(k + 1) : p.altura;
   };
   const quebras = new Set<number>();
   // Cada marca ocupa uma fração de ponto que a conta não vê: a folga de 1 pt evita que a parte que "cabe exatamente" se divida.
@@ -200,6 +205,24 @@ function paginar(partes: Parte[], titulo: Posicao, alturaDoTitulo: number) {
     y += p.altura;
   });
   return { quebras, tituloNaOutraPagina };
+}
+
+// ── A marca de fim (decisão 311) ──
+// Depois da última etapa: uma linha fina de cada lado e, no meio, um losango de cantos arredondados com "FIM". As cores são
+// as que o Rafael escolheu. O losango é um quadrado girado, desenhado em SVG; o texto vai por cima, no meio dele.
+const FIM = { fundo: '#DCF3EC', texto: '#1A7460', linha: '#C5C9D5', lado: 27, canto: 3.2, vao: 16, altura: 44, antes: 22 };
+/** Quanto a marca ocupa depois da última parte: entra na conta das quebras, para ela nunca ficar sozinha numa página. */
+const ALTURA_DA_MARCA_DO_FIM = FIM.antes + FIM.altura;
+function marcaDoFim(): Bloco {
+  const largura = A4.largura - MARGEM * 2, cx = largura / 2, cy = FIM.altura / 2, meia = (FIM.lado * Math.SQRT2) / 2;
+  const linha = (de: number, ate: number) => `<line x1="${de}" y1="${cy}" x2="${ate}" y2="${cy}" stroke="${FIM.linha}" stroke-width="0.6" stroke-linecap="round"/>`;
+  const losango = `<rect x="${cx - FIM.lado / 2}" y="${cy - FIM.lado / 2}" width="${FIM.lado}" height="${FIM.lado}" rx="${FIM.canto}" transform="rotate(45 ${cx} ${cy})" fill="${FIM.fundo}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${largura} ${FIM.altura}" width="${largura}" height="${FIM.altura}">${linha(0, cx - meia - FIM.vao)}${linha(cx + meia + FIM.vao, largura)}${losango}</svg>`;
+  return { unbreakable: true, margin: [0, FIM.antes, 0, 0], stack: [
+    { svg, width: largura },
+    // O texto sobe até o meio do desenho; a margem à esquerda compensa o espaço que sobra depois da última letra.
+    { text: 'FIM', alignment: 'center', font: 'Jakarta', bold: true, fontSize: 7.4, characterSpacing: 0.5, color: FIM.texto, lineHeight: 1, margin: [0.5, 0, 0, 0], relativePosition: { x: 0, y: -(FIM.altura / 2 + 4.8) } },
+  ] };
 }
 
 // ── O desenho do fundo ──
@@ -312,6 +335,7 @@ export async function gerarPdfDoProcesso(d: DadosDoPdf): Promise<Buffer> {
     ...cabecalho(descricaoNoTopo),
     { text: 'Etapas do processo', font: 'Jakarta', bold: true, fontSize: 18, color: TITULO, margin: [0, descricaoNoTopo ? 32 : 22, 0, 14], ...(tituloNaOutraPagina ? { pageBreak: 'before' } : {}) },
     ...partes.map((p, k): Bloco => ({ stack: [conteudo(p, k)], margin: [0, k && !quebras.has(k) ? ESPACO[p.sub ? 'sub' : 'etapa'] : 0, 0, 0], ...(quebras.has(k) ? { pageBreak: 'before' } : {}) })),
+    ...(partes.length ? [marcaDoFim()] : []),
   ];
 
   // 1. As alturas, numa página sem fim: com a descrição no topo e, se ela for grande demais para a textura, abaixo dele.
