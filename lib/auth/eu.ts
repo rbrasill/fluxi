@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 // o que é só de administrador.
 
 export type Nivel = 'comum' | 'gestor' | 'admin';
-export type Eu = { enabled: false } | { enabled: true; name: string; email: string; personId: string; nivel: Nivel };
+/** `papeis`: o controle de acesso por papéis está ligado (decisão 178); aí `gestor` quer dizer "gerencia algo em algum lugar". */
+export type Eu = { enabled: false } | { enabled: true; name: string; email: string; personId: string; nivel: Nivel; papeis?: boolean };
 
 /** Administrador de verdade, ou o modo aberto de desenvolvimento. Enquanto não carregou (null), não. */
 export const ehAdmin = (eu: Eu | null | undefined) => !!eu && (!eu.enabled || eu.nivel === 'admin');

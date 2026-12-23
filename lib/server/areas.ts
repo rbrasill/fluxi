@@ -1,4 +1,5 @@
 import 'server-only';
+import { esquecerAcessos } from './acesso';
 import { ErroApi } from './http';
 import { garantir as garantirOrganizacao } from './organizacoes';
 import { ativos } from './processos';
@@ -29,6 +30,7 @@ export async function criar(d: { nome: string; organizacao_id: string; descricao
   const { data, error } = await supabase().from('areas')
     .insert({ tenant_id: TENANT_PADRAO, organizacao_id: d.organizacao_id, nome: d.nome, descricao: d.descricao ?? '' }).select(CAMPOS).single();
   if (error) duplicada(error);
+  esquecerAcessos();
   return data!;
 }
 
@@ -37,7 +39,7 @@ export async function obter(id: string) {
   const db = supabase();
   const [a, p] = await Promise.all([
     db.from('areas').select(CAMPOS).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle(),
-    db.from('processos').select('id, codigo, nome, descricao, arquivado_em, atualizado_em, link_publico_ativo, fluxogramas(count), gravacoes(count), pops(arquivado_em)')
+    db.from('processos').select('id, codigo, nome, descricao, icone, arquivado_em, atualizado_em, link_publico_ativo, fluxogramas(count), gravacoes(count), pops(arquivado_em)')
       .eq('tenant_id', TENANT_PADRAO).eq('area_id', id).order('nome'),
   ]);
   for (const r of [a, p]) if (r.error) throw r.error;

@@ -1,173 +1,143 @@
 'use client';
 import { useEffect, useRef } from 'react';
 
-// A "presença" da IA na entrevista (decisão 42): uma esfera de malha, azul num lado e magenta no outro, que
-// se deforma como um líquido, gira devagar e tem partículas em volta. Enquanto a IA fala, a malha ondula com
-// a voz dela; quando a pessoa fala, as partículas se aproximam e brilham (a esfera "escuta"). Desenhada num
-// canvas 2D: a malha é uma grade de latitude e longitude, deformada por ondas e projetada com uma leve
-// perspectiva; a cor vem de um gradiente pela posição na tela, como na referência.
+// A "presença" da Maia na ligação (decisão 296): um círculo de cores que se dobram por dentro, com um granulado fino.
+// A borda nunca se mexe. A voz da Maia agita só o interior: as cores correm mais rápido, se dobram mais e ganham luz a
+// cada sílaba. Enquanto a pessoa fala, quase tudo fica parado (decisão 86). Desenhada por um shader (WebGL) num canvas;
+// sem WebGL, fica o círculo parado do CSS, com as mesmas cores.
 
 export type Niveis = { ia: number; pessoa: number }; // volume de cada lado, de 0 a 1
 export type ModoOrbe = 'conectando' | 'conversa' | 'processando';
 
-const LAT = 22;
-const LON = 44;
-const PARTICULAS = 150;
+// As cores da Maia (decisão 96), do rosa ao roxo escuro, e a luz.
+const CORES = ['#F472B6', '#FBB6D4', '#DB2777', '#7A1F6E', '#FFE4DA'];
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
-export function Orbe({ modo, niveis, tamanho = 260 }: { modo: ModoOrbe; niveis?: React.RefObject<Niveis | null>; tamanho?: number }) {
+const VERTICE = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+// R: tamanho em pixels; T: a fase do movimento, que anda mais rápido com a voz; V: o volume da voz, de 0 a 1.
+const FRAGMENTO = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec2 R;
+uniform float T, V;
+uniform vec3 C[5];
+// Ruído simplex 3D (Ashima Arts e Stefan Gustavson, licença MIT).
+vec4 pm(vec4 x){return mod(((x*34.)+1.)*x,289.);}
+vec4 ti(vec4 r){return 1.79284291400159-.85373472095314*r;}
+float sn(vec3 v){const vec2 C=vec2(1./6.,1./3.);vec3 i=floor(v+dot(v,C.yyy)),x0=v-i+dot(i,C.xxx),g=step(x0.yzx,x0.xyz),l=1.-g,i1=min(g,l.zxy),i2=max(g,l.zxy),x1=x0-i1+C.xxx,x2=x0-i2+C.yyy,x3=x0-.5;i=mod(i,289.);
+vec4 p=pm(pm(pm(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));vec3 ns=.142857142857*vec3(2.,.5,1.)-vec3(0.,1.,0.);ns=vec3(.285714285714,-.928571428571,.142857142857);
+vec4 j=p-49.*floor(p*ns.z*ns.z),x_=floor(j*ns.z),y_=floor(j-7.*x_),x=x_*ns.x+ns.yyyy,y=y_*ns.x+ns.yyyy,h=1.-abs(x)-abs(y),b0=vec4(x.xy,y.xy),b1=vec4(x.zw,y.zw),s0=floor(b0)*2.+1.,s1=floor(b1)*2.+1.,sh=-step(h,vec4(0.)),a0=b0.xzyw+s0.xzyw*sh.xxyy,a1=b1.xzyw+s1.xzyw*sh.zzww;
+vec3 p0=vec3(a0.xy,h.x),p1=vec3(a0.zw,h.y),p2=vec3(a1.xy,h.z),p3=vec3(a1.zw,h.w);vec4 n=ti(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=n.x;p1*=n.y;p2*=n.z;p3*=n.w;
+vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m*=m;return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));}
+float grao(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+  vec2 u=(gl_FragCoord.xy*2.-R)/R.y;
+  float d=length(u);
+  float borda=1.-smoothstep(1.-3./R.y,1.,d);
+  if(borda<=0.){gl_FragColor=vec4(0.);return;}
+  // As dobras grandes, e um tremor mais miúdo e mais rápido que só aparece com a voz.
+  vec2 p=u*.5;
+  vec2 q=vec2(sn(vec3(p*.8,T)),sn(vec3(p*.8+5.2,T+3.)));
+  vec2 s=vec2(sn(vec3(u*1.5+7.,T*2.1)),sn(vec3(u*1.5-3.,T*2.1+8.)));
+  vec2 r=p+(.34+.46*V)*q+.17*V*s;
+  float a=sn(vec3(r*.95+2.,T*.8)),b=sn(vec3(r*.85-4.,T*.7+10.));
+  float c=sn(vec3(r.x*1.5+.6*r.y,r.y*.6,T*.9+20.)),e=sn(vec3(r.x*1.3-.5*r.y,r.y*.8,T*.6+30.));
+  vec3 k=mix(C[0],C[1],smoothstep(-.7,.7,a));
+  k=mix(k,C[2],smoothstep(-.15,.85,b));
+  k=mix(k,C[3],smoothstep(.0,.85,c)*(.8+.2*V));
+  k=mix(k,C[4],smoothstep(.1,.95,e)*.95);
+  // Luz suave de um lado e sombra do outro, para dar volume.
+  k+=.1*smoothstep(1.3,0.,length(u-vec2(-.45,.5)))-.05;
+  // Cada sílaba acende o centro e solta uma onda de luz para fora, sem tocar na borda.
+  k+=V*(.13*smoothstep(1.,0.,d)+.085*sin(d*9.-T*5.)*smoothstep(1.,.55,d));
+  k*=1.-.12*smoothstep(.7,1.,d);
+  k+=(grao(floor(gl_FragCoord.xy))-.5)*.1;
+  gl_FragColor=vec4(clamp(k,0.,1.)*borda,borda);
+}`;
+
+function montar(gl: WebGLRenderingContext) {
+  const programa = gl.createProgram();
+  if (!programa) return null;
+  for (const [tipo, fonte] of [[gl.VERTEX_SHADER, VERTICE], [gl.FRAGMENT_SHADER, FRAGMENTO]] as const) {
+    const s = gl.createShader(tipo);
+    if (!s) return null;
+    gl.shaderSource(s, fonte);
+    gl.compileShader(s);
+    gl.attachShader(programa, s);
+    gl.deleteShader(s);
+  }
+  gl.linkProgram(programa);
+  if (!gl.getProgramParameter(programa, gl.LINK_STATUS)) {
+    if (!gl.isContextLost()) console.warn('esfera: o desenho não compilou neste navegador', gl.getProgramInfoLog(programa));
+    return null;
+  }
+  gl.useProgram(programa);
+  // Um triângulo só, maior que a tela: o shader pinta o círculo.
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const p = gl.getAttribLocation(programa, 'p');
+  gl.enableVertexAttribArray(p);
+  gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform3fv(gl.getUniformLocation(programa, 'C'), new Float32Array(CORES.flatMap(rgb)));
+  return { R: gl.getUniformLocation(programa, 'R'), T: gl.getUniformLocation(programa, 'T'), V: gl.getUniformLocation(programa, 'V') };
+}
+
+export function Orbe({ modo, niveis, tamanho = 280 }: { modo: ModoOrbe; niveis?: React.RefObject<Niveis | null>; tamanho?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const modoRef = useRef(modo);
   modoRef.current = modo;
 
   useEffect(() => {
     const canvas = ref.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = tamanho * dpr;
-    canvas.height = tamanho * dpr;
-    const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const cx = (tamanho * dpr) / 2;
-    const cy = cx;
-    const R = tamanho * dpr * 0.34;
-
-    // Direções dos vértices da malha (vetores unitários), fixas; o raio de cada um muda a cada quadro.
-    const dirs = new Float32Array((LAT + 1) * (LON + 1) * 3);
-    for (let i = 0; i <= LAT; i++) {
-      const th = (Math.PI * i) / LAT;
-      for (let j = 0; j <= LON; j++) {
-        const ph = (2 * Math.PI * j) / LON;
-        const k = (i * (LON + 1) + j) * 3;
-        dirs[k] = Math.sin(th) * Math.cos(ph);
-        dirs[k + 1] = Math.cos(th);
-        dirs[k + 2] = Math.sin(th) * Math.sin(ph);
-      }
-    }
-    const px = new Float32Array((LAT + 1) * (LON + 1));
-    const py = new Float32Array((LAT + 1) * (LON + 1));
-    const pz = new Float32Array((LAT + 1) * (LON + 1));
-    const rnd = Math.random;
-    const particulas = Array.from({ length: PARTICULAS }, () => ({ th: Math.acos(2 * rnd() - 1), ph: 2 * Math.PI * rnd(), r: 1.12 + rnd() * 0.42, v: (rnd() - 0.5) * 0.12, f: rnd() * 2 * Math.PI, s: 0.8 + rnd() * 1.3 }));
-
-    let ia = 0;
-    let pessoa = 0;
-    let ang = 0;
+    const gl = canvas?.getContext('webgl', { alpha: true, premultipliedAlpha: true });
+    if (!canvas || !gl) return;
+    const lado = Math.round(tamanho * Math.min(2, window.devicePixelRatio || 1));
+    canvas.width = lado;
+    canvas.height = lado;
+    const calma = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0.35 : 1;
+    let voz = 0;
+    let fase = 7;
     let ultimo = performance.now();
     const t0 = ultimo;
     let raf = 0;
-    const suav = (atual: number, alvo: number, k: number) => atual + (alvo - atual) * k;
+    let u: ReturnType<typeof montar> = null;
 
     const desenhar = (agora: number) => {
       const dt = Math.min(0.05, (agora - ultimo) / 1000);
       ultimo = agora;
       const t = (agora - t0) / 1000;
       const m = modoRef.current;
-      const n = niveis?.current ?? { ia: 0, pessoa: 0 };
-      const alvoIa = m === 'conversa' ? n.ia : m === 'processando' ? 0.3 + 0.25 * Math.sin(t * 2.4) : 0.05;
-      const alvoPessoa = m === 'conversa' ? n.pessoa : 0;
-      ia = suav(ia, alvoIa, alvoIa > ia ? 0.3 : 0.07);
-      pessoa = suav(pessoa, alvoPessoa, alvoPessoa > pessoa ? 0.3 : 0.07);
-      const amp = (reduzido ? 0.03 : 0.065) + 0.22 * ia + 0.03 * pessoa;
-      const vel = (m === 'conectando' ? 0.9 : 0.2 + 0.45 * ia) * (reduzido ? 0.4 : 1);
-      ang += vel * dt;
-      const w = t * (0.6 + 1.3 * ia);
-      const cosA = Math.cos(ang), sinA = Math.sin(ang);
-      const tilt = 0.38 + 0.08 * Math.sin(t * 0.35);
-      const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
-      const respira = 1 + (reduzido ? 0 : 0.012 * Math.sin(t * 1.1));
-
-      // Vértices: raio deformado por ondas, rotação em Y, inclinação em X, perspectiva leve.
-      for (let v = 0; v < px.length; v++) {
-        const dx = dirs[v * 3], dy = dirs[v * 3 + 1], dz = dirs[v * 3 + 2];
-        const onda = 0.55 * Math.sin(3.6 * dx + w) * Math.cos(2.9 * dy - 0.8 * w)
-          + 0.35 * Math.sin(5.3 * dz + 1.3 * w) * Math.sin(2.2 * dx + 0.5 * w)
-          + 0.25 * Math.sin(4.6 * (dx + dy) - 1.1 * w);
-        const r = respira * (1 + amp * onda);
-        const x = dx * r, y = dy * r, z = dz * r;
-        const x1 = x * cosA + z * sinA, z1 = -x * sinA + z * cosA;
-        const y2 = y * cosT - z1 * sinT, z2 = y * sinT + z1 * cosT;
-        const persp = 1 + 0.16 * z2;
-        px[v] = cx + x1 * R * persp;
-        py[v] = cy - y2 * R * persp;
-        pz[v] = z2;
-      }
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Halo de luz atrás da esfera.
-      const halo = ctx.createRadialGradient(cx, cy, R * 0.15, cx, cy, R * 1.6);
-      halo.addColorStop(0, `rgba(96, 86, 255, ${0.26 + 0.3 * ia})`);
-      halo.addColorStop(0.55, `rgba(168, 64, 255, ${0.12 + 0.12 * ia})`);
-      halo.addColorStop(1, 'rgba(255, 60, 214, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R * 1.6, 0, 2 * Math.PI);
-      ctx.fill();
-
-      // Cor pela posição: azul em cima à esquerda, magenta embaixo à direita.
-      const grad = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
-      grad.addColorStop(0, '#4f86ff');
-      grad.addColorStop(0.5, '#9a5cff');
-      grad.addColorStop(1, '#ff3ad6');
-
-      // Linhas da malha, separadas em fundo e frente pela profundidade.
-      const fundo = new Path2D();
-      const frente = new Path2D();
-      const idx = (i: number, j: number) => i * (LON + 1) + j;
-      const seg = (a: number, b: number) => {
-        const p = (pz[a] + pz[b]) / 2 < 0 ? fundo : frente;
-        p.moveTo(px[a], py[a]);
-        p.lineTo(px[b], py[b]);
-      };
-      for (let i = 0; i <= LAT; i++) for (let j = 0; j < LON; j++) {
-        seg(idx(i, j), idx(i, j + 1));
-        if (i < LAT) seg(idx(i, j), idx(i + 1, j));
-      }
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = grad;
-      ctx.globalAlpha = 0.2;
-      ctx.lineWidth = 0.7 * dpr;
-      ctx.stroke(fundo);
-      // Brilho da frente (traço largo e difuso) e depois o traço fino.
-      ctx.globalAlpha = 0.16 + 0.3 * ia;
-      ctx.lineWidth = 3.4 * dpr;
-      ctx.shadowBlur = 12 * dpr;
-      ctx.shadowColor = `rgba(${Math.round(120 + 120 * ia)}, 80, 255, 0.9)`;
-      ctx.stroke(frente);
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 0.9;
-      ctx.lineWidth = 0.95 * dpr;
-      ctx.stroke(frente);
-
-      // Pontos nos vértices da frente.
-      ctx.fillStyle = grad;
-      ctx.globalAlpha = 0.9;
-      ctx.beginPath();
-      const d = 1.5 * dpr;
-      for (let v = 0; v < px.length; v++) if (pz[v] > 0.1) ctx.rect(px[v] - d / 2, py[v] - d / 2, d, d);
-      ctx.fill();
-
-      // Partículas em volta: giram devagar, piscam, e se aproximam quando a pessoa fala.
-      const cosB = Math.cos(ang * 0.35), sinB = Math.sin(ang * 0.35);
-      for (const q of particulas) {
-        q.ph += q.v * dt;
-        const r = q.r - (q.r - 1.08) * 0.55 * pessoa;
-        const x = Math.sin(q.th) * Math.cos(q.ph) * r, y = Math.cos(q.th) * r, z = Math.sin(q.th) * Math.sin(q.ph) * r;
-        const x1 = x * cosB + z * sinB, z1 = -x * sinB + z * cosB;
-        const y2 = y * cosT - z1 * sinT, z2 = y * sinT + z1 * cosT;
-        const persp = 1 + 0.16 * z2;
-        const pisca = 0.5 + 0.5 * Math.sin(t * 1.8 + q.f);
-        ctx.globalAlpha = (0.18 + 0.5 * pisca) * (0.75 + 0.6 * pessoa) * (z2 > 0 ? 1 : 0.55);
-        ctx.beginPath();
-        ctx.arc(cx + x1 * R * persp, cy - y2 * R * persp, q.s * dpr * (0.9 + 0.5 * pessoa), 0, 2 * Math.PI);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
+      const alvo = m === 'conversa' ? niveis?.current?.ia ?? 0 : m === 'processando' ? 0.28 + 0.18 * Math.sin(t * 2) : 0.12 + 0.1 * Math.sin(t * 3);
+      // Sobe quase junto com a sílaba e desce um pouco mais devagar.
+      voz += (alvo - voz) * (1 - Math.exp(-dt * (alvo > voz ? 20 : 7)));
+      // A fase acumula: a voz acelera o movimento sem dar salto.
+      fase += dt * calma * (0.1 + 0.9 * voz);
+      gl.viewport(0, 0, lado, lado);
+      gl.uniform2f(u!.R, lado, lado);
+      gl.uniform1f(u!.T, fase);
+      gl.uniform1f(u!.V, voz * calma);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
       raf = requestAnimationFrame(desenhar);
     };
-    raf = requestAnimationFrame(desenhar);
-    return () => cancelAnimationFrame(raf);
+    const comecar = () => {
+      u = montar(gl);
+      canvas.dataset.vivo = u ? '1' : '0';
+      if (u) raf = requestAnimationFrame(desenhar);
+    };
+    // O navegador pode tomar a placa de vídeo de volta (aba em segundo plano, celular): espera e desenha de novo.
+    const aoPerder = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); canvas.dataset.vivo = '0'; };
+    canvas.addEventListener('webglcontextlost', aoPerder);
+    canvas.addEventListener('webglcontextrestored', comecar);
+    comecar();
+    return () => {
+      cancelAnimationFrame(raf);
+      canvas.removeEventListener('webglcontextlost', aoPerder);
+      canvas.removeEventListener('webglcontextrestored', comecar);
+    };
   }, [tamanho, niveis]);
 
-  return <canvas ref={ref} className="orbe" style={{ width: tamanho, height: tamanho }} aria-hidden="true" data-modo={modo} />;
+  return <canvas ref={ref} className="orbe" style={{ width: tamanho }} aria-hidden="true" data-modo={modo} />;
 }

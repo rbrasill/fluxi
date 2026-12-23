@@ -1,3 +1,4 @@
+import { meuAcesso } from '@/lib/server/sessao';
 import { responder } from '@/lib/server/http';
 import { buscar } from '@/lib/server/referencias';
 import { ehTipo } from '@/lib/referencias';
@@ -9,5 +10,6 @@ export const GET = (req: Request) => responder(async () => {
   const q = (u.searchParams.get('q') ?? '').slice(0, 100);
   const m = u.searchParams.get('excluir')?.match(/^(pop|processo):([0-9a-f-]{36})$/i);
   const excluir = m && ehTipo(m[1]) ? { tipo: m[1], id: m[2].toLowerCase() } : null;
-  return buscar(q, excluir);
+  const a = await meuAcesso();
+  return buscar(q, excluir, (tipo, id) => (tipo === 'pop' ? a.visivel('pop', id) : a.pode('processo', id, 'ver')));
 });

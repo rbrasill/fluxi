@@ -1,16 +1,18 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Icone } from '@/components/Icone';
+import { IconeIa } from '@/components/IconeIa';
+import { MASCARA, contemAlgum, ocultarDados, tiposDoAviso } from '@/lib/pop/dados-de-acesso';
 import { normalizarHtml } from '@/lib/pop/texto-rico';
 import { melhorarTextoComIa, type PedidoMelhoria, type SugestaoIa } from '@/lib/pops';
 
 // Botão de IA ao lado do texto (passo ou objetivo do POP, descrição do processo): pede a revisão,
 // mostra o antes e a sugestão lado a lado e só troca o texto se a pessoa escolher "Usar sugestão"
-// (decisão 30).
+// (decisão 30). A exceção são login, senha e outros dados de acesso (decisão 270): assim que a Maia os acha,
+// o servidor já grava a troca por asteriscos no POP, a tela troca no texto aberto (mesmo com a janela fechada)
+// e a janela só avisa.
 
 type Estado = { fase: 'carregando' } | { fase: 'pronto'; sugestao: SugestaoIa } | { fase: 'erro'; mensagem: string };
-
-const NOME_MODELO: Record<string, string> = { 'openai/gpt-oss-120b': 'GPT-OSS 120B', 'openai/gpt-oss-20b': 'GPT-OSS 20B (reserva)' };
 
 export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', rotulo }: {
   /** Monta o pedido na hora do clique (com o texto atual). */
@@ -20,10 +22,13 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
   variante?: 'icone' | 'botao';
   rotulo: string;
 }) {
-  const [aberto, setAberto] = useState<{ original: string } | null>(null);
+  const [aberto, setAberto] = useState<{ original: string; campo: PedidoMelhoria['campo'] } | null>(null);
   const [estado, setEstado] = useState<Estado>({ fase: 'carregando' });
   // Cada pedido ganha um número: resposta que chega depois de fechar ou de "Gerar outra" é ignorada.
   const vez = useRef(0);
+  // A resposta chega depois: a troca dos dados de acesso usa o texto e a função da tela como estão nessa hora.
+  const atuais = useRef({ pedido, aoAplicar });
+  atuais.current = { pedido, aoAplicar };
 
   async function pedir(p = pedido()) {
     const minha = ++vez.current;
@@ -32,14 +37,23 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
     try {
       novo = { fase: 'pronto', sugestao: await melhorarTextoComIa(p) };
     } catch (e) {
-      novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A IA não respondeu agora. Tente de novo.' };
+      novo = { fase: 'erro', mensagem: e instanceof Error ? e.message : 'A Maia não respondeu agora. Tente de novo.' };
     }
-    if (minha === vez.current) setEstado(novo);
+    // Dados de acesso (decisão 270): troca no texto aberto, mesmo que a janela tenha sido fechada ou outra
+    // sugestão pedida. Usa o texto de agora, não o do pedido: o que a pessoa escreveu enquanto isso fica.
+    const trechos = novo.fase === 'pronto' ? (novo.sugestao.acessos ?? []).map((a) => a.trecho) : [];
+    if (trechos.length) {
+      const agora = atuais.current.pedido().texto;
+      if (contemAlgum(agora, trechos)) atuais.current.aoAplicar(ocultarDados(agora, trechos));
+    }
+    if (minha !== vez.current) return;
+    if (trechos.length) setAberto((a) => a && { ...a, original: ocultarDados(a.original, trechos) });
+    setEstado(novo);
   }
 
   function abrir() {
     const p = pedido();
-    setAberto({ original: p.texto });
+    setAberto({ original: p.texto, campo: p.campo });
     void pedir(p);
   }
 
@@ -62,21 +76,21 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
     return () => window.removeEventListener('keydown', tecla, true);
   }, [aberto]);
 
-  const titulo = vazio ? 'Escreva o texto para a IA revisar' : `Melhorar com IA: ${rotulo}`;
+  const titulo = vazio ? 'Escreva o texto para a Maia revisar' : `Melhorar com a Maia: ${rotulo}`;
   return (
     <>
-      <button type="button" className={variante === 'icone' ? 'btn btn-ghost btn-icon btn-ia' : 'btn btn-ghost btn-ia'} onClick={abrir} disabled={vazio}
+      <button type="button" className={variante === 'icone' ? 'btn btn-ghost btn-icon btn-ia btn-ia-grad' : 'btn btn-ghost btn-ia btn-ia-grad'} onClick={abrir} disabled={vazio}
         title={titulo} aria-label={titulo}>
-        <Icone nome="ia" tamanho={variante === 'icone' ? 18 : 16} />{variante === 'botao' && 'Melhorar com IA'}
+        <IconeIa tipo="texto" tamanho={variante === 'icone' ? 20 : 18} />{variante === 'botao' && 'Melhorar com a Maia'}
       </button>
 
       {aberto && (
         <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="ia-titulo" onClick={() => estado.fase !== 'carregando' && fechar()}>
           <div className="dialog dialog-lg dialogo-ia" onClick={(e) => e.stopPropagation()}>
             <div className="ia-cabecalho">
-              <span className="ia-selo"><Icone nome="ia" tamanho={18} /></span>
+              <span className="ia-selo"><IconeIa tipo="texto" tamanho={20} /></span>
               <div>
-                <h2 id="ia-titulo">Sugestão da IA · {rotulo}</h2>
+                <h2 id="ia-titulo">Sugestão da Maia · {rotulo}</h2>
                 <p className="notice">Corrige e deixa o texto mais claro, sem inventar informação. Confira antes de usar.</p>
               </div>
               <button type="button" className="btn btn-ghost btn-icon dialog-fechar" onClick={fechar} title="Fechar (Esc)" aria-label="Fechar">
@@ -98,8 +112,18 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
 
             {estado.fase === 'pronto' && (
               <>
+                {!!estado.sugestao.acessos?.length && (
+                  <div className="aviso aviso-acesso" role="alert">
+                    <Icone nome="cadeado" tamanho={20} />
+                    <span>
+                      <strong>A Maia identificou dados de acesso neste {aberto.campo === 'passo' ? 'passo' : 'texto'} ({tiposDoAviso(estado.sugestao.acessos)}) e
+                      realizou automaticamente a substituição por {MASCARA}, garantindo a proteção dos dados.</strong>{' '}
+                      O POP circula pela empresa e não deve levar dados de acesso a sistemas.
+                    </span>
+                  </div>
+                )}
                 {estado.sugestao.igual ? (
-                  <p className="aviso">O texto já está bom: a IA não sugeriu mudanças.</p>
+                  <p className="aviso">O texto já está bom: a Maia não sugeriu mudanças.</p>
                 ) : (
                   <div className="ia-comparacao">
                     <div>
@@ -115,12 +139,12 @@ export function MelhorarComIa({ pedido, aoAplicar, vazio, variante = 'icone', ro
                 )}
                 {estado.sugestao.mudancas.length > 0 && (
                   <div className="ia-mudancas">
-                    <span className="ia-rotulo">O que mudou</span>
+                    <span className="ia-rotulo">{estado.sugestao.igual ? 'Para conferir' : 'O que mudou'}</span>
                     <ul>{estado.sugestao.mudancas.map((m, i) => <li key={i}>{m}</li>)}</ul>
                   </div>
                 )}
                 <div className="dialog-actions ia-acoes">
-                  <span className="notice">{NOME_MODELO[estado.sugestao.modelo] ?? estado.sugestao.modelo} · Groq</span>
+                  <span className="notice">{estado.sugestao.modelo}</span>
                   <button type="button" className="btn btn-ghost" onClick={() => void pedir()}>Gerar outra</button>
                   <button type="button" className="btn" onClick={fechar}>{estado.sugestao.igual ? 'Fechar' : 'Manter o meu'}</button>
                   {!estado.sugestao.igual && (

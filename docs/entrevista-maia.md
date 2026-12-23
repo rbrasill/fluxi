@@ -16,11 +16,22 @@ A Maia é a entrevistadora por voz do INCFlow: conversa ao vivo com quem executa
 - **Ela mesma desliga a chamada.** "Vamos concluir por aqui" encerra e gera o resultado; "a gente continua depois" desliga e deixa a entrevista aberta. Ao continuar, ela retoma mostrando que lembra ("que bom que você voltou", onde pararam, o que faltava); se for outra pessoa, apresenta-se e pergunta o nome.
 - **Troca de pessoa no meio:** no teste da compra de terrenos, a pessoa foi chamar o Ronaldo; ela esperou em silêncio, cumprimentou o Ronaldo pelo nome e retomou a pergunta.
 
+## Perguntas extras do convite (decisões 218, 219 e 288)
+
+No convite de mapeamento do processo, quem convida pode marcar até dez perguntas prontas, além do campo livre: retrabalho, espera, planilhas e atalhos próprios, ausência da pessoa, tempo por tarefa, tarefas aguardando, a melhoria que a pessoa faria, atividades desnecessárias, o que costuma faltar e a dependência de uma única pessoa ou área. O que está no roteiro (início, o que chega, etapas, entrega, decisões e as dificuldades com a etapa em que acontecem) não entra na lista. A Maia faz cada uma no momento em que a conversa chega no assunto, troca "tarefa" pelo nome que a pessoa usa para a unidade de trabalho dela e pede os números ancorados em algo recente. A lista fica em `PERGUNTAS_EXTRAS` (`lib/entrevista/topicos.ts`), e as marcadas são guardadas numa linha do contexto da entrevista.
+
+No convite de regras de negócio há outras dez (decisão 288): a regra que não está escrita, a mais descumprida, a decisão sem regra clara, o caso urgente, o que varia por tipo de caso, a contradição entre regras, a que gera dúvida, a que quem começa costuma errar, a que mudou e a que não faz mais sentido. O que não é regra na resposta fica no resumo, em "Perguntas de quem convidou:".
+
+## Ritmo da conversa (decisão 289)
+
+Calma (padrão), Equilibrada ou Ágil: quanto a Maia espera numa pausa da pessoa antes de falar. Quem convida deixa um escolhido e a pessoa pode trocar na tela de ligar. Vale a ligação inteira; pausar e continuar permite trocar. O Painel da Maia compara os três (decisão 290): tempo, custo e demora para responder.
+
 ## O que sai no fim
 
-O Claude Sonnet 5.5 lê a conversa inteira e escreve:
+O Claude Opus 5.6 (esforço médio; decisões 164 e 283) lê a conversa inteira e escreve:
 - **Descrição** do processo (dois a cinco parágrafos, tom de documento).
 - **Ficha:** objetivo, gatilho, resultado e as etapas na ordem, cada uma com responsável, descrição, ferramentas, entradas, saídas, regras e exceções; dificuldades relatadas.
+- **Números relatados e melhorias (decisão 218):** os números que a pessoa disse sobre o próprio trabalho (retrabalho, espera, tempo, itens parados), como ela disse, e o que ela mudaria no processo.
 - **Pendências:** o que ficou sem resposta, escrito como perguntas para a próxima conversa.
 
 Regras da análise: corrige nomes pela transcrição sem inventar; falas ditas por cima da IA valem como correção; o que a Maia explicou depois de pesquisar não vira fato do processo; o nome da empresa sai escrito **INC**.
@@ -29,18 +40,20 @@ Regras da análise: corrige nomes pela transcrição sem inventar; falas ditas p
 
 | Parte | Como |
 |---|---|
-| Voz | OpenAI **GPT-Live** (`gpt-live-1`), o modelo *full duplex* (não a Realtime API, que é por turnos). O navegador fala direto com a OpenAI por WebRTC; voz `bossa` (pt-BR) |
+| Voz | OpenAI **GPT-Live** (`gpt-live-1.2`, desde a decisão 285), o modelo *full duplex* (não a Realtime API, que é por turnos). O navegador fala direto com a OpenAI por WebRTC; voz `bossa` (pt-BR); `speech_eagerness` conforme o ritmo escolhido (decisões 287 e 289) |
 | Abrir a sessão | `POST /api/entrevistas/:id/sessao`: o servidor chama `POST /v1/live/sessions` com a chave (que não vai para o navegador), as instruções da Maia e, ao continuar, o histórico |
 | Condução | Só pelas instruções da sessão (`instrucoesDaSessao` em `lib/server/entrevistas.ts`), no esqueleto do guia do GPT-Live: papel, jeito de falar, `Backchannel policy`, `Interruption policy`, `Delegation policy`, tópicos, condução e encerramento |
 | Pronúncia | O modelo fala do jeito que lê: tudo o que ela lê traz "Ínqui" escrito (instruções, tema, contexto, histórico); nada de "INC" |
-| Pesquisa | `session.delegation.created` → o navegador manda o fim da conversa para `POST /api/entrevistas/:id/consulta` → Claude Sonnet 5.5 → a resposta volta por `session.commentary.append` |
+| Pesquisa | `session.delegation.created` → o navegador manda o fim da conversa para `POST /api/entrevistas/:id/consulta` → Claude Sonnet 5.6 → a resposta volta por `session.commentary.append` |
+| Conferência antes do resumo (decisão 168) | A Maia diz "deixa eu conferir as minhas anotações" → o navegador manda a conversa inteira para `POST /api/entrevistas/:id/supervisao` → Claude Opus 5.6 devolve até cinco perguntas que faltam → voltam por `session.commentary.append`. Se ela se despedir sem conferir, o app segura o encerramento uma vez. Só no mapeamento do processo |
+| Gravação (decisão 173) | O navegador grava a ligação e envia um pedaço a cada 10 s para o Storage (`partes-<sessão>/00001.webm`…). No fim da sessão vai a gravação inteira e os pedaços são apagados; se a página fechar antes, o servidor junta os pedaços quando a entrevista for aberta |
 | Conversa e métricas | Os pedaços de transcrição dos dois lados viram a conversa no navegador (`lib/entrevista/conversa.ts`), guardada a cada 15 s e no fim (`PUT …/conversa`) |
 | Em andamento | Enquanto a pessoa está na ligação, o navegador dela renova o prazo `em_ligacao_ate` a cada 15 s (na conversa guardada ou no pulso `POST …/pulso`) e apaga ao pausar, encerrar ou fechar a página. Com o prazo valendo, a entrevista aparece como "Em andamento" e só a própria pessoa recebe a conversa; os outros, inclusive o administrador, esperam a ligação terminar (decisão 69) |
 | Entrevista imediata | O administrador abre a própria entrevista na página do processo ("Iniciar entrevista agora"), sem convite nem e-mail, e cai direto na tela de ligar (decisão 74). A regra de quem pode fica em `podeIniciarSemConvite` |
 | Arquivar | A entrevista passa por três estados: ativa, arquivada e excluída (decisão 72). Arquivar é dentro da entrevista (gestores e administradores); a arquivada sai do processo, do fluxograma e das perguntas para outras pessoas, fica na aba Arquivadas e pode ser restaurada; excluir definitivamente, só a arquivada e só o administrador |
 | Gravação | Os dois lados num arquivo por sessão, no Storage (`tenants/<t>/entrevistas/<id>/conversa-<n>.webm`) |
-| Resultado | `POST …/encerrar`: Claude Sonnet 5.5 com saída estruturada |
-| Tela | Esfera animada (`components/entrevista/Orbe.tsx`), legenda fixa, tempo, oito indicadores, botões Pausar e Encerrar |
+| Resultado | `POST …/encerrar`: Claude Opus 5.6 com saída estruturada (decisões 164 e 283) |
+| Tela | Tela inteira, sem o menu (decisão 86): esfera rosa em fundo claro (`components/entrevista/Orbe.tsx`, decisão 296), com as cores se movendo por dentro só com a voz da Maia, o que a Maia está fazendo, o tempo e os botões de microfone, Pausar e Encerrar. Os indicadores ficam no Painel da Maia |
 | Servidor | Vercel em São Paulo (`gru1`), junto do Supabase (`sa-east-1`) |
 
 Arquivos principais: `lib/server/entrevistas.ts` (instruções, sessão, consulta, análise), `lib/entrevista/motor.ts` (WebRTC, eventos, pausa, proteções de custo), `lib/entrevista/conversa.ts` (transcrição e métricas), `lib/entrevista/topicos.ts` (tópicos, tipos, custos), `app/app/entrevistas/` (telas), `app/api/entrevistas/` (rotas). Banco: tabela `entrevistas` (migrações 0016 a 0022).
@@ -50,8 +63,8 @@ Arquivos principais: `lib/server/entrevistas.ts` (instruções, sessão, consult
 | Item | Preço | Num teste de 5 min |
 |---|---|---|
 | Voz (GPT-Live) | US$ 0,05 por minuto de sessão aberta, cobrado por segundo | US$ 0,25 (cerca de 90% do total) |
-| Análise no fim (Claude Sonnet 5.5) | US$ 2 / 10 por milhão de tokens | US$ 0,02 a 0,03 |
-| Pesquisas (Claude Sonnet 5.5, decisão 59) | US$ 2 / 10 por milhão de tokens | cerca de US$ 0,01 cada |
+| Análise no fim (Claude Opus 5.6, decisão 283) | US$ 4 / 20 por milhão de tokens | cerca de 2 vezes o do Sonnet (a medir no 5.6) |
+| Pesquisas (Claude Sonnet 5.6, decisões 59 e 283) | US$ 2 / 10 por milhão de tokens | cerca de US$ 0,01 cada |
 
 Os testes custaram de US$ 0,13 a 0,42; uma entrevista de 20 minutos sai por volta de US$ 1,05.
 
@@ -59,7 +72,7 @@ Os testes custaram de US$ 0,13 a 0,42; uma entrevista de 20 minutos sai por volt
 
 ## Indicadores acompanhados
 
-No **Painel da Maia** (menu, só administradores; decisão 52), para cada entrevista: reação da IA (mediana e máxima), falas por cima da IA, tempo de fala de cada lado, sinais de escuta (e quantas vezes cada um, para ver vício), maior silêncio, pesquisas (quantas, espera e custo), custo da voz, da análise e total; nos detalhes, as etapas da conexão (microfone, conexão, servidor e OpenAI, início da sessão) e o tempo até ela começar a falar. O painel mostra o acumulado de todas as entrevistas, o resumo por mês e como a Maia está configurada. Quem é entrevistado vê só a ligação e o resultado, sem números.
+No **Painel da Maia** (menu, só administradores; decisão 52), para cada entrevista: reação da IA (mediana e máxima), tempo de fala de cada lado, sinais de escuta (e quantas vezes cada um, para ver vício), maior silêncio, pesquisas (quantas, espera e custo), custo da voz, da análise e total; nos detalhes, as etapas da conexão (microfone, conexão, servidor e OpenAI, início da sessão) e o tempo até ela começar a falar. O painel mostra o acumulado de todas as entrevistas, o resumo por mês e como a Maia está configurada. Quem é entrevistado vê só a ligação e o resultado, sem números.
 
 ## Testes reais
 
@@ -88,7 +101,7 @@ Depois da sessão começar, ela fala em 0,4 a 0,8 s. O servidor ficou em cerca d
 
 ## Entrevistas por convite, dentro do processo (decisões 49 e 53; fase 1 feita em 09/11/2026)
 
-A fase 1 está implementada: convite pelo processo (até três pessoas, uma entrevista por pessoa), e-mail pelo carteiro, só a pessoa convidada liga, seção "Entrevistas com a Maia" no processo, aviso no Início. A fase 2 é a síntese das entrevistas do processo. O texto abaixo é o registro da decisão original.
+A fase 1 está implementada: convite pelo processo (uma pessoa por convite, decisão 289), e-mail pelo carteiro, só a pessoa convidada liga, seção "Entrevistas com a Maia" no processo, aviso no Início. A fase 2 é a síntese das entrevistas do processo. O texto abaixo é o registro da decisão original.
 
 ### Registro original (decisão 49)
 

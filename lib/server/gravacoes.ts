@@ -2,6 +2,7 @@ import 'server-only';
 import type { Anotacoes } from '@/lib/marcacao/anotacoes';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { distribuirTelas } from '@/lib/gravacao/telas-preservadas';
+import { armazenamento, conferirTamanho } from './armazenamento';
 import { ErroApi } from './http';
 import { tocar } from './processos';
 import { TENANT_PADRAO, supabase } from './supabase';
@@ -55,6 +56,7 @@ export const urlDeUpload = (id: string, tipo: 'segmento' | 'imagem', extensao: s
 
 export async function registrarSegmento(id: string, s: { indice: number; caminho: string; inicio_ms: number; duracao_ms: number; bytes: number; mime: string }) {
   telas.validarCaminho(dono(id), s.caminho);
+  await conferirTamanho(s.caminho);
   const { error } = await supabase().from('gravacao_segmentos').upsert({ gravacao_id: id, tenant_id: TENANT_PADRAO, ...s });
   if (error) throw error;
   return { ok: true };
@@ -151,9 +153,8 @@ export async function excluir(id: string, { preservarTelas = true }: { preservar
 
   // Apaga os arquivos da gravação (vídeo e telas), menos os das telas que passaram para o POP.
   const pasta = telas.pastaDe(dono(id)).slice(0, -1);
-  const { data: arquivos } = await db.storage.from(telas.BUCKET).list(pasta, { limit: 1000 });
-  const apagar = (arquivos ?? []).map((a) => `${pasta}/${a.name}`).filter((c) => !manter.has(c));
-  if (apagar.length) await db.storage.from(telas.BUCKET).remove(apagar);
+  const arquivos = (await armazenamento.listar(pasta)).filter((a) => !a.pasta);
+  await armazenamento.apagar(arquivos.map((a) => `${pasta}/${a.nome}`).filter((c) => !manter.has(c)));
   // A linha da gravação leva junto as partes do vídeo e as telas que ficaram com ela.
   const { error } = await db.from('gravacoes').delete().eq('tenant_id', TENANT_PADRAO).eq('id', id);
   if (error) throw error;
