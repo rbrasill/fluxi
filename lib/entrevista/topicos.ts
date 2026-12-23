@@ -4,7 +4,7 @@ export const TOPICOS = [
   { id: 'objetivo', nome: 'Objetivo', o_que: 'para que o processo existe e o que entrega no fim' },
   { id: 'gatilho', nome: 'Início', o_que: 'o que dispara o processo, quem pede e com que frequência acontece' },
   { id: 'etapas', nome: 'Etapas', o_que: 'a sequência de atividades do início ao fim, na ordem em que acontecem' },
-  { id: 'responsaveis', nome: 'Responsáveis', o_que: 'quem faz cada etapa (cargo ou área) e quem aprova' },
+  { id: 'responsaveis', nome: 'Responsáveis', o_que: 'quem executa cada etapa (o cargo), onde ela acontece (a área, o setor ou quem é de fora) e quem aprova' },
   { id: 'ferramentas', nome: 'Ferramentas', o_que: 'sistemas, planilhas, formulários e documentos usados em cada etapa' },
   { id: 'entradas', nome: 'Entradas', o_que: 'o que precisa existir ou chegar para cada etapa acontecer' },
   { id: 'saidas', nome: 'Saídas', o_que: 'o que cada etapa produz e para quem vai' },
@@ -202,7 +202,10 @@ export const FRASE_CONFERENCIA = 'conferir as minhas anotações';
 
 export type Etapa = {
   nome: string;
+  /** Quem executa: o cargo ou a equipe. Nas fichas anteriores à decisão 308 pode trazer a área. */
   responsavel: string;
+  /** Onde a etapa acontece (decisão 308): a área, o setor ou quem é de fora. As fichas anteriores não têm. */
+  onde?: string;
   descricao: string;
   ferramentas: string[];
   entradas: string[];

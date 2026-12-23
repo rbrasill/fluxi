@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { textoDoDesenho } from '@/lib/processo/desenho';
-import { LIMITES_DAS_ETAPAS, equipeDaAtividade, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, repeteAEtapa, semLacunas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { LIMITES_DAS_ETAPAS, equipeDaAtividade, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, ondeDaAtividade, repeteAEtapa, semLacunas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { registrarUso } from './custos';
 import { custoAnalise, textoParaFluxograma } from './entrevistas';
 import * as guardadas from './etapas-guardadas';
@@ -31,13 +31,15 @@ const campoMantem = z.string().describe('O id da etapa ou atividade de <etapas_e
 const campoNome = z.string().describe('Verbo no infinitivo + objeto, até 8 palavras. Ex.: "Conferir o pedido"');
 const EtapaDaMaia = z.object({
   mantem: campoMantem, nome: campoNome,
-  equipe: z.string().describe('Quem responde pela etapa: a equipe ou o cargo, com o setor. Ex.: "Equipe de compras", "Gerente do financeiro". Nunca o nome de uma pessoa'),
+  equipe: z.string().describe('Quem executa a etapa: o cargo ou a equipe, sem a área. Ex.: "Analista", "Gerente", "Equipe de atendentes". Vazio quando as fontes só dizem a área. Nunca o nome de uma pessoa'),
+  onde: z.string().describe('Onde a etapa acontece: a área ou o setor, com o nome que as fontes usam (ex.: "Financeiro", "Compras"); fora da organização, quem é de fora (ex.: "Cliente", "Fornecedor", "Banco"). Vazio quando as fontes não dizem'),
   texto: z.string().describe('O que a etapa entrega e o que vale para ela inteira, em uma a três frases curtas, na terceira pessoa do presente'),
 });
 // Para a Maia, a lista se chama "atividades"; no que o processo guarda, continua `subetapas` (ver lib/processo/etapas.ts).
 const AtividadeDaMaia = z.object({
   mantem: campoMantem, nome: campoNome,
-  equipe: z.string().describe('Vazio quando quem faz é a equipe da etapa. Preenchido só quando outra equipe ou outro cargo faz esta atividade. Nunca o nome de uma pessoa'),
+  equipe: z.string().describe('Vazio quando quem executa é o mesmo da etapa. Preenchido só quando outro cargo ou outra equipe executa esta atividade. Nunca o nome de uma pessoa'),
+  onde: z.string().describe('Vazio quando a atividade acontece no mesmo lugar da etapa. Preenchido só quando ela acontece em outra área ou fora da organização'),
   texto: z.string().describe('Vazio quando o nome já diz o que é feito. Senão, uma ou duas frases curtas com o que o nome não diz: a condição, o prazo, o valor ou o que acontece em seguida'),
 });
 const EtapasDaMaiaSchema = z.object({
@@ -84,11 +86,20 @@ Etapa e atividade:
 - A atividade diz o que é feito, e não como: cliques, telas e o passo a passo são do POP.
 - No máximo 12 atividades por etapa.
 
-Quem faz:
-- Sempre a equipe ou o cargo, com o setor. Nenhum nome de pessoa em lugar nenhum: nem no nome, nem em quem faz, nem no texto, nem nas divergências. Quando a fonte só traz o nome, use o cargo ou o setor dela. Se não der para saber, escreva a equipe do setor.
+Quem executa ("equipe"):
+- É o cargo ou a equipe de quem executa, sem a área, que vai em "onde". Ex.: "Analista", "Gerente", "Equipe de atendentes".
+- Nenhum nome de pessoa em lugar nenhum: nem no nome, nem em quem executa, nem em onde acontece, nem no texto, nem nas divergências. Quando a fonte só traz o nome de quem executa, use o cargo dessa pessoa, se alguma fonte disser qual é. Se nenhuma disser, "equipe" fica vazia.
+- Quando as fontes só dizem a área ("o financeiro paga"), "equipe" fica vazia e a área vai em "onde".
 - Quando as fontes chamam o mesmo cargo de jeitos diferentes, escolha um e use sempre o mesmo.
-- Na etapa, "equipe" é quem responde por ela: quem faz a maior parte das atividades.
-- Na atividade, "equipe" fica vazia quando quem faz é a equipe da etapa. Preencha só quando é outra equipe ou outro cargo.
+- Na etapa, "equipe" é quem responde por ela: quem executa a maior parte das atividades.
+- Na atividade, "equipe" fica vazia quando quem executa é o mesmo da etapa. Preencha só quando é outro cargo ou outra equipe.
+
+Onde acontece ("onde"):
+- É a área ou o setor em que a etapa acontece, com o nome que as fontes usam (ex.: "Financeiro", "Compras"). Quando ela acontece fora da organização, é quem é de fora (ex.: "Cliente", "Fornecedor", "Banco").
+- O que a própria pessoa entrevistada executa acontece na área dela, que vem em "Quem é a pessoa". Para o trabalho de outra pessoa ou equipe, vale a área que alguma fonte disser.
+- Não invente: quando nenhuma fonte diz onde a etapa acontece, "onde" fica vazio. A área do cadastro do processo, no bloco <processo>, diz de quem é o processo, e não onde cada etapa acontece.
+- Use sempre o mesmo nome para a mesma área.
+- Na atividade, "onde" fica vazio quando ela acontece no mesmo lugar da etapa. Preencha só quando é em outra área ou fora da organização: é assim que o leitor vê o trabalho passar de uma área para outra.
 
 Texto da etapa:
 - Conta o que acontece, na terceira pessoa do presente ("A equipe confere o pedido no sistema"), e não dá ordens ("Confira o pedido").
@@ -103,14 +114,14 @@ Texto da atividade:
 - Nenhuma condição, prazo, valor ou exceção das fontes se perde: cada um fica no texto da etapa ou da atividade a que pertence, em um lugar só.
 
 Divergências:
-- Quando duas fontes dizem coisas que não podem ser verdade ao mesmo tempo (um prazo, um valor, quem faz, a ordem), não escolha: deixe o ponto fora do texto e aponte em "divergencias", com uma opção para cada versão.
+- Quando duas fontes dizem coisas que não podem ser verdade ao mesmo tempo (um prazo, um valor, quem executa, onde acontece, a ordem), não escolha: deixe o ponto fora do texto e aponte em "divergencias", com uma opção para cada versão.
 - Só o ponto em dúvida sai do texto. O que as fontes contam do mesmo jeito continua nele.
 - No texto da etapa ou da atividade a que a dúvida pertence, no lugar exato em que a informação em dúvida entraria, escreva a marca da divergência: {{A}} para a primeira da lista "divergencias", {{B}} para a segunda, e assim por diante. A marca fica sozinha entre duas frases, ou no começo ou no fim do texto, e aparece uma vez só. O texto tem de fazer sentido sem ela. No texto que ficaria vazio, escreva só a marca.
 - Cada opção traz a frase pronta para entrar no lugar da marca: completa, terminada com ponto, e que faça sentido ali, depois da frase anterior e antes da seguinte.
 - Jeitos diferentes de contar a mesma coisa não são divergência. Sem divergência, devolva a lista vazia e nenhuma marca. No máximo 6, as que mais importam.
 
 Etapas já editadas (<etapas_editadas>, quando vier):
-- Uma pessoa ajustou esses textos à mão e eles valem. Coloque cada um no lugar certo da sequência, preencha "mantem" com o id dele e repita o nome, a equipe e o texto como estão. Não crie outra etapa nem outra atividade com o mesmo conteúdo.
+- Uma pessoa ajustou esses textos à mão e eles valem. Coloque cada um no lugar certo da sequência, preencha "mantem" com o id dele e repita o nome, a equipe, o onde e o texto como estão. Não crie outra etapa nem outra atividade com o mesmo conteúdo.
 - Uma atividade editada vem com a etapa a que ela pertence.
 - A etapa editada mantém o texto dela. As atividades dessa etapa você lista normalmente, a partir das fontes.
 - Se as fontes dizem algo diferente do texto editado, aponte em "divergencias", com a opção "Manter como está" (frase vazia). O texto editado não recebe marca: a frase escolhida entra no fim dele.
@@ -192,7 +203,7 @@ async function blocoDosPops(id: string, vePop: (popId: string) => boolean) {
 
 const soEditadas = (etapas: EtapaDoProcesso[]) => etapas.filter((e) => e.editada || e.subetapas.some((s) => s.editada));
 function blocoDasEditadas(etapas: EtapaDoProcesso[]) {
-  const linha = (p: Passo) => `id: ${p.id}\nnome: ${p.nome}\nequipe: ${p.equipe}\ntexto: ${p.texto}`;
+  const linha = (p: Passo) => `id: ${p.id}\nnome: ${p.nome}\nequipe: ${p.equipe}\nonde: ${p.onde ?? ''}\ntexto: ${p.texto}`;
   const blocos = soEditadas(etapas).flatMap((e) => [
     ...(e.editada ? [`[etapa ${etapas.indexOf(e) + 1} da lista atual]\n${linha(e)}`] : []),
     ...e.subetapas.filter((s) => s.editada).map((s) => `[atividade da etapa "${e.nome}"]\n${linha(s)}`),
@@ -205,13 +216,14 @@ function blocoDasEditadas(etapas: EtapaDoProcesso[]) {
  * deixou algum de fora, ele entra perto de onde ficava, para nada escrito à mão se perder.
  */
 export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: EtapaDoProcesso[]; divergencias: Divergencia[] } {
-  const editados = new Map<string, Passo>(soEditadas(atuais).flatMap((e) => [e as Passo, ...e.subetapas]).filter((p) => p.editada).map((p) => [p.id, { id: p.id, nome: p.nome, equipe: p.equipe, texto: p.texto, editada: true }]));
+  const editados = new Map<string, Passo>(soEditadas(atuais).flatMap((e) => [e as Passo, ...e.subetapas]).filter((p) => p.editada).map((p) => [p.id, { id: p.id, nome: p.nome, equipe: p.equipe, ...(p.onde ? { onde: p.onde } : {}), texto: p.texto, editada: true }]));
   const usados = new Set<string>();
-  const passo = (x: { mantem: string; nome: string; equipe: string; texto: string }): Passo | null => {
+  const passo = (x: { mantem: string; nome: string; equipe: string; onde: string; texto: string }): Passo | null => {
     const e = editados.get(x.mantem.trim());
     if (e && usados.has(e.id)) return null; // a Maia repetiu uma etapa editada: fica só a primeira
     if (e) { usados.add(e.id); return { ...e }; }
-    return { id: randomUUID().slice(0, 8), nome: limpo(semLacunas(x.nome), L.nome), equipe: limpo(semLacunas(x.equipe), L.equipe), texto: limpo(x.texto, L.texto) };
+    const onde = limpo(semLacunas(x.onde), L.onde);
+    return { id: randomUUID().slice(0, 8), nome: limpo(semLacunas(x.nome), L.nome), equipe: limpo(semLacunas(x.equipe), L.equipe), ...(onde ? { onde } : {}), texto: limpo(x.texto, L.texto) };
   };
   const vale = (p: Passo | null): p is Passo => !!p && p.nome.length >= 2;
   // A posição de cada passo na resposta, para achar a etapa de cada divergência depois de descartar os vazios.
@@ -225,7 +237,9 @@ export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: 
       if (!vale(s)) return [];
       if (!s.editada) {
         if (repeteAEtapa(e, s)) return []; // a atividade que só repete o nome da etapa não diz nada
-        s.equipe = equipeDaAtividade(e, s); // a equipe da etapa já aparece no título: na atividade, só fica quando é outra
+        s.equipe = equipeDaAtividade(e, s); // quem executa a etapa já aparece no título: na atividade, só fica quando é outro
+        const onde = ondeDaAtividade(e, s); // o mesmo para onde acontece (decisão 308)
+        if (onde) s.onde = onde; else delete s.onde;
       }
       idEm.set(`${i + 1}.${k + 1}`, s.id);
       return [s];

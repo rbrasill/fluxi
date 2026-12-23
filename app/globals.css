@@ -3492,6 +3492,9 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-linha-fixa { cursor: default; }
 .etapas-lista small { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 13.5px; line-height: 1.4; font-weight: 400; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
 .etapas-lista small svg { flex: none; margin-top: 3px; }
+/* Quem executa e onde acontece (decisão 308): lado a lado; quando não cabem, um embaixo do outro. */
+.etapas-meta { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 1px; }
+.etapas-sub .etapas-meta { margin-top: 2px; }
 .etapas-lista button:focus-visible, .etapas-todas:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; border-radius: var(--canto-p); }
 .etapas-seta, .etapas-lapis, .etapas-ordem button { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--neutro-texto-2); cursor: pointer; }
 .etapas-seta:hover, .etapas-ordem button:hover:not(:disabled) { background: #F0F1F5; }
@@ -3569,7 +3572,8 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-pub h4 { font-size: 15px; line-height: 1.35; }
 .etapas-pub-sub-num { margin-right: 3px; color: #4468B0; }
 .etapas-pub p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--neutro-texto); overflow-wrap: anywhere; white-space: pre-line; }
-.etapas-pub-bloco > .etapas-equipe, .etapas-pub-bloco > p { padding-left: 17px; }
+.etapas-pub-bloco > .etapas-pub-meta, .etapas-pub-bloco > p { padding-left: 17px; }
+.etapas-pub-meta { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 2px; }
 /* Num nome de equipe com mais de uma linha, o ícone fica na primeira. */
 .etapas-equipe { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 14px; font-weight: 600; line-height: 1.4; color: #4468B0; overflow-wrap: anywhere; }
 .etapas-equipe svg { flex: none; margin-top: 2px; }
@@ -3579,7 +3583,7 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-pub-bloco:last-child .etapas-pub-linha { bottom: -12px; }
 .etapas-pub-seta { position: absolute; left: 13px; bottom: 2px; border: 5px solid transparent; border-top: 7px solid #C6C8DA; border-bottom: 0; }
 .etapas-pub-sub { padding-left: 30px; }
-.etapas-pub-sub > .etapas-equipe, .etapas-pub-sub > p { padding-left: 0; }
+.etapas-pub-sub > .etapas-pub-meta, .etapas-pub-sub > p { padding-left: 0; }
 .etapas-pub-galho { position: absolute; left: -31.5px; top: -1px; overflow: visible; }
 @media (max-width: 640px) {
   .etapas-lista { --col: 36px; --vao: 12px; --y: 28px; }
@@ -3601,7 +3605,7 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
   .etapas-proc .sec-titulo-acoes { margin-left: 0; flex-wrap: wrap; }
   .etapas-descricoes { grid-template-columns: minmax(0, 1fr); }
   .etapas-pub h3 { padding: 8px 12px; font-size: 16px; }
-  .etapas-pub-bloco > .etapas-equipe, .etapas-pub-bloco > p { padding-left: 13px; }
-  .etapas-pub-sub > .etapas-equipe, .etapas-pub-sub > p { padding-left: 0; }
+  .etapas-pub-bloco > .etapas-pub-meta, .etapas-pub-bloco > p { padding-left: 13px; }
+  .etapas-pub-sub > .etapas-pub-meta, .etapas-pub-sub > p { padding-left: 0; }
 }
 @media print { .etapas-pub > li { break-inside: avoid; } }

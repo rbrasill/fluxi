@@ -5,7 +5,7 @@ import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { textoPuro } from '@/lib/pop/texto-rico';
-import { comRespostas, equipeDaAtividade, type EtapasGuardadas, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { comRespostas, equipeDaAtividade, ondeDaAtividade, type EtapasGuardadas, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { atualizarProcesso, gerarEtapas } from '@/lib/processos';
 import { gravarEtapas } from './gravar';
 import { useAoVoltar, useJanela } from './janela';
@@ -152,9 +152,9 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
             <ol className="etapas-mini">
               {etapas.map((e, i) => (
                 <li key={e.id}><b>{i + 1}</b>
-                  <div><strong>{e.nome}</strong>{e.equipe && <small>{e.equipe}</small>}{e.texto && <p>{e.texto}</p>}
+                  <div><strong>{e.nome}</strong>{(e.equipe || e.onde) && <small>{[e.equipe, e.onde].filter(Boolean).join(' · ')}</small>}{e.texto && <p>{e.texto}</p>}
                     {e.subetapas.map((s, k) => {
-                      const quem = equipeDaAtividade(e, s);
+                      const quem = [equipeDaAtividade(e, s), ondeDaAtividade(e, s)].filter(Boolean).join(' · '); // só o que não é igual ao da etapa
                       return <div className="etapas-mini-sub" key={s.id}><strong><span>{i + 1}.{k + 1}</span>{s.nome}</strong>{quem && <small>{quem}</small>}{s.texto && <p>{s.texto}</p>}</div>;
                     })}
                   </div>

@@ -1,5 +1,5 @@
 // A descrição e as etapas do processo em PDF (decisões 299 e 300), com o desenho validado pelo Rafael: a textura no topo, o
-// número num círculo branco, o título da etapa num cartão, a equipe em azul com o ícone e a linha de pontos que desce de
+// número num círculo branco, o título da etapa num cartão, quem executa e onde acontece em azul, cada um com o ícone (decisão 308), e a linha de pontos que desce de
 // uma etapa à outra, de onde saem as atividades. Mesmo motor do POP (pdfmake), com a fonte da plataforma.
 //
 // O pdfmake não tem sombra, linha de pontos redondos nem curva. Por isso o texto é montado normalmente e o resto (sombras,
@@ -14,14 +14,14 @@ import pdfmake from 'pdfmake';
 import { textoRicoPdf } from '@/lib/pop/pdf';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { ErroApi } from '@/lib/server/http';
-import { equipeDaAtividade, type EtapaPublica } from './etapas';
+import { equipeDaAtividade, ondeDaAtividade, type EtapaPublica } from './etapas';
 
 export type DadosDoPdf = {
   nome: string; descricao: string; etapas: EtapaPublica[];
   onde: { organizacao: string | null; area: string | null };
 };
 type Bloco = Record<string, unknown>;
-type Passo = { nome: string; equipe: string; texto: string };
+type Passo = { nome: string; equipe: string; texto: string; onde?: string };
 type Posicao = { pg: number; y: number };
 /** Uma etapa ou uma atividade, com a altura medida e, depois, o lugar em que ficou. */
 type Parte = { etapa: number; sub: boolean; /** O número da atividade ("9.2"); vazio na etapa. */ numero: string; passo: Passo; altura: number; pg: number; y: number; cartao: number; fim: number; inteira: boolean };
@@ -141,15 +141,26 @@ function ajustarGlifos<T>(no: T): T {
 const PESSOA = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${AZUL}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="4.3"/><path d="M4 21.5v-1.2c0-3.6 3-5.8 8-5.8s8 2.2 8 5.8v1.2z"/></svg>`;
 
 const forte = (t: string, tamanho: number, margem: number[]): Bloco => ({ text: comGlifos(t), font: 'Jakarta', bold: true, fontSize: tamanho, color: TITULO, lineHeight: 1.12, margin: margem });
-const equipe = (q: string, baixo: number): Bloco[] => (q ? [{ columns: [{ svg: PESSOA, width: 12 }, { text: comGlifos(q), font: 'JakartaMedia', fontSize: 10.5, color: AZUL, width: '*', margin: [0, -0.4, 0, 0] }], columnGap: 6, margin: [0, 0, 0, baixo] }] : []);
+const LOCAL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${AZUL}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
+const emAzul = (svg: string, t: string, largura: 'auto' | '*'): Bloco[] => [{ svg, width: 12 }, { text: comGlifos(t), font: 'JakartaMedia', fontSize: 10.5, color: AZUL, width: largura, margin: [0, -0.4, 0, 0] }];
+/**
+ * Quem executa e onde acontece (decisão 308), cada um com o ícone. Ficam na mesma linha; quando os dois juntos são
+ * compridos demais para isso, um vai embaixo do outro, para nenhum ficar espremido numa coluna estreita.
+ */
+function quem(q: string, o: string | undefined, baixo: number): Bloco[] {
+  if (!q && !o) return [];
+  if (q && o && q.length + o.length > 64) return [{ columns: emAzul(PESSOA, q, '*'), columnGap: 6, margin: [0, 0, 0, 2] }, { columns: emAzul(LOCAL, o, '*'), columnGap: 6, margin: [0, 0, 0, baixo] }];
+  // Entre os dois vai uma coluna vazia: o respiro não pode ser margem do ícone, que passaria por cima do texto ao lado.
+  return [{ columns: [...(q ? emAzul(PESSOA, q, o ? 'auto' : '*') : []), ...(q && o ? [{ text: '', width: 6 }] : []), ...(o ? emAzul(LOCAL, o, '*') : [])], columnGap: 6, margin: [0, 0, 0, baixo] }];
+}
 const corpo = (t: string): Bloco[] => (t ? [{ text: comGlifos(t), fontSize: 10, lineHeight: 1.34, color: TINTA }] : []);
 /** Um ponto invisível no texto, para saber em que altura (e em que página) ele ficou. */
 const marca = (id: string): Bloco => ({ id, text: ' ', fontSize: 0.1, lineHeight: 0.01 });
 
 /** O texto de uma parte. As marcas: `a` no começo, `b` no fim do cartão do título (só na etapa) e `c` no fim. */
 function conteudo({ sub, passo, numero }: Parte, k: number): Bloco {
-  if (sub) return { margin: [TEXTO + RECUO - MARGEM, 0, 0, 0], stack: [marca(`a${k}`), { columns: [{ ...forte(numero, 12.5, [0, 0, 0, 0]), color: AZUL, width: 'auto' }, { ...forte(passo.nome, 12.5, [0, 0, 0, 0]), width: '*' }], columnGap: 6, margin: [0, 0, 0, 3] }, ...equipe(passo.equipe, passo.texto ? 3.5 : 0), ...corpo(passo.texto), marca(`c${k}`)] };
-  const abaixo = [...equipe(passo.equipe, passo.texto ? 4 : 0), ...corpo(passo.texto)];
+  if (sub) return { margin: [TEXTO + RECUO - MARGEM, 0, 0, 0], stack: [marca(`a${k}`), { columns: [{ ...forte(numero, 12.5, [0, 0, 0, 0]), color: AZUL, width: 'auto' }, { ...forte(passo.nome, 12.5, [0, 0, 0, 0]), width: '*' }], columnGap: 6, margin: [0, 0, 0, 3] }, ...quem(passo.equipe, passo.onde, passo.texto ? 3.5 : 0), ...corpo(passo.texto), marca(`c${k}`)] };
+  const abaixo = [...quem(passo.equipe, passo.onde, passo.texto ? 4 : 0), ...corpo(passo.texto)];
   return { margin: [TEXTO - MARGEM, 0, 0, 0], stack: [marca(`a${k}`), forte(passo.nome, 14.5, [0, 6.5, RESPIRO, 6.5]), marca(`b${k}`), ...(abaixo.length ? [{ stack: abaixo, margin: [0, 8, 0, 0] }] : []), marca(`c${k}`)] };
 }
 
@@ -273,8 +284,8 @@ export async function gerarPdfDoProcesso(d: DadosDoPdf): Promise<Buffer> {
   const temDescricao = !!textoPuro(d.descricao).trim();
   const descricao = (margem: number[]): Bloco[] => (temDescricao ? [{ stack: ajustarGlifos(textoRicoPdf(d.descricao)), fontSize: 11.5, lineHeight: 1.4, color: TINTA, margin: margem }] : []);
   const nova = (etapa: number, passo: Passo, numero = ''): Parte => ({ etapa, sub: !!numero, numero, passo, altura: 0, pg: 1, y: 0, cartao: 0, fim: 0, inteira: true });
-  // A equipe da atividade só aparece quando não é a da etapa (decisão 307).
-  const partes = d.etapas.flatMap((e, i) => [nova(i, e), ...e.subetapas.map((s, k) => nova(i, { ...s, equipe: equipeDaAtividade(e, s) }, `${i + 1}.${k + 1}`))]);
+  // Na atividade, quem executa e onde acontece só aparecem quando não são os da etapa (decisões 307 e 308).
+  const partes = d.etapas.flatMap((e, i) => [nova(i, e), ...e.subetapas.map((s, k) => nova(i, { ...s, equipe: equipeDaAtividade(e, s), onde: ondeDaAtividade(e, s) }, `${i + 1}.${k + 1}`))]);
 
   // Cada montagem recebe blocos novos: o pdfmake guarda anotações nos que já usou.
   const base = (extra: Bloco): Bloco => ({ pageSize: 'A4', pageMargins: [MARGEM, TOPO, MARGEM, BAIXO], info: { title: `Etapas do processo: ${nome}` }, defaultStyle: { font: 'Jakarta', fontSize: 10, color: TINTA }, images: imagens, ...extra });

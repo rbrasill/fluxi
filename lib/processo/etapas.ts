@@ -1,18 +1,21 @@
 import { z } from 'zod';
 
 // As etapas do processo (decisão 299): como ele acontece, em texto, para quem precisa entender o processo. Cada etapa tem
-// quem faz (a equipe ou o cargo, com o setor, nunca o nome de uma pessoa), um texto curto e as atividades: as ações feitas
-// dentro dela, na ordem (decisão 307). A atividade pode ter só o nome, e a equipe dela só é preenchida quando é outra.
+// quem executa (`equipe`: o cargo ou a equipe, nunca o nome de uma pessoa), onde acontece (`onde`: a área, o setor ou
+// quem é de fora, decisão 308), um texto curto e as atividades: as ações feitas dentro dela, na ordem (decisão 307). A
+// atividade pode ter só o nome; quem executa e onde acontece só são preenchidos nela quando são outros.
 // No que o banco guarda, a lista de atividades continua com o nome antigo, `subetapas`: trocar mudaria o que já está
 // salvo e publicado. Aparecem na página do processo, na página pública e no PDF.
 
-export const LIMITES_DAS_ETAPAS = { etapas: 40, subetapas: 12, nome: 140, equipe: 140, texto: 1200 } as const;
+export const LIMITES_DAS_ETAPAS = { etapas: 40, subetapas: 12, nome: 140, equipe: 140, onde: 140, texto: 1200 } as const;
 const L = LIMITES_DAS_ETAPAS;
 
 export const PassoSchema = z.object({
   id: z.string().min(1).max(40),
   nome: z.string().trim().min(2, 'Dê um nome à etapa.').max(L.nome),
   equipe: z.string().trim().max(L.equipe),
+  /** Onde acontece (decisão 308). Opcional: o que foi salvo antes não tem, e vazio é o mesmo que não ter. */
+  onde: z.string().trim().max(L.onde).optional(),
   texto: z.string().trim().max(L.texto),
   /** Alguém mudou à mão: ao gerar de novo, a Maia mantém como está. */
   editada: z.boolean().optional(),
@@ -25,12 +28,16 @@ export type EtapaDoProcesso = z.infer<typeof EtapaDoProcessoSchema>;
 /** O que o processo guarda. `salvo_em` identifica a gravação: quem salva por cima de uma mais nova é avisado. */
 export type EtapasGuardadas = { etapas: EtapaDoProcesso[]; salvo_em: string };
 /** O que vai para a página pública e o PDF: sem ids nem marcas de edição. */
-export type EtapaPublica = { nome: string; equipe: string; texto: string; subetapas: { nome: string; equipe: string; texto: string }[] };
+export type PassoPublico = { nome: string; equipe: string; texto: string; onde?: string };
+export type EtapaPublica = PassoPublico & { subetapas: PassoPublico[] };
 
-const semMarcas = ({ nome, equipe, texto }: Passo) => ({ nome, equipe, texto });
+// `onde` só entra quando existe: assim o que já estava publicado continua com a mesma impressão digital (decisão 308).
+const semMarcas = ({ nome, equipe, texto, onde }: Passo): PassoPublico => ({ nome, equipe, texto, ...(onde ? { onde } : {}) });
 const semCaixa = (t: string) => t.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
-/** Quem faz a atividade, para mostrar: vazio quando é a equipe da etapa, que já aparece no título dela (decisão 307). */
+/** Quem executa a atividade, para mostrar: vazio quando é o mesmo da etapa, que já aparece no título dela (decisão 307). */
 export const equipeDaAtividade = (etapa: { equipe: string }, atividade: { equipe: string }) => (semCaixa(atividade.equipe) === semCaixa(etapa.equipe) ? '' : atividade.equipe.trim());
+/** Onde a atividade acontece, para mostrar: vazio quando é no mesmo lugar da etapa (decisão 308). */
+export const ondeDaAtividade = (etapa: { onde?: string }, atividade: { onde?: string }) => (semCaixa(atividade.onde ?? '') === semCaixa(etapa.onde ?? '') ? '' : (atividade.onde ?? '').trim());
 /** A atividade que só repete o nome da etapa, sem dizer mais nada. */
 export const repeteAEtapa = (etapa: { nome: string }, atividade: { nome: string; texto: string }) => !atividade.texto.trim() && semCaixa(atividade.nome) === semCaixa(etapa.nome);
 export const paraPublicar = (etapas: EtapaDoProcesso[] | null | undefined): EtapaPublica[] =>
@@ -93,8 +100,8 @@ const escapar = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * palavra e com inicial maiúscula (assim "Rosa" não se confunde com "rosa"). Não depende de como o nome foi cadastrado:
  * "JOÃO SOUZA" e "joão souza" também acham "João".
  */
-export function nomesNasEtapas(etapas: { nome: string; equipe: string; texto: string; subetapas?: { nome: string; equipe: string; texto: string }[] }[], pessoas: string[]) {
-  const tudo = etapas.flatMap((e) => [e, ...(e.subetapas ?? [])]).flatMap((x) => [x.nome, x.equipe, x.texto]).join('\n');
+export function nomesNasEtapas(etapas: { nome: string; equipe: string; texto: string; onde?: string; subetapas?: { nome: string; equipe: string; texto: string; onde?: string }[] }[], pessoas: string[]) {
+  const tudo = etapas.flatMap((e) => [e, ...(e.subetapas ?? [])]).flatMap((x) => [x.nome, x.equipe, x.onde ?? '', x.texto]).join('\n');
   const tem = (n: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])${escapar(n).replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`, flags).test(tudo);
   const achados = new Set<string>();
   for (const pessoa of new Set(pessoas.map((p) => p.trim().replace(/\s+/g, ' ')).filter((p) => p.length >= 3))) {
