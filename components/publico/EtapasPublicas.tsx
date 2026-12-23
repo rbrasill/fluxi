@@ -5,7 +5,7 @@ import { equipeDaAtividade, ondeDaAtividade, type EtapaPublica } from '@/lib/pro
 // As etapas do processo para leitura (decisão 299), com o mesmo desenho do PDF (decisões 300 e 303): o número num círculo,
 // o título num cartão, quem executa e onde acontece em azul (decisão 308), a linha de pontos que desce até a próxima etapa
 // e cada atividade da etapa (decisão 307) saindo dela numa curva, até um círculo vazio. Na atividade, quem executa e onde
-// acontece só aparecem quando não são os da etapa.
+// acontece só aparecem quando não são os da etapa. Depois da última etapa vem a marca de fim do PDF (decisões 311 e 312).
 // Usadas na página pública, na prévia e nas versões publicadas do processo.
 
 const Quem = ({ equipe, onde }: { equipe: string; onde?: string }) => (equipe || onde ? (
@@ -51,6 +51,8 @@ export function EtapasPublicas({ etapas, pdf }: { etapas: EtapaPublica[] | undef
           );
         })}
       </ol>
+      {/* A marca de fim, como no PDF: uma linha de cada lado e o losango no meio. */}
+      <p className="etapas-pub-fim"><span>Fim</span></p>
     </section>
   );
 }

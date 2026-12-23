@@ -3586,6 +3586,12 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-pub-bloco:last-child .etapas-pub-linha { bottom: -12px; }
 .etapas-pub-seta { position: absolute; left: 13px; bottom: 2px; border: 5px solid transparent; border-top: 7px solid #C6C8DA; border-bottom: 0; }
 .etapas-pub-sub { padding-left: 30px; }
+/* A marca de fim, depois da última etapa, com o desenho e as cores do PDF (decisões 311 e 312): uma linha fina de cada
+   lado e, no meio, um losango pequeno (um quadrado girado, de 52px de ponta a ponta) com "FIM". */
+.etapas-pub-fim { display: flex; align-items: center; gap: 20px; margin: 26px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; line-height: 1; text-transform: uppercase; color: #1A7460; }
+.etapas-pub-fim::before, .etapas-pub-fim::after { content: ''; flex: 1; height: 1px; background: #C5C9D5; }
+.etapas-pub-fim span { position: relative; z-index: 0; flex: none; display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding-left: .06em; }
+.etapas-pub-fim span::before { content: ''; position: absolute; z-index: -1; inset: 7.6px; border-radius: 5px; background: #DCF3EC; transform: rotate(45deg); }
 .etapas-pub-sub > .etapas-pub-meta, .etapas-pub-sub > p { padding-left: 0; }
 .etapas-pub-galho { position: absolute; left: -31.5px; top: -1px; overflow: visible; }
 @media (max-width: 640px) {
