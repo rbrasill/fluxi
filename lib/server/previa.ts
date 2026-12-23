@@ -2,6 +2,7 @@ import 'server-only';
 import { historicoDasVersoes } from '@/lib/pop/versao';
 import * as anexos from './anexos';
 import * as conexoes from './conexoes';
+import * as etapasGuardadas from './etapas-guardadas';
 import * as fluxogramas from './fluxogramas';
 import { coresDoProcesso, type IconeDoProcesso } from '@/lib/icones';
 import { ErroApi } from './http';
@@ -78,12 +79,13 @@ export async function previaDoProcesso(id: string) {
   // O Mapa de conexões como sairia publicado agora (decisão 160).
   const ligados = conexoes.paraPublicacao(await conexoes.doProcesso(id));
   const mapa = await conexoes.mapaPublico(ligados);
+  const etapas = await etapasGuardadas.paraPublicacao(id);
   const fluxo = f;
   const descricao = processo.descricao ?? '';
   const publicada = lista[0]?.versao ?? null;
-  const pendente = !processo.publicado_em || processo.publicacao_hash !== processos.hashDoProcesso({ nome: processo.nome, descricao }, fluxo ? { nome: fluxo.nome, xml: fluxo.xml ?? '' } : null, conexoes.paraHash(ligados));
+  const pendente = !processo.publicado_em || processo.publicacao_hash !== processos.hashDoProcesso({ nome: processo.nome, descricao }, fluxo ? { nome: fluxo.nome, xml: fluxo.xml ?? '' } : null, conexoes.paraHash(ligados), etapas);
   return {
-    nome: processo.nome, codigo: processo.codigo, descricao,
+    nome: processo.nome, codigo: processo.codigo, descricao, etapas,
     onde: { organizacao: processo.area?.organizacao?.nome ?? null, area: processo.area?.nome ?? null, processo: null },
     // A imagem do fluxograma de hoje sai pela rota do app (`/api/fluxogramas/<id>/svg`).
     fluxograma: fluxo ? { id: fluxo.id, nome: fluxo.nome, tem_svg: !!fluxo.tem_svg } : null,

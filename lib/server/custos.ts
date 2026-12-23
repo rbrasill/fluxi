@@ -405,7 +405,7 @@ export async function custosDe(nivel: NivelDeCusto, id: string, periodo: { de?: 
         itens.push({ processo_id: u.processo_id, recurso: 'entrevistas', parte, usd: Number(u.custo_usd) || 0, dia: diaDe(u.criado_em), uso: entrevistaDaOrigem(u.origem_id) });
         continue;
       }
-      const recurso = (['fluxograma', 'texto', 'ordem', 'transcricao'] as const).find((r) => r === u.recurso) ?? 'outros';
+      const recurso = (['fluxograma', 'texto', 'ordem', 'etapas', 'transcricao'] as const).find((r) => r === u.recurso) ?? 'outros';
       itens.push({ processo_id: u.processo_id, recurso, usd: Number(u.custo_usd) || 0, dia: diaDe(u.criado_em), uso: u.id });
     }
   }
@@ -421,7 +421,7 @@ export async function custosDe(nivel: NivelDeCusto, id: string, periodo: { de?: 
     return { usd, brl: semCotacao ? null : brl };
   };
 
-  const ORDEM: RecursoDeCusto[] = ['entrevistas', 'fluxograma', 'texto', 'ordem', 'transcricao', 'outros'];
+  const ORDEM: RecursoDeCusto[] = ['entrevistas', 'fluxograma', 'etapas', 'texto', 'ordem', 'transcricao', 'outros'];
   const recursos = ORDEM.map((r) => {
     const lista = noPeriodo.filter((i) => i.recurso === r);
     return {

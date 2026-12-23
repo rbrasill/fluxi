@@ -3,6 +3,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Trilha } from '@/components/Trilha';
 import { Icone } from '@/components/Icone';
+import { EtapasPublicas } from '@/components/publico/EtapasPublicas';
 import { RicoPublico } from '@/components/publico/Referencias';
 import { ICONE_DOC } from '@/components/SeloDocumento';
 import { textoPuro } from '@/lib/pop/texto-rico';
@@ -74,6 +75,7 @@ export default function VersaoDoProcessoPage() {
             <RicoPublico valor={doc.descricao} refs={doc.referencias} de={null} />
           </section>
         )}
+        <EtapasPublicas etapas={doc.etapas} />
         {doc.fluxograma ? (
           <section className="pub-secao" id="fluxograma">
             <h2>Fluxograma do processo</h2>

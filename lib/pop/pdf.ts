@@ -375,7 +375,7 @@ function aparar(blocos: BlocoTexto[]) {
 }
 
 /** Blocos do pdfmake para um texto com formatação. */
-function textoRicoPdf(valor: string, referencias?: DadosPop['referencias']): Bloco[] {
+export function textoRicoPdf(valor: string, referencias?: DadosPop['referencias']): Bloco[] {
   const paragrafo = (trechos: Trecho[]): Bloco => {
     const runs = trechosPdf(trechos);
     return { text: runs.length ? runs : ' ' };

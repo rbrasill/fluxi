@@ -35,7 +35,7 @@ function datasDe(p: Periodo): { de?: string; ate?: string } {
   return {};
 }
 
-const ICONE_DO_RECURSO: Record<RecursoDeCusto, string> = { entrevistas: 'conversa', fluxograma: 'fluxo', texto: 'texto', ordem: 'lista', transcricao: 'audio', outros: 'ia' };
+const ICONE_DO_RECURSO: Record<RecursoDeCusto, string> = { entrevistas: 'conversa', fluxograma: 'fluxo', texto: 'texto', ordem: 'lista', etapas: 'layout', transcricao: 'audio', outros: 'ia' };
 /** Quanto do total: a participação em porcentagem diz o que a barra não dizia (decisão 266). */
 const parte = (usd: number, total: number) => { if (!total || !usd) return '—'; const p = (usd / total) * 100; return p < 1 ? '< 1%' : `${Math.round(p)}%`; };
 const usos = (recurso: string, n: number) => (recurso === 'entrevistas' ? `${n} ${n === 1 ? 'entrevista' : 'entrevistas'}` : `${n} ${n === 1 ? 'uso' : 'usos'}`);

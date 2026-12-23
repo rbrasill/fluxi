@@ -1,6 +1,8 @@
 import 'server-only';
 import { esquecerAcessos } from './acesso';
 import * as conexoes from './conexoes';
+import * as etapasGuardadas from './etapas-guardadas';
+import { paraPublicar, type EtapaPublica } from '@/lib/processo/etapas';
 import * as fluxogramas from './fluxogramas';
 import { semColunaDoCriador } from './criador';
 import { createHash } from 'node:crypto';
@@ -21,11 +23,12 @@ const CAMPOS = 'id, codigo, nome, descricao, icone, area_id, arquivado_em, link_
  * Impressão digital do que vai para a página pública do processo (decisão 129): o nome, a descrição, o desenho do
  * fluxograma (o XML, não a imagem, que o editor refaz ao abrir) e os processos ligados no Mapa de conexões. Diferente da publicada: "Alterações não publicadas".
  */
-export function hashDoProcesso(p: { nome: string; descricao: string | null }, fluxo: { nome: string; xml: string | null } | null, ligados: ReturnType<typeof conexoes.paraHash> = null) {
+export function hashDoProcesso(p: { nome: string; descricao: string | null }, fluxo: { nome: string; xml: string | null } | null, ligados: ReturnType<typeof conexoes.paraHash> = null, etapas: EtapaPublica[] = []) {
   // As conexões (decisão 160) entram só quando há alguma: sem conexões, a impressão é a mesma de antes, e os processos
   // já publicados não passam a mostrar "Alterações não publicadas" à toa.
   const base: unknown[] = [p.nome, p.descricao ?? '', fluxo ? [fluxo.nome, fluxo.xml ?? ''] : null];
   if (ligados) base.push(ligados);
+  if (etapas.length) base.push(['etapas', etapas]); // decisão 299: também só quando há alguma
   return createHash('sha256').update(JSON.stringify(base)).digest('hex');
 }
 
@@ -91,11 +94,12 @@ export async function obter(id: string) {
   ]);
   for (const r of [p, g, o]) if (r.error) throw r.error;
   if (!p.data) throw new ErroApi(404, 'Processo não encontrado');
-  const [refs, referenciado_em, lista, ligados] = await Promise.all([
+  const [refs, referenciado_em, lista, ligados, etapas] = await Promise.all([
     referencias.resolverDosTextos([p.data.descricao as string]),
     referencias.referenciadoEm({ tipo: 'processo', id }),
     versoes.doProcesso.listar(id),
     conexoes.doProcesso(id),
+    etapasGuardadas.doProcesso(id),
   ]);
   // Publicado e diferente do que está na página pública (decisão 129). O XML do fluxograma só entra na conta.
   const { publicacao_hash, ...processo } = p.data as typeof p.data & { publicacao_hash: string | null };
@@ -103,12 +107,13 @@ export async function obter(id: string) {
   const semXml = (f: (Fluxo & { tipo: fluxogramas.Tipo }) | null) => { if (!f) return null; const { xml: _xml, ...resto } = f; return resto; };
   const asIs = fluxos.as_is;
   const alteracoes_nao_publicadas = !!processo.publicado_em
-    && publicacao_hash !== hashDoProcesso(processo as { nome: string; descricao: string | null }, asIs ? { nome: asIs.nome, xml: asIs.xml ?? '' } : null, conexoes.paraHash(ligados));
+    && publicacao_hash !== hashDoProcesso(processo as { nome: string; descricao: string | null }, asIs ? { nome: asIs.nome, xml: asIs.xml ?? '' } : null, conexoes.paraHash(ligados), paraPublicar(etapas.guardadas?.etapas));
   return {
     ...processo,
     alteracoes_nao_publicadas,
     referencias: refs, referenciado_em, // decisão 35
     versoes: lista, // as versões publicadas, da mais nova para a mais antiga (decisão 139)
+    etapas: etapas.guardadas, etapas_disponivel: etapas.disponivel, // as etapas em texto (decisão 299); falso: falta a migração 0049
     conexoes: ligados, // processos anteriores e posteriores (decisão 160); nulo: falta a migração 0035
     fluxograma: semXml(asIs), // o As Is: um de cada tipo por processo (decisões 31 e 207)
     fluxograma_to_be: semXml(fluxos.to_be),

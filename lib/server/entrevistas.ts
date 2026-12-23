@@ -677,9 +677,11 @@ export async function listar(pessoa?: Pessoa | null) {
  * de cada conversa, tudo o que foi gerado: quem é a pessoa, a descrição do processo, a ficha inteira (etapas com
  * responsável, ferramentas, entradas, saídas, regras e exceções), as dificuldades, os pontos em aberto, as
  * perguntas para outra pessoa e a transcrição, com a marca de onde a pessoa voltou para completar. Só entram
- * conversas deste processo, e só as que têm falas.
+ * conversas deste processo, e só as que têm falas. O mesmo material serve às etapas do processo (decisão 299): `para`
+ * só muda o que as mensagens dizem.
  */
-export async function textoParaFluxograma(processoId: string, ids: string[]) {
+export async function textoParaFluxograma(processoId: string, ids: string[], para: 'fluxograma' | 'etapas' = 'fluxograma') {
+  const noDestino = para === 'fluxograma' ? 'no fluxograma' : 'nas etapas';
   const unicos = [...new Set(ids)];
   if (!UUID.test(processoId) || !unicos.length || unicos.some((id) => !UUID.test(id))) throw new ErroApi(404, 'Conversa não encontrada neste processo.');
   const db = supabase();
@@ -700,13 +702,13 @@ export async function textoParaFluxograma(processoId: string, ids: string[]) {
     const turnos = (l.turnos as Turno[] | null) ?? [];
     const quem = nomes.get(l.entrevistado_id as string) ?? 'pessoa entrevistada';
     const deRegras = finalidadeDe(l) === 'regras';
-    if (l.arquivado_em) throw new ErroApi(409, `A conversa de ${quem} está arquivada. Restaure a entrevista para usar no fluxograma.`, 'arquivada');
-    if (emLigacao({ status: l.status as string, em_ligacao_ate: l.em_ligacao_ate as string | null })) throw new ErroApi(409, `${quem} está conversando com a Maia agora. A conversa entra no fluxograma quando a ligação terminar.`, 'em_ligacao');
-    if (!turnos.some((t) => t.quem !== 'ia' && !t.apoio)) throw new ErroApi(422, `A conversa de ${quem} ainda não tem falas para virar fluxograma.`);
+    if (l.arquivado_em) throw new ErroApi(409, `A conversa de ${quem} está arquivada. Restaure a entrevista para usar ${noDestino}.`, 'arquivada');
+    if (emLigacao({ status: l.status as string, em_ligacao_ate: l.em_ligacao_ate as string | null })) throw new ErroApi(409, `${quem} está conversando com a Maia agora. A conversa entra ${noDestino} quando a ligação terminar.`, 'em_ligacao');
+    if (!turnos.some((t) => t.quem !== 'ia' && !t.apoio)) throw new ErroApi(422, `A conversa de ${quem} ainda não tem falas para ${para === 'fluxograma' ? 'virar fluxograma' : 'gerar as etapas'}.`);
     const r = (l.resultado as ResultadoEntrevista | null) ?? null;
     const f = r?.ficha;
     const falta = deRegras ? 0 : etapasAConfirmar(f?.etapas);
-    if (falta) throw new ErroApi(409, `A conversa de ${quem} tem ${falta === 1 ? '1 etapa' : `${falta} etapas`} a confirmar. Abra a conversa e confirme as etapas para gerar o fluxograma.`, 'etapas_a_confirmar');
+    if (falta) throw new ErroApi(409, `A conversa de ${quem} tem ${falta === 1 ? '1 etapa' : `${falta} etapas`} a confirmar. Abra a conversa e confirme as etapas para ${para === 'fluxograma' ? 'gerar o fluxograma' : 'usá-la aqui'}.`, 'etapas_a_confirmar');
     const perfil = perfilDe(r);
     const descricao = r?.descricao ? textoPuro(r.descricao).replace(/\s+/g, ' ').trim() : '';
     // Conversa de regras de negócio (decisão 255): em vez da ficha, as regras que saíram dela, com a situação de cada uma.

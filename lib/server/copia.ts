@@ -1,5 +1,6 @@
 import 'server-only';
 import { garantir as garantirArea } from './areas';
+import * as etapasGuardadas from './etapas-guardadas';
 import * as fluxogramas from './fluxogramas';
 import type { IconeDoProcesso } from '@/lib/icones';
 import * as pops from './pops';
@@ -19,6 +20,9 @@ export async function copiarProcesso(id: string, p: { area_id: string; nome?: st
   const descricao = (origem.descricao as string | null) ?? '';
   const novo = await processos.criar({ nome, area_id: area.id, descricao, icone: (origem as { icone?: IconeDoProcesso | null }).icone ?? null }, pessoa?.id ?? null); // a cópia leva o ícone
   if (descricao) await referencias.indexar({ tipo: 'processo', id: novo.id as string }, [{ campo: 'descricao', valor: descricao }]);
+
+  // As etapas vão junto (decisão 299): são o conteúdo do processo, como a descrição.
+  if (origem.etapas?.etapas.length) await etapasGuardadas.salvar(novo.id as string, { etapas: origem.etapas.etapas, antes: null, com_nomes: true });
 
   let fluxograma = false;
   if (origem.fluxograma) {

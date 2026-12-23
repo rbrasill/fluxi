@@ -3,7 +3,7 @@ import { ErroCliente } from './fluxogramas';
 // Custos da Maia por organização, área e processo (decisão 257). Só administradores.
 
 export type NivelDeCusto = 'organizacao' | 'area' | 'processo';
-export type RecursoDeCusto = 'entrevistas' | 'fluxograma' | 'texto' | 'ordem' | 'transcricao' | 'outros';
+export type RecursoDeCusto = 'entrevistas' | 'fluxograma' | 'texto' | 'ordem' | 'etapas' | 'transcricao' | 'outros';
 /** Em dólar (o que os serviços cobram) e em reais, pela cotação do dia de cada uso; `brl` é null sem cotação. */
 export type Valor = { usd: number; brl: number | null };
 
@@ -26,6 +26,7 @@ export const NOME_DO_RECURSO: Record<RecursoDeCusto, string> = {
   fluxograma: 'Fluxogramas',
   texto: 'Revisão de textos',
   ordem: 'Ordem dos passos',
+  etapas: 'Etapas do processo',
   transcricao: 'Transcrição de áudio',
   outros: 'Outros',
 };

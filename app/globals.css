@@ -3470,3 +3470,82 @@ a.custos-nome:hover { text-decoration: underline; }
 /* Segundo grupo de indicadores do Painel da Maia (decisão 266). */
 .pm-grupo { display: flex; flex-direction: column; gap: 12px; }
 .pm-grupo > h2 { margin: 4px 0 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+
+/* As etapas do processo em texto (decisão 299): a lista na página do processo, os dois diálogos e a leitura (página pública). */
+.etapas-proc { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 20px; }
+.etapas-proc h3 { margin: 0; font-size: 16px; }
+.etapas-proc .notice, .dialogo-gerar-etapas .etapas-bloco > .notice { margin: 0; }
+.etapas-lista, .etapas-pub, .etapas-mini { list-style: none; margin: 0; padding: 0; }
+.etapas-lista > li + li { border-top: 1px solid var(--neutro-borda); }
+.etapas-linha { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 4px; border: 0; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.etapas-linha:hover .etapas-nome strong { color: var(--indigo-700); }
+.etapas-linha:focus-visible, .etapas-acoes button:focus-visible, .etapas-todas:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; border-radius: var(--canto-p); }
+.etapas-linha > svg { flex: none; color: var(--neutro-rotulo); transition: transform .15s; }
+.etapas-linha[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.etapas-num { flex: none; width: 30px; font-size: 20px; font-weight: 800; line-height: 1.1; color: #075985; }
+.etapas-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.etapas-nome strong { font-size: 15px; font-weight: 600; color: var(--neutro-texto); overflow-wrap: anywhere; }
+.etapas-nome small { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 400; color: var(--neutro-texto-2); }
+.etapas-nome small svg { flex: none; }
+.etapas-corpo { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 4px 16px 48px; }
+.etapas-corpo[hidden] { display: none; }
+.etapas-corpo p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--neutro-texto); overflow-wrap: anywhere; white-space: pre-line; }
+.etapas-acoes { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.etapas-acoes button, .etapas-todas { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--indigo-700); cursor: pointer; }
+.etapas-acoes button:hover, .etapas-todas:hover { text-decoration: underline; }
+.etapas-sub { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 0 0 42px; }
+.etapas-galho { position: absolute; left: 2px; top: -4px; width: 28px; height: 22px; box-sizing: border-box; border: 0 dotted #BDB8CC; border-left-width: 2px; border-bottom-width: 2px; border-bottom-left-radius: 10px; }
+.etapas-galho::after { content: ''; position: absolute; right: -8px; bottom: -6px; border: 5px solid transparent; border-left: 7px solid #BDB8CC; border-right: 0; }
+.etapas-pe { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.etapas-todas { margin-left: auto; }
+.etapas-excluir { margin-right: auto; color: var(--danger); }
+
+.etapas-bloco { display: flex; flex-direction: column; gap: 10px; }
+.etapas-bloco h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--neutro-texto); }
+.dialogo-gerar-etapas .lista-pessoas { max-height: 230px; }
+.etapas-duvida { margin: 0; padding: 12px 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); min-width: 0; }
+.etapas-duvida legend { float: left; width: 100%; padding: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--neutro-texto); }
+.etapas-duvida label { clear: both; display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 14px; cursor: pointer; }
+.etapas-duvida span { display: flex; flex-direction: column; }
+.etapas-duvida small { font-size: 13px; color: var(--neutro-texto-2); }
+.etapas-duvida input, .etapas-descricoes input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--indigo-700); }
+.etapas-descricoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.etapas-descricoes label { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); font-size: 14px; line-height: 1.5; cursor: pointer; }
+.etapas-descricoes label:has(:checked) { border-color: var(--indigo-500); background: var(--indigo-50); }
+.etapas-descricoes b { display: block; margin-bottom: 4px; }
+.etapas-descricao { margin: 0; font-size: 14px; line-height: 1.55; }
+.etapas-mini { display: flex; flex-direction: column; gap: 12px; }
+.etapas-mini li { display: flex; gap: 10px; font-size: 14px; line-height: 1.5; }
+.etapas-mini li > b { flex: none; width: 22px; font-weight: 800; color: #075985; }
+.etapas-mini li > div { min-width: 0; }
+.etapas-mini strong, .etapas-mini small { display: block; }
+.etapas-mini strong { font-weight: 600; }
+.etapas-mini small { font-size: 13px; color: var(--neutro-texto-2); }
+.etapas-mini p { margin: 2px 0 0; color: var(--neutro-texto); }
+.etapas-mini-sub { margin-top: 8px; padding-left: 12px; border-left: 2px dotted #BDB8CC; }
+
+.etapas-pub > li { display: flex; padding-bottom: 26px; }
+.etapas-pub > li:last-child { padding-bottom: 0; }
+.etapas-pub-num { flex: none; width: 56px; font-size: 30px; font-weight: 800; line-height: 1; color: #111; }
+.etapas-pub-blocos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.etapas-pub-bloco { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.etapas-pub h3, .etapas-pub h4 { margin: 0; font-weight: 700; color: var(--neutro-texto); overflow-wrap: anywhere; }
+.etapas-pub h3 { font-size: 17px; }
+.etapas-pub h4 { font-size: 15px; }
+.etapas-pub p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--neutro-texto); overflow-wrap: anywhere; white-space: pre-line; }
+.etapas-equipe { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: #6D3FE8; }
+.etapas-equipe svg { flex: none; }
+.etapas-pub-linha { position: absolute; left: -46px; top: 0; bottom: -16px; border-left: 2px dotted #BDB8CC; }
+.etapas-pub-bloco:first-child .etapas-pub-linha { top: 40px; }
+.etapas-pub-bloco:last-child .etapas-pub-linha { bottom: -20px; }
+.etapas-pub-sub { padding-left: 4px; }
+.etapas-pub-sub .etapas-galho { left: -46px; top: -10px; width: 36px; }
+@media (max-width: 640px) {
+  .etapas-corpo { padding-left: 4px; }
+  .etapas-proc .sec-titulo-acoes { margin-left: 0; flex-wrap: wrap; }
+  .etapas-descricoes { grid-template-columns: minmax(0, 1fr); }
+  .etapas-pub-num { width: 46px; }
+  .etapas-pub-linha, .etapas-pub-sub .etapas-galho { left: -36px; }
+  .etapas-pub-sub .etapas-galho { width: 28px; }
+}
+@media print { .etapas-pub > li { break-inside: avoid; } }

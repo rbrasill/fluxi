@@ -1,6 +1,7 @@
 // Cliente da API de processos (a "pasta" de cada processo).
 import { ErroCliente } from './fluxogramas';
 import type { IconeDoProcesso } from './icones';
+import type { EtapaDoProcesso, EtapaPublica, EtapasGuardadas, PropostaDeEtapas } from './processo/etapas';
 import type { MapaPublico, ReferenciaPublica } from './publico';
 import type { ReferenciaResolvida, ReferenciadoEm } from './referencias';
 import type { PedidoDePublicacao, TipoDeVersao, VersaoPublicada } from './versao';
@@ -24,6 +25,7 @@ export type Processo = Omit<ProcessoResumo, 'total'> & {
   versoes: VersaoPublicada[]; // as versões publicadas, da mais nova para a mais antiga (decisão 139)
   referencias: Record<string, ReferenciaResolvida>; referenciado_em: ReferenciadoEm[];
   conexoes: ConexoesDoProcesso | null; // nulo: o banco ainda sem a tabela (migração 0035)
+  etapas: EtapasGuardadas | null; etapas_disponivel: boolean; // as etapas em texto (decisão 299); falso: falta a migração 0049
   fluxograma: { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string; tipo?: 'as_is' | 'to_be'; biblioteca?: 'inc' | 'nenhuma' } | null; // o As Is: é o do processo publicado
   fluxograma_to_be?: { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string; tipo?: 'as_is' | 'to_be'; biblioteca?: 'inc' | 'nenhuma' } | null; // o processo desejado (decisão 207)
   gravacoes: { id: string; nome: string; status: string; duracao_ms: number | null; processamento: string; criado_em: string; pop_nome: string | null; total_marcacoes: number }[];
@@ -61,7 +63,7 @@ export const publicarProcesso = (id: string, pedido: PedidoDePublicacao = {}) =>
   api<{ publicado_em: string; versao: string; versoes: VersaoPublicada[] }>(`/api/processos/${id}/publicar`, { method: 'POST', body: JSON.stringify(pedido) });
 /** Uma versão publicada do processo, como saiu naquele dia (só leitura), e a imagem do fluxograma dela. */
 export type VersaoPublicadaDoProcesso = {
-  nome: string; codigo: string; descricao: string; versao: string; publicado_em: string;
+  nome: string; codigo: string; descricao: string; etapas: EtapaPublica[]; versao: string; publicado_em: string;
   onde: { organizacao: string | null; area: string | null; processo: string | null };
   fluxograma: { nome: string; tem_svg: boolean } | null;
   referencias: Record<string, ReferenciaPublica>;
@@ -69,7 +71,7 @@ export type VersaoPublicadaDoProcesso = {
 };
 /** A prévia do processo antes de publicar (decisões 149 e 150): o que está na página do processo hoje. */
 export type PreviaDoProcesso = {
-  nome: string; codigo: string; descricao: string;
+  nome: string; codigo: string; descricao: string; etapas: EtapaPublica[];
   onde: { organizacao: string | null; area: string | null; processo: string | null };
   fluxograma: { id: string; nome: string; tem_svg: boolean } | null;
   pops: { nome: string; identificacao: string | null; codigo: string; versao: string; link_publico: string; publicado_em: string | null }[];
@@ -91,6 +93,12 @@ export const sinalizarSemProcesso = (id: string, relacao: RelacaoEntreProcessos,
 export const processosSinalizados = (id: string) => api<{ sem_anterior: string[]; sem_posterior: string[] }>(`/api/processos/${id}/conexoes`);
 export const desvincularProcesso = (id: string, relacao: RelacaoEntreProcessos, processo: string) =>
   api<ConexoesDoProcesso>(`/api/processos/${id}/conexoes?relacao=${relacao}&processo=${processo}`, { method: 'DELETE' });
+/** As etapas do processo (decisão 299): a proposta da Maia, que nada grava, e a gravação. `antes` é a versão que a tela tinha. */
+export const gerarEtapas = (id: string, fontes: { entrevistas: string[]; fluxograma: boolean; pops: boolean }) =>
+  api<PropostaDeEtapas>(`/api/processos/${id}/etapas/gerar`, { method: 'POST', body: JSON.stringify(fontes) });
+export const salvarEtapas = (id: string, p: { etapas: EtapaDoProcesso[]; antes: string | null; com_nomes?: boolean }) =>
+  api<EtapasGuardadas>(`/api/processos/${id}/etapas`, { method: 'PUT', body: JSON.stringify(p) });
+export const urlPdfDasEtapas = (id: string) => `/api/processos/${id}/etapas/pdf`;
 /** Só processo arquivado: apaga com os POPs, gravações e fluxograma dele. */
 export const excluirProcesso = (id: string) => api(`/api/processos/${id}`, { method: 'DELETE' });
 

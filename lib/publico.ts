@@ -2,6 +2,7 @@
 import type { IconeDoProcesso } from './icones';
 import type { ArquivoPublico } from './anexos';
 import { ErroCliente } from './fluxogramas';
+import type { EtapaPublica } from './processo/etapas';
 import type { ConteudoPop, Historico } from './pop/schema';
 import type { ReferenciaResolvida, Relacao } from './referencias';
 
@@ -27,6 +28,7 @@ export type NoDoMapaPublico = { nome: string; area: string | null; organizacao: 
 export type MapaPublico = { anteriores: NoDoMapaPublico[]; posteriores: NoDoMapaPublico[]; sem_anterior: boolean; sem_posterior: boolean; cores: { fundo: string; miolo: string; tinta: string }; icone: IconeDoProcesso | null };
 export type ProcessoPublico = {
   nome: string; codigo: string; descricao: string; onde: Onde;
+  etapas: EtapaPublica[]; // as etapas em texto (decisão 299); vazia: a versão publicada não tem
   publicado_em: string; // a versão publicada do processo (decisão 129)
   versao: string | null; // X.Y.Z (decisão 139); nula no que foi publicado antes do versionamento
   fluxograma: { link_publico: string; nome: string; tem_svg: boolean } | null;
@@ -51,5 +53,7 @@ export const obterProcessoPublico = (link: string) => api<ProcessoPublico>(`/api
 export const obterTituloPublico = (de: string) => api<{ titulo: string; url: string }>(`/api/publico/titulo?de=${encodeURIComponent(de)}`);
 export const urlSvg = (link: string) => `/api/publico/fluxogramas/${encodeURIComponent(link)}/svg`;
 export const urlDocumentoPublico = (link: string, formato: 'pdf') => `/api/publico/pops/${encodeURIComponent(link)}/${formato}`;
+
+export const urlPdfDoProcesso = (link: string) => `/api/publico/processos/${encodeURIComponent(link)}/pdf`;
 
 export const dataBr = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');

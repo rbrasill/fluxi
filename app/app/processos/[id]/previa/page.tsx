@@ -5,6 +5,7 @@ import { AvisoDePrevia, PreviaIndisponivel } from '@/components/AvisoDePrevia';
 import { Icone } from '@/components/Icone';
 import { RicoPublico } from '@/components/publico/Referencias';
 import { ICONE_DOC } from '@/components/SeloDocumento';
+import { EtapasPublicas } from '@/components/publico/EtapasPublicas';
 import { MapaDeConexoesPublico } from '@/components/publico/MapaDeConexoesPublico';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { obterPreviaDoProcesso, type PreviaDoProcesso } from '@/lib/processos';
@@ -52,6 +53,7 @@ export default function PreviaDoProcessoPage() {
             <RicoPublico valor={p.descricao} refs={p.referencias} de={null} />
           </section>
         )}
+        <EtapasPublicas etapas={p.etapas} />
         {p.fluxograma && (
           <section className="pub-secao" id="fluxograma">
             <h2>Fluxograma do processo</h2>

@@ -1,0 +1,281 @@
+import 'server-only';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import type { ConteudoPop } from '@/lib/pop/schema';
+import { textoPuro } from '@/lib/pop/texto-rico';
+import { textoDoDesenho } from '@/lib/processo/desenho';
+import { LIMITES_DAS_ETAPAS, nomesNasEtapas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { registrarUso } from './custos';
+import { custoAnalise, textoParaFluxograma } from './entrevistas';
+import * as guardadas from './etapas-guardadas';
+import * as fluxogramas from './fluxogramas';
+import { ErroApi } from './http';
+import { MODELO_FLUXO, chamarEstruturado, type UsoIa } from './ia';
+import { completarJson } from './ia-texto';
+import { TENANT_PADRAO, supabase } from './supabase';
+
+// As etapas do processo geradas pela Maia (decisão 299), em duas partes:
+// 1. O Claude Opus lê todas as fontes (as conversas e, se a pessoa quiser, o fluxograma e os POPs), junta o que várias
+//    pessoas contaram, põe em ordem, separa as subetapas e aponta onde as fontes não concordam.
+// 2. O GPT-6 Luna reescreve os textos em linguagem simples, sem mudar os fatos. Se ele não responder bem, ficam os
+//    textos do Opus, que já são completos.
+// Nada é salvo aqui: a pessoa confere, responde às divergências e só então grava.
+
+const L = LIMITES_DAS_ETAPAS;
+const LIMITE_JUNTAR_MS = 200_000; // as duas partes cabem nos 300 s da rota
+const LIMITE_ESCREVER_MS = 30_000; // por modelo (são até três)
+
+const PassoDaMaia = z.object({
+  mantem: z.string().describe('O id da etapa ou subetapa de <etapas_editadas> que esta representa; texto vazio quando não representa nenhuma'),
+  nome: z.string().describe('Verbo no infinitivo + objeto, até 8 palavras. Ex.: "Conferir o pedido"'),
+  equipe: z.string().describe('Quem faz: a equipe ou o cargo, com o setor. Ex.: "Equipe de compras", "Gerente do financeiro". Nunca o nome de uma pessoa'),
+  texto: z.string().describe('O que acontece, em uma a três frases curtas, na terceira pessoa do presente'),
+});
+const EtapasDaMaiaSchema = z.object({
+  pessoas_citadas: z.array(z.string()).describe('Os nomes de todas as pessoas citadas nas fontes. Servem só para o sistema conferir que nenhum foi parar no texto'),
+  descricao: z.string().describe('Descrição breve do processo, em duas a quatro frases: para que serve, quando começa e como termina. Sem detalhar as etapas'),
+  etapas: z.array(PassoDaMaia.extend({ subetapas: z.array(PassoDaMaia) })),
+  divergencias: z.array(z.object({
+    pergunta: z.string().describe('A pergunta curta que resolve a dúvida'),
+    etapa: z.number().int().describe('O número da etapa a que a resposta pertence, a partir de 1'),
+    subetapa: z.number().int().describe('O número da subetapa, a partir de 1; 0 quando a resposta pertence à própria etapa'),
+    opcoes: z.array(z.object({
+      resposta: z.string().describe('A resposta, em poucas palavras'),
+      origem: z.string().describe('De onde veio, pelo setor ou cargo, nunca pelo nome. Ex.: "Conversa com o setor de compras", "Fluxograma"'),
+      frase: z.string().describe('A frase completa que entra no fim do texto da etapa se a pessoa escolher esta resposta; vazia quando nada muda no texto'),
+    })),
+  })),
+});
+type DaMaia = z.infer<typeof EtapasDaMaiaSchema>;
+
+const SISTEMA = `Você organiza processos de trabalho. Recebe conversas em que pessoas de uma empresa contaram como um processo acontece, cada uma do seu ponto de vista, e às vezes também o fluxograma e os procedimentos (POPs) do processo. Devolve uma descrição breve e as etapas do processo inteiro, para quem precisa entender como ele funciona.
+
+Como juntar as fontes:
+- Cada pessoa costuma conhecer só uma parte. Junte as partes num processo só, na ordem em que as coisas acontecem, do começo ao fim.
+- O que várias pessoas contaram com palavras diferentes é uma etapa só. Não repita.
+- Não deixe de fora etapa que alguém contou, mesmo que só uma pessoa a conheça.
+- As conversas de mapeamento trazem as etapas. As de regras de negócio ajudam nas condições, nos prazos e nas exceções.
+- O fluxograma confirma a ordem e as decisões. Os POPs completam o que as conversas não disseram, sem levar para cá o passo a passo de tela.
+- Não invente nada: nenhuma etapa, prazo, valor, sistema ou responsável que não esteja nas fontes.
+
+Etapa e subetapa:
+- Etapa é um avanço do processo: algo que fica pronto e permite seguir adiante. Em geral, um processo tem de 4 a 12 etapas.
+- Crie uma subetapa quando outra equipe ou outro cargo faz uma parte daquela etapa, ou quando existe um desvio (um pedido recusado que precisa ser refeito, um caso fora da regra).
+- Se a mesma equipe só continua o trabalho, não é subetapa: fica no texto da etapa.
+- A maioria das etapas não tem subetapa.
+
+Quem faz:
+- Sempre a equipe ou o cargo, com o setor. Nenhum nome de pessoa em lugar nenhum: nem no nome, nem em quem faz, nem no texto, nem nas divergências. Quando a fonte só traz o nome, use o cargo ou o setor dela. Se não der para saber, escreva a equipe do setor.
+- Quando as fontes chamam o mesmo cargo de jeitos diferentes, escolha um e use sempre o mesmo.
+
+Texto de cada etapa:
+- Conta o que acontece, na terceira pessoa do presente ("A equipe confere o pedido no sistema"), e não dá ordens ("Confira o pedido").
+- Uma a três frases curtas e completas. Entram o que é feito, onde, a condição e o prazo que importam. Ficam de fora cliques, telas e detalhes de execução, que são do POP.
+- Exceção que muda o caminho entra no texto ou vira subetapa.
+
+Divergências:
+- Quando duas fontes dizem coisas que não podem ser verdade ao mesmo tempo (um prazo, um valor, quem faz, a ordem), não escolha: deixe o ponto fora do texto e aponte em "divergencias", com uma opção para cada versão.
+- Cada opção traz a frase pronta para entrar no texto. Jeitos diferentes de contar a mesma coisa não são divergência. Sem divergência, devolva a lista vazia. No máximo 6, as que mais importam.
+
+Etapas já editadas (<etapas_editadas>, quando vier):
+- Uma pessoa ajustou esses textos à mão e eles valem. Coloque cada um no lugar certo da sequência, preencha "mantem" com o id dele e repita o nome, a equipe e o texto como estão. Não crie outra etapa com o mesmo conteúdo.
+- Uma subetapa editada vem com a etapa a que ela pertence.
+- Se as fontes dizem algo diferente do texto editado, aponte em "divergencias", com a opção "Manter como está" (frase vazia).
+
+Escreva tudo em português do Brasil, com linguagem simples.`;
+
+const PROMPT_TEXTO = `Você é especialista em UX Writing. Reescreva os textos das etapas de um processo de trabalho para que qualquer pessoa da empresa, mesmo de outra área, entenda na primeira leitura.
+
+Regras:
+- Linguagem simples, clara e direta. Frases curtas, uma ideia por frase, voz ativa. Português do Brasil.
+- Conte o que acontece, na terceira pessoa do presente ("A equipe confere o pedido"). Não dê ordens ("Confira o pedido").
+- Mude só a forma, nunca o conteúdo. Não acrescente nem tire informação: condições, prazos, valores, sistemas e exceções continuam lá, com os mesmos números, escritos do mesmo jeito (o que está em algarismos continua em algarismos).
+- Mantenha iguais os nomes de sistemas, bancos, documentos e siglas.
+- "nome": verbo no infinitivo + objeto, até 8 palavras. "equipe": devolva igual.
+- Nunca escreva o nome de uma pessoa.
+- Sem travessão, sem listas e sem formatação. No máximo três frases por texto.
+- "descricao": duas a quatro frases, com o que é o processo, quando começa e como termina.
+- "frases": cada uma é uma opção que entra depois do texto do item indicado. Tem de fazer sentido logo após ele.
+- Devolva todos os itens e todas as frases, com os mesmos números.`;
+
+const texto = { type: 'string' } as const, inteiro = { type: 'integer' } as const;
+const objeto = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+const SCHEMA_TEXTO = {
+  nome: 'textos_das_etapas',
+  definicao: objeto({
+    descricao: texto,
+    itens: { type: 'array', items: objeto({ n: inteiro, nome: texto, equipe: texto, texto }) },
+    frases: { type: 'array', items: objeto({ n: inteiro, frase: texto }) },
+  }),
+};
+const RespostaDoTexto = z.object({
+  descricao: z.string(),
+  itens: z.array(z.object({ n: z.number(), nome: z.string(), equipe: z.string(), texto: z.string() })),
+  frases: z.array(z.object({ n: z.number(), frase: z.string() })),
+});
+
+export const FontesSchema = z.object({
+  entrevistas: z.array(z.string().uuid()).min(1, 'Escolha pelo menos uma conversa.'),
+  fluxograma: z.boolean(),
+  pops: z.boolean(),
+});
+export type Fontes = z.infer<typeof FontesSchema>;
+
+const numerosDe = (t: string) => [...new Set(t.match(/\d+(?:[.,]\d+)*/g) ?? [])].sort().join(' ');
+/** Sem travessão nem espaço sobrando: o texto vai para a página e para o PDF. */
+const limpo = (t: string, max: number) => t.replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+
+/** O fluxograma As Is em texto; vazio se o processo não tem ou se não há nada legível nele. */
+async function blocoDoFluxograma(id: string) {
+  const f = await fluxogramas.doProcesso<{ xml: string | null }>(id, 'as_is', 'xml');
+  const desenho = textoDoDesenho(f?.xml);
+  return desenho ? `<fluxograma>\nCada linha é uma seta do desenho:\n${desenho}\n</fluxograma>` : '';
+}
+
+/** Os POPs ativos do processo que a pessoa vê, resumidos: quem executa, o objetivo e os passos, sem os prints. */
+async function blocoDosPops(id: string, vePop: (popId: string) => boolean) {
+  const { data, error } = await supabase().from('pops').select('id, nome, conteudo').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).is('arquivado_em', null).order('nome');
+  if (error) throw error;
+  const curto = (t: string, n: number) => { const x = textoPuro(t).replace(/\s+/g, ' ').trim(); return x.length > n ? `${x.slice(0, n)}…` : x; };
+  let sobra = 60_000;
+  const blocos: string[] = [];
+  for (const p of (data ?? []) as { id: string; nome: string; conteudo: ConteudoPop | null }[]) {
+    if (!p.conteudo || !vePop(p.id)) continue;
+    const c = p.conteudo;
+    const linhas = [
+      `POP: ${p.nome}`, c.executor && `Quem executa: ${c.executor}`, textoPuro(c.objetivo ?? '') && `Objetivo: ${curto(c.objetivo, 500)}`,
+      ...(c.procedimentos ?? []).map((e, i) => `Etapa ${i + 1}: ${e.nome}\n${e.passos.map((s) => curto(s.texto, 220)).filter(Boolean).map((t) => `- ${t}`).join('\n')}`),
+    ].filter(Boolean).join('\n').slice(0, 7000);
+    if (linhas.length > sobra) break;
+    sobra -= linhas.length;
+    blocos.push(linhas);
+  }
+  return blocos.length ? `<pops>\n${blocos.join('\n\n')}\n</pops>` : '';
+}
+
+const soEditadas = (etapas: EtapaDoProcesso[]) => etapas.filter((e) => e.editada || e.subetapas.some((s) => s.editada));
+function blocoDasEditadas(etapas: EtapaDoProcesso[]) {
+  const linha = (p: Passo) => `id: ${p.id}\nnome: ${p.nome}\nequipe: ${p.equipe}\ntexto: ${p.texto}`;
+  const blocos = soEditadas(etapas).flatMap((e) => [
+    ...(e.editada ? [`[etapa ${etapas.indexOf(e) + 1} da lista atual]\n${linha(e)}`] : []),
+    ...e.subetapas.filter((s) => s.editada).map((s) => `[subetapa da etapa "${e.nome}"]\n${linha(s)}`),
+  ]);
+  return blocos.length ? `<etapas_editadas>\n${blocos.join('\n\n')}\n</etapas_editadas>` : '';
+}
+
+/**
+ * Monta a proposta a partir do que a Maia devolveu. O que uma pessoa editou volta exatamente como estava; se a Maia
+ * deixou algum de fora, ele entra perto de onde ficava, para nada escrito à mão se perder.
+ */
+export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: EtapaDoProcesso[]; divergencias: Divergencia[] } {
+  const editados = new Map<string, Passo>(soEditadas(atuais).flatMap((e) => [e as Passo, ...e.subetapas]).filter((p) => p.editada).map((p) => [p.id, { id: p.id, nome: p.nome, equipe: p.equipe, texto: p.texto, editada: true }]));
+  const usados = new Set<string>();
+  const passo = (x: { mantem: string; nome: string; equipe: string; texto: string }): Passo => {
+    const e = editados.get(x.mantem.trim());
+    if (e && !usados.has(e.id)) { usados.add(e.id); return { ...e }; }
+    return { id: randomUUID().slice(0, 8), nome: limpo(x.nome, L.nome), equipe: limpo(x.equipe, L.equipe), texto: limpo(x.texto, L.texto) };
+  };
+  const vale = (p: Passo) => p.nome.length >= 2;
+  // A posição de cada passo na resposta, para achar a etapa de cada divergência depois de descartar os vazios.
+  const idEm = new Map<string, string>();
+  const etapas = r.etapas.slice(0, L.etapas).flatMap((x, i): EtapaDoProcesso[] => {
+    const e = passo(x);
+    if (!vale(e)) return [];
+    idEm.set(`${i + 1}.0`, e.id);
+    const subetapas = x.subetapas.slice(0, L.subetapas).flatMap((y, k) => { const s = passo(y); if (!vale(s)) return []; idEm.set(`${i + 1}.${k + 1}`, s.id); return [s]; });
+    return [{ ...e, subetapas }];
+  });
+  if (!etapas.length) throw new ErroApi(422, 'A Maia não encontrou etapas nas fontes escolhidas. Marque outras conversas e tente de novo.');
+
+  // Os editados que a Maia deixou de fora.
+  atuais.forEach((e, i) => {
+    const faltam = e.subetapas.filter((s) => s.editada && !usados.has(s.id)).map((s) => ({ ...editados.get(s.id)! }));
+    if (e.editada && !usados.has(e.id)) { etapas.splice(Math.min(i, etapas.length), 0, { ...editados.get(e.id)!, subetapas: faltam }); return; }
+    if (!faltam.length) return;
+    const mae = etapas.find((x) => x.id === e.id) ?? etapas[Math.min(i, etapas.length - 1)];
+    mae.subetapas.push(...faltam);
+  });
+
+  const divergencias = r.divergencias.slice(0, 6).flatMap((d): Divergencia[] => {
+    const passo_id = idEm.get(`${d.etapa}.${d.subetapa}`) ?? idEm.get(`${d.etapa}.0`);
+    const opcoes = d.opcoes.map((o) => ({ resposta: limpo(o.resposta, 160), origem: limpo(o.origem, 120), frase: limpo(o.frase, 400) })).filter((o) => o.resposta).slice(0, 5);
+    return passo_id && opcoes.length > 1 ? [{ pergunta: limpo(d.pergunta, 240), passo_id, opcoes }] : [];
+  });
+  return { etapas, divergencias };
+}
+
+/** O GPT-6 Luna reescreve os textos. O que ele muda além da forma (número, equipe, quantidade de itens, nome de pessoa) é recusado. */
+async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergencia[]; descricao: string }, processo: string, pessoas: string[], processoId: string) {
+  const passos: Passo[] = p.etapas.flatMap((e) => [e as Passo, ...e.subetapas]).filter((x) => !x.editada);
+  const posicao = new Map(passos.map((x, i) => [x.id, i + 1]));
+  const frases = p.divergencias.flatMap((d) => d.opcoes.filter((o) => o.frase).map((o) => ({ o, item: posicao.get(d.passo_id) ?? 0 })));
+  const entrada = {
+    descricao: p.descricao,
+    itens: passos.map((x, i) => ({ n: i + 1, nome: x.nome, equipe: x.equipe, texto: x.texto })),
+    frases: frases.map((f, i) => ({ n: i + 1, item: f.item, frase: f.o.frase })),
+  };
+  const { resultado } = await completarJson(
+    { prompt: `${PROMPT_TEXTO}\n\nProcesso: ${processo}\n\nTextos (JSON):\n${JSON.stringify(entrada)}`, schema: SCHEMA_TEXTO, esforco: 'low', maxTokens: 16_000, temperatura: 0.3, limiteMs: LIMITE_ESCREVER_MS },
+    (bruto) => {
+      const r = RespostaDoTexto.parse(bruto);
+      const itens = new Map(r.itens.map((x) => [x.n, x])), novas = new Map(r.frases.map((x) => [x.n, x.frase]));
+      if (itens.size !== passos.length || r.itens.length !== passos.length || novas.size !== frases.length) throw new Error('faltou ou sobrou item');
+      const textos = passos.map((x, i) => {
+        const y = itens.get(i + 1);
+        if (!y) throw new Error(`faltou o item ${i + 1}`);
+        const novo = { nome: limpo(y.nome, L.nome), equipe: x.equipe, texto: limpo(y.texto, L.texto) };
+        if (novo.nome.length < 2 || (x.texto && !novo.texto)) throw new Error(`o item ${i + 1} voltou vazio`);
+        if (numerosDe(`${novo.nome} ${novo.texto}`) !== numerosDe(`${x.nome} ${x.texto}`)) throw new Error(`o item ${i + 1} mudou um número`);
+        return novo;
+      });
+      const frasesNovas = frases.map((f, i) => {
+        const t = limpo(novas.get(i + 1) ?? '', 400);
+        if (!t || numerosDe(t) !== numerosDe(f.o.frase)) throw new Error(`a frase ${i + 1} mudou`);
+        return t;
+      });
+      const descricao = limpo(r.descricao, 1500);
+      if (!descricao || numerosDe(descricao) !== numerosDe(p.descricao)) throw new Error('a descrição mudou');
+      const nomes = nomesNasEtapas([...textos, { nome: '', equipe: '', texto: [descricao, ...frasesNovas].join('\n') }], pessoas);
+      if (nomes.length) throw new Error('o texto cita o nome de uma pessoa');
+      return { textos, frasesNovas, descricao };
+    },
+    (g) => registrarUso({ recurso: 'etapas', processo_id: processoId, provedor: g.provedor, modelo: g.modelo, custo_usd: g.custo_usd, entrada_tokens: g.entrada_tokens, saida_tokens: g.saida_tokens }),
+  );
+  passos.forEach((x, i) => { x.nome = resultado.textos[i].nome; x.texto = resultado.textos[i].texto; });
+  frases.forEach((f, i) => { f.o.frase = resultado.frasesNovas[i]; });
+  return resultado.descricao;
+}
+
+/** Gera a proposta de etapas do processo, para a pessoa conferir. */
+export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) => boolean): Promise<PropostaDeEtapas> {
+  const atual = await guardadas.doProcesso(id);
+  if (!atual.disponivel) throw new ErroApi(409, 'As etapas do processo ainda não estão disponíveis: falta aplicar a migração 0049 no banco.');
+  const atuais = atual.guardadas?.etapas ?? [];
+  const [conversas, desenho, pops, cadastrados, processo] = await Promise.all([
+    textoParaFluxograma(id, fontes.entrevistas, 'etapas'), // já traz o nome, a área e a descrição do processo
+    fontes.fluxograma ? blocoDoFluxograma(id) : '',
+    fontes.pops ? blocoDosPops(id, vePop) : '',
+    guardadas.nomesCadastrados(),
+    supabase().from('processos').select('nome').eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle(),
+  ]);
+  let uso: UsoIa | null = null;
+  let r: DaMaia;
+  try {
+    r = await chamarEstruturado(EtapasDaMaiaSchema, SISTEMA, [conversas, desenho, pops, blocoDasEditadas(atuais)].filter(Boolean).join('\n\n'),
+      { modelo: MODELO_FLUXO, maxTokens: 24_000, esforco: 'medium', limiteMs: LIMITE_JUNTAR_MS, aoUsar: (u) => { uso = u; } });
+  } finally {
+    const u = uso as UsoIa | null;
+    if (u) await registrarUso({ recurso: 'etapas', processo_id: id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida });
+  }
+  const { etapas, divergencias } = montarProposta(r, atuais);
+  const pessoas = [...cadastrados, ...r.pessoas_citadas];
+  let descricao = limpo(r.descricao, 1500);
+  try {
+    descricao = await escrever({ etapas, divergencias, descricao }, (processo.data as { nome: string } | null)?.nome ?? '', pessoas, id);
+  } catch (e) {
+    console.warn('etapas: o texto ficou como o Claude escreveu:', e instanceof Error ? e.message : e);
+  }
+  // A última conferência: se algum nome ficou, a janela avisa em vez de deixar passar.
+  const nomes = nomesNasEtapas([...etapas, { nome: '', equipe: '', texto: [descricao, ...divergencias.flatMap((d) => [d.pergunta, ...d.opcoes.flatMap((o) => [o.origem, o.frase])])].join('\n') }], pessoas);
+  return { etapas, descricao, divergencias, nomes };
+}

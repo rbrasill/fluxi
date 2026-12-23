@@ -1,0 +1,193 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { confirmar } from '@/components/Dialogos';
+import { Icone } from '@/components/Icone';
+import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
+import { textoPuro } from '@/lib/pop/texto-rico';
+import { comRespostas, type EtapasGuardadas, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { gerarEtapas } from '@/lib/processos';
+import { gravarEtapas } from './gravar';
+
+// A Maia monta as etapas do processo (decisão 299), em dois momentos: a pessoa escolhe as fontes e, com a proposta pronta,
+// responde onde as conversas não concordam e decide se troca a descrição. Só então as etapas são salvas.
+
+const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, pops, aoSalvar, aoFechar }: {
+  processoId: string; guardadas: EtapasGuardadas | null; descricao: string; temFluxograma: boolean; pops: number;
+  /** As etapas gravadas e a descrição nova em HTML (nula: fica a atual). */
+  aoSalvar: (g: EtapasGuardadas, descricao: string | null) => void;
+  aoFechar: () => void;
+}) {
+  const [conversas, setConversas] = useState<EntrevistaDoProcesso[] | null>(null);
+  const [aConfirmar, setAConfirmar] = useState<EntrevistaDoProcesso[]>([]);
+  const [marcadas, setMarcadas] = useState<string[]>([]);
+  const [fluxograma, setFluxograma] = useState(temFluxograma);
+  const [comPops, setComPops] = useState(pops > 0);
+  const [proposta, setProposta] = useState<PropostaDeEtapas | null>(null);
+  const [respostas, setRespostas] = useState<(number | null)[]>([]);
+  const [descricaoNova, setDescricaoNova] = useState(true);
+  const [ocupado, setOcupado] = useState<'' | 'gerando' | 'salvando'>('');
+  const [erro, setErro] = useState('');
+  const atual = textoPuro(descricao).replace(/\s+/g, ' ').trim();
+
+  // As mesmas conversas do fluxograma: concluídas, fora de ligação, não arquivadas e com as etapas confirmadas.
+  useEffect(() => {
+    let vivo = true;
+    listarEntrevistasDoProcesso(processoId).then((l) => {
+      if (!vivo) return;
+      const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em);
+      const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras'));
+      setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0));
+      setConversas(prontas);
+      setMarcadas(prontas.map((x) => x.id));
+    }).catch(() => { if (vivo) { setConversas([]); setErro('Não foi possível carregar as conversas. Feche e abra de novo.'); } });
+    return () => { vivo = false; };
+  }, [processoId]);
+
+  const temMapeamento = !!conversas?.some((c) => marcadas.includes(c.id) && c.finalidade !== 'regras');
+  const faltam = proposta ? respostas.filter((r) => r === null).length : 0;
+  const editadas = (guardadas?.etapas ?? []).some((e) => e.editada || e.subetapas.some((s) => s.editada));
+
+  async function gerar() {
+    setErro('');
+    setOcupado('gerando');
+    try {
+      const p = await gerarEtapas(processoId, { entrevistas: marcadas, fluxograma: fluxograma && temFluxograma, pops: comPops && pops > 0 });
+      setRespostas(p.divergencias.map(() => null));
+      setDescricaoNova(true);
+      setProposta(p);
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Algo deu errado.'); }
+    setOcupado('');
+  }
+  async function salvar() {
+    if (!proposta || faltam) return;
+    setErro('');
+    setOcupado('salvando');
+    try {
+      const g = await gravarEtapas(processoId, comRespostas(proposta, respostas.map((r) => r ?? -1)), guardadas?.salvo_em ?? null);
+      if (g) return aoSalvar(g, descricaoNova && proposta.descricao ? `<p>${escapar(proposta.descricao)}</p>` : null);
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Algo deu errado.'); }
+    setOcupado('');
+  }
+  // A proposta custou uma geração: fechar sem querer não pode jogar fora.
+  async function cancelar() {
+    if (ocupado) return;
+    if (proposta && !(await confirmar({ titulo: 'Descartar as etapas geradas?', mensagem: 'Elas ainda não foram salvas. Para ter outras, será preciso gerar de novo.', acao: 'Descartar', perigo: true }))) return;
+    aoFechar();
+  }
+
+  if (proposta) {
+    const subetapas = proposta.etapas.reduce((n, e) => n + e.subetapas.length, 0);
+    return (
+      <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-conferir">
+        <div className="dialog dialog-lg dialogo-gerar-etapas">
+          <h2 id="titulo-conferir">Confira antes de salvar</h2>
+          {proposta.nomes.length > 0 && <p className="aviso">O texto ainda cita {proposta.nomes.join(', ')}. Depois de salvar, edite a etapa e troque pelo cargo ou pela equipe.</p>}
+          {proposta.divergencias.length > 0 && (
+            <div className="etapas-bloco">
+              <h3>As fontes não concordam em {proposta.divergencias.length === 1 ? '1 ponto' : `${proposta.divergencias.length} pontos`}</h3>
+              {proposta.divergencias.map((d, i) => (
+                <fieldset key={i} className="etapas-duvida" disabled={!!ocupado}>
+                  <legend>{d.pergunta}</legend>
+                  {[...d.opcoes.map((o, k) => ({ k, resposta: o.resposta, nota: o.origem })), { k: -1, resposta: 'Não informar', nota: 'O texto fica sem essa informação' }].map((o) => (
+                    <label key={o.k}>
+                      <input type="radio" name={`divergencia-${i}`} checked={respostas[i] === o.k} onChange={() => setRespostas((r) => r.map((x, n) => (n === i ? o.k : x)))} />
+                      <span>{o.resposta}{o.nota && <small>{o.nota}</small>}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+            </div>
+          )}
+          {proposta.descricao && (
+            <div className="etapas-bloco">
+              <h3>Descrição do processo</h3>
+              {atual ? (
+                <div className="etapas-descricoes" role="radiogroup" aria-label="Descrição do processo">
+                  <label><input type="radio" name="descricao" checked={descricaoNova} onChange={() => setDescricaoNova(true)} disabled={!!ocupado} /><span><b>Sugestão da Maia</b>{proposta.descricao}</span></label>
+                  <label><input type="radio" name="descricao" checked={!descricaoNova} onChange={() => setDescricaoNova(false)} disabled={!!ocupado} /><span><b>Manter a atual</b>{atual}</span></label>
+                </div>
+              ) : <p className="etapas-descricao">{proposta.descricao}</p>}
+              {descricaoNova && descricao.includes('data-ref=') && <p className="notice">A descrição atual cita outros documentos. Com a sugestão, essas referências saem.</p>}
+            </div>
+          )}
+          <div className="etapas-bloco">
+            <h3>{proposta.etapas.length === 1 ? '1 etapa' : `${proposta.etapas.length} etapas`}{subetapas > 0 && ` e ${subetapas === 1 ? '1 subetapa' : `${subetapas} subetapas`}`}</h3>
+            <ol className="etapas-mini">
+              {proposta.etapas.map((e, i) => (
+                <li key={e.id}><b>{i + 1}</b>
+                  <div><strong>{e.nome}</strong><small>{e.equipe}</small><p>{e.texto}</p>
+                    {e.subetapas.map((s) => <div className="etapas-mini-sub" key={s.id}><strong>{s.nome}</strong><small>{s.equipe}</small><p>{s.texto}</p></div>)}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          {erro && <p className="form-erro" role="alert">{erro}</p>}
+          <div className="dialog-actions ia-acoes">
+            <p className="notice nota-das-conversas" aria-live="polite">
+              {faltam > 0 && <b>{faltam === 1 ? 'Falta 1 resposta' : `Faltam ${faltam} respostas`}</b>}
+              <span>Os textos podem ser editados depois. Salvar não publica o processo.</span>
+            </p>
+            <button type="button" className="btn" onClick={() => void cancelar()} disabled={!!ocupado}>Cancelar</button>
+            <button type="button" className="btn btn-primary" onClick={() => void salvar()} disabled={!!ocupado || faltam > 0}>{ocupado === 'salvando' ? 'Salvando…' : 'Salvar no processo'}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const opcao = (id: string, rotulo: React.ReactNode, nota: string, marcada: boolean, aoMudar: () => void, indisponivel = false) => (
+    <label key={id} className={`pessoa-opcao${marcada && !indisponivel ? ' marcada' : ''}${indisponivel ? ' indisponivel' : ''}`}>
+      <input type="checkbox" checked={marcada && !indisponivel} disabled={!!ocupado || indisponivel} onChange={aoMudar} />
+      <span className="pessoa-opcao-nome"><span>{rotulo}</span><small>{nota}</small></span>
+    </label>
+  );
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-gerar" onClick={() => void cancelar()}>
+      <form className="dialog dialog-lg dialogo-gerar-etapas" onClick={(ev) => ev.stopPropagation()} onSubmit={(ev) => { ev.preventDefault(); void gerar(); }}>
+        <h2 id="titulo-gerar">{guardadas?.etapas.length ? 'Gerar as etapas de novo' : 'Gerar as etapas do processo'}</h2>
+        {!!guardadas?.etapas.length && <p className="aviso">{editadas ? 'As etapas que alguém editou ou incluiu são mantidas. As outras são substituídas.' : 'As etapas atuais serão substituídas pelas novas.'}</p>}
+        <div className="etapas-bloco">
+          <h3>Conversas com a Maia</h3>
+          {conversas === null && <p className="notice">Carregando as conversas…</p>}
+          {aConfirmar.length > 0 && (
+            <div className="aviso conversas-a-confirmar">
+              <strong>{aConfirmar.length === 1 ? '1 conversa espera a confirmação das etapas' : `${aConfirmar.length} conversas esperam a confirmação das etapas`}</strong>
+              <span>Abra a conversa e confirme as etapas para usá-la aqui:</span>
+              <ul>{aConfirmar.map((c) => <li key={c.id}><a href={`/app/entrevistas/${c.id}`} target="_blank" rel="noreferrer">{c.entrevistado ?? 'Pessoa entrevistada'}</a></li>)}</ul>
+            </div>
+          )}
+          {conversas?.length === 0 && !aConfirmar.length && !erro && <p className="notice">Este processo ainda não tem conversa concluída com a Maia. Convide quem participa dele na aba Entrevistas.</p>}
+          {!!conversas?.length && (
+            <div className="lista-pessoas conversas-fluxo" role="group" aria-label="Conversas com a Maia deste processo">
+              {conversas.map((c) => opcao(c.id, <>{c.entrevistado ?? 'Pessoa entrevistada'}{c.finalidade === 'regras' && <span className="chip-regra chip-maia chip-finalidade">Regras de negócio</span>}</>, quandoFoiAEntrevista(c), marcadas.includes(c.id),
+                () => setMarcadas((m) => (m.includes(c.id) ? m.filter((x) => x !== c.id) : [...m, c.id]))))}
+            </div>
+          )}
+          {marcadas.length > 0 && !temMapeamento && <p className="notice">Marque pelo menos uma conversa de mapeamento. As de regras de negócio ajudam nas condições, mas não descrevem as etapas.</p>}
+        </div>
+        <div className="etapas-bloco">
+          <h3>Usar também</h3>
+          <div className="lista-pessoas">
+            {opcao('fluxograma', 'Fluxograma As Is', temFluxograma ? 'Confirma a ordem das etapas' : 'Este processo ainda não tem fluxograma', fluxograma, () => setFluxograma((x) => !x), !temFluxograma)}
+            {opcao('pops', 'POPs do processo', pops ? 'Completam o que as conversas não disseram' : 'Este processo ainda não tem POP', comPops, () => setComPops((x) => !x), !pops)}
+          </div>
+        </div>
+        {erro && <p className="form-erro" role="alert">{erro}</p>}
+        {ocupado && <p className="form-etapa" role="status"><span className="spinner" />A Maia está lendo {marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando as etapas. Pode levar alguns minutos.</p>}
+        <div className="dialog-actions ia-acoes">
+          {!!conversas && conversas.length > 1 && (
+            <p className="notice nota-das-conversas" aria-live="polite">
+              <b>{marcadas.length === 1 ? '1 conversa marcada' : `${marcadas.length} conversas marcadas`}</b>
+              <span>Quanto mais conversas, maior o tempo e o custo da análise da Maia.</span>
+            </p>
+          )}
+          <button type="button" className="btn" onClick={() => void cancelar()} disabled={!!ocupado}>Cancelar</button>
+          <button type="submit" className="btn btn-primary" disabled={!!ocupado || !temMapeamento}><Icone nome="ia" tamanho={16} />Gerar etapas</button>
+        </div>
+      </form>
+    </div>
+  );
+}

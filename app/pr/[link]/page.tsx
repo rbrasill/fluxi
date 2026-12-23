@@ -8,8 +8,9 @@ import { ReferenciadoEm, RicoPublico, VoltarPara } from '@/components/publico/Re
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { comOrigem } from '@/lib/referencias';
 import { ICONE_DOC } from '@/components/SeloDocumento';
+import { EtapasPublicas } from '@/components/publico/EtapasPublicas';
 import { MapaDeConexoesPublico } from '@/components/publico/MapaDeConexoesPublico';
-import { dataBr, obterProcessoPublico, urlSvg, type ProcessoPublico } from '@/lib/publico';
+import { dataBr, obterProcessoPublico, urlPdfDoProcesso, urlSvg, type ProcessoPublico } from '@/lib/publico';
 
 // Página pública do processo (decisão 35): descrição, fluxograma e os POPs publicados e no ar. É o
 // destino das referências a processos e do caminho no topo da página pública do POP.
@@ -58,6 +59,8 @@ function ProcessoPublicoPage() {
             <RicoPublico valor={p.descricao} refs={p.referencias} de={origem} />
           </section>
         )}
+
+        <EtapasPublicas etapas={p.etapas} pdf={urlPdfDoProcesso(link)} />
 
         {p.fluxograma && (
           <section className="pub-secao" id="fluxograma">

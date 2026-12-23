@@ -1,0 +1,58 @@
+import 'server-only';
+import { lerEtapas, nomesNasEtapas, paraPublicar, type EtapaDoProcesso, type EtapasGuardadas } from '@/lib/processo/etapas';
+import { ErroApi } from './http';
+import { TENANT_PADRAO, supabase } from './supabase';
+
+// Onde ficam as etapas do processo (decisão 299): a coluna `processos.etapas`, da migração 0049. Antes dela, a seção não
+// aparece e nada mais muda. Quem gera as etapas com a Maia é `gerar-etapas.ts`.
+
+let coluna: { tem: boolean; em: number } | null = null;
+/** O banco já tem a coluna? A resposta "não" vale por um minuto: aplicada a migração, a seção aparece sem novo deploy. */
+export async function temEtapas() {
+  if (coluna && (coluna.tem || Date.now() - coluna.em < 60_000)) return coluna.tem;
+  const { error } = await supabase().from('processos').select('etapas').limit(1);
+  if (error && !['42703', 'PGRST204'].includes((error as { code?: string }).code ?? '')) throw error;
+  coluna = { tem: !error, em: Date.now() };
+  return coluna.tem;
+}
+
+/** As etapas de um processo. `disponivel` falso: falta a migração. */
+export async function doProcesso(id: string): Promise<{ disponivel: boolean; guardadas: EtapasGuardadas | null }> {
+  if (!(await temEtapas())) return { disponivel: false, guardadas: null };
+  const { data, error } = await supabase().from('processos').select('etapas').eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle();
+  if (error) throw error;
+  return { disponivel: true, guardadas: lerEtapas((data as { etapas?: unknown } | null)?.etapas) };
+}
+/** Como vão para a página pública, a versão e o PDF. */
+export const paraPublicacao = async (id: string) => paraPublicar((await doProcesso(id)).guardadas?.etapas);
+
+/** Os nomes das pessoas cadastradas, para conferir que nenhum ficou nas etapas. */
+export async function nomesCadastrados() {
+  const { data, error } = await supabase().from('pessoas').select('nome').eq('tenant_id', TENANT_PADRAO).limit(2000);
+  if (error) throw error;
+  return ((data ?? []) as { nome: string | null }[]).map((p) => p.nome ?? '').filter(Boolean);
+}
+
+/**
+ * Grava as etapas do processo. `antes` é a gravação que a tela tinha aberto: se outra pessoa salvou depois, o pedido é
+ * recusado. Nome de pessoa não entra: a gravação para e avisa, e a pessoa pode manter (`com_nomes`) quando a palavra não
+ * é o nome de ninguém.
+ */
+export async function salvar(id: string, p: { etapas: EtapaDoProcesso[]; antes: string | null; com_nomes?: boolean }): Promise<EtapasGuardadas> {
+  const atual = await doProcesso(id);
+  if (!atual.disponivel) throw new ErroApi(409, 'As etapas do processo ainda não estão disponíveis: falta aplicar a migração 0049 no banco.');
+  if ((atual.guardadas?.salvo_em ?? null) !== p.antes) throw new ErroApi(409, 'As etapas mudaram desde que você abriu a página. Atualize a página e tente de novo.', 'etapas_mudaram');
+  if (!p.com_nomes) {
+    // Só o que muda nesta gravação: um texto que já foi aceito antes não pergunta de novo a cada edição.
+    const pessoas = await nomesCadastrados();
+    const antes = new Set(nomesNasEtapas(atual.guardadas?.etapas ?? [], pessoas));
+    const nomes = nomesNasEtapas(p.etapas, pessoas).filter((n) => !antes.has(n));
+    if (nomes.length) throw new ErroApi(409, `O texto cita ${nomes.join(', ')}. As etapas usam o cargo ou a equipe, sem nome de pessoa.`, 'nome_de_pessoa');
+  }
+  const agora = new Date().toISOString();
+  const etapas: EtapasGuardadas = { etapas: p.etapas, salvo_em: agora };
+  const { data, error } = await supabase().from('processos').update({ etapas, atualizado_em: agora }).eq('tenant_id', TENANT_PADRAO).eq('id', id).select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new ErroApi(404, 'Processo não encontrado');
+  return etapas;
+}

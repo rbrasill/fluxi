@@ -12,6 +12,8 @@ import { ErroApi } from './http';
 import { emParalelo } from './paralelo';
 import type { Pessoa } from './login';
 import { comAlteracoesNaoPublicadas } from './pops';
+import { lerEtapas, paraPublicar } from '@/lib/processo/etapas';
+import { temEtapas } from './etapas-guardadas';
 import { hashDoProcesso } from './processos';
 import { TENANT_PADRAO, supabase } from './supabase';
 
@@ -103,7 +105,7 @@ export async function dadosDoRelatorio(organizacaoId: string, acesso: Acesso, or
 
   // O resto, de uma vez.
   const publicados = processos.filter((p) => p.publicado_em);
-  const [versoesDosPops, versoesDosProcessos, fluxogramas, desenhos, gravacoes, conversas, regras, arquivos, ligados, pessoas] = await Promise.all([
+  const [versoesDosPops, versoesDosProcessos, fluxogramas, desenhos, gravacoes, conversas, regras, arquivos, ligados, pessoas, etapas] = await Promise.all([
     ler<LinhaDeVersao & { pop_id: string }>('pop_versoes', `pop_id, ${VERSAO}`, { coluna: 'pop_id', ids: idsDosPops }, { opcional: true }),
     ler<LinhaDeVersao & { processo_id: string }>('processo_versoes', `processo_id, ${VERSAO}`, { coluna: 'processo_id', ids: idsDosProcessos }, { opcional: true }),
     ler<{ id: string; processo_id: string; tipo: string | null; origem: string; nome: string; atualizado_em: string }>('fluxogramas', 'id, processo_id, tipo, origem, nome, atualizado_em', { coluna: 'processo_id', ids: idsDosProcessos }),
@@ -115,6 +117,8 @@ export async function dadosDoRelatorio(organizacaoId: string, acesso: Acesso, or
     anexos.dosPops(idsDosPops),
     conexoes.dosProcessos(idsDosProcessos),
     ler<{ id: string; nome: string; email: string; nivel: Pessoa['nivel']; cargo: string | null }>('pessoas', 'id, nome, email, nivel, cargo', null),
+    // As etapas em texto (decisão 299) também entram nessa conta.
+    temEtapas().then((tem) => (tem ? ler<{ id: string; etapas: unknown }>('processos', 'id, etapas', { coluna: 'id', ids: publicados.map((p) => p.id) }) : [])),
   ]);
   const pessoa = new Map(pessoas.map((p) => [p.id, p]));
   const nome = (id: string | null | undefined) => (id ? pessoa.get(id)?.nome ?? null : null);
@@ -126,6 +130,7 @@ export async function dadosDoRelatorio(organizacaoId: string, acesso: Acesso, or
   const asIs = new Map(fluxogramas.filter((f) => (f.tipo ?? 'as_is') === 'as_is').map((f) => [f.processo_id, f]));
   const toBe = new Set(fluxogramas.filter((f) => f.tipo === 'to_be').map((f) => f.processo_id));
   const desenho = new Map(desenhos.map((f) => [f.processo_id, f.xml]));
+  const etapasDe = new Map(etapas.map((p) => [p.id, paraPublicar(lerEtapas(p.etapas)?.etapas)]));
   const conversasAtivas = conversas.filter((c) => !c.arquivado_em);
   const conversasDoProcesso = contarPor(conversasAtivas, (c) => c.processo_id);
   const confirmadas = contarPor(regras.filter((r) => r.situacao === 'confirmada'), (r) => r.processo_id);
@@ -137,7 +142,7 @@ export async function dadosDoRelatorio(organizacaoId: string, acesso: Acesso, or
     const c = ligados?.get(p.id) ?? null;
     // A mesma conta da página do processo (decisão 129): o que está lá é diferente do que foi publicado.
     const situacao: Situacao = !p.publicado_em ? 'nao_publicado'
-      : p.publicacao_hash !== hashDoProcesso({ nome: p.nome, descricao: p.descricao }, fluxo ? { nome: fluxo.nome, xml: desenho.get(p.id) ?? '' } : null, conexoes.paraHash(c)) ? 'alterado' : 'publicado';
+      : p.publicacao_hash !== hashDoProcesso({ nome: p.nome, descricao: p.descricao }, fluxo ? { nome: fluxo.nome, xml: desenho.get(p.id) ?? '' } : null, conexoes.paraHash(c), etapasDe.get(p.id)) ? 'alterado' : 'publicado';
     const online = !!p.publicado_em && p.link_publico_ativo;
     return {
       id: p.id, area_id: p.area_id, codigo: p.codigo, nome: p.nome, descricao: p.descricao ?? '',

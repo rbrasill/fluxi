@@ -39,6 +39,10 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'processos/[id]/icone': { PUT: ['processo', 'editar'] },
   'processos/[id]/fluxograma/tornar-as-is': { POST: ['processo', 'editar'] }, // o To Be vira o As Is (decisão 207)
   'processos/[id]/fluxograma/etapas-novas': { GET: ['processo', 'ver'], POST: ['processo', 'editar'] }, // etapas incluídas à mão que o fluxograma não tem (decisão 279)
+  // As etapas do processo (decisão 299): gerar com a Maia, salvar e baixar em PDF.
+  'processos/[id]/etapas': { PUT: ['processo', 'editar'] },
+  'processos/[id]/etapas/gerar': { POST: ['processo', 'editar'] },
+  'processos/[id]/etapas/pdf': { GET: ['processo', 'navegar'] },
   'processos/[id]/arquivos': { GET: ['processo', 'navegar'] },
   'processos/[id]/conexoes': { GET: 'livre', POST: ['processo', 'editar'], PATCH: ['processo', 'editar'], DELETE: ['processo', 'editar'] },
   'processos/[id]/previa': { GET: ['processo', 'ver'] },

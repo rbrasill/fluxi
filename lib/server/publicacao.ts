@@ -5,6 +5,8 @@ import { historicoDasVersoes } from '@/lib/pop/versao';
 import type { PedidoDePublicacao } from '@/lib/versao';
 import * as anexos from './anexos';
 import { armazenamento } from './armazenamento';
+import * as etapasGuardadas from './etapas-guardadas';
+import type { EtapaPublica } from '@/lib/processo/etapas';
 import * as conexoes from './conexoes';
 import * as fluxogramas from './fluxogramas';
 import { ErroApi } from './http';
@@ -43,6 +45,8 @@ export type PublicacaoProcesso = {
   fluxograma: { nome: string; link_publico: string; atualizado_em: string } | null;
   /** Os processos ligados no Mapa de conexões no dia da publicação (decisão 160). Sem conexões, não vem. */
   conexoes?: conexoes.ConexoesPublicadas;
+  /** As etapas em texto (decisão 299). Sem etapas, não vem. */
+  etapas?: EtapaPublica[];
 };
 
 const extensao = (caminho: string) => caminho.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() ?? 'png';
@@ -274,7 +278,7 @@ export async function processoPublico(link: string) {
   ]);
   if (o.error) throw o.error;
   return {
-    nome: pub.nome, codigo: pub.codigo, descricao: pub.descricao ?? '', publicado_em: pub.publicado_em, versao: pub.versao ?? null,
+    nome: pub.nome, codigo: pub.codigo, descricao: pub.descricao ?? '', etapas: pub.etapas ?? [], publicado_em: pub.publicado_em, versao: pub.versao ?? null,
     onde: { organizacao: area?.organizacao?.nome ?? null, area: area?.nome ?? null, processo: null },
     fluxograma: pub.fluxograma ? { link_publico: pub.fluxograma.link_publico, nome: pub.fluxograma.nome, tem_svg: true } : null,
     pops: (o.data ?? []).map((x) => ({ nome: x.nome as string, identificacao: (x.identificacao as string) || null, codigo: x.codigo as string, versao: x.versao as string, link_publico: x.link_publico as string, publicado_em: x.publicado_em as string | null })),
@@ -382,7 +386,8 @@ export async function publicarProcesso(id: string, pedido: PedidoDePublicacao = 
   if (f && !f.svg) throw new ErroApi(409, 'O fluxograma ainda não tem a imagem para a página pública. Abra o fluxograma uma vez (a imagem é gerada ao abrir) e publique de novo.');
   const descricao = (p.descricao as string | null) ?? '';
   const ligados = conexoes.paraPublicacao(await conexoes.doProcesso(id));
-  const hash = processos.hashDoProcesso({ nome: p.nome as string, descricao }, f ? { nome: f.nome as string, xml: (f.xml as string | null) ?? '' } : null, conexoes.paraHash(ligados));
+  const etapas = await etapasGuardadas.paraPublicacao(id);
+  const hash = processos.hashDoProcesso({ nome: p.nome as string, descricao }, f ? { nome: f.nome as string, xml: (f.xml as string | null) ?? '' } : null, conexoes.paraHash(ligados), etapas);
 
   const anterior = await versoes.doProcesso.ultima(id);
   if (anterior && (p as unknown as { publicacao_hash: string | null }).publicacao_hash === hash) throw new ErroApi(409, `Não há alterações para publicar: o processo está igual à versão ${anterior.versao}.`);
@@ -396,6 +401,7 @@ export async function publicarProcesso(id: string, pedido: PedidoDePublicacao = 
     nome: p.nome as string, codigo: p.codigo as string, descricao,
     fluxograma: f ? { nome: f.nome as string, link_publico: f.link_publico as string, atualizado_em: f.atualizado_em as string } : null,
     ...(ligados ? { conexoes: ligados } : {}),
+    ...(etapas.length ? { etapas } : {}),
   };
   const svg = (f?.svg as string | null) ?? null;
   // Primeiro a versão: se duas pessoas publicarem ao mesmo tempo, a segunda é recusada aqui.
@@ -425,7 +431,7 @@ export async function versaoDoProcesso(id: string, versao: string) {
   const pub = v.publicacao;
   const area = processo.area as unknown as { nome: string; organizacao: { nome: string } | null } | null;
   return {
-    nome: pub.nome, codigo: pub.codigo, descricao: pub.descricao ?? '', versao: v.versao, publicado_em: v.publicado_em,
+    nome: pub.nome, codigo: pub.codigo, descricao: pub.descricao ?? '', etapas: pub.etapas ?? [], versao: v.versao, publicado_em: v.publicado_em,
     onde: { organizacao: area?.organizacao?.nome ?? null, area: area?.nome ?? null, processo: null },
     // A imagem do fluxograma desta versão sai por uma rota própria (`svgDaVersaoDoProcesso`).
     fluxograma: pub.fluxograma ? { nome: pub.fluxograma.nome, tem_svg: !!v.publicacao_svg } : null,

@@ -19,6 +19,7 @@ import { PublicarVersao } from '@/components/PublicarVersao';
 import { VersoesPublicadas } from '@/components/VersoesPublicadas';
 import type { PedidoDePublicacao } from '@/lib/versao';
 import { DialogoNome } from '@/components/DialogoNome';
+import { EtapasDoProcesso } from '@/components/processo/EtapasDoProcesso';
 import { FaixaArquivado } from '@/components/FaixaArquivado';
 import { MoverCopiar } from '@/components/MoverCopiar';
 import { NovoFluxograma } from '@/components/NovoFluxograma';
@@ -428,6 +429,12 @@ function ProcessoPage() {
               <p className="notice">Vai para a página pública quando você publicar o processo. Referências viram links para os documentos citados.</p>
             </div>
           </section>
+
+          {/* As etapas em texto (decisão 299), entre a descrição e o fluxograma. */}
+          {p.etapas_disponivel && (
+            <EtapasDoProcesso processoId={p.id} guardadas={p.etapas} descricao={descricao} temFluxograma={!!p.fluxograma} pops={p.pops.filter((o) => !o.arquivado_em).length} leitura={semEdicao}
+              aoMudar={(etapas) => { setP((x) => x && { ...x, etapas }); setMudouDesdePublicar(true); }} aoMudarDescricao={mudarDescricao} />
+          )}
 
           {/* Os dois fluxogramas do processo (decisão 207), cada um no seu cartão, com a sua etiqueta colorida: o As Is é
               o processo atual, o que é publicado; o To Be é o processo desejado, a proposta de melhoria. */}
