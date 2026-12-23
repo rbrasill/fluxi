@@ -79,6 +79,8 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
 
   if (proposta) {
     const subetapas = proposta.etapas.reduce((n, e) => n + e.subetapas.length, 0);
+    // Os textos como vão ficar: cada resposta escolhida já aparece no lugar dela.
+    const etapas = comRespostas(proposta, respostas.map((r) => r ?? -1));
     return (
       <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-conferir">
         <div className="dialog dialog-lg dialogo-gerar-etapas">
@@ -115,7 +117,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
           <div className="etapas-bloco">
             <h3>{proposta.etapas.length === 1 ? '1 etapa' : `${proposta.etapas.length} etapas`}{subetapas > 0 && ` e ${subetapas === 1 ? '1 subetapa' : `${subetapas} subetapas`}`}</h3>
             <ol className="etapas-mini">
-              {proposta.etapas.map((e, i) => (
+              {etapas.map((e, i) => (
                 <li key={e.id}><b>{i + 1}</b>
                   <div><strong>{e.nome}</strong><small>{e.equipe}</small><p>{e.texto}</p>
                     {e.subetapas.map((s) => <div className="etapas-mini-sub" key={s.id}><strong>{s.nome}</strong><small>{s.equipe}</small><p>{s.texto}</p></div>)}

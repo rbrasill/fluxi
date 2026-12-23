@@ -7,7 +7,7 @@
 //  1. numa página sem fim, para medir a altura do topo e de cada etapa e subetapa;
 //  2. em A4, com as quebras de página já escolhidas, para saber onde cada parte ficou de verdade;
 //  3. em A4 de novo, agora com o fundo desenhado nessas posições.
-// As quebras são escolhidas aqui: uma etapa curta não se separa das subetapas, e nenhuma parte fica dividida entre páginas.
+// As quebras são escolhidas aqui: a etapa curta não se separa da primeira subetapa, e nenhuma parte fica dividida entre páginas.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import pdfmake from 'pdfmake';
@@ -37,7 +37,7 @@ const CARTAO = MARGEM + DIAMETRO + 12, LARGURA_DO_CARTAO = A4.largura - MARGEM -
 const TEXTO = CARTAO + RESPIRO, RECUO = 14; // onde começa o texto da etapa e quanto a subetapa entra
 const ESPACO = { etapa: 18, sub: 9 }; // o espaço antes de cada parte
 const ALTURA_MAX_DO_TOPO = 430; // descrição maior que isso continua abaixo da textura, no fundo branco
-const ALTURA_JUNTA = (FIM_UTIL - TOPO) / 2; // até aqui, a etapa vai inteira com as subetapas para a página seguinte
+const ALTURA_COM_A_PRIMEIRA = (FIM_UTIL - TOPO) / 3; // até aqui, a etapa só fica na página se a primeira subetapa couber junto
 const PAGINA_SEM_FIM = 200000;
 
 // A linha: pontos redondos, um a cada PASSO; o galho da subetapa sai de um deles e termina num círculo vazio.
@@ -125,19 +125,17 @@ async function medir(documento: Bloco): Promise<Map<string, Posicao>> {
 }
 
 /**
- * Escolhe antes de quais partes a página vira, a partir de onde o título "Etapas do processo" ficou. A etapa curta leva as
- * subetapas junto; a longa leva pelo menos a primeira. O título não fica sozinho no fim da página.
+ * Escolhe antes de quais partes a página vira, a partir de onde o título "Etapas do processo" ficou. A etapa leva a primeira
+ * subetapa junto, a não ser que as duas sejam longas; as outras subetapas seguem na página seguinte quando não cabem.
+ * Assim a página não fica com um vazio grande. O título não fica sozinho no fim da página.
  */
 function paginar(partes: Parte[], titulo: Posicao, alturaDoTitulo: number) {
   const junto = (k: number) => {
     const p = partes[k];
     if (p.sub) return p.altura;
-    const subs: Parte[] = [];
-    for (let n = k + 1; n < partes.length && partes[n].sub; n++) subs.push(partes[n]);
-    const grupo = subs.reduce((h, x) => h + ESPACO.sub + x.altura, p.altura);
-    if (grupo <= ALTURA_JUNTA) return grupo;
-    const comAPrimeira = p.altura + (subs[0] ? ESPACO.sub + subs[0].altura : 0);
-    return comAPrimeira <= FIM_UTIL - TOPO ? comAPrimeira : p.altura;
+    const primeira = partes[k + 1]?.sub ? partes[k + 1] : null;
+    const comAPrimeira = p.altura + (primeira ? ESPACO.sub + primeira.altura : 0);
+    return comAPrimeira <= ALTURA_COM_A_PRIMEIRA ? comAPrimeira : p.altura;
   };
   const quebras = new Set<number>();
   const tituloNaOutraPagina = titulo.y > TOPO + 1 && titulo.y + alturaDoTitulo + junto(0) > FIM_UTIL;

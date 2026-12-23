@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { textoDoDesenho } from '@/lib/processo/desenho';
-import { LIMITES_DAS_ETAPAS, nomesNasEtapas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { LIMITES_DAS_ETAPAS, lacunaDe, lacunasDe, nomesNasEtapas, semLacunas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { registrarUso } from './custos';
 import { custoAnalise, textoParaFluxograma } from './entrevistas';
 import * as guardadas from './etapas-guardadas';
@@ -42,7 +42,7 @@ const EtapasDaMaiaSchema = z.object({
     opcoes: z.array(z.object({
       resposta: z.string().describe('A resposta, em poucas palavras'),
       origem: z.string().describe('De onde veio, pelo setor ou cargo, nunca pelo nome. Ex.: "Conversa com o setor de compras", "Fluxograma"'),
-      frase: z.string().describe('A frase completa que entra no fim do texto da etapa se a pessoa escolher esta resposta; vazia quando nada muda no texto'),
+      frase: z.string().describe('A frase completa que entra no lugar da marca desta divergência, no texto da etapa, se a pessoa escolher esta resposta; vazia quando nada muda no texto'),
     })),
   })),
 });
@@ -75,12 +75,15 @@ Texto de cada etapa:
 
 Divergências:
 - Quando duas fontes dizem coisas que não podem ser verdade ao mesmo tempo (um prazo, um valor, quem faz, a ordem), não escolha: deixe o ponto fora do texto e aponte em "divergencias", com uma opção para cada versão.
-- Cada opção traz a frase pronta para entrar no texto. Jeitos diferentes de contar a mesma coisa não são divergência. Sem divergência, devolva a lista vazia. No máximo 6, as que mais importam.
+- Só o ponto em dúvida sai do texto. O que as fontes contam do mesmo jeito continua nele.
+- No texto da etapa, no lugar exato em que a informação em dúvida entraria, escreva a marca da divergência: {{A}} para a primeira da lista "divergencias", {{B}} para a segunda, e assim por diante. A marca fica sozinha entre duas frases, ou no começo ou no fim do texto, e aparece uma vez só. O texto tem de fazer sentido sem ela.
+- Cada opção traz a frase pronta para entrar no lugar da marca: completa, terminada com ponto, e que faça sentido ali, depois da frase anterior e antes da seguinte.
+- Jeitos diferentes de contar a mesma coisa não são divergência. Sem divergência, devolva a lista vazia e nenhuma marca. No máximo 6, as que mais importam.
 
 Etapas já editadas (<etapas_editadas>, quando vier):
 - Uma pessoa ajustou esses textos à mão e eles valem. Coloque cada um no lugar certo da sequência, preencha "mantem" com o id dele e repita o nome, a equipe e o texto como estão. Não crie outra etapa com o mesmo conteúdo.
 - Uma subetapa editada vem com a etapa a que ela pertence.
-- Se as fontes dizem algo diferente do texto editado, aponte em "divergencias", com a opção "Manter como está" (frase vazia).
+- Se as fontes dizem algo diferente do texto editado, aponte em "divergencias", com a opção "Manter como está" (frase vazia). O texto editado não recebe marca: a frase escolhida entra no fim dele.
 
 Escreva tudo em português do Brasil, com linguagem simples.`;
 
@@ -95,7 +98,8 @@ Regras:
 - Nunca escreva o nome de uma pessoa.
 - Sem travessão, sem listas e sem formatação. No máximo três frases por texto.
 - "descricao": duas a quatro frases, com o que é o processo, quando começa e como termina.
-- "frases": cada uma é uma opção que entra depois do texto do item indicado. Tem de fazer sentido logo após ele.
+- Uma marca como {{A}} no texto guarda o lugar de uma frase que pode entrar ali. Mantenha cada marca como está, uma vez só, entre duas frases, no ponto em que a informação dela se encaixa. O texto tem de fazer sentido com a marca e sem ela.
+- "frases": cada uma é uma opção que entra no lugar da marca indicada, no texto do item indicado. Tem de fazer sentido naquele ponto, depois da frase anterior e antes da seguinte. Quando a marca vem vazia, a frase entra depois do texto do item.
 - Devolva todos os itens e todas as frases, com os mesmos números.`;
 
 const texto = { type: 'string' } as const, inteiro = { type: 'integer' } as const;
@@ -105,7 +109,7 @@ const SCHEMA_TEXTO = {
   definicao: objeto({
     descricao: texto,
     itens: { type: 'array', items: objeto({ n: inteiro, nome: texto, equipe: texto, texto }) },
-    frases: { type: 'array', items: objeto({ n: inteiro, frase: texto }) },
+    frases: { type: 'array', items: objeto({ n: inteiro, frase: texto }) }, // a resposta não repete o item nem a marca
   }),
 };
 const RespostaDoTexto = z.object({
@@ -173,7 +177,7 @@ export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: 
   const passo = (x: { mantem: string; nome: string; equipe: string; texto: string }): Passo => {
     const e = editados.get(x.mantem.trim());
     if (e && !usados.has(e.id)) { usados.add(e.id); return { ...e }; }
-    return { id: randomUUID().slice(0, 8), nome: limpo(x.nome, L.nome), equipe: limpo(x.equipe, L.equipe), texto: limpo(x.texto, L.texto) };
+    return { id: randomUUID().slice(0, 8), nome: limpo(semLacunas(x.nome), L.nome), equipe: limpo(semLacunas(x.equipe), L.equipe), texto: limpo(x.texto, L.texto) };
   };
   const vale = (p: Passo) => p.nome.length >= 2;
   // A posição de cada passo na resposta, para achar a etapa de cada divergência depois de descartar os vazios.
@@ -196,11 +200,19 @@ export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: 
     mae.subetapas.push(...faltam);
   });
 
-  const divergencias = r.divergencias.slice(0, 6).flatMap((d): Divergencia[] => {
+  // A lacuna de cada divergência é a letra da posição dela na resposta da Maia, mesmo que alguma seja descartada aqui.
+  const divergencias = r.divergencias.slice(0, 6).flatMap((d, i): Divergencia[] => {
     const passo_id = idEm.get(`${d.etapa}.${d.subetapa}`) ?? idEm.get(`${d.etapa}.0`);
-    const opcoes = d.opcoes.map((o) => ({ resposta: limpo(o.resposta, 160), origem: limpo(o.origem, 120), frase: limpo(o.frase, 400) })).filter((o) => o.resposta).slice(0, 5);
-    return passo_id && opcoes.length > 1 ? [{ pergunta: limpo(d.pergunta, 240), passo_id, opcoes }] : [];
+    const opcoes = d.opcoes.map((o) => ({ resposta: limpo(o.resposta, 160), origem: limpo(o.origem, 120), frase: limpo(semLacunas(o.frase), 400) })).filter((o) => o.resposta).slice(0, 5);
+    return passo_id && opcoes.length > 1 ? [{ pergunta: limpo(d.pergunta, 240), passo_id, lacuna: lacunaDe(i), opcoes }] : [];
   });
+  // No texto só fica a lacuna de uma divergência que existe, e uma vez só: a repetida ou sem dona sai. O texto que uma
+  // pessoa editou não é tocado.
+  const validas = new Set(divergencias.map((d) => d.lacuna)), vistas = new Set<string>();
+  for (const x of etapas.flatMap((e) => [e as Passo, ...e.subetapas])) {
+    if (x.editada) continue;
+    x.texto = semLacunas(x.texto, (l) => (validas.has(l) && !vistas.has(l) ? (vistas.add(l), l) : ''));
+  }
   return { etapas, divergencias };
 }
 
@@ -208,11 +220,15 @@ export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: 
 async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergencia[]; descricao: string }, processo: string, pessoas: string[], processoId: string) {
   const passos: Passo[] = p.etapas.flatMap((e) => [e as Passo, ...e.subetapas]).filter((x) => !x.editada);
   const posicao = new Map(passos.map((x, i) => [x.id, i + 1]));
-  const frases = p.divergencias.flatMap((d) => d.opcoes.filter((o) => o.frase).map((o) => ({ o, item: posicao.get(d.passo_id) ?? 0 })));
+  // Cada frase vai com o item em que entra e a lacuna que marca o lugar (vazia: entra no fim do texto).
+  const frases = p.divergencias.flatMap((d) => {
+    const comLacuna = d.lacuna ? passos.find((x) => x.texto.includes(d.lacuna!)) : undefined;
+    return d.opcoes.filter((o) => o.frase).map((o) => ({ o, item: posicao.get(comLacuna?.id ?? d.passo_id) ?? 0, marca: comLacuna ? d.lacuna! : '' }));
+  });
   const entrada = {
     descricao: p.descricao,
     itens: passos.map((x, i) => ({ n: i + 1, nome: x.nome, equipe: x.equipe, texto: x.texto })),
-    frases: frases.map((f, i) => ({ n: i + 1, item: f.item, frase: f.o.frase })),
+    frases: frases.map((f, i) => ({ n: i + 1, item: f.item, marca: f.marca, frase: f.o.frase })),
   };
   const { resultado } = await completarJson(
     { prompt: `${PROMPT_TEXTO}\n\nProcesso: ${processo}\n\nTextos (JSON):\n${JSON.stringify(entrada)}`, schema: SCHEMA_TEXTO, esforco: 'low', maxTokens: 16_000, temperatura: 0.3, limiteMs: LIMITE_ESCREVER_MS },
@@ -223,17 +239,19 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
       const textos = passos.map((x, i) => {
         const y = itens.get(i + 1);
         if (!y) throw new Error(`faltou o item ${i + 1}`);
-        const novo = { nome: limpo(y.nome, L.nome), equipe: x.equipe, texto: limpo(y.texto, L.texto) };
+        const novo = { nome: limpo(semLacunas(y.nome), L.nome), equipe: x.equipe, texto: limpo(y.texto, L.texto) };
         if (novo.nome.length < 2 || (x.texto && !novo.texto)) throw new Error(`o item ${i + 1} voltou vazio`);
+        // Lacuna perdida, repetida ou inventada: neste item fica o texto do Claude, que tem cada uma no lugar.
+        if (lacunasDe(novo.texto).sort().join() !== lacunasDe(x.texto).sort().join()) novo.texto = x.texto;
         if (numerosDe(`${novo.nome} ${novo.texto}`) !== numerosDe(`${x.nome} ${x.texto}`)) throw new Error(`o item ${i + 1} mudou um número`);
         return novo;
       });
       const frasesNovas = frases.map((f, i) => {
-        const t = limpo(novas.get(i + 1) ?? '', 400);
+        const t = limpo(semLacunas(novas.get(i + 1) ?? ''), 400);
         if (!t || numerosDe(t) !== numerosDe(f.o.frase)) throw new Error(`a frase ${i + 1} mudou`);
         return t;
       });
-      const descricao = limpo(r.descricao, 1500);
+      const descricao = limpo(semLacunas(r.descricao), 1500);
       if (!descricao || numerosDe(descricao) !== numerosDe(p.descricao)) throw new Error('a descrição mudou');
       const nomes = nomesNasEtapas([...textos, { nome: '', equipe: '', texto: [descricao, ...frasesNovas].join('\n') }], pessoas);
       if (nomes.length) throw new Error('o texto cita o nome de uma pessoa');
@@ -269,7 +287,7 @@ export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) =
   }
   const { etapas, divergencias } = montarProposta(r, atuais);
   const pessoas = [...cadastrados, ...r.pessoas_citadas];
-  let descricao = limpo(r.descricao, 1500);
+  let descricao = limpo(semLacunas(r.descricao), 1500);
   try {
     descricao = await escrever({ etapas, divergencias, descricao }, (processo.data as { nome: string } | null)?.nome ?? '', pessoas, id);
   } catch (e) {

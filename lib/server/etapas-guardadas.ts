@@ -1,5 +1,5 @@
 import 'server-only';
-import { lerEtapas, nomesNasEtapas, paraPublicar, type EtapaDoProcesso, type EtapasGuardadas } from '@/lib/processo/etapas';
+import { lerEtapas, nomesNasEtapas, paraPublicar, semLacunas, type EtapaDoProcesso, type EtapasGuardadas } from '@/lib/processo/etapas';
 import { ErroApi } from './http';
 import { TENANT_PADRAO, supabase } from './supabase';
 
@@ -50,7 +50,9 @@ export async function salvar(id: string, p: { etapas: EtapaDoProcesso[]; antes: 
     if (nomes.length) throw new ErroApi(409, `O texto cita ${nomes.join(', ')}. As etapas usam o cargo ou a equipe, sem nome de pessoa.`, 'nome_de_pessoa');
   }
   const agora = new Date().toISOString();
-  const etapas: EtapasGuardadas = { etapas: p.etapas, salvo_em: agora };
+  // A lacuna de uma divergência (`{{A}}`) só existe na proposta da Maia: se alguma chegar até aqui, não é gravada.
+  const limpar = <T extends { texto: string }>(x: T): T => ({ ...x, texto: semLacunas(x.texto) });
+  const etapas: EtapasGuardadas = { etapas: p.etapas.map((e) => ({ ...limpar(e), subetapas: e.subetapas.map(limpar) })), salvo_em: agora };
   const { data, error } = await supabase().from('processos').update({ etapas, atualizado_em: agora }).eq('tenant_id', TENANT_PADRAO).eq('id', id).select('id').maybeSingle();
   if (error) throw error;
   if (!data) throw new ErroApi(404, 'Processo não encontrado');

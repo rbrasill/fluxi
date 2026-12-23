@@ -35,19 +35,38 @@ export function lerEtapas(valor: unknown): EtapasGuardadas | null {
   return r.success ? r.data : null;
 }
 
-/** Um ponto em que as fontes não concordam: a pessoa escolhe a resposta, e a frase dela entra no texto da etapa. */
-export type Divergencia = { pergunta: string; passo_id: string; opcoes: { resposta: string; origem: string; frase: string }[] };
+/**
+ * Um ponto em que as fontes não concordam: a pessoa escolhe a resposta, e a frase dela entra no texto da etapa.
+ * `lacuna` é a marca que guarda o lugar da frase no texto (ver `lacunaDe`); sem ela, a frase entra no fim.
+ */
+export type Divergencia = { pergunta: string; passo_id: string; lacuna?: string; opcoes: { resposta: string; origem: string; frase: string }[] };
 /** O que a Maia devolve para a pessoa conferir. Nada é salvo antes disso. */
 export type PropostaDeEtapas = { etapas: EtapaDoProcesso[]; descricao: string; divergencias: Divergencia[]; nomes: string[] };
 
+// O ponto em dúvida fica fora do texto da etapa. No lugar dele, a Maia deixa uma lacuna ({{A}}, {{B}}…), que só existe na
+// proposta: ao conferir, ela vira a frase da resposta escolhida ou some. Nunca é salva nem mostrada.
+const LACUNAS = /\{\{[A-Z]\}\}/g;
+/** A lacuna da divergência de número `i` (a partir de 0) na resposta da Maia. */
+export const lacunaDe = (i: number) => (i >= 0 && i < 26 ? `{{${String.fromCharCode(65 + i)}}}` : '');
+export const lacunasDe = (t: string) => t.match(LACUNAS) ?? [];
+const arrumar = (t: string) => t.replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim();
+/** O texto com cada lacuna trocada pelo que `troca` devolver (vazio: a lacuna só sai). */
+export const semLacunas = (t: string, troca: (lacuna: string) => string = () => '') => (t.includes('{{') ? arrumar(t.replace(LACUNAS, (l) => ` ${troca(l)} `)) : t);
+
 /** As etapas com as frases escolhidas nas divergências (a posição da opção; -1: não informar). */
 export function comRespostas(p: PropostaDeEtapas, respostas: number[]): EtapaDoProcesso[] {
-  const frases = new Map<string, string[]>();
+  const passos = p.etapas.flatMap((e) => [e as Passo, ...e.subetapas]);
+  const noLugar = new Map<string, string>(), noFim = new Map<string, string[]>();
   p.divergencias.forEach((d, i) => {
-    const f = d.opcoes[respostas[i]]?.frase.trim();
-    if (f) frases.set(d.passo_id, [...(frases.get(d.passo_id) ?? []), f]);
+    const f = d.opcoes[respostas[i]]?.frase.trim() ?? '';
+    const frase = f && !/[.!?…]$/.test(f) ? `${f}.` : f;
+    if (d.lacuna && passos.some((x) => x.texto.includes(d.lacuna!))) noLugar.set(d.lacuna, frase);
+    else if (frase) noFim.set(d.passo_id, [...(noFim.get(d.passo_id) ?? []), frase]);
   });
-  const juntar = <T extends Passo>(x: T): T => (frases.has(x.id) ? { ...x, texto: [x.texto, ...frases.get(x.id)!].filter(Boolean).join(' ').slice(0, L.texto) } : x);
+  const juntar = <T extends Passo>(x: T): T => {
+    const texto = [semLacunas(x.texto, (l) => noLugar.get(l) ?? ''), ...(noFim.get(x.id) ?? [])].filter(Boolean).join(' ').slice(0, L.texto);
+    return texto === x.texto ? x : { ...x, texto };
+  };
   return p.etapas.map((e) => ({ ...juntar(e), subetapas: e.subetapas.map(juntar) }));
 }
 
