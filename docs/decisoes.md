@@ -3232,6 +3232,7 @@ O Rafael mandou ajustar todos os pontos que a revisão (decisão 302) tinha deix
 - **PDF público:** cada endereço pode pedir 30 PDFs a cada 5 minutos (o mesmo contador do login), e o PDF já montado fica 10 minutos na memória do servidor. A página no ar continua sendo conferida a cada pedido: fora do ar ou arquivado, o PDF não sai, mesmo guardado. Publicar de novo troca o documento na hora.
 - **Lista de conversas:** nas janelas de gerar as etapas e de gerar o fluxograma, a lista se atualiza quando a pessoa volta para a aba. A conversa que ficou pronta entra marcada, e o que a pessoa tinha desmarcado continua desmarcado.
 - **Conferência de nomes:** lê todas as pessoas cadastradas, em páginas de mil.
+- **Etapa 6 da Renegociação:** o texto salvo tinha a frase dos bancos depois de "Por fim". A pedido do Rafael, as mesmas frases foram postas em ordem, pela gravação normal das etapas, e a etapa ficou marcada como editada.
 - **Verificado:** janelas no navegador a 1440 e 390 px (65 conferências), o PDF público com banco simulado (11), a página pública nas duas larguras, checagem de tipos e build.
 
 ## Em aberto
