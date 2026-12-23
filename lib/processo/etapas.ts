@@ -50,10 +50,20 @@ export function lerEtapas(valor: unknown): EtapasGuardadas | null {
 }
 
 /**
- * Um ponto em que as fontes não concordam: a pessoa escolhe a resposta, e a frase dela entra no texto da etapa.
- * `lacuna` é a marca que guarda o lugar da frase no texto (ver `lacunaDe`); sem ela, a frase entra no fim.
+ * Uma resposta possível num ponto em que as fontes não concordam, com o que ajuda a decidir (decisão 313): quem disse
+ * (`origem`, pelo cargo; vazio quando a resposta só está no texto editado) e quando (`quando`, a data da conversa).
+ * `atual` marca a opção que diz o que o texto editado já traz: escolhê-la não muda o texto. `frase` é o que entra no
+ * texto se a pessoa escolher esta resposta. A tela não usa etiquetas nem mostra falas das conversas: quem explica a
+ * diferença é o texto (`contexto`, na divergência).
  */
-export type Divergencia = { pergunta: string; passo_id: string; lacuna?: string; opcoes: { resposta: string; origem: string; frase: string }[] };
+export type OpcaoDaDivergencia = { resposta: string; origem: string; frase: string; quando?: string; atual?: boolean };
+/**
+ * Um ponto em que as fontes não concordam: a pessoa escolhe a resposta, e a frase dela entra no texto da etapa.
+ * `lacuna` é a marca que guarda o lugar da frase no texto (ver `lacunaDe`); sem ela, a frase entra no fim. `contexto`
+ * explica a diferença para quem decide. `no_texto` é a frase de um texto editado à mão que traz a informação em dúvida:
+ * escolher outra resposta troca essa frase, e "Não informar" a tira (decisão 313).
+ */
+export type Divergencia = { pergunta: string; passo_id: string; lacuna?: string; contexto?: string; no_texto?: string; opcoes: OpcaoDaDivergencia[] };
 /** O que a Maia devolve para a pessoa conferir. Nada é salvo antes disso. */
 export type PropostaDeEtapas = {
   etapas: EtapaDoProcesso[]; descricao: string; divergencias: Divergencia[]; nomes: string[];
@@ -75,20 +85,48 @@ export function semLacunas(t: string, troca: (lacuna: string) => string = () => 
 /** A lacuna só vale entre duas frases, no começo ou no fim do texto: no meio de uma frase, a resposta não faria sentido ali. */
 export const lacunasNoLugar = (t: string) => [...t.matchAll(LACUNA)].every((m) => /(^|[.!?…])$/.test(semLacunas(t.slice(0, m.index)).trimEnd()));
 
-/** As etapas com as frases escolhidas nas divergências (a posição da opção; -1: não informar). */
-export function comRespostas(p: PropostaDeEtapas, respostas: number[]): EtapaDoProcesso[] {
+/**
+ * O texto sem uma frase dele. O resto fica como a pessoa escreveu, com as quebras de linha: se a frase estava sozinha na
+ * linha, a linha sai; se estava no meio, o que vinha antes e depois fica separado por um espaço só.
+ */
+function semAFrase(texto: string, frase: string) {
+  const onde = texto.indexOf(frase);
+  if (onde < 0) return texto;
+  const antes = texto.slice(0, onde).replace(/[ \t]+$/, ''), depois = texto.slice(onde + frase.length).replace(/^[ \t]+/, '');
+  const comecoDeLinha = !antes || antes.endsWith('\n'), fimDeLinha = !depois || depois.startsWith('\n');
+  if (comecoDeLinha && fimDeLinha) return (antes + depois.replace(/^\n/, '')).trim();
+  return (antes + (comecoDeLinha || fimDeLinha ? '' : ' ') + depois).trim();
+}
+
+/**
+ * As etapas com as frases escolhidas nas divergências (a posição da opção; -1: não informar; nula: ainda sem resposta).
+ * Sem resposta, o texto editado à mão fica como está: a frase dele só sai quando a pessoa escolhe "Não informar".
+ */
+export function comRespostas(p: PropostaDeEtapas, respostas: (number | null)[]): EtapaDoProcesso[] {
   const passos = p.etapas.flatMap((e) => [e as Passo, ...e.subetapas]);
-  const noLugar = new Map<string, string>(), noFim = new Map<string, string[]>();
+  const noLugar = new Map<string, string>(), noFim = new Map<string, string[]>(), trocas = new Map<string, [string, string][]>();
   p.divergencias.forEach((d, i) => {
-    const f = d.opcoes[respostas[i]]?.frase.trim() ?? '';
+    const escolha = respostas[i] ?? null;
+    const opcao = escolha === null ? undefined : d.opcoes[escolha];
+    const f = opcao?.frase.trim() ?? '';
     const frase = f && !/[.!?…]$/.test(f) ? `${f}.` : f;
-    if (d.lacuna && passos.some((x) => x.texto.includes(d.lacuna!))) noLugar.set(d.lacuna, frase);
-    else if (frase) noFim.set(d.passo_id, [...(noFim.get(d.passo_id) ?? []), frase]);
+    if (d.lacuna && passos.some((x) => x.texto.includes(d.lacuna!))) { noLugar.set(d.lacuna, frase); return; }
+    // O texto editado à mão já traz a informação em dúvida numa frase: a resposta escolhida entra no lugar dela, e "Não
+    // informar" a tira. Manter o que o texto diz não muda nada. Sem achar a frase no texto, vale a regra de antes.
+    const alvo = passos.find((x) => x.id === d.passo_id);
+    if (d.no_texto && alvo?.texto.includes(d.no_texto)) {
+      if (escolha === null || opcao?.atual || (opcao && !frase)) return;
+      trocas.set(d.passo_id, [...(trocas.get(d.passo_id) ?? []), [d.no_texto, frase]]);
+      return;
+    }
+    if (frase) noFim.set(d.passo_id, [...(noFim.get(d.passo_id) ?? []), frase]);
   });
   // Se o texto passar do limite, o corte é no fim de uma palavra.
   const noLimite = (t: string) => (t.length <= L.texto ? t : t.slice(0, L.texto + 1).replace(/\s+\S*$/, ''));
   const juntar = <T extends Passo>(x: T): T => {
-    const texto = noLimite([semLacunas(x.texto, (l) => noLugar.get(l) ?? ''), ...(noFim.get(x.id) ?? [])].filter(Boolean).join(' '));
+    // A troca mexe só na frase em dúvida: o resto do texto, com as quebras de linha que a pessoa pôs, fica como está.
+    const trocado = (trocas.get(x.id) ?? []).reduce((t, [de, para]) => (para ? t.replace(de, () => para) : semAFrase(t, de)), x.texto);
+    const texto = noLimite([semLacunas(trocado, (l) => noLugar.get(l) ?? ''), ...(noFim.get(x.id) ?? [])].filter(Boolean).join(' '));
     return texto === x.texto ? x : { ...x, texto };
   };
   return p.etapas.map((e) => ({ ...juntar(e), subetapas: e.subetapas.map(juntar) }));

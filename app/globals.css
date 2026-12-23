@@ -3538,9 +3538,20 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .dialogo-gerar-etapas .lista-pessoas { max-height: 230px; }
 .etapas-duvida { margin: 0; padding: 12px 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); min-width: 0; }
 .etapas-duvida legend { float: left; width: 100%; padding: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--neutro-texto); }
-.etapas-duvida label { clear: both; display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 14px; cursor: pointer; }
-.etapas-duvida span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.etapas-duvida label { clear: both; display: flex; align-items: flex-start; gap: 10px; margin-top: 6px; padding: 9px 12px; border: 1px solid var(--neutro-borda); border-radius: 9px; font-size: 14px; cursor: pointer; }
+.etapas-duvida label.marcada { border-color: var(--indigo-700); background: #F7F7FE; }
+.etapas-duvida label > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .etapas-duvida small { font-size: 13px; color: var(--neutro-texto-2); }
+/* O que ajuda a decidir (decisão 313), em texto e sem etiquetas: onde a dúvida fica, a explicação da diferença, a resposta
+   de cada fonte com quem disse e quando, e como o texto fica com a escolha. */
+.etapas-duvida-lugar { clear: both; margin: 0; font-size: 12.5px; font-weight: 600; color: var(--neutro-texto-2); }
+.etapas-duvida-contexto { margin: 6px 0 2px; font-size: 13.5px; line-height: 1.5; color: var(--neutro-texto); }
+.etapas-duvida label b { font-weight: 600; color: var(--neutro-texto); }
+.etapas-duvidas-ajuda { margin: -4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--neutro-texto-2); }
+.etapas-duvida-fica { margin-top: 10px; padding: 9px 12px; border-radius: 9px; background: var(--neutro-fundo, #F6F7F9); }
+.etapas-duvida-fica strong { display: block; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--neutro-texto-2); }
+.etapas-duvida-fica p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--neutro-texto); white-space: pre-line; overflow-wrap: anywhere; }
+.etapas-duvida-fica mark { padding: 1px 2px; border-radius: 3px; background: #FFF1B8; color: inherit; }
 .etapas-duvida input, .etapas-descricoes input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--indigo-700); }
 .etapas-descricoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .etapas-descricoes label { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); font-size: 14px; line-height: 1.5; cursor: pointer; }

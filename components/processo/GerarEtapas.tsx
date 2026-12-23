@@ -5,7 +5,7 @@ import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { textoPuro } from '@/lib/pop/texto-rico';
-import { comRespostas, equipeDaAtividade, ondeDaAtividade, type EtapasGuardadas, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { comRespostas, equipeDaAtividade, ondeDaAtividade, type EtapaDoProcesso, type EtapasGuardadas, type OpcaoDaDivergencia, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { atualizarProcesso, gerarEtapas } from '@/lib/processos';
 import { gravarEtapas } from './gravar';
 import { useAoVoltar, useJanela } from './janela';
@@ -14,6 +14,34 @@ import { useAoVoltar, useJanela } from './janela';
 // responde onde as conversas não concordam e decide se troca a descrição. Só então as etapas são salvas.
 
 const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** "Etapa 6 · Gerar o boleto" ou "Atividade 5.2 · Aprovar a negociação": onde a dúvida fica no processo. */
+function lugarDoPasso(etapas: EtapaDoProcesso[], id: string) {
+  for (const [i, e] of etapas.entries()) {
+    if (e.id === id) return `Etapa ${i + 1} · ${e.nome}`;
+    const k = e.subetapas.findIndex((s) => s.id === id);
+    if (k >= 0) return `Atividade ${i + 1}.${k + 1} · ${e.subetapas[k].nome}`;
+  }
+  return '';
+}
+
+/**
+ * De onde a resposta veio, em palavras e sem etiqueta (decisão 313): se é o que o texto da etapa já diz e quem disse, com a
+ * data da conversa. Ex.: "É o que o texto diz hoje. Coordenadora de compras, na conversa de 10/12/2026."
+ */
+function deOnde(o: OpcaoDaDivergencia) {
+  const partes = [o.atual ? 'É o que o texto diz hoje' : '', o.origem ? (o.quando ? `${o.origem}, na conversa de ${o.quando}` : o.origem) : ''].filter(Boolean);
+  return partes.length ? `${partes.join('. ')}.` : '';
+}
+
+/** O texto com a frase da resposta escolhida em destaque, para a pessoa ver o que a escolha muda. */
+function Destacado({ texto, frase }: { texto: string; frase: string }) {
+  const f = frase.trim(), onde = f ? texto.indexOf(f) : -1;
+  if (onde < 0) return <>{texto}</>;
+  // A frase pode ter entrado com o ponto final que faltava: ele vai junto no destaque.
+  const fim = onde + f.length + (!/[.!?…]$/.test(f) && texto[onde + f.length] === '.' ? 1 : 0);
+  return <>{texto.slice(0, onde)}<mark>{texto.slice(onde, fim)}</mark>{texto.slice(fim)}</>;
+}
 
 export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, pops, aoSalvar, aoFechar }: {
   processoId: string; guardadas: EtapasGuardadas | null; descricao: string; temFluxograma: boolean; pops: number;
@@ -77,7 +105,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
     setOcupado('salvando');
     try {
       // A proposta partiu das etapas como estavam ao gerar (`base`): só é recusada se alguém salvou depois disso.
-      const g = await gravarEtapas(processoId, comRespostas(proposta, respostas.map((r) => r ?? -1)), proposta.base, 'Salve assim e depois edite a etapa para trocar o nome pelo cargo ou pela equipe.');
+      const g = await gravarEtapas(processoId, comRespostas(proposta, respostas), proposta.base, 'Salve assim e depois edite a etapa para trocar o nome pelo cargo ou pela equipe.');
       if (g) {
         // A descrição é gravada junto, aqui: se ficasse para a página, sair dela logo depois deixaria as etapas sem a descrição.
         const html = descricaoNova && proposta.descricao ? `<p>${escapar(proposta.descricao)}</p>` : null;
@@ -113,26 +141,49 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
   if (proposta) {
     const atividades = proposta.etapas.reduce((n, e) => n + e.subetapas.length, 0);
     // Os textos como vão ficar: cada resposta escolhida já aparece no lugar dela.
-    const etapas = comRespostas(proposta, respostas.map((r) => r ?? -1));
+    const etapas = comRespostas(proposta, respostas);
     return (
       <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-conferir">
         <div ref={caixa} tabIndex={-1} className="dialog dialog-lg dialogo-gerar-etapas">
           <h2 id="titulo-conferir">Confira antes de salvar</h2>
           {proposta.nomes.length > 0 && <p className="aviso">O texto ainda cita {proposta.nomes.join(', ')}. Depois de salvar, troque pelo cargo ou pela equipe.</p>}
           {proposta.divergencias.length > 0 && (
-            <div className="etapas-bloco">
-              <h3>As fontes não concordam em {proposta.divergencias.length === 1 ? '1 ponto' : `${proposta.divergencias.length} pontos`}</h3>
-              {proposta.divergencias.map((d, i) => (
-                <fieldset key={i} className="etapas-duvida" disabled={!!ocupado}>
-                  <legend>{d.pergunta}</legend>
-                  {[...d.opcoes.map((o, k) => ({ k, resposta: o.resposta, nota: o.origem })), { k: -1, resposta: 'Não informar', nota: 'O texto fica sem essa informação' }].map((o) => (
-                    <label key={o.k}>
-                      <input type="radio" name={`divergencia-${i}`} checked={respostas[i] === o.k} onChange={() => setRespostas((r) => r.map((x, n) => (n === i ? o.k : x)))} />
-                      <span>{o.resposta}{o.nota && <small>{o.nota}</small>}</span>
+            <div className="etapas-bloco etapas-duvidas">
+              <h3>{proposta.divergencias.length === 1 ? '1 ponto para você decidir' : `${proposta.divergencias.length} pontos para você decidir`}</h3>
+              <p className="etapas-duvidas-ajuda">{proposta.divergencias.length === 1 ? 'Nesse ponto há mais de uma resposta.' : 'Nesses pontos há mais de uma resposta.'} Escolha a que vale no processo.</p>
+              {proposta.divergencias.map((d, i) => {
+                // Onde a dúvida fica no processo e como o texto dessa parte fica com a resposta escolhida (decisão 313).
+                const lugar = lugarDoPasso(proposta.etapas, d.passo_id);
+                const escolhida = respostas[i] === null ? undefined : d.opcoes[respostas[i] as number];
+                const comoFica = respostas[i] === null ? null : etapas.flatMap((e) => [e, ...e.subetapas]).find((x) => x.id === d.passo_id)?.texto ?? '';
+                const escolher = (k: number) => setRespostas((r) => r.map((x, n) => (n === i ? k : x)));
+                return (
+                  <fieldset key={i} className="etapas-duvida" disabled={!!ocupado}>
+                    <legend>{d.pergunta}</legend>
+                    {lugar && <p className="etapas-duvida-lugar">{lugar}</p>}
+                    {d.contexto && <p className="etapas-duvida-contexto">{d.contexto}</p>}
+                    {d.opcoes.map((o, k) => (
+                      <label key={k} className={respostas[i] === k ? 'marcada' : undefined}>
+                        <input type="radio" name={`divergencia-${i}`} checked={respostas[i] === k} onChange={() => escolher(k)} />
+                        <span>
+                          <b>{o.resposta}</b>
+                          {deOnde(o) && <small>{deOnde(o)}</small>}
+                        </span>
+                      </label>
+                    ))}
+                    <label className={respostas[i] === -1 ? 'marcada' : undefined}>
+                      <input type="radio" name={`divergencia-${i}`} checked={respostas[i] === -1} onChange={() => escolher(-1)} />
+                      <span><b>Não informar</b><small>O texto fica sem essa informação.</small></span>
                     </label>
-                  ))}
-                </fieldset>
-              ))}
+                    {comoFica !== null && (
+                      <div className="etapas-duvida-fica" aria-live="polite">
+                        <strong>Como o texto fica</strong>
+                        <p>{comoFica ? <Destacado texto={comoFica} frase={escolhida?.frase ?? ''} /> : 'Sem texto.'}</p>
+                      </div>
+                    )}
+                  </fieldset>
+                );
+              })}
             </div>
           )}
           {proposta.descricao && (
@@ -165,7 +216,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
           {erro && <p className="form-erro" role="alert">{erro}</p>}
           <div className="dialog-actions ia-acoes">
             <p className="notice nota-das-conversas" aria-live="polite">
-              {faltam > 0 && <b>{faltam === 1 ? 'Falta 1 resposta' : `Faltam ${faltam} respostas`}</b>}
+              {faltam > 0 && <b>{faltam === 1 ? 'Falta decidir 1 ponto' : `Falta decidir ${faltam} pontos`}</b>}
               <span>Os textos podem ser editados depois. Salvar não publica o processo.</span>
             </p>
             <button type="button" className="btn" onClick={() => void cancelar()} disabled={!!ocupado}>Cancelar</button>

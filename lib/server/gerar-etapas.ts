@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { textoDoDesenho } from '@/lib/processo/desenho';
-import { LIMITES_DAS_ETAPAS, equipeDaAtividade, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, ondeDaAtividade, repeteAEtapa, semLacunas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { LIMITES_DAS_ETAPAS, equipeDaAtividade, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, ondeDaAtividade, repeteAEtapa, semLacunas, type Divergencia, type EtapaDoProcesso, type OpcaoDaDivergencia, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { registrarUso } from './custos';
 import { custoAnalise, textoParaFluxograma } from './entrevistas';
 import * as guardadas from './etapas-guardadas';
@@ -47,13 +47,17 @@ const EtapasDaMaiaSchema = z.object({
   descricao: z.string().describe('Descrição breve do processo, em duas a quatro frases: para que serve, quando começa e como termina. Sem detalhar as etapas'),
   etapas: z.array(EtapaDaMaia.extend({ atividades: z.array(AtividadeDaMaia).describe('As ações feitas dentro da etapa, na ordem. Vazia quando a etapa tem uma ação só') })),
   divergencias: z.array(z.object({
-    pergunta: z.string().describe('A pergunta curta que resolve a dúvida'),
+    pergunta: z.string().describe('A pergunta que resolve a dúvida, curta e direta, como se pergunta a um colega, dizendo do que se trata. Ex.: "Em quantos dias o pedido é aprovado?"'),
+    contexto: z.string().describe('A explicação da diferença para quem vai decidir, em uma a três frases curtas: o que cada fonte disse, pelo cargo; quem é que executa aquela parte do processo, quando isso ajuda a pesar; e, se for o caso, que as fontes podem estar falando de coisas diferentes (um prazo total e o prazo de uma parte, por exemplo). Com as suas palavras, sem copiar falas das conversas, sem dizer qual está certa e sem nome de pessoa'),
     etapa: z.number().int().describe('O número da etapa a que a resposta pertence, a partir de 1'),
     atividade: z.number().int().describe('O número da atividade dentro da etapa, a partir de 1; 0 quando a resposta pertence à própria etapa'),
+    frase_do_texto: z.string().describe('Só quando a dúvida é com um texto de <etapas_editadas>: a frase desse texto que traz a informação em dúvida, copiada exatamente como está, inteira. Vazia nos outros casos'),
     opcoes: z.array(z.object({
-      resposta: z.string().describe('A resposta, em poucas palavras'),
-      origem: z.string().describe('De onde veio, pelo setor ou cargo, nunca pelo nome. Ex.: "Conversa com o setor de compras", "Fluxograma"'),
-      frase: z.string().describe('A frase completa que entra no lugar da marca desta divergência, no texto da etapa ou da atividade, se a pessoa escolher esta resposta; vazia quando nada muda no texto'),
+      resposta: z.string().describe('A resposta em si, em poucas palavras, na mesma forma das outras opções da pergunta. Ex.: "Oito dias" e "Três dias"; "No mesmo dia" e "No dia seguinte". Nunca "Manter como está" nem outra frase que não diga a resposta'),
+      origem: z.string().describe('Quem disse, pelo cargo ou pela área, nunca pelo nome. Ex.: "Analista de compras", "Coordenadora do financeiro". Para as outras fontes: "Fluxograma" ou "POP". Vazio quando a resposta só está no texto editado e nenhuma fonte diz o mesmo'),
+      conversa: z.number().int().describe('O número da conversa de onde a resposta veio (o atributo "numero" de <conversa>); 0 quando não veio de uma conversa'),
+      no_texto: z.boolean().describe('Verdadeiro na opção que diz o que o texto editado já traz (ver "frase_do_texto"). Falso nas outras'),
+      frase: z.string().describe('A frase completa que entra no texto da etapa ou da atividade se a pessoa escolher esta resposta: no lugar da marca da divergência ou, no texto editado, no lugar de "frase_do_texto". Vazia na opção com "no_texto" verdadeiro'),
     })),
   })),
 });
@@ -118,13 +122,18 @@ Divergências:
 - Só o ponto em dúvida sai do texto. O que as fontes contam do mesmo jeito continua nele.
 - No texto da etapa ou da atividade a que a dúvida pertence, no lugar exato em que a informação em dúvida entraria, escreva a marca da divergência: {{A}} para a primeira da lista "divergencias", {{B}} para a segunda, e assim por diante. A marca fica sozinha entre duas frases, ou no começo ou no fim do texto, e aparece uma vez só. O texto tem de fazer sentido sem ela. No texto que ficaria vazio, escreva só a marca.
 - Cada opção traz a frase pronta para entrar no lugar da marca: completa, terminada com ponto, e que faça sentido ali, depois da frase anterior e antes da seguinte.
+- Quem vai escolher não leu as conversas, e é o texto que precisa ajudá-la a decidir. Escreva para ela como um bom texto de tela: palavras do dia a dia, frases curtas, voz ativa, uma ideia por frase, sem termo técnico e sem enrolar.
+- "pergunta" é curta e direta e diz do que se trata. "resposta" diz a resposta em si ("Oito dias"), e não "Manter como está". As respostas de uma mesma pergunta têm a mesma forma, para dar para comparar: "Oito dias" e "Três dias", e não "Oito dias" e "O banco pede três dias para enviar o arquivo". Se elas não cabem na mesma forma, é sinal de que falam de coisas diferentes.
+- "origem" diz quem falou, pelo cargo. "conversa" diz de qual conversa veio. Não copie falas das conversas em nenhum campo.
+- "contexto" explica a diferença sem tomar partido: o que cada um disse, pelo cargo, e quem é que executa aquela parte do processo, quando isso ajuda a pesar (quem executa costuma saber o detalhe; quem coordena, a regra). Ex.: "A coordenadora disse que o pedido é aprovado em dois dias. O analista, que aprova o pedido, disse que aprova no mesmo dia."
+- Antes de apontar a divergência, confira se as fontes falam da mesma coisa: "três dias para enviar o arquivo" e "oito dias até ficar disponível" podem ser os dois verdade. Se forem coisas diferentes, não é divergência: escreva as duas no texto. Se não der para saber, aponte e diga isso em "contexto".
 - Jeitos diferentes de contar a mesma coisa não são divergência. Sem divergência, devolva a lista vazia e nenhuma marca. No máximo 6, as que mais importam.
 
 Etapas já editadas (<etapas_editadas>, quando vier):
 - Uma pessoa ajustou esses textos à mão e eles valem. Coloque cada um no lugar certo da sequência, preencha "mantem" com o id dele e repita o nome, a equipe, o onde e o texto como estão. Não crie outra etapa nem outra atividade com o mesmo conteúdo.
 - Uma atividade editada vem com a etapa a que ela pertence.
 - A etapa editada mantém o texto dela. As atividades dessa etapa você lista normalmente, a partir das fontes.
-- Se as fontes dizem algo diferente do texto editado, aponte em "divergencias", com a opção "Manter como está" (frase vazia). O texto editado não recebe marca: a frase escolhida entra no fim dele.
+- Se as fontes dizem algo diferente do texto editado, aponte em "divergencias". O texto editado não recebe marca: em "frase_do_texto", copie exatamente a frase dele que traz a informação em dúvida. Uma das opções diz o que essa frase diz hoje, com "no_texto" verdadeiro e "frase" vazia; em "origem" e "conversa", quem disse o mesmo numa conversa, se alguém disse, ou vazio e 0. Cada uma das outras opções traz em "frase" a frase pronta para entrar no lugar de "frase_do_texto".
 
 Escreva tudo em português do Brasil, com linguagem simples.`;
 
@@ -215,7 +224,17 @@ function blocoDasEditadas(etapas: EtapaDoProcesso[]) {
  * Monta a proposta a partir do que a Maia devolveu. O que uma pessoa editou volta exatamente como estava; se a Maia
  * deixou algum de fora, ele entra perto de onde ficava, para nada escrito à mão se perder.
  */
-export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: EtapaDoProcesso[]; divergencias: Divergencia[] } {
+/**
+ * Na opção que diz o que o texto editado já traz, a tela avisa isso por conta própria (decisão 313). Se a Maia escrever na
+ * origem que a resposta está no texto, isso sai: fica só quem disse o mesmo numa conversa, quando alguém disse.
+ */
+function semOTexto(origem: string, deConversa: boolean) {
+  if (!/^texto\b/i.test(origem)) return origem;
+  const quem = deConversa ? (origem.match(/\se\s+(.+)$/)?.[1] ?? '').trim() : '';
+  return quem ? quem[0].toUpperCase() + quem.slice(1) : '';
+}
+
+export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[], conversas: Map<number, string> = new Map()): { etapas: EtapaDoProcesso[]; divergencias: Divergencia[] } {
   const editados = new Map<string, Passo>(soEditadas(atuais).flatMap((e) => [e as Passo, ...e.subetapas]).filter((p) => p.editada).map((p) => [p.id, { id: p.id, nome: p.nome, equipe: p.equipe, ...(p.onde ? { onde: p.onde } : {}), texto: p.texto, editada: true }]));
   const usados = new Set<string>();
   const passo = (x: { mantem: string; nome: string; equipe: string; onde: string; texto: string }): Passo | null => {
@@ -266,12 +285,28 @@ export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: 
   for (const e of etapas) noLimite(e.subetapas, L.subetapas, (s) => !!s.editada);
 
   const restam = new Set(etapas.flatMap((e) => [e.id, ...e.subetapas.map((x) => x.id)]));
+  const porId = new Map<string, Passo>(etapas.flatMap((e) => [e as Passo, ...e.subetapas]).map((x) => [x.id, x]));
   // A lacuna de cada divergência é a letra da posição dela na resposta da Maia, mesmo que alguma seja descartada aqui.
   const divergencias = r.divergencias.slice(0, 6).flatMap((d, i): Divergencia[] => {
     const passo_id = idEm.get(`${d.etapa}.${d.atividade}`) ?? idEm.get(`${d.etapa}.0`);
-    const opcoes = d.opcoes.map((o) => ({ resposta: limpo(o.resposta, 160), origem: limpo(o.origem, 120), frase: limpo(semLacunas(o.frase), 400) })).filter((o) => o.resposta).slice(0, 5);
+    // A frase do texto editado só vale se estiver nele, inteira, e se o passo for mesmo um texto editado (decisão 313).
+    const alvo = passo_id ? porId.get(passo_id) : undefined;
+    const noTexto = alvo?.editada && d.frase_do_texto.trim() && alvo.texto.includes(d.frase_do_texto.trim()) ? d.frase_do_texto.trim() : '';
+    const opcoes = d.opcoes.map((o): OpcaoDaDivergencia => {
+      const quando = conversas.get(o.conversa);
+      const atual = !!noTexto && o.no_texto;
+      const origem = limpo(o.origem, 120);
+      return {
+        resposta: limpo(o.resposta, 160), origem: atual ? semOTexto(origem, !!quando) : origem, frase: atual ? '' : limpo(semLacunas(o.frase), 400),
+        ...(quando ? { quando } : {}), ...(atual ? { atual: true } : {}),
+      };
+    }).filter((o) => o.resposta).slice(0, 5);
+    // No máximo uma opção é "o que o texto diz hoje": se a Maia marcou mais de uma, fica só a primeira.
+    let jaTemAtual = false;
+    for (const o of opcoes) { if (o.atual && jaTemAtual) delete o.atual; jaTemAtual ||= !!o.atual; }
+    const contexto = limpo(semLacunas(d.contexto), 400);
     // A etapa da divergência pode ter saído no corte do limite: sem ela, a pergunta não teria onde entrar.
-    return passo_id && restam.has(passo_id) && opcoes.length > 1 ? [{ pergunta: limpo(d.pergunta, 240), passo_id, lacuna: lacunaDe(i), opcoes }] : [];
+    return passo_id && restam.has(passo_id) && opcoes.length > 1 ? [{ pergunta: limpo(d.pergunta, 240), passo_id, lacuna: lacunaDe(i), ...(contexto ? { contexto } : {}), ...(noTexto && jaTemAtual ? { no_texto: noTexto } : {}), opcoes }] : [];
   });
   // No texto só fica a lacuna de uma divergência que existe, e uma vez só: a repetida ou sem dona sai. Lacuna no meio de
   // uma frase também sai (a resposta não faria sentido ali) e a frase escolhida entra no fim. O texto que uma pessoa
@@ -359,8 +394,12 @@ export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) =
     const u = uso as UsoIa | null;
     if (u) await registrarUso({ recurso: 'etapas', processo_id: id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida });
   }
-  const { etapas, divergencias } = montarProposta(r, atuais);
+  // A data de cada conversa vem do próprio material enviado (<conversa numero="1" ... data="01/12/2026">): a Maia só diz o número.
+  const datas = new Map([...conversas.matchAll(/<conversa numero="(\d+)"[^>]*? data="(\d{2}\/\d{2}\/\d{4})"/g)].map((m) => [Number(m[1]), m[2]]));
+  const { etapas, divergencias } = montarProposta(r, atuais, datas);
   const pessoas = [...cadastrados, ...r.pessoas_citadas];
+  // A explicação da diferença só aparece na conferência, mas também não leva nome de pessoa: a que citar um nome sai.
+  for (const d of divergencias) if (d.contexto && nomesNasEtapas([{ nome: '', equipe: '', texto: d.contexto }], pessoas).length) delete d.contexto;
   let descricao = limpo(semLacunas(r.descricao), 1500);
   // A reescrita tenta até três modelos: cada um recebe uma fatia do tempo que sobrou. Sem tempo, fica o texto do Claude.
   const porModelo = Math.min(LIMITE_ESCREVER_MS, Math.floor((LIMITE_DA_ROTA_MS - (Date.now() - inicio)) / 3));
