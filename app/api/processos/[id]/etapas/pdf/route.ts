@@ -1,6 +1,6 @@
 import { gerarPdfDoProcesso, nomeDoPdf } from '@/lib/processo/pdf';
 import { baixar } from '@/lib/server/arquivo';
-import { previaDoProcesso } from '@/lib/server/previa';
+import { paraPdf } from '@/lib/server/etapas-guardadas';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   return baixar('pdf', async () => {
-    const p = await previaDoProcesso(id);
+    const p = await paraPdf(id);
     return { arquivo: await gerarPdfDoProcesso(p), nomeArquivo: nomeDoPdf(p.nome) };
   });
 }

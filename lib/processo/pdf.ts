@@ -63,6 +63,7 @@ function preparar() {
       ...fontes.map(async (a) => pdfmake.virtualfs.writeFileSync(a, await readFile(path.join(raiz, 'processo/fontes', a)))),
       ...roboto.map(async (a) => pdfmake.virtualfs.writeFileSync(a, await readFile(path.join(raiz, 'pop/fontes', a)))),
     ]);
+    // Não há arquivo de negrito itálico: esse texto sai em negrito.
     pdfmake.addFonts({
       Jakarta: { normal: fontes[0], bold: fontes[2], italics: fontes[3], bolditalics: fontes[2] },
       JakartaMedia: { normal: fontes[1], bold: fontes[2], italics: fontes[3], bolditalics: fontes[2] },
@@ -72,33 +73,69 @@ function preparar() {
     pdfmake.setUrlAccessPolicy(() => false);
     const [logo, topo] = await Promise.all([readFile(path.join(raiz, 'pop/imagens/logo.png')), readFile(path.join(raiz, 'processo/imagens/topo.jpg'))]);
     return { logo: `data:image/png;base64,${logo.toString('base64')}`, topo: `data:image/jpeg;base64,${topo.toString('base64')}` };
-  })();
-  pronto.catch(() => { pronto = null; }); // uma leitura que falhou não fica guardada
+  })().catch((e) => { pronto = null; throw e; }); // uma leitura que falhou não fica guardada
   return pronto;
 }
 
-// A fonte da plataforma não tem todos os símbolos: o que falta sai em Roboto, e o emoji (que nenhuma das duas tem) some.
+// A fonte da plataforma não tem todos os símbolos: o que falta sai em Roboto, e o que nenhuma das duas tem (o emoji, por
+// exemplo) some, porque sairia como um quadrado. As listas abaixo são o que cada fonte tem de verdade, lidas dos arquivos
+// em `templates/` com o fontkit (o que existe nos quatro estilos de cada uma). Se uma fonte for trocada, refaça as listas.
+const NA_JAKARTA = '\\u0020-\\u007e\\u00a0-\\u00ac\\u00ae-\\u00ff\\u0102\\u0131\\u0152\\u0153\\u02c6\\u02da\\u02dc\\u2013\\u2014\\u2018-\\u201a\\u201c-\\u201e\\u2022\\u2026\\u2032\\u2033\\u2039\\u203a\\u2044\\u20ac\\u2122\\u2191\\u2193\\u2212\\u2215';
+const SO_NO_ROBOTO = '\\u0100\\u0101\\u0103-\\u0130\\u0132-\\u0151\\u0154-\\u017f\\u018f\\u0192\\u01a0\\u01a1\\u01af\\u01b0\\u01f0\\u01fa-\\u01ff\\u0218-\\u021b\\u0237\\u0259\\u02bc\\u02c7\\u02c9\\u02d8\\u02d9\\u02db\\u02dd\\u02f3\\u0384-\\u038a\\u038c\\u038e-\\u03a1\\u03a3-\\u03ce\\u03d1\\u03d2\\u03d6\\u0400-\\u0486\\u0488-\\u0513\\u1e00\\u1e01\\u1e3e\\u1e3f\\u1e80-\\u1e85\\u1e9e\\u1ea0-\\u1ef9\\u1f4d\\u2010\\u2011\\u2015\\u2017\\u201b\\u2020\\u2021\\u2025\\u2027\\u2030\\u203c\\u2070\\u2074-\\u208e\\u20a3\\u20a4\\u20a6-\\u20ab\\u20b1\\u20b9\\u20ba\\u20bc\\u20bd\\u2105\\u2113\\u2116\\u2126\\u212e\\u215b-\\u215e\\u2202\\u2206\\u220f\\u2211\\u221a\\u221e\\u222b\\u2248\\u2260\\u2264\\u2265\\u25a0\\u25ca\\u25cb\\u25cf\\ufb01-\\ufb04';
+const FORA_DA_JAKARTA = new RegExp(`[^\\s${NA_JAKARTA}]+`, 'gu');
+const FORA_DAS_DUAS = new RegExp(`[^\\s${NA_JAKARTA}${SO_NO_ROBOTO}]`, 'gu');
 const EMOJI = /(?![\d#*©®™])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]*|[\u{1F1E6}-\u{1F1FF}\uFE0F\u200D\u20E3]/gu;
-const FORA_DA_FONTE = /[^\s\u0020-\u007e\u00a0-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u20ac\u2122\u2212]+/gu;
-const semEmoji = (t: string) => t.replace(/[→➔➜]/g, '>').replace(EMOJI, '');
+/**
+ * O texto pronto para o PDF: setas viram ">" e "<", o que vem de texto colado (espaços diferentes, hífen invisível) vira
+ * texto comum, e o emoji e qualquer outro sinal que nenhuma das duas fontes tem saem, sem deixar dois espaços no lugar.
+ */
+const semEmoji = (t: string) => t.normalize('NFC')
+  .replace(/[→➔➜⇒⟶⇨►▶]/g, '>').replace(/[←⇐◄◀]/g, '<')
+  .replace(EMOJI, '')
+  .replace(/[\u00ad\u200b-\u200f\u2060\ufeff\ufe0e\ufe0f]/g, '')
+  .replace(/[\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
+  .replace(/[\u2028\u2029]/g, '\n')
+  .replace(FORA_DAS_DUAS, '')
+  .replace(/ {2,}/g, ' ');
 function comGlifos(t: string): string | Bloco[] {
   const limpo = semEmoji(t);
   const partes: Bloco[] = [];
   let fim = 0;
-  for (const m of limpo.matchAll(FORA_DA_FONTE)) {
+  for (const m of limpo.matchAll(FORA_DA_JAKARTA)) {
     if (m.index > fim) partes.push({ text: limpo.slice(fim, m.index) });
-    partes.push({ text: m[0], font: 'Roboto' });
+    partes.push({ text: m[0], font: 'Roboto' }); // o que sobrou fora da fonte da plataforma, o Roboto tem
     fim = m.index + m[0].length;
   }
   if (!partes.length) return limpo;
   if (fim < limpo.length) partes.push({ text: limpo.slice(fim) });
   return partes;
 }
-/** O mesmo em todo texto de um bloco já montado (a descrição, que tem formatação, listas e tabelas; as referências saem sem link). */
+/**
+ * O mesmo em todo texto de um bloco já montado (a descrição, que tem formatação, listas e tabelas; as referências saem
+ * sem link). Dois cuidados com o que vem do texto rico do POP:
+ *  - um trecho formatado (negrito, cor) dentro de um parágrafo: os pedaços em outra fonte viram trechos vizinhos, cada um
+ *    com a formatação do trecho, porque o pdfmake não repassa a formatação para uma lista dentro de outra;
+ *  - tabela: a linha pode continuar na página seguinte (uma linha mais alta que a página sumiria inteira) e, com muitas
+ *    colunas, a letra diminui para a tabela caber na largura.
+ */
 function ajustarGlifos<T>(no: T): T {
   if (Array.isArray(no)) return no.map(ajustarGlifos) as T;
   if (!no || typeof no !== 'object') return no;
-  return Object.fromEntries(Object.entries(no).map(([k, v]) => [k, k === 'text' && typeof v === 'string' ? comGlifos(v) : typeof v === 'object' ? ajustarGlifos(v) : v])) as T;
+  const trechos = (t: unknown): unknown[] => {
+    const g = typeof t === 'string' ? comGlifos(t) : t && typeof t === 'object' && typeof (t as Bloco).text === 'string' ? comGlifos((t as Bloco).text as string) : null;
+    if (g === null) return [ajustarGlifos(t)];
+    if (typeof t === 'string') return Array.isArray(g) ? g : [g];
+    return Array.isArray(g) ? g.map((parte) => ({ ...(t as Bloco), ...parte })) : [{ ...(t as Bloco), text: g }];
+  };
+  const novo = Object.fromEntries(Object.entries(no).map(([k, v]) => {
+    if (k === 'text' && typeof v === 'string') return [k, comGlifos(v)];
+    if (k === 'text' && Array.isArray(v)) return [k, v.flatMap(trechos)];
+    if (k === 'table' && v && typeof v === 'object') return [k, { ...ajustarGlifos(v as Bloco), dontBreakRows: false }];
+    return [k, typeof v === 'object' ? ajustarGlifos(v) : v];
+  })) as Bloco;
+  const colunas = ((novo.table as { widths?: unknown[] } | undefined)?.widths ?? []).length;
+  if (colunas > 4) Object.assign(novo, { fontSize: Math.max(6.5, 46 / colunas), ...(colunas > 7 ? { wordBreak: 'break-all' } : {}) });
+  return novo as T;
 }
 
 const PESSOA = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${AZUL}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="4.3"/><path d="M4 21.5v-1.2c0-3.6 3-5.8 8-5.8s8 2.2 8 5.8v1.2z"/></svg>`;
@@ -138,12 +175,14 @@ function paginar(partes: Parte[], titulo: Posicao, alturaDoTitulo: number) {
     return comAPrimeira <= ALTURA_COM_A_PRIMEIRA ? comAPrimeira : p.altura;
   };
   const quebras = new Set<number>();
-  const tituloNaOutraPagina = titulo.y > TOPO + 1 && titulo.y + alturaDoTitulo + junto(0) > FIM_UTIL;
+  // Cada marca ocupa uma fração de ponto que a conta não vê: a folga de 1 pt evita que a parte que "cabe exatamente" se divida.
+  const limite = FIM_UTIL - 1;
+  const tituloNaOutraPagina = titulo.y > TOPO + 1 && titulo.y + alturaDoTitulo + junto(0) > limite;
   let y = (tituloNaOutraPagina ? TOPO : titulo.y) + alturaDoTitulo;
   partes.forEach((p, k) => {
     if (!k) { y += p.altura; return; }
     y += ESPACO[p.sub ? 'sub' : 'etapa'];
-    if (y + junto(k) > FIM_UTIL) { quebras.add(k); y = TOPO; }
+    if (y + junto(k) > limite) { quebras.add(k); y = TOPO; }
     y += p.altura;
   });
   return { quebras, tituloNaOutraPagina };
@@ -230,6 +269,7 @@ export async function gerarPdfDoProcesso(d: DadosDoPdf): Promise<Buffer> {
   if (!d.etapas.length) throw new ErroApi(409, 'Este processo ainda não tem etapas para baixar.');
   const imagens = await preparar();
   const nome = semEmoji(d.nome).replace(/\s+/g, ' ').trim() || d.nome;
+  const noRodape = nome.length > 80 ? `${nome.slice(0, 79).trimEnd()}…` : nome; // o rodapé tem duas linhas: o resto do nome seria cortado
   const temDescricao = !!textoPuro(d.descricao).trim();
   const descricao = (margem: number[]): Bloco[] => (temDescricao ? [{ stack: ajustarGlifos(textoRicoPdf(d.descricao)), fontSize: 11.5, lineHeight: 1.4, color: TINTA, margin: margem }] : []);
   const nova = (etapa: number, sub: boolean, passo: Passo): Parte => ({ etapa, sub, passo, altura: 0, pg: 1, y: 0, cartao: 0, fim: 0, inteira: true });
@@ -256,7 +296,8 @@ export async function gerarPdfDoProcesso(d: DadosDoPdf): Promise<Buffer> {
   const semFim = (noTopo: boolean) => medir(base({ pageSize: { width: A4.largura, height: PAGINA_SEM_FIM }, content: corpoDoDocumento(noTopo, new Set(), false) }));
   let noTopo = true, alturas = await semFim(true);
   if (alturas.get('topo')!.y > ALTURA_MAX_DO_TOPO) { noTopo = false; alturas = await semFim(false); }
-  const y = (id: string) => alturas.get(id)!.y;
+  // Num documento enorme, até a página sem fim acaba: a altura conta as páginas anteriores.
+  const y = (id: string) => { const m = alturas.get(id)!; return (m.pg - 1) * (PAGINA_SEM_FIM - TOPO - BAIXO) + m.y; };
   partes.forEach((p, k) => { p.altura = y(`c${k}`) - y(`a${k}`); });
   const alturaDoTopo = y('topo') + 16;
 
@@ -278,7 +319,7 @@ export async function gerarPdfDoProcesso(d: DadosDoPdf): Promise<Buffer> {
     ],
     footer: (pagina: number, total: number): Bloco => ({
       margin: [MARGEM, 16, MARGEM, 0],
-      columns: [{ text: comGlifos(`${nome} · Etapas do processo`), fontSize: 8, color: SUAVE }, { text: `${pagina} de ${total}`, alignment: 'right', fontSize: 8, color: SUAVE, width: 60 }],
+      columns: [{ text: comGlifos(`${noRodape} · Etapas do processo`), fontSize: 8, color: SUAVE }, { text: `${pagina} de ${total}`, alignment: 'right', fontSize: 8, color: SUAVE, width: 60 }],
     }),
     content: corpoDoDocumento(noTopo, quebras, tituloNaOutraPagina),
   })).getBuffer();

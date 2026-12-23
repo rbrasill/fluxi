@@ -41,17 +41,25 @@ export function lerEtapas(valor: unknown): EtapasGuardadas | null {
  */
 export type Divergencia = { pergunta: string; passo_id: string; lacuna?: string; opcoes: { resposta: string; origem: string; frase: string }[] };
 /** O que a Maia devolve para a pessoa conferir. Nada é salvo antes disso. */
-export type PropostaDeEtapas = { etapas: EtapaDoProcesso[]; descricao: string; divergencias: Divergencia[]; nomes: string[] };
+export type PropostaDeEtapas = {
+  etapas: EtapaDoProcesso[]; descricao: string; divergencias: Divergencia[]; nomes: string[];
+  /** A gravação das etapas de que a proposta partiu (`salvo_em`; nula: não havia etapas). É o `antes` de quem salva a proposta. */
+  base: string | null;
+};
 
 // O ponto em dúvida fica fora do texto da etapa. No lugar dele, a Maia deixa uma lacuna ({{A}}, {{B}}…), que só existe na
 // proposta: ao conferir, ela vira a frase da resposta escolhida ou some. Nunca é salva nem mostrada.
-const LACUNAS = /\{\{[A-Z]\}\}/g;
+const LACUNA = /\s*(\{\{[A-Z]\}\})\s*/g;
 /** A lacuna da divergência de número `i` (a partir de 0) na resposta da Maia. */
 export const lacunaDe = (i: number) => (i >= 0 && i < 26 ? `{{${String.fromCharCode(65 + i)}}}` : '');
-export const lacunasDe = (t: string) => t.match(LACUNAS) ?? [];
-const arrumar = (t: string) => t.replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim();
-/** O texto com cada lacuna trocada pelo que `troca` devolver (vazio: a lacuna só sai). */
-export const semLacunas = (t: string, troca: (lacuna: string) => string = () => '') => (t.includes('{{') ? arrumar(t.replace(LACUNAS, (l) => ` ${troca(l)} `)) : t);
+export const lacunasDe = (t: string) => [...t.matchAll(LACUNA)].map((m) => m[1]);
+/** O texto com cada lacuna trocada pelo que `troca` devolver (vazio: a lacuna só sai). Só mexe em volta dela. */
+export function semLacunas(t: string, troca: (lacuna: string) => string = () => '') {
+  const novo = t.replace(LACUNA, (_, l: string) => { const f = troca(l); return f ? ` ${f} ` : ' '; });
+  return novo === t ? t : novo.trim();
+}
+/** A lacuna só vale entre duas frases, no começo ou no fim do texto: no meio de uma frase, a resposta não faria sentido ali. */
+export const lacunasNoLugar = (t: string) => [...t.matchAll(LACUNA)].every((m) => /(^|[.!?…])$/.test(semLacunas(t.slice(0, m.index)).trimEnd()));
 
 /** As etapas com as frases escolhidas nas divergências (a posição da opção; -1: não informar). */
 export function comRespostas(p: PropostaDeEtapas, respostas: number[]): EtapaDoProcesso[] {
@@ -63,24 +71,30 @@ export function comRespostas(p: PropostaDeEtapas, respostas: number[]): EtapaDoP
     if (d.lacuna && passos.some((x) => x.texto.includes(d.lacuna!))) noLugar.set(d.lacuna, frase);
     else if (frase) noFim.set(d.passo_id, [...(noFim.get(d.passo_id) ?? []), frase]);
   });
+  // Se o texto passar do limite, o corte é no fim de uma palavra.
+  const noLimite = (t: string) => (t.length <= L.texto ? t : t.slice(0, L.texto + 1).replace(/\s+\S*$/, ''));
   const juntar = <T extends Passo>(x: T): T => {
-    const texto = [semLacunas(x.texto, (l) => noLugar.get(l) ?? ''), ...(noFim.get(x.id) ?? [])].filter(Boolean).join(' ').slice(0, L.texto);
+    const texto = noLimite([semLacunas(x.texto, (l) => noLugar.get(l) ?? ''), ...(noFim.get(x.id) ?? [])].filter(Boolean).join(' '));
     return texto === x.texto ? x : { ...x, texto };
   };
   return p.etapas.map((e) => ({ ...juntar(e), subetapas: e.subetapas.map(juntar) }));
 }
 
 const escapar = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Os nomes de pessoas que aparecem nas etapas: o nome inteiro ou só o primeiro nome, como palavra e com inicial maiúscula. */
+/**
+ * Os nomes de pessoas que aparecem nas etapas: o nome inteiro, escrito de qualquer jeito, ou só o primeiro nome, como
+ * palavra e com inicial maiúscula (assim "Rosa" não se confunde com "rosa"). Não depende de como o nome foi cadastrado:
+ * "JOÃO SOUZA" e "joão souza" também acham "João".
+ */
 export function nomesNasEtapas(etapas: { nome: string; equipe: string; texto: string; subetapas?: { nome: string; equipe: string; texto: string }[] }[], pessoas: string[]) {
   const tudo = etapas.flatMap((e) => [e, ...(e.subetapas ?? [])]).flatMap((x) => [x.nome, x.equipe, x.texto]).join('\n');
+  const tem = (n: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])${escapar(n).replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`, flags).test(tudo);
   const achados = new Set<string>();
-  for (const pessoa of new Set(pessoas.map((p) => p.trim()).filter((p) => p.length >= 3))) {
-    const primeiro = pessoa.split(/\s+/)[0];
-    for (const n of [pessoa, primeiro]) {
-      if (n.length < 3 || !/^\p{Lu}/u.test(n)) continue;
-      if (new RegExp(`(?<![\\p{L}\\p{N}])${escapar(n)}(?![\\p{L}\\p{N}])`, 'u').test(tudo)) { achados.add(n); break; }
-    }
+  for (const pessoa of new Set(pessoas.map((p) => p.trim().replace(/\s+/g, ' ')).filter((p) => p.length >= 3))) {
+    const palavra = pessoa.split(' ')[0];
+    const primeiro = palavra.charAt(0).toLocaleUpperCase('pt-BR') + palavra.slice(1).toLocaleLowerCase('pt-BR');
+    if (pessoa.includes(' ') && tem(pessoa, 'iu')) achados.add(pessoa);
+    else if (primeiro.length >= 3 && /^\p{Lu}/u.test(primeiro) && tem(primeiro, 'u')) achados.add(primeiro);
   }
   return [...achados];
 }

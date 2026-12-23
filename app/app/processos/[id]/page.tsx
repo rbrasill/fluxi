@@ -230,6 +230,15 @@ function ProcessoPage() {
       atualizarProcesso(p!.id, { descricao: v }).then(() => setSalvandoDescricao('')).catch(() => setSalvandoDescricao('erro'));
     }, 1000);
   }
+  /** A descrição escolhida ao gerar as etapas (decisão 299). Em geral já vem gravada; se a gravação falhou, segue o caminho de sempre. */
+  function descricaoDasEtapas(v: string, salva: boolean) {
+    if (!salva) return mudarDescricao(v);
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    setDescricao(v);
+    setP((x) => x && { ...x, descricao: v });
+    setMudouDesdePublicar(true);
+    setSalvandoDescricao('');
+  }
   function registrarReferencia(r: ResultadoBusca) {
     const k = `${r.tipo}:${r.id}`;
     setP((x) => x && !x.referencias[k] ? { ...x, referencias: { ...x.referencias, [k]: { tipo: r.tipo, id: r.id, nome: r.nome, identificacao: r.identificacao, codigo: r.codigo, rotulo: r.rotulo, situacao: r.situacao, publico: r.situacao === 'ok', url_app: `/app/${r.tipo === 'pop' ? 'pops' : 'processos'}/${r.id}`, url_publica: null } } } : x);
@@ -433,7 +442,7 @@ function ProcessoPage() {
           {/* As etapas em texto (decisão 299), entre a descrição e o fluxograma. */}
           {p.etapas_disponivel && (
             <EtapasDoProcesso processoId={p.id} guardadas={p.etapas} descricao={descricao} temFluxograma={!!p.fluxograma} pops={p.pops.filter((o) => !o.arquivado_em).length} leitura={semEdicao}
-              aoMudar={(etapas) => { setP((x) => x && { ...x, etapas }); setMudouDesdePublicar(true); }} aoMudarDescricao={mudarDescricao} />
+              aoMudar={(etapas) => { setP((x) => x && { ...x, etapas }); setMudouDesdePublicar(true); }} aoMudarDescricao={descricaoDasEtapas} />
           )}
 
           {/* Os dois fluxogramas do processo (decisão 207), cada um no seu cartão, com a sua etiqueta colorida: o As Is é

@@ -25,7 +25,16 @@ export function textoDoDesenho(xml: string | null | undefined, limite = 12_000) 
   // O texto de um evento ou de uma decisão pode estar numa célula ao lado, filha da forma (é assim no desenho da Maia).
   const filhos = new Map<string, string[]>();
   for (const c of celulas.values()) if (c.texto && c.pai && !c.aresta) filhos.set(c.pai, [...(filhos.get(c.pai) ?? []), c.texto]);
-  const textoDe = (id: string) => celulas.get(id)?.texto || (filhos.get(id) ?? []).join(' ');
+  // Um evento pode ter "Início" na forma e o texto de verdade na célula ao lado: valem os dois. Uma forma sem texto nenhum
+  // (a junção ou a divisão de um caminho) ganha um nome, para a sequência não se partir nela.
+  const semTexto = new Map<string, string>();
+  const textoDe = (id: string) => {
+    if (!celulas.has(id)) return '';
+    const proprio = celulas.get(id)!.texto, aoLado = (filhos.get(id) ?? []).join(' ');
+    if (proprio || aoLado) return proprio && aoLado ? `${proprio}: ${aoLado}` : proprio || aoLado;
+    if (!semTexto.has(id)) semTexto.set(id, `(ponto ${semTexto.size + 1})`);
+    return semTexto.get(id)!;
+  };
   const linhas: string[] = [];
   for (const [id, c] of celulas) {
     if (!c.aresta) continue;

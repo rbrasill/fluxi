@@ -63,6 +63,8 @@ export type OpcoesIa = {
   limiteMs?: number;
   /** Recebe o uso de tokens da chamada (para medir custo). */
   aoUsar?: (uso: UsoIa) => void;
+  /** O que dizer quando o material não coube (resposta cortada, texto longo demais ou tempo esgotado): tentar de novo igual não adianta. */
+  naoCoube?: string;
 };
 export type UsoIa = { modelo: string; entrada: number; saida: number; cache_leitura: number; cache_escrita: number };
 
@@ -135,8 +137,10 @@ export async function chamarEstruturado<T extends z.ZodTypeAny>(schema: T, siste
     }, { timeout: opcoes.limiteMs ?? 290_000, ...(opcoes.limiteMs ? { signal: AbortSignal.timeout(opcoes.limiteMs) } : {}) }); // cabe no maxDuration (300 s) da rota
     // O uso conta antes de conferir a resposta: cortada, recusada ou fora do formato, ela também é cobrada.
     opcoes.aoUsar?.({ modelo: resposta.model, entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens, cache_leitura: resposta.usage.cache_read_input_tokens ?? 0, cache_escrita: resposta.usage.cache_creation_input_tokens ?? 0 });
-    return conteudoDe(resposta, 'O processo ficou grande demais para gerar de uma vez. Tente uma gravação menor.');
+    return conteudoDe(resposta, opcoes.naoCoube ?? 'O processo ficou grande demais para gerar de uma vez. Tente uma gravação menor.');
   } catch (e) {
+    const naoCoube = e instanceof Anthropic.APIUserAbortError || e instanceof Anthropic.APIConnectionTimeoutError || (e instanceof Anthropic.BadRequestError && /prompt is too long/i.test(e.message));
+    if (opcoes.naoCoube && naoCoube) throw new ErroApi(504, opcoes.naoCoube, 'conversas_demais');
     throw erroDaIa(e);
   }
 }

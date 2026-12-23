@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { ErroCliente } from '@/lib/fluxogramas';
 import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { comRespostas, type EtapasGuardadas, type PropostaDeEtapas } from '@/lib/processo/etapas';
-import { gerarEtapas } from '@/lib/processos';
+import { atualizarProcesso, gerarEtapas } from '@/lib/processos';
 import { gravarEtapas } from './gravar';
+import { useJanela } from './janela';
 
 // A Maia monta as etapas do processo (decisão 299), em dois momentos: a pessoa escolhe as fontes e, com a proposta pronta,
 // responde onde as conversas não concordam e decide se troca a descrição. Só então as etapas são salvas.
@@ -15,8 +17,8 @@ const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 
 export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, pops, aoSalvar, aoFechar }: {
   processoId: string; guardadas: EtapasGuardadas | null; descricao: string; temFluxograma: boolean; pops: number;
-  /** As etapas gravadas e a descrição nova em HTML (nula: fica a atual). */
-  aoSalvar: (g: EtapasGuardadas, descricao: string | null) => void;
+  /** As etapas gravadas e a descrição nova em HTML (nula: fica a atual). `descricaoSalva` falso: a página ainda precisa gravá-la. */
+  aoSalvar: (g: EtapasGuardadas, descricao: string | null, descricaoSalva: boolean) => void;
   aoFechar: () => void;
 }) {
   const [conversas, setConversas] = useState<EntrevistaDoProcesso[] | null>(null);
@@ -65,17 +67,39 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
     setErro('');
     setOcupado('salvando');
     try {
-      const g = await gravarEtapas(processoId, comRespostas(proposta, respostas.map((r) => r ?? -1)), guardadas?.salvo_em ?? null);
-      if (g) return aoSalvar(g, descricaoNova && proposta.descricao ? `<p>${escapar(proposta.descricao)}</p>` : null);
-    } catch (e) { setErro(e instanceof Error ? e.message : 'Algo deu errado.'); }
+      // A proposta partiu das etapas como estavam ao gerar (`base`): só é recusada se alguém salvou depois disso.
+      const g = await gravarEtapas(processoId, comRespostas(proposta, respostas.map((r) => r ?? -1)), proposta.base, 'Salve assim e depois edite a etapa para trocar o nome pelo cargo ou pela equipe.');
+      if (g) {
+        // A descrição é gravada junto, aqui: se ficasse para a página, sair dela logo depois deixaria as etapas sem a descrição.
+        const html = descricaoNova && proposta.descricao ? `<p>${escapar(proposta.descricao)}</p>` : null;
+        const salva = html ? await atualizarProcesso(processoId, { descricao: html }).then(() => true, () => false) : false;
+        return aoSalvar(g, html, salva);
+      }
+    } catch (e) {
+      setErro(e instanceof ErroCliente && e.codigo === 'etapas_mudaram'
+        ? 'Outra pessoa alterou as etapas enquanto você conferia. Para não apagar o que ela fez, feche esta janela, atualize a página e gere de novo.'
+        : e instanceof Error ? e.message : 'Algo deu errado.');
+    }
     setOcupado('');
   }
-  // A proposta custou uma geração: fechar sem querer não pode jogar fora.
+  // A proposta custou uma geração: fechar sem querer não pode jogar fora. Vale também para atualizar ou fechar a aba,
+  // durante a geração e com a proposta na tela.
+  const aPerder = ocupado === 'gerando' || !!proposta;
+  useEffect(() => {
+    if (!aPerder) return;
+    const avisar = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [aPerder]);
   async function cancelar() {
     if (ocupado) return;
     if (proposta && !(await confirmar({ titulo: 'Descartar as etapas geradas?', mensagem: 'Elas ainda não foram salvas. Para ter outras, será preciso gerar de novo.', acao: 'Descartar', perigo: true }))) return;
     aoFechar();
   }
+
+  const caixa = useJanela<HTMLDivElement & HTMLFormElement>(() => void cancelar());
+  // Quando a proposta chega, a janela troca de conteúdo: o foco vai para o começo dela.
+  useEffect(() => { if (proposta) caixa.current?.focus(); }, [proposta, caixa]);
 
   if (proposta) {
     const subetapas = proposta.etapas.reduce((n, e) => n + e.subetapas.length, 0);
@@ -83,9 +107,9 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
     const etapas = comRespostas(proposta, respostas.map((r) => r ?? -1));
     return (
       <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-conferir">
-        <div className="dialog dialog-lg dialogo-gerar-etapas">
+        <div ref={caixa} tabIndex={-1} className="dialog dialog-lg dialogo-gerar-etapas">
           <h2 id="titulo-conferir">Confira antes de salvar</h2>
-          {proposta.nomes.length > 0 && <p className="aviso">O texto ainda cita {proposta.nomes.join(', ')}. Depois de salvar, edite a etapa e troque pelo cargo ou pela equipe.</p>}
+          {proposta.nomes.length > 0 && <p className="aviso">O texto ainda cita {proposta.nomes.join(', ')}. Depois de salvar, troque pelo cargo ou pela equipe.</p>}
           {proposta.divergencias.length > 0 && (
             <div className="etapas-bloco">
               <h3>As fontes não concordam em {proposta.divergencias.length === 1 ? '1 ponto' : `${proposta.divergencias.length} pontos`}</h3>
@@ -147,8 +171,8 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
     </label>
   );
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-gerar" onClick={() => void cancelar()}>
-      <form className="dialog dialog-lg dialogo-gerar-etapas" onClick={(ev) => ev.stopPropagation()} onSubmit={(ev) => { ev.preventDefault(); void gerar(); }}>
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-gerar" onClick={(ev) => { if (ev.target === ev.currentTarget) void cancelar(); }}>
+      <form ref={caixa} tabIndex={-1} className="dialog dialog-lg dialogo-gerar-etapas" onSubmit={(ev) => { ev.preventDefault(); void gerar(); }}>
         <h2 id="titulo-gerar">{guardadas?.etapas.length ? 'Gerar as etapas de novo' : 'Gerar as etapas do processo'}</h2>
         {!!guardadas?.etapas.length && <p className="aviso">{editadas ? 'As etapas que alguém editou ou incluiu são mantidas. As outras são substituídas.' : 'As etapas atuais serão substituídas pelas novas.'}</p>}
         <div className="etapas-bloco">

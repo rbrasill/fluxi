@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { textoDoDesenho } from '@/lib/processo/desenho';
-import { LIMITES_DAS_ETAPAS, lacunaDe, lacunasDe, nomesNasEtapas, semLacunas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { LIMITES_DAS_ETAPAS, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, semLacunas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { registrarUso } from './custos';
 import { custoAnalise, textoParaFluxograma } from './entrevistas';
 import * as guardadas from './etapas-guardadas';
@@ -22,8 +22,10 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // Nada é salvo aqui: a pessoa confere, responde às divergências e só então grava.
 
 const L = LIMITES_DAS_ETAPAS;
-const LIMITE_JUNTAR_MS = 200_000; // as duas partes cabem nos 300 s da rota
+const LIMITE_JUNTAR_MS = 200_000;
 const LIMITE_ESCREVER_MS = 30_000; // por modelo (são até três)
+const LIMITE_DA_ROTA_MS = 280_000; // a rota tem 300 s: a reescrita só usa o tempo que sobrar da leitura
+const NAO_COUBE = 'A Maia não conseguiu ler tudo de uma vez. Desmarque algumas conversas ou os POPs e gere de novo.';
 
 const PassoDaMaia = z.object({
   mantem: z.string().describe('O id da etapa ou subetapa de <etapas_editadas> que esta representa; texto vazio quando não representa nenhuma'),
@@ -49,6 +51,14 @@ const EtapasDaMaiaSchema = z.object({
 type DaMaia = z.infer<typeof EtapasDaMaiaSchema>;
 
 const SISTEMA = `Você organiza processos de trabalho. Recebe conversas em que pessoas de uma empresa contaram como um processo acontece, cada uma do seu ponto de vista, e às vezes também o fluxograma e os procedimentos (POPs) do processo. Devolve uma descrição breve e as etapas do processo inteiro, para quem precisa entender como ele funciona.
+
+Como ler as conversas:
+- Cada conversa diz o seu tipo: "mapeamento do processo" ou "regras de negócio". A de mapeamento traz o resumo que a entrevistadora (a Maia, uma IA) escreveu no fim e a transcrição inteira. A transcrição é a fonte; o resumo organiza o que foi dito.
+- Vale o que a pessoa disse ou confirmou. O que a entrevistadora explicou por conta própria não é etapa do processo.
+- O que foi dito depois vale sobre o que foi dito antes, inclusive quando a pessoa voltou à ligação para completar (está marcado na transcrição).
+- Etapa marcada no resumo como corrigida ou incluída por uma pessoa depois da conversa foi revisada por quem conhece o processo: vale como está.
+- Fora isso, se o resumo e a transcrição de uma mesma conversa não baterem, vale a transcrição. Nada disso é divergência: divergência é só entre fontes diferentes.
+- A conversa de regras de negócio traz a lista das regras que saíram dela, cada uma confirmada ou ainda sugerida, e a transcrição. Só as regras da lista valem. A transcrição serve para entender o contexto delas: o que a pessoa disse ali e não está na lista (uma regra descartada na revisão ou de acesso restrito, por exemplo) não entra em texto nenhum. Regra "sugerida" ainda não foi validada: não escreva como fato; use só para redigir melhor uma condição que o mapeamento já traz.
 
 Como juntar as fontes:
 - Cada pessoa costuma conhecer só uma parte. Junte as partes num processo só, na ordem em que as coisas acontecem, do começo ao fim.
@@ -127,13 +137,13 @@ export type Fontes = z.infer<typeof FontesSchema>;
 
 const numerosDe = (t: string) => [...new Set(t.match(/\d+(?:[.,]\d+)*/g) ?? [])].sort().join(' ');
 /** Sem travessão nem espaço sobrando: o texto vai para a página e para o PDF. */
-const limpo = (t: string, max: number) => t.replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+const limpo = (t: string, max: number) => t.replace(/(\d)\s*[—–]\s*(?=\d)/g, '$1 a ').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
 
 /** O fluxograma As Is em texto; vazio se o processo não tem ou se não há nada legível nele. */
 async function blocoDoFluxograma(id: string) {
   const f = await fluxogramas.doProcesso<{ xml: string | null }>(id, 'as_is', 'xml');
   const desenho = textoDoDesenho(f?.xml);
-  return desenho ? `<fluxograma>\nCada linha é uma seta do desenho:\n${desenho}\n</fluxograma>` : '';
+  return desenho ? `<fluxograma>\nCada linha é uma seta do desenho. "(ponto N)" é uma forma sem texto, onde o caminho se divide ou se junta:\n${desenho}\n</fluxograma>` : '';
 }
 
 /** Os POPs ativos do processo que a pessoa vê, resumidos: quem executa, o objetivo e os passos, sem os prints. */
@@ -174,12 +184,13 @@ function blocoDasEditadas(etapas: EtapaDoProcesso[]) {
 export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: EtapaDoProcesso[]; divergencias: Divergencia[] } {
   const editados = new Map<string, Passo>(soEditadas(atuais).flatMap((e) => [e as Passo, ...e.subetapas]).filter((p) => p.editada).map((p) => [p.id, { id: p.id, nome: p.nome, equipe: p.equipe, texto: p.texto, editada: true }]));
   const usados = new Set<string>();
-  const passo = (x: { mantem: string; nome: string; equipe: string; texto: string }): Passo => {
+  const passo = (x: { mantem: string; nome: string; equipe: string; texto: string }): Passo | null => {
     const e = editados.get(x.mantem.trim());
-    if (e && !usados.has(e.id)) { usados.add(e.id); return { ...e }; }
+    if (e && usados.has(e.id)) return null; // a Maia repetiu uma etapa editada: fica só a primeira
+    if (e) { usados.add(e.id); return { ...e }; }
     return { id: randomUUID().slice(0, 8), nome: limpo(semLacunas(x.nome), L.nome), equipe: limpo(semLacunas(x.equipe), L.equipe), texto: limpo(x.texto, L.texto) };
   };
-  const vale = (p: Passo) => p.nome.length >= 2;
+  const vale = (p: Passo | null): p is Passo => !!p && p.nome.length >= 2;
   // A posição de cada passo na resposta, para achar a etapa de cada divergência depois de descartar os vazios.
   const idEm = new Map<string, string>();
   const etapas = r.etapas.slice(0, L.etapas).flatMap((x, i): EtapaDoProcesso[] => {
@@ -199,25 +210,37 @@ export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: 
     const mae = etapas.find((x) => x.id === e.id) ?? etapas[Math.min(i, etapas.length - 1)];
     mae.subetapas.push(...faltam);
   });
+  // Com os editados de volta, a lista pode passar do limite, e não daria para salvar: sai o que a Maia escreveu, do fim
+  // para o começo. O que uma pessoa editou fica.
+  const noLimite = <T extends Passo>(lista: T[], max: number, fica: (x: T) => boolean) => {
+    for (let k = lista.length - 1; k >= 0 && lista.length > max; k--) if (!fica(lista[k])) lista.splice(k, 1);
+    lista.length = Math.min(lista.length, max);
+  };
+  noLimite(etapas, L.etapas, (e) => !!e.editada || e.subetapas.some((s) => s.editada));
+  for (const e of etapas) noLimite(e.subetapas, L.subetapas, (s) => !!s.editada);
 
+  const restam = new Set(etapas.flatMap((e) => [e.id, ...e.subetapas.map((x) => x.id)]));
   // A lacuna de cada divergência é a letra da posição dela na resposta da Maia, mesmo que alguma seja descartada aqui.
   const divergencias = r.divergencias.slice(0, 6).flatMap((d, i): Divergencia[] => {
     const passo_id = idEm.get(`${d.etapa}.${d.subetapa}`) ?? idEm.get(`${d.etapa}.0`);
     const opcoes = d.opcoes.map((o) => ({ resposta: limpo(o.resposta, 160), origem: limpo(o.origem, 120), frase: limpo(semLacunas(o.frase), 400) })).filter((o) => o.resposta).slice(0, 5);
-    return passo_id && opcoes.length > 1 ? [{ pergunta: limpo(d.pergunta, 240), passo_id, lacuna: lacunaDe(i), opcoes }] : [];
+    // A etapa da divergência pode ter saído no corte do limite: sem ela, a pergunta não teria onde entrar.
+    return passo_id && restam.has(passo_id) && opcoes.length > 1 ? [{ pergunta: limpo(d.pergunta, 240), passo_id, lacuna: lacunaDe(i), opcoes }] : [];
   });
-  // No texto só fica a lacuna de uma divergência que existe, e uma vez só: a repetida ou sem dona sai. O texto que uma
-  // pessoa editou não é tocado.
+  // No texto só fica a lacuna de uma divergência que existe, e uma vez só: a repetida ou sem dona sai. Lacuna no meio de
+  // uma frase também sai (a resposta não faria sentido ali) e a frase escolhida entra no fim. O texto que uma pessoa
+  // editou não é tocado.
   const validas = new Set(divergencias.map((d) => d.lacuna)), vistas = new Set<string>();
   for (const x of etapas.flatMap((e) => [e as Passo, ...e.subetapas])) {
     if (x.editada) continue;
+    if (!lacunasNoLugar(x.texto)) { x.texto = semLacunas(x.texto); continue; }
     x.texto = semLacunas(x.texto, (l) => (validas.has(l) && !vistas.has(l) ? (vistas.add(l), l) : ''));
   }
   return { etapas, divergencias };
 }
 
 /** O GPT-6 Luna reescreve os textos. O que ele muda além da forma (número, equipe, quantidade de itens, nome de pessoa) é recusado. */
-async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergencia[]; descricao: string }, processo: string, pessoas: string[], processoId: string) {
+async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergencia[]; descricao: string }, processo: string, pessoas: string[], processoId: string, limiteMs: number) {
   const passos: Passo[] = p.etapas.flatMap((e) => [e as Passo, ...e.subetapas]).filter((x) => !x.editada);
   const posicao = new Map(passos.map((x, i) => [x.id, i + 1]));
   // Cada frase vai com o item em que entra e a lacuna que marca o lugar (vazia: entra no fim do texto).
@@ -230,8 +253,11 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
     itens: passos.map((x, i) => ({ n: i + 1, nome: x.nome, equipe: x.equipe, texto: x.texto })),
     frases: frases.map((f, i) => ({ n: i + 1, item: f.item, marca: f.marca, frase: f.o.frase })),
   };
+  // Um nome que já estava no texto do Claude (ou em "quem faz", que não muda) não é culpa da reescrita: só um nome novo a recusa.
+  const juntos = (itens: { nome: string; equipe: string; texto: string }[], soltos: string[]) => nomesNasEtapas([...itens, { nome: '', equipe: '', texto: soltos.join('\n') }], pessoas);
+  const jaCitados = new Set(juntos(passos, [p.descricao, ...frases.map((f) => f.o.frase)]));
   const { resultado } = await completarJson(
-    { prompt: `${PROMPT_TEXTO}\n\nProcesso: ${processo}\n\nTextos (JSON):\n${JSON.stringify(entrada)}`, schema: SCHEMA_TEXTO, esforco: 'low', maxTokens: 16_000, temperatura: 0.3, limiteMs: LIMITE_ESCREVER_MS },
+    { prompt: `${PROMPT_TEXTO}\n\nProcesso: ${processo}\n\nTextos (JSON):\n${JSON.stringify(entrada)}`, schema: SCHEMA_TEXTO, esforco: 'low', maxTokens: 16_000, temperatura: 0.3, limiteMs },
     (bruto) => {
       const r = RespostaDoTexto.parse(bruto);
       const itens = new Map(r.itens.map((x) => [x.n, x])), novas = new Map(r.frases.map((x) => [x.n, x.frase]));
@@ -241,20 +267,19 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
         if (!y) throw new Error(`faltou o item ${i + 1}`);
         const novo = { nome: limpo(semLacunas(y.nome), L.nome), equipe: x.equipe, texto: limpo(y.texto, L.texto) };
         if (novo.nome.length < 2 || (x.texto && !novo.texto)) throw new Error(`o item ${i + 1} voltou vazio`);
-        // Lacuna perdida, repetida ou inventada: neste item fica o texto do Claude, que tem cada uma no lugar.
-        if (lacunasDe(novo.texto).sort().join() !== lacunasDe(x.texto).sort().join()) novo.texto = x.texto;
-        if (numerosDe(`${novo.nome} ${novo.texto}`) !== numerosDe(`${x.nome} ${x.texto}`)) throw new Error(`o item ${i + 1} mudou um número`);
+        // O item que mudou um número, ou que perdeu, repetiu, inventou ou tirou do lugar uma lacuna, fica como o Claude
+        // escreveu. Os outros itens aproveitam a reescrita.
+        const lacunasIguais = lacunasDe(novo.texto).sort().join() === lacunasDe(x.texto).sort().join() && lacunasNoLugar(novo.texto);
+        if (!lacunasIguais || numerosDe(`${novo.nome} ${novo.texto}`) !== numerosDe(`${x.nome} ${x.texto}`)) return { nome: x.nome, equipe: x.equipe, texto: x.texto };
         return novo;
       });
       const frasesNovas = frases.map((f, i) => {
         const t = limpo(semLacunas(novas.get(i + 1) ?? ''), 400);
-        if (!t || numerosDe(t) !== numerosDe(f.o.frase)) throw new Error(`a frase ${i + 1} mudou`);
-        return t;
+        return t && numerosDe(t) === numerosDe(f.o.frase) ? t : f.o.frase;
       });
-      const descricao = limpo(semLacunas(r.descricao), 1500);
-      if (!descricao || numerosDe(descricao) !== numerosDe(p.descricao)) throw new Error('a descrição mudou');
-      const nomes = nomesNasEtapas([...textos, { nome: '', equipe: '', texto: [descricao, ...frasesNovas].join('\n') }], pessoas);
-      if (nomes.length) throw new Error('o texto cita o nome de uma pessoa');
+      const nova = limpo(semLacunas(r.descricao), 1500);
+      const descricao = nova && numerosDe(nova) === numerosDe(p.descricao) ? nova : p.descricao;
+      if (juntos(textos, [descricao, ...frasesNovas]).some((n) => !jaCitados.has(n))) throw new Error('o texto cita o nome de uma pessoa');
       return { textos, frasesNovas, descricao };
     },
     (g) => registrarUso({ recurso: 'etapas', processo_id: processoId, provedor: g.provedor, modelo: g.modelo, custo_usd: g.custo_usd, entrada_tokens: g.entrada_tokens, saida_tokens: g.saida_tokens }),
@@ -266,6 +291,7 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
 
 /** Gera a proposta de etapas do processo, para a pessoa conferir. */
 export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) => boolean): Promise<PropostaDeEtapas> {
+  const inicio = Date.now();
   const atual = await guardadas.doProcesso(id);
   if (!atual.disponivel) throw new ErroApi(409, 'As etapas do processo ainda não estão disponíveis: falta aplicar a migração 0049 no banco.');
   const atuais = atual.guardadas?.etapas ?? [];
@@ -280,7 +306,7 @@ export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) =
   let r: DaMaia;
   try {
     r = await chamarEstruturado(EtapasDaMaiaSchema, SISTEMA, [conversas, desenho, pops, blocoDasEditadas(atuais)].filter(Boolean).join('\n\n'),
-      { modelo: MODELO_FLUXO, maxTokens: 24_000, esforco: 'medium', limiteMs: LIMITE_JUNTAR_MS, aoUsar: (u) => { uso = u; } });
+      { modelo: MODELO_FLUXO, maxTokens: 24_000, esforco: 'medium', limiteMs: LIMITE_JUNTAR_MS, naoCoube: NAO_COUBE, aoUsar: (u) => { uso = u; } });
   } finally {
     const u = uso as UsoIa | null;
     if (u) await registrarUso({ recurso: 'etapas', processo_id: id, provedor: 'Anthropic', modelo: u.modelo, custo_usd: custoAnalise(u), entrada_tokens: u.entrada + u.cache_leitura + u.cache_escrita, saida_tokens: u.saida });
@@ -288,12 +314,15 @@ export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) =
   const { etapas, divergencias } = montarProposta(r, atuais);
   const pessoas = [...cadastrados, ...r.pessoas_citadas];
   let descricao = limpo(semLacunas(r.descricao), 1500);
+  // A reescrita tenta até três modelos: cada um recebe uma fatia do tempo que sobrou. Sem tempo, fica o texto do Claude.
+  const porModelo = Math.min(LIMITE_ESCREVER_MS, Math.floor((LIMITE_DA_ROTA_MS - (Date.now() - inicio)) / 3));
   try {
-    descricao = await escrever({ etapas, divergencias, descricao }, (processo.data as { nome: string } | null)?.nome ?? '', pessoas, id);
+    if (porModelo < 8_000) throw new Error('não sobrou tempo para a reescrita');
+    descricao = await escrever({ etapas, divergencias, descricao }, (processo.data as { nome: string } | null)?.nome ?? '', pessoas, id, porModelo);
   } catch (e) {
     console.warn('etapas: o texto ficou como o Claude escreveu:', e instanceof Error ? e.message : e);
   }
   // A última conferência: se algum nome ficou, a janela avisa em vez de deixar passar.
   const nomes = nomesNasEtapas([...etapas, { nome: '', equipe: '', texto: [descricao, ...divergencias.flatMap((d) => [d.pergunta, ...d.opcoes.flatMap((o) => [o.origem, o.frase])])].join('\n') }], pessoas);
-  return { etapas, descricao, divergencias, nomes };
+  return { etapas, descricao, divergencias, nomes, base: atual.guardadas?.salvo_em ?? null };
 }

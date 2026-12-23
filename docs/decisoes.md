@@ -3183,6 +3183,46 @@ Dois ajustes depois da primeira geração de verdade, no processo de Renegociaç
 - **PDF, quebra de página:** a etapa leva só a primeira subetapa junto, e só quando as duas são curtas (até um terço da página). As outras subetapas seguem na página seguinte quando não cabem. Antes, a etapa ia inteira com todas as subetapas, e a primeira página da Renegociação ficou com uma etapa e quase metade em branco.
 - **Verificado:** geração com respostas de IA simuladas sobre as conversas reais (Luna aceito, Luna sem a lacuna, Luna mudando número e Luna fora do ar), a janela de conferência a 1440 e 390 px e o PDF com as etapas reais e os casos extremos. Falta ver, numa geração de verdade, se o Claude põe a lacuna no lugar certo.
 
+## 302. Etapas do processo: revisão do que entrou em 23/12 (23/12/2026)
+
+A pedido do Rafael, tudo o que entrou no dia (decisões 299 a 301) foi revisado: três leituras independentes (servidor, telas e PDF), a conferência de cada achado e os testes de novo. Nenhuma falha grave. O que foi corrigido:
+
+**Geração com a Maia**
+- **Regras de negócio:** as instruções passaram a dizer como ler as conversas, como já acontece no fluxograma. Só as regras da lista valem; o que a pessoa disse numa conversa de regras e não virou regra da lista (descartada ou de acesso restrito) não entra em texto nenhum, e regra sugerida não é escrita como fato. Também ficou dito que o que foi falado depois vale sobre o de antes e que etapa corrigida por uma pessoa vale como está.
+- **Proposta sempre salvável:** quem salva a proposta usa como referência as etapas de quando ela foi gerada. Antes, se outra pessoa tinha salvado depois de a página abrir, a geração era paga e recusada no fim.
+- **Lacuna só entre frases:** a lacuna que a Maia puser no meio de uma frase sai, e a resposta entra no fim. Tirar a lacuna não junta mais palavras ("arquivo .xml") nem mexe em texto que não tem lacuna.
+- **Limites:** com as etapas editadas de volta, a proposta podia passar de 40 etapas ou 12 subetapas e não dava para salvar. Agora sai o que a Maia escreveu, do fim para o começo. Etapa editada que a Maia repete entra uma vez só.
+- **Reescrita do GPT:** um nome que já estava no texto do Claude não recusa mais a reescrita (antes, três modelos eram pagos e descartados). Um número mudado recusa só aquele item. A reescrita usa o tempo que sobrou da leitura, para a rota não estourar os 300 s.
+- **Material grande demais:** a mensagem diz para desmarcar conversas ou os POPs, em vez de "tente novamente" ou "tente uma gravação menor".
+- **Intervalo de números:** "10–15 dias" virava "10, 15 dias"; agora vira "10 a 15 dias".
+- **Fluxograma como fonte:** o texto do evento que fica ao lado da forma entra junto, e uma forma sem texto (onde o caminho se divide ou se junta) ganha um nome, para a sequência não se partir.
+
+**Gravação**
+- **Duas pessoas ao mesmo tempo:** a gravação só acontece se as etapas ainda forem as que foram lidas; a segunda é recusada em vez de apagar a primeira.
+- **Nome de pessoa:** a conferência não depende mais de como o nome foi cadastrado ("JOSÉ LIMA" ou "josé lima").
+
+**Telas**
+- **Janela de editar etapa:** fechar com texto digitado pergunta antes; selecionar texto e soltar fora não fecha; salvar sem mudar nada não grava nem marca a etapa como editada; mudar só a posição não marca.
+- **Teclado:** nas duas janelas, o foco entra, o Tab não sai, Esc fecha e o foco volta para o botão que abriu.
+- **Proposta protegida:** atualizar ou fechar a aba durante a geração ou com a proposta na tela pede confirmação.
+- **Descrição:** a descrição escolhida é gravada junto com as etapas (antes, sair da página no segundo seguinte deixava as etapas sem ela).
+- **Textos e desenho:** o aviso de nome de pessoa diz o que fazer em cada caso; títulos da janela no tamanho certo; texto longo não estoura a janela no celular; botões pequenos com 44 px no celular.
+
+**PDF**
+- **Descrição com tabela:** a linha mais alta que a página sumia inteira; agora continua na página seguinte. Tabela de cinco colunas ou mais cabe na largura (a letra diminui).
+- **Negrito com símbolo:** um trecho em negrito ou itálico com um símbolo fora da fonte (≤, por exemplo) perdia a formatação.
+- **Sinais sem fonte:** o que nenhuma das duas fontes tem sai, em vez de virar um quadrado. A lista do que cada fonte tem foi lida dos arquivos.
+- **Detalhes:** nome comprido não é cortado no rodapé; folga de 1 pt na conta das quebras; a medida segue certa num documento enorme.
+- **Rotas:** cada PDF lê só o que usa (antes, lia também o fluxograma, os POPs, as versões e o mapa). Num erro inesperado de download, a mensagem interna fica só no registro do servidor.
+
+**Ficou como está, para decidir**
+- A sugestão de descrição da Maia vem marcada ao gerar. Com uma descrição formatada, quem salva sem olhar a troca por texto simples. Alternativas: vir marcado "Manter a atual" ou exigir a escolha.
+- A página pública e a prévia seguem com o desenho da decisão 299; o PDF tem o da 300.
+- O PDF público não tem cache nem limite de pedidos, como o PDF público do POP.
+- A conferência de nomes lê até mil pessoas cadastradas.
+
+**Verificado:** geração com IA simulada sobre as conversas reais (68 conferências), funções de texto (26), gravação sem tocar o banco (9), janelas no navegador a 1440 e 390 px (57), PDFs dos casos anteriores iguais aos de antes e os casos novos (tabelas, símbolos, nome comprido), checagem de tipos e build.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai

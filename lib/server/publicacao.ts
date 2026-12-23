@@ -259,16 +259,27 @@ export async function abrirArquivoPublico(link: string, arquivoId: string) {
   return anexos.abrir(id, arquivoId);
 }
 
-/** A página pública do processo (decisão 35): descrição, fluxograma e os POPs publicados e no ar. */
-export async function processoPublico(link: string) {
-  const db = supabase();
-  const { data, error } = await db.from('processos').select('id, icone, arquivado_em, link_publico_ativo, publicacao, area:areas(nome, organizacao:organizacoes(nome))')
+/** O processo de um link público, se a página dele está no ar: publicado, com o link ativo e não arquivado. É a única porta. */
+async function processoNoAr(link: string) {
+  const { data, error } = await supabase().from('processos').select('id, icone, arquivado_em, link_publico_ativo, publicacao, area:areas(nome, organizacao:organizacoes(nome))')
     .eq('link_publico', link).maybeSingle();
   if (error) throw error;
   // Só a versão que a pessoa publicou (decisão 129): o que mudou depois fica de fora até publicar de novo.
   const pub = data?.publicacao as PublicacaoProcesso | null | undefined;
   if (!data || !pub || data.arquivado_em || !data.link_publico_ativo) throw new ErroApi(404, 'Este processo não está disponível.');
-  const area = data.area as unknown as { nome: string; organizacao: { nome: string } | null } | null;
+  return { data, pub, area: data.area as unknown as { nome: string; organizacao: { nome: string } | null } | null };
+}
+
+/** O que o PDF público das etapas precisa (decisão 299): a versão publicada, sem os POPs, as referências e o mapa. */
+export async function etapasPublicasParaPdf(link: string) {
+  const { pub, area } = await processoNoAr(link);
+  return { nome: pub.nome, descricao: pub.descricao ?? '', etapas: pub.etapas ?? [], onde: { organizacao: area?.organizacao?.nome ?? null, area: area?.nome ?? null } };
+}
+
+/** A página pública do processo (decisão 35): descrição, fluxograma e os POPs publicados e no ar. */
+export async function processoPublico(link: string) {
+  const db = supabase();
+  const { data, pub, area } = await processoNoAr(link);
   const [o, refs, referenciado_em, mapa] = await Promise.all([
     db.from('pops').select('id, nome, identificacao, codigo, versao, link_publico, publicado_em').eq('tenant_id', TENANT_PADRAO).eq('processo_id', data.id)
       .eq('status', 'publicado').eq('link_publico_ativo', true).is('arquivado_em', null).order('identificacao').order('nome'),

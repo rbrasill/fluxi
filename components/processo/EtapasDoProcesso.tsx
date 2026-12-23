@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { IconeIa } from '@/components/IconeIa';
@@ -7,6 +7,7 @@ import { LIMITES_DAS_ETAPAS, type EtapaDoProcesso, type EtapasGuardadas, type Pa
 import { urlPdfDasEtapas } from '@/lib/processos';
 import { GerarEtapas } from './GerarEtapas';
 import { gravarEtapas } from './gravar';
+import { useJanela } from './janela';
 
 // "Etapas do processo" na Visão geral (decisão 299): como o processo acontece, em texto. A lista fica recolhida, com o nome
 // e quem faz; ao abrir uma etapa aparecem o texto e as subetapas. Quem edita o processo gera com a Maia, corrige, inclui
@@ -27,7 +28,8 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
   pops: number;
   leitura: boolean;
   aoMudar: (g: EtapasGuardadas) => void;
-  aoMudarDescricao: (html: string) => void;
+  /** A descrição nova, escolhida ao gerar as etapas. `salva`: o diálogo já gravou. */
+  aoMudarDescricao: (html: string, salva: boolean) => void;
 }) {
   const etapas = guardadas?.etapas ?? [];
   const [abertas, setAbertas] = useState<string[]>([]);
@@ -57,14 +59,16 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
 
       {etapas.length === 0 && <p className="notice etapas-vazio">Nenhuma etapa cadastrada.</p>}
       {etapas.length > 0 && (
-        <ol className="etapas-lista">
+        <ol className="etapas-lista" role="list">
           {etapas.map((e, i) => {
             const aberta = abertas.includes(e.id);
+            const cabecalho = <><span className="etapas-num">{i + 1}</span><span className="etapas-nome"><strong>{e.nome}</strong><Equipe nome={e.equipe} /></span></>;
+            // Quem só lê não abre uma etapa que não tem nada dentro.
+            if (leitura && !e.texto && !e.subetapas.length) return <li key={e.id}><div className="etapas-linha etapas-linha-fixa">{cabecalho}</div></li>;
             return (
               <li key={e.id}>
                 <button type="button" className="etapas-linha" aria-expanded={aberta} aria-controls={`etapa-${e.id}`} onClick={() => alternar(e.id)}>
-                  <span className="etapas-num">{i + 1}</span>
-                  <span className="etapas-nome"><strong>{e.nome}</strong><Equipe nome={e.equipe} /></span>
+                  {cabecalho}
                   <Icone nome="seta-baixo" tamanho={18} />
                 </button>
                 <div className="etapas-corpo" id={`etapa-${e.id}`} hidden={!aberta}>
@@ -90,7 +94,7 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
         </ol>
       )}
 
-      {(!leitura || etapas.length > 0) && (
+      {((!leitura && etapas.length < L.etapas) || etapas.length > 1) && (
         <div className="etapas-pe">
           {!leitura && etapas.length < L.etapas && <button type="button" className="btn btn-tracejado" onClick={() => setEdicao({ mae: null, passo: null })}><Icone nome="mais" tamanho={16} />Adicionar etapa</button>}
           {etapas.length > 1 && <button type="button" className="etapas-todas" onClick={() => setAbertas(todas ? [] : etapas.map((e) => e.id))}>{todas ? 'Fechar todas' : 'Abrir todas'}</button>}
@@ -98,10 +102,10 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
       )}
       {!leitura && <p className="notice">Vai para a página pública quando você publicar o processo.</p>}
 
-      {edicao && <DialogoDaEtapa etapas={etapas} edicao={edicao} aoGravar={gravar} aoAbrir={(id) => setAbertas((a) => [...new Set([...a, id])])} aoFechar={() => setEdicao(null)} />}
+      {edicao && <DialogoDaEtapa key={`${edicao.mae ?? ''}:${edicao.passo?.id ?? 'nova'}`} etapas={etapas} edicao={edicao} aoGravar={gravar} aoAbrir={(id) => setAbertas((a) => [...new Set([...a, id])])} aoFechar={() => setEdicao(null)} />}
       {gerando && (
         <GerarEtapas processoId={processoId} guardadas={guardadas} descricao={descricao} temFluxograma={temFluxograma} pops={pops}
-          aoSalvar={(g, html) => { aoMudar(g); if (html) aoMudarDescricao(html); setAbertas([]); setGerando(false); }} aoFechar={() => setGerando(false)} />
+          aoSalvar={(g, html, salva) => { aoMudar(g); if (html) aoMudarDescricao(html, salva); setAbertas([]); setGerando(false); }} aoFechar={() => setGerando(false)} />
       )}
     </section>
   );
@@ -126,6 +130,17 @@ function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const quantas = passo ? irmas.length : irmas.length + 1;
+  const mudouOTexto = nome.trim() !== (passo?.nome ?? '') || equipe.trim() !== (passo?.equipe ?? '') || texto.trim() !== (passo?.texto ?? '');
+  const mudou = mudouOTexto || posicao !== onde;
+
+  /** Fechar sem salvar: com algo digitado, pergunta antes (um clique fora da janela não pode levar o texto embora). */
+  async function fechar() {
+    if (salvando) return;
+    if (mudou && !(await confirmar({ titulo: 'Descartar as mudanças?', mensagem: `O que você escreveu nesta ${tipo} não foi salvo.`, acao: 'Descartar', perigo: true }))) return;
+    aoFechar();
+  }
+  const caixa = useJanela<HTMLFormElement>(() => void fechar());
+  const fora = useRef(false); // o clique começou fora da janela (selecionar texto e soltar fora não fecha)
 
   /** Aplica a mudança na lista certa: a das etapas ou a das subetapas da etapa. */
   const comIrmas = (f: (l: Passo[]) => Passo[]): EtapaDoProcesso[] => (mae
@@ -141,8 +156,10 @@ function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
   }
   function salvar(ev: React.FormEvent) {
     ev.preventDefault();
+    if (passo && !mudou) return aoFechar(); // nada mudou: não grava nem marca a etapa como editada
     const id = passo?.id ?? novoId();
-    const novo = { id, nome: nome.trim(), equipe: equipe.trim(), texto: texto.trim(), editada: true };
+    // Só o texto escrito por uma pessoa fica marcado para a Maia manter. Mudar a posição não marca.
+    const novo = { id, nome: nome.trim(), equipe: equipe.trim(), texto: texto.trim(), ...(mudouOTexto || passo?.editada ? { editada: true } : {}) };
     void gravar(comIrmas((l) => {
       const completa = mae ? novo : { ...novo, subetapas: (passo as EtapaDoProcesso | null)?.subetapas ?? [] };
       const lista = passo ? l.map((x) => (x.id === id ? completa : x)) : [...l, completa];
@@ -156,10 +173,11 @@ function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
   }
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-da-etapa" onClick={() => !salvando && aoFechar()}>
-      <form className="dialog dialog-lg dialogo-etapa" onClick={(ev) => ev.stopPropagation()} onSubmit={salvar}>
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-da-etapa"
+      onMouseDown={(ev) => { fora.current = ev.target === ev.currentTarget; }} onClick={(ev) => { if (fora.current && ev.target === ev.currentTarget) void fechar(); }}>
+      <form ref={caixa} tabIndex={-1} className="dialog dialog-lg dialogo-etapa" onSubmit={salvar}>
         <h2 id="titulo-da-etapa">{passo ? `Editar ${tipo}` : `Adicionar ${tipo}`}</h2>
-        <label className="field"><span>Nome</span><input value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={L.nome} required minLength={2} autoFocus placeholder="O que é feito. Ex.: Conferir o pedido" disabled={salvando} /></label>
+        <label className="field"><span>Nome</span><input value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={L.nome} required minLength={2} autoFocus data-foco-inicial placeholder="O que é feito. Ex.: Conferir o pedido" disabled={salvando} /></label>
         <label className="field"><span>Quem faz</span><input value={equipe} onChange={(ev) => setEquipe(ev.target.value)} maxLength={L.equipe} placeholder="Equipe ou cargo, com o setor. Ex.: Equipe de compras" disabled={salvando} /></label>
         <label className="field"><span>O que acontece</span><textarea rows={5} value={texto} onChange={(ev) => setTexto(ev.target.value)} maxLength={L.texto} disabled={salvando} /></label>
         {quantas > 1 && (
@@ -172,7 +190,7 @@ function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
         {erro && <p className="form-erro" role="alert">{erro}</p>}
         <div className="dialog-actions">
           {passo && <button type="button" className="btn btn-ghost etapas-excluir" onClick={() => void excluir()} disabled={salvando}><Icone nome="lixo" tamanho={16} />Excluir</button>}
-          <button type="button" className="btn" onClick={aoFechar} disabled={salvando}>Cancelar</button>
+          <button type="button" className="btn" onClick={() => void fechar()} disabled={salvando}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={salvando || nome.trim().length < 2}>{salvando ? 'Salvando…' : 'Salvar'}</button>
         </div>
       </form>

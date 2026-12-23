@@ -24,6 +24,7 @@ export async function baixar(tipo: keyof typeof TIPOS, gerar: () => Promise<{ ar
   } catch (e) {
     const status = e instanceof ErroApi ? e.status : 500;
     if (status >= 500) console.error(e);
-    return NextResponse.json({ erro: e instanceof Error ? e.message : `Erro ao gerar o ${tipo.toUpperCase()}` }, { status });
+    // Num erro inesperado, a mensagem de dentro (um caminho de arquivo, um erro do banco) fica só no registro do servidor.
+    return NextResponse.json({ erro: e instanceof ErroApi ? e.message : `Erro ao gerar o ${tipo.toUpperCase()}` }, { status });
   }
 }

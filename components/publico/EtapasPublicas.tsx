@@ -1,8 +1,8 @@
 import { Icone } from '@/components/Icone';
 import type { EtapaPublica } from '@/lib/processo/etapas';
 
-// As etapas do processo para leitura (decisão 299), no mesmo desenho do PDF: o número, quem faz, o texto, e a subetapa
-// saindo da linha pontilhada. Usadas na página pública, na prévia e nas versões publicadas do processo.
+// As etapas do processo para leitura (decisão 299): o número, quem faz, o texto, e a subetapa saindo da linha pontilhada.
+// O PDF tem um desenho próprio (decisão 300). Usadas na página pública, na prévia e nas versões publicadas do processo.
 
 const Equipe = ({ nome }: { nome: string }) => (nome ? <span className="etapas-equipe"><Icone nome="pessoa" tamanho={15} />{nome}</span> : null);
 
@@ -14,7 +14,7 @@ export function EtapasPublicas({ etapas, pdf }: { etapas: EtapaPublica[] | undef
         <h2>Etapas do processo</h2>
         {pdf && <a className="btn btn-ghost" href={pdf} download><Icone nome="baixar" tamanho={16} />Baixar PDF</a>}
       </div>
-      <ol className="etapas-pub">
+      <ol className="etapas-pub" role="list">
         {etapas.map((e, i) => {
           const ultima = i === etapas.length - 1;
           return (
