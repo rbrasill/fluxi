@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { IconeIa } from '@/components/IconeIa';
-import { LIMITES_DAS_ETAPAS, type EtapaDoProcesso, type EtapasGuardadas, type Passo } from '@/lib/processo/etapas';
+import { LIMITES_DAS_ETAPAS, equipeDaAtividade, type EtapaDoProcesso, type EtapasGuardadas, type Passo } from '@/lib/processo/etapas';
 import { urlPdfDasEtapas } from '@/lib/processos';
 import { Galho } from './Galho';
 import { GerarEtapas } from './GerarEtapas';
@@ -11,11 +11,12 @@ import { gravarEtapas } from './gravar';
 import { useJanela } from './janela';
 
 // "Etapas do processo" na Visão geral (decisão 299): como o processo acontece, em texto. A lista fica recolhida, com o nome
-// e quem faz; ao abrir uma etapa aparecem o texto e as subetapas, numeradas e ligadas pela linha de pontos do PDF (decisão 306). Quem edita o processo gera com a Maia, corrige, inclui
-// e exclui; cada mudança é gravada na hora, e a página pública só muda quando alguém publica o processo.
+// e quem faz; ao abrir uma etapa aparecem o texto e as atividades dela (decisão 307), numeradas e ligadas pela linha de pontos
+// do PDF (decisão 306). Quem edita o processo gera com a Maia, corrige, inclui e exclui; cada mudança é gravada na hora, e a
+// página pública só muda quando alguém publica o processo. No código e no banco, a lista de atividades se chama `subetapas`.
 
 const L = LIMITES_DAS_ETAPAS;
-/** O que o diálogo está editando: uma etapa ou uma subetapa (`mae`), existente ou nova (`passo` nulo). */
+/** O que o diálogo está editando: uma etapa ou uma atividade dela (`mae`), existente ou nova (`passo` nulo). */
 type Edicao = { mae: string | null; passo: Passo | null };
 
 const Equipe = ({ nome }: { nome: string }) => (nome ? <small><Icone nome="pessoa" tamanho={13} />{nome}</small> : null);
@@ -105,29 +106,32 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
                       <button type="button" className="etapas-seta" tabIndex={-1} aria-hidden="true" onClick={() => alternar(e.id)}><Icone nome="seta-baixo" tamanho={18} /></button>
                     </div>
                     {aberta && e.texto && <p>{e.texto}</p>}
-                    {aberta && e.subetapas.length > 0 && <div className="etapas-rotulo"><Icone nome="bifurcacao" tamanho={16} /><span>Subetapas</span><b>{e.subetapas.length}</b></div>}
+                    {aberta && e.subetapas.length > 0 && <div className="etapas-rotulo"><Icone nome="bifurcacao" tamanho={16} /><span>Atividades</span><b>{e.subetapas.length}</b></div>}
                   </div>
                   {aberta && e.subetapas.length > 0 && (
                     <ol className="etapas-subs" role="list">
-                      {e.subetapas.map((s, k) => (
-                        <li className="etapas-sub" key={s.id}>
+                      {e.subetapas.map((s, k) => {
+                        const quem = equipeDaAtividade(e, s); // a equipe da etapa já está no título
+                        return (
+                        <li className={quem || s.texto ? 'etapas-sub' : 'etapas-sub etapas-sub-so-nome'} key={s.id}>
                           {k < e.subetapas.length - 1 && <span className="etapas-trilho" aria-hidden="true" />}
                           <Galho largura={46.4} raio={4.2} className="etapas-galho" />
                           <Galho largura={37.4} raio={4.2} className="etapas-galho etapas-galho-celular" />
                           <div className="etapas-sub-topo">
                             <span className="etapas-chip">{i + 1}.{k + 1}</span>
                             <strong>{s.nome}</strong>
-                            {!leitura && <button type="button" className="etapas-lapis" aria-label={`Editar subetapa: ${s.nome}`} title="Editar subetapa" onClick={() => setEdicao({ mae: e.id, passo: s })}><Icone nome="editar" tamanho={17} /></button>}
+                            {!leitura && <button type="button" className="etapas-lapis" aria-label={`Editar atividade: ${s.nome}`} title="Editar atividade" onClick={() => setEdicao({ mae: e.id, passo: s })}><Icone nome="editar" tamanho={17} /></button>}
                           </div>
-                          <Equipe nome={s.equipe} />
+                          <Equipe nome={quem} />
                           {s.texto && <p>{s.texto}</p>}
                         </li>
-                      ))}
+                        );
+                      })}
                     </ol>
                   )}
                   {aberta && !leitura && (
                     <div className="etapas-rodape">
-                      {e.subetapas.length < L.subetapas && <button type="button" className="etapas-mais" onClick={() => setEdicao({ mae: e.id, passo: null })}><Icone nome="mais" tamanho={15} />Adicionar subetapa</button>}
+                      {e.subetapas.length < L.subetapas && <button type="button" className="etapas-mais" onClick={() => setEdicao({ mae: e.id, passo: null })}><Icone nome="mais" tamanho={15} />Adicionar atividade</button>}
                       {etapas.length > 1 && (
                         <span className="etapas-ordem" aria-busy={movendo}>
                           <button type="button" aria-label="Subir etapa" title="Subir etapa" disabled={i === 0} onClick={() => void moverEtapa(i, i - 1)}><Icone nome="seta-cima" tamanho={17} /></button>
@@ -165,13 +169,13 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
 const novoId = () => Math.random().toString(36).slice(2, 10);
 const mover = <T,>(lista: T[], de: number, para: number) => { const l = [...lista]; const [x] = l.splice(de, 1); l.splice(para, 0, x); return l; };
 
-/** Editar, incluir ou excluir uma etapa ou uma subetapa. O que a pessoa muda fica marcado: a Maia mantém ao gerar de novo. */
+/** Editar, incluir ou excluir uma etapa ou uma atividade. O que a pessoa muda fica marcado: a Maia mantém ao gerar de novo. */
 function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
   etapas: EtapaDoProcesso[]; edicao: Edicao;
   aoGravar: (novas: EtapaDoProcesso[]) => Promise<boolean>; aoAbrir: (etapaId: string) => void; aoFechar: () => void;
 }) {
   const { mae, passo } = edicao;
-  const tipo = mae ? 'subetapa' : 'etapa';
+  const tipo = mae ? 'atividade' : 'etapa';
   const irmas: Passo[] = mae ? etapas.find((e) => e.id === mae)?.subetapas ?? [] : etapas;
   const onde = passo ? irmas.findIndex((x) => x.id === passo.id) : irmas.length;
   const [nome, setNome] = useState(passo?.nome ?? '');
@@ -193,7 +197,7 @@ function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
   const caixa = useJanela<HTMLFormElement>(() => void fechar());
   const fora = useRef(false); // o clique começou fora da janela (selecionar texto e soltar fora não fecha)
 
-  /** Aplica a mudança na lista certa: a das etapas ou a das subetapas da etapa. */
+  /** Aplica a mudança na lista certa: a das etapas ou a das atividades da etapa. */
   const comIrmas = (f: (l: Passo[]) => Passo[]): EtapaDoProcesso[] => (mae
     ? etapas.map((e) => (e.id === mae ? { ...e, subetapas: f(e.subetapas) } : e))
     : f(etapas) as EtapaDoProcesso[]);
@@ -219,7 +223,7 @@ function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
   }
   async function excluir() {
     const filhas = mae ? 0 : (passo as EtapaDoProcesso).subetapas.length;
-    if (!(await confirmar({ titulo: `Excluir a ${tipo} "${passo!.nome}"?`, mensagem: filhas ? `${filhas === 1 ? 'A subetapa dela também será excluída' : `As ${filhas} subetapas dela também serão excluídas`}.` : undefined, acao: `Excluir ${tipo}`, perigo: true }))) return;
+    if (!(await confirmar({ titulo: `Excluir a ${tipo} "${passo!.nome}"?`, mensagem: filhas ? `${filhas === 1 ? 'A atividade dela também será excluída' : `As ${filhas} atividades dela também serão excluídas`}.` : undefined, acao: `Excluir ${tipo}`, perigo: true }))) return;
     void gravar(comIrmas((l) => l.filter((x) => x.id !== passo!.id)), null);
   }
 
@@ -229,8 +233,8 @@ function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
       <form ref={caixa} tabIndex={-1} className="dialog dialog-lg dialogo-etapa" onSubmit={salvar}>
         <h2 id="titulo-da-etapa">{passo ? `Editar ${tipo}` : `Adicionar ${tipo}`}</h2>
         <label className="field"><span>Nome</span><input value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={L.nome} required minLength={2} autoFocus data-foco-inicial placeholder="O que é feito. Ex.: Conferir o pedido" disabled={salvando} /></label>
-        <label className="field"><span>Quem faz</span><input value={equipe} onChange={(ev) => setEquipe(ev.target.value)} maxLength={L.equipe} placeholder="Equipe ou cargo, com o setor. Ex.: Equipe de compras" disabled={salvando} /></label>
-        <label className="field"><span>O que acontece</span><textarea rows={5} value={texto} onChange={(ev) => setTexto(ev.target.value)} maxLength={L.texto} disabled={salvando} /></label>
+        <label className="field"><span>Quem faz</span><input value={equipe} onChange={(ev) => setEquipe(ev.target.value)} maxLength={L.equipe} placeholder={mae ? 'Só quando é outra equipe ou outro cargo' : 'Equipe ou cargo, com o setor. Ex.: Equipe de compras'} disabled={salvando} /></label>
+        <label className="field"><span>O que acontece</span><textarea rows={mae ? 3 : 5} value={texto} onChange={(ev) => setTexto(ev.target.value)} maxLength={L.texto} disabled={salvando} /></label>
         {quantas > 1 && (
           <label className="field"><span>Posição</span>
             <select value={posicao} onChange={(ev) => setPosicao(Number(ev.target.value))} disabled={salvando}>

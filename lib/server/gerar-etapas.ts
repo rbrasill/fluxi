@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { textoDoDesenho } from '@/lib/processo/desenho';
-import { LIMITES_DAS_ETAPAS, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, semLacunas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { LIMITES_DAS_ETAPAS, equipeDaAtividade, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, repeteAEtapa, semLacunas, type Divergencia, type EtapaDoProcesso, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { registrarUso } from './custos';
 import { custoAnalise, textoParaFluxograma } from './entrevistas';
 import * as guardadas from './etapas-guardadas';
@@ -16,41 +16,48 @@ import { TENANT_PADRAO, supabase } from './supabase';
 
 // As etapas do processo geradas pela Maia (decisão 299), em duas partes:
 // 1. O Claude Opus lê todas as fontes (as conversas e, se a pessoa quiser, o fluxograma e os POPs), junta o que várias
-//    pessoas contaram, põe em ordem, separa as subetapas e aponta onde as fontes não concordam.
+//    pessoas contaram, põe em ordem, lista as atividades de cada etapa (decisão 307) e aponta onde as fontes não concordam.
 // 2. O GPT-6 Luna reescreve os textos em linguagem simples, sem mudar os fatos. Se ele não responder bem, ficam os
 //    textos do Opus, que já são completos.
 // Nada é salvo aqui: a pessoa confere, responde às divergências e só então grava.
 
 const L = LIMITES_DAS_ETAPAS;
 const LIMITE_JUNTAR_MS = 200_000;
-const LIMITE_ESCREVER_MS = 30_000; // por modelo (são até três)
+const LIMITE_ESCREVER_MS = 45_000; // por modelo (são até três); com as atividades há mais itens para reescrever (decisão 307)
 const LIMITE_DA_ROTA_MS = 280_000; // a rota tem 300 s: a reescrita só usa o tempo que sobrar da leitura
 const NAO_COUBE = 'A Maia não conseguiu ler tudo de uma vez. Desmarque algumas conversas ou os POPs e gere de novo.';
 
-const PassoDaMaia = z.object({
-  mantem: z.string().describe('O id da etapa ou subetapa de <etapas_editadas> que esta representa; texto vazio quando não representa nenhuma'),
-  nome: z.string().describe('Verbo no infinitivo + objeto, até 8 palavras. Ex.: "Conferir o pedido"'),
-  equipe: z.string().describe('Quem faz: a equipe ou o cargo, com o setor. Ex.: "Equipe de compras", "Gerente do financeiro". Nunca o nome de uma pessoa'),
-  texto: z.string().describe('O que acontece, em uma a três frases curtas, na terceira pessoa do presente'),
+const campoMantem = z.string().describe('O id da etapa ou atividade de <etapas_editadas> que esta representa; texto vazio quando não representa nenhuma');
+const campoNome = z.string().describe('Verbo no infinitivo + objeto, até 8 palavras. Ex.: "Conferir o pedido"');
+const EtapaDaMaia = z.object({
+  mantem: campoMantem, nome: campoNome,
+  equipe: z.string().describe('Quem responde pela etapa: a equipe ou o cargo, com o setor. Ex.: "Equipe de compras", "Gerente do financeiro". Nunca o nome de uma pessoa'),
+  texto: z.string().describe('O que a etapa entrega e o que vale para ela inteira, em uma a três frases curtas, na terceira pessoa do presente'),
+});
+// Para a Maia, a lista se chama "atividades"; no que o processo guarda, continua `subetapas` (ver lib/processo/etapas.ts).
+const AtividadeDaMaia = z.object({
+  mantem: campoMantem, nome: campoNome,
+  equipe: z.string().describe('Vazio quando quem faz é a equipe da etapa. Preenchido só quando outra equipe ou outro cargo faz esta atividade. Nunca o nome de uma pessoa'),
+  texto: z.string().describe('Vazio quando o nome já diz o que é feito. Senão, uma ou duas frases curtas com o que o nome não diz: a condição, o prazo, o valor ou o que acontece em seguida'),
 });
 const EtapasDaMaiaSchema = z.object({
   pessoas_citadas: z.array(z.string()).describe('Os nomes de todas as pessoas citadas nas fontes. Servem só para o sistema conferir que nenhum foi parar no texto'),
   descricao: z.string().describe('Descrição breve do processo, em duas a quatro frases: para que serve, quando começa e como termina. Sem detalhar as etapas'),
-  etapas: z.array(PassoDaMaia.extend({ subetapas: z.array(PassoDaMaia) })),
+  etapas: z.array(EtapaDaMaia.extend({ atividades: z.array(AtividadeDaMaia).describe('As ações feitas dentro da etapa, na ordem. Vazia quando a etapa tem uma ação só') })),
   divergencias: z.array(z.object({
     pergunta: z.string().describe('A pergunta curta que resolve a dúvida'),
     etapa: z.number().int().describe('O número da etapa a que a resposta pertence, a partir de 1'),
-    subetapa: z.number().int().describe('O número da subetapa, a partir de 1; 0 quando a resposta pertence à própria etapa'),
+    atividade: z.number().int().describe('O número da atividade dentro da etapa, a partir de 1; 0 quando a resposta pertence à própria etapa'),
     opcoes: z.array(z.object({
       resposta: z.string().describe('A resposta, em poucas palavras'),
       origem: z.string().describe('De onde veio, pelo setor ou cargo, nunca pelo nome. Ex.: "Conversa com o setor de compras", "Fluxograma"'),
-      frase: z.string().describe('A frase completa que entra no lugar da marca desta divergência, no texto da etapa, se a pessoa escolher esta resposta; vazia quando nada muda no texto'),
+      frase: z.string().describe('A frase completa que entra no lugar da marca desta divergência, no texto da etapa ou da atividade, se a pessoa escolher esta resposta; vazia quando nada muda no texto'),
     })),
   })),
 });
 type DaMaia = z.infer<typeof EtapasDaMaiaSchema>;
 
-const SISTEMA = `Você organiza processos de trabalho. Recebe conversas em que pessoas de uma empresa contaram como um processo acontece, cada uma do seu ponto de vista, e às vezes também o fluxograma e os procedimentos (POPs) do processo. Devolve uma descrição breve e as etapas do processo inteiro, para quem precisa entender como ele funciona.
+const SISTEMA = `Você organiza processos de trabalho. Recebe conversas em que pessoas de uma empresa contaram como um processo acontece, cada uma do seu ponto de vista, e às vezes também o fluxograma e os procedimentos (POPs) do processo. Devolve uma descrição breve e as etapas do processo inteiro, com as atividades de cada uma, para quem precisa entender como ele funciona.
 
 Como ler as conversas:
 - Cada conversa diz o seu tipo: "mapeamento do processo" ou "regras de negócio". A de mapeamento traz o resumo que a entrevistadora (a Maia, uma IA) escreveu no fim e a transcrição inteira. A transcrição é a fonte; o resumo organiza o que foi dito.
@@ -63,48 +70,64 @@ Como ler as conversas:
 Como juntar as fontes:
 - Cada pessoa costuma conhecer só uma parte. Junte as partes num processo só, na ordem em que as coisas acontecem, do começo ao fim.
 - O que várias pessoas contaram com palavras diferentes é uma etapa só. Não repita.
-- Não deixe de fora etapa que alguém contou, mesmo que só uma pessoa a conheça.
-- As conversas de mapeamento trazem as etapas. As de regras de negócio ajudam nas condições, nos prazos e nas exceções.
+- Não deixe de fora etapa nem atividade que alguém contou, mesmo que só uma pessoa a conheça.
+- As conversas de mapeamento trazem as etapas. O que uma conversa chama de etapa pode ser, aqui, uma atividade de uma etapa maior. As de regras de negócio ajudam nas condições, nos prazos e nas exceções.
 - O fluxograma confirma a ordem e as decisões. Os POPs completam o que as conversas não disseram, sem levar para cá o passo a passo de tela.
-- Não invente nada: nenhuma etapa, prazo, valor, sistema ou responsável que não esteja nas fontes.
+- Não invente nada: nenhuma etapa, atividade, prazo, valor, sistema ou responsável que não esteja nas fontes.
 
-Etapa e subetapa:
+Etapa e atividade:
 - Etapa é um avanço do processo: algo que fica pronto e permite seguir adiante. Em geral, um processo tem de 4 a 12 etapas.
-- Crie uma subetapa quando outra equipe ou outro cargo faz uma parte daquela etapa, ou quando existe um desvio (um pedido recusado que precisa ser refeito, um caso fora da regra).
-- Se a mesma equipe só continua o trabalho, não é subetapa: fica no texto da etapa.
-- A maioria das etapas não tem subetapa.
+- Atividades são as ações feitas dentro da etapa, na ordem em que acontecem. Numa linha de montagem de carros, "Montar a parte elétrica" é uma etapa, e "Passar os fios", "Testar a bateria" e "Testar o painel" são as atividades dela.
+- O que a mesma equipe faz em sequência para chegar ao mesmo resultado é uma etapa só, com uma atividade para cada ação.
+- Também é atividade a parte da etapa que outra equipe ou outro cargo faz, e o que se faz num desvio (um pedido recusado que precisa ser refeito, um caso fora da regra).
+- A etapa de uma ação só fica sem atividades: o nome e o texto dela já dizem o que é feito. Não crie atividade que só repete o nome da etapa.
+- A atividade diz o que é feito, e não como: cliques, telas e o passo a passo são do POP.
+- No máximo 12 atividades por etapa.
 
 Quem faz:
 - Sempre a equipe ou o cargo, com o setor. Nenhum nome de pessoa em lugar nenhum: nem no nome, nem em quem faz, nem no texto, nem nas divergências. Quando a fonte só traz o nome, use o cargo ou o setor dela. Se não der para saber, escreva a equipe do setor.
 - Quando as fontes chamam o mesmo cargo de jeitos diferentes, escolha um e use sempre o mesmo.
+- Na etapa, "equipe" é quem responde por ela: quem faz a maior parte das atividades.
+- Na atividade, "equipe" fica vazia quando quem faz é a equipe da etapa. Preencha só quando é outra equipe ou outro cargo.
 
-Texto de cada etapa:
+Texto da etapa:
 - Conta o que acontece, na terceira pessoa do presente ("A equipe confere o pedido no sistema"), e não dá ordens ("Confira o pedido").
-- Uma a três frases curtas e completas. Entram o que é feito, onde, a condição e o prazo que importam. Ficam de fora cliques, telas e detalhes de execução, que são do POP.
-- Exceção que muda o caminho entra no texto ou vira subetapa.
+- Uma a três frases curtas e completas: o que a etapa entrega e a condição ou o prazo que valem para ela inteira. Quando a etapa tem atividades, o texto não repete a lista delas.
+- Na etapa sem atividades, o texto conta o que é feito, onde, a condição e o prazo que importam.
+- Ficam de fora cliques, telas e detalhes de execução, que são do POP.
+
+Texto da atividade:
+- Fica vazio quando o nome já diz o que é feito, que é o mais comum.
+- Escreva uma ou duas frases curtas quando há algo que o nome não diz: a condição, o prazo, o valor ou o que acontece em seguida. Mesma forma do texto da etapa: terceira pessoa do presente, sem dar ordens.
+- A atividade de um desvio mostra a condição no nome ("Recusar o pedido fora da regra") e começa o texto por ela ("Quando o pedido está fora da regra, ...").
+- Nenhuma condição, prazo, valor ou exceção das fontes se perde: cada um fica no texto da etapa ou da atividade a que pertence, em um lugar só.
 
 Divergências:
 - Quando duas fontes dizem coisas que não podem ser verdade ao mesmo tempo (um prazo, um valor, quem faz, a ordem), não escolha: deixe o ponto fora do texto e aponte em "divergencias", com uma opção para cada versão.
 - Só o ponto em dúvida sai do texto. O que as fontes contam do mesmo jeito continua nele.
-- No texto da etapa, no lugar exato em que a informação em dúvida entraria, escreva a marca da divergência: {{A}} para a primeira da lista "divergencias", {{B}} para a segunda, e assim por diante. A marca fica sozinha entre duas frases, ou no começo ou no fim do texto, e aparece uma vez só. O texto tem de fazer sentido sem ela.
+- No texto da etapa ou da atividade a que a dúvida pertence, no lugar exato em que a informação em dúvida entraria, escreva a marca da divergência: {{A}} para a primeira da lista "divergencias", {{B}} para a segunda, e assim por diante. A marca fica sozinha entre duas frases, ou no começo ou no fim do texto, e aparece uma vez só. O texto tem de fazer sentido sem ela. No texto que ficaria vazio, escreva só a marca.
 - Cada opção traz a frase pronta para entrar no lugar da marca: completa, terminada com ponto, e que faça sentido ali, depois da frase anterior e antes da seguinte.
 - Jeitos diferentes de contar a mesma coisa não são divergência. Sem divergência, devolva a lista vazia e nenhuma marca. No máximo 6, as que mais importam.
 
 Etapas já editadas (<etapas_editadas>, quando vier):
-- Uma pessoa ajustou esses textos à mão e eles valem. Coloque cada um no lugar certo da sequência, preencha "mantem" com o id dele e repita o nome, a equipe e o texto como estão. Não crie outra etapa com o mesmo conteúdo.
-- Uma subetapa editada vem com a etapa a que ela pertence.
+- Uma pessoa ajustou esses textos à mão e eles valem. Coloque cada um no lugar certo da sequência, preencha "mantem" com o id dele e repita o nome, a equipe e o texto como estão. Não crie outra etapa nem outra atividade com o mesmo conteúdo.
+- Uma atividade editada vem com a etapa a que ela pertence.
+- A etapa editada mantém o texto dela. As atividades dessa etapa você lista normalmente, a partir das fontes.
 - Se as fontes dizem algo diferente do texto editado, aponte em "divergencias", com a opção "Manter como está" (frase vazia). O texto editado não recebe marca: a frase escolhida entra no fim dele.
 
 Escreva tudo em português do Brasil, com linguagem simples.`;
 
-const PROMPT_TEXTO = `Você é especialista em UX Writing. Reescreva os textos das etapas de um processo de trabalho para que qualquer pessoa da empresa, mesmo de outra área, entenda na primeira leitura.
+const PROMPT_TEXTO = `Você é especialista em UX Writing. Reescreva os textos das etapas e das atividades de um processo de trabalho para que qualquer pessoa da empresa, mesmo de outra área, entenda na primeira leitura.
 
 Regras:
+- Os itens vêm em ordem: cada etapa e, logo depois, as atividades dela, que são as ações feitas dentro da etapa. "tipo" diz se o item é etapa ou atividade.
+- O texto da etapa diz o que ela entrega. Não leve para ele a lista das atividades, nem leve informação de um item para outro.
+- O texto que vem vazio volta vazio: o nome da atividade já diz o que é feito.
 - Linguagem simples, clara e direta. Frases curtas, uma ideia por frase, voz ativa. Português do Brasil.
 - Conte o que acontece, na terceira pessoa do presente ("A equipe confere o pedido"). Não dê ordens ("Confira o pedido").
 - Mude só a forma, nunca o conteúdo. Não acrescente nem tire informação: condições, prazos, valores, sistemas e exceções continuam lá, com os mesmos números, escritos do mesmo jeito (o que está em algarismos continua em algarismos).
 - Mantenha iguais os nomes de sistemas, bancos, documentos e siglas.
-- "nome": verbo no infinitivo + objeto, até 8 palavras. "equipe": devolva igual.
+- "nome": verbo no infinitivo + objeto, até 8 palavras. "equipe": devolva igual, mesmo quando vem vazia.
 - Nunca escreva o nome de uma pessoa.
 - Sem travessão, sem listas e sem formatação. No máximo três frases por texto.
 - "descricao": duas a quatro frases, com o que é o processo, quando começa e como termina.
@@ -172,7 +195,7 @@ function blocoDasEditadas(etapas: EtapaDoProcesso[]) {
   const linha = (p: Passo) => `id: ${p.id}\nnome: ${p.nome}\nequipe: ${p.equipe}\ntexto: ${p.texto}`;
   const blocos = soEditadas(etapas).flatMap((e) => [
     ...(e.editada ? [`[etapa ${etapas.indexOf(e) + 1} da lista atual]\n${linha(e)}`] : []),
-    ...e.subetapas.filter((s) => s.editada).map((s) => `[subetapa da etapa "${e.nome}"]\n${linha(s)}`),
+    ...e.subetapas.filter((s) => s.editada).map((s) => `[atividade da etapa "${e.nome}"]\n${linha(s)}`),
   ]);
   return blocos.length ? `<etapas_editadas>\n${blocos.join('\n\n')}\n</etapas_editadas>` : '';
 }
@@ -197,7 +220,16 @@ export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: 
     const e = passo(x);
     if (!vale(e)) return [];
     idEm.set(`${i + 1}.0`, e.id);
-    const subetapas = x.subetapas.slice(0, L.subetapas).flatMap((y, k) => { const s = passo(y); if (!vale(s)) return []; idEm.set(`${i + 1}.${k + 1}`, s.id); return [s]; });
+    const subetapas = x.atividades.slice(0, L.subetapas).flatMap((y, k) => {
+      const s = passo(y);
+      if (!vale(s)) return [];
+      if (!s.editada) {
+        if (repeteAEtapa(e, s)) return []; // a atividade que só repete o nome da etapa não diz nada
+        s.equipe = equipeDaAtividade(e, s); // a equipe da etapa já aparece no título: na atividade, só fica quando é outra
+      }
+      idEm.set(`${i + 1}.${k + 1}`, s.id);
+      return [s];
+    });
     return [{ ...e, subetapas }];
   });
   if (!etapas.length) throw new ErroApi(422, 'A Maia não encontrou etapas nas fontes escolhidas. Marque outras conversas e tente de novo.');
@@ -222,7 +254,7 @@ export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: 
   const restam = new Set(etapas.flatMap((e) => [e.id, ...e.subetapas.map((x) => x.id)]));
   // A lacuna de cada divergência é a letra da posição dela na resposta da Maia, mesmo que alguma seja descartada aqui.
   const divergencias = r.divergencias.slice(0, 6).flatMap((d, i): Divergencia[] => {
-    const passo_id = idEm.get(`${d.etapa}.${d.subetapa}`) ?? idEm.get(`${d.etapa}.0`);
+    const passo_id = idEm.get(`${d.etapa}.${d.atividade}`) ?? idEm.get(`${d.etapa}.0`);
     const opcoes = d.opcoes.map((o) => ({ resposta: limpo(o.resposta, 160), origem: limpo(o.origem, 120), frase: limpo(semLacunas(o.frase), 400) })).filter((o) => o.resposta).slice(0, 5);
     // A etapa da divergência pode ter saído no corte do limite: sem ela, a pergunta não teria onde entrar.
     return passo_id && restam.has(passo_id) && opcoes.length > 1 ? [{ pergunta: limpo(d.pergunta, 240), passo_id, lacuna: lacunaDe(i), opcoes }] : [];
@@ -243,6 +275,7 @@ export function montarProposta(r: DaMaia, atuais: EtapaDoProcesso[]): { etapas: 
 async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergencia[]; descricao: string }, processo: string, pessoas: string[], processoId: string, limiteMs: number) {
   const passos: Passo[] = p.etapas.flatMap((e) => [e as Passo, ...e.subetapas]).filter((x) => !x.editada);
   const posicao = new Map(passos.map((x, i) => [x.id, i + 1]));
+  const atividades = new Set(p.etapas.flatMap((e) => e.subetapas.map((s) => s.id)));
   // Cada frase vai com o item em que entra e a lacuna que marca o lugar (vazia: entra no fim do texto).
   const frases = p.divergencias.flatMap((d) => {
     const comLacuna = d.lacuna ? passos.find((x) => x.texto.includes(d.lacuna!)) : undefined;
@@ -250,7 +283,7 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
   });
   const entrada = {
     descricao: p.descricao,
-    itens: passos.map((x, i) => ({ n: i + 1, nome: x.nome, equipe: x.equipe, texto: x.texto })),
+    itens: passos.map((x, i) => ({ n: i + 1, tipo: atividades.has(x.id) ? 'atividade' : 'etapa', nome: x.nome, equipe: x.equipe, texto: x.texto })),
     frases: frases.map((f, i) => ({ n: i + 1, item: f.item, marca: f.marca, frase: f.o.frase })),
   };
   // Um nome que já estava no texto do Claude (ou em "quem faz", que não muda) não é culpa da reescrita: só um nome novo a recusa.
@@ -265,7 +298,8 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
       const textos = passos.map((x, i) => {
         const y = itens.get(i + 1);
         if (!y) throw new Error(`faltou o item ${i + 1}`);
-        const novo = { nome: limpo(semLacunas(y.nome), L.nome), equipe: x.equipe, texto: limpo(y.texto, L.texto) };
+        // O texto que foi vazio volta vazio: a atividade só com o nome não ganha um texto inventado na reescrita.
+        const novo = { nome: limpo(semLacunas(y.nome), L.nome), equipe: x.equipe, texto: x.texto ? limpo(y.texto, L.texto) : '' };
         if (novo.nome.length < 2 || (x.texto && !novo.texto)) throw new Error(`o item ${i + 1} voltou vazio`);
         // O item que mudou um número, ou que perdeu, repetiu, inventou ou tirou do lugar uma lacuna, fica como o Claude
         // escreveu. Os outros itens aproveitam a reescrita.

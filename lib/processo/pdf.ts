@@ -1,20 +1,20 @@
 // A descrição e as etapas do processo em PDF (decisões 299 e 300), com o desenho validado pelo Rafael: a textura no topo, o
 // número num círculo branco, o título da etapa num cartão, a equipe em azul com o ícone e a linha de pontos que desce de
-// uma etapa à outra, de onde saem as subetapas. Mesmo motor do POP (pdfmake), com a fonte da plataforma.
+// uma etapa à outra, de onde saem as atividades. Mesmo motor do POP (pdfmake), com a fonte da plataforma.
 //
 // O pdfmake não tem sombra, linha de pontos redondos nem curva. Por isso o texto é montado normalmente e o resto (sombras,
 // cartões, círculos e a linha) é desenhado no fundo da página, nas posições medidas. O documento é montado mais de uma vez:
-//  1. numa página sem fim, para medir a altura do topo e de cada etapa e subetapa;
+//  1. numa página sem fim, para medir a altura do topo e de cada etapa e atividade;
 //  2. em A4, com as quebras de página já escolhidas, para saber onde cada parte ficou de verdade;
 //  3. em A4 de novo, agora com o fundo desenhado nessas posições.
-// As quebras são escolhidas aqui: a etapa curta não se separa da primeira subetapa, e nenhuma parte fica dividida entre páginas.
+// As quebras são escolhidas aqui: a etapa curta não se separa da primeira atividade, e nenhuma parte fica dividida entre páginas.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import pdfmake from 'pdfmake';
 import { textoRicoPdf } from '@/lib/pop/pdf';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { ErroApi } from '@/lib/server/http';
-import type { EtapaPublica } from './etapas';
+import { equipeDaAtividade, type EtapaPublica } from './etapas';
 
 export type DadosDoPdf = {
   nome: string; descricao: string; etapas: EtapaPublica[];
@@ -23,8 +23,8 @@ export type DadosDoPdf = {
 type Bloco = Record<string, unknown>;
 type Passo = { nome: string; equipe: string; texto: string };
 type Posicao = { pg: number; y: number };
-/** Uma etapa ou uma subetapa, com a altura medida e, depois, o lugar em que ficou. */
-type Parte = { etapa: number; sub: boolean; /** O número da subetapa ("9.2"); vazio na etapa. */ numero: string; passo: Passo; altura: number; pg: number; y: number; cartao: number; fim: number; inteira: boolean };
+/** Uma etapa ou uma atividade, com a altura medida e, depois, o lugar em que ficou. */
+type Parte = { etapa: number; sub: boolean; /** O número da atividade ("9.2"); vazio na etapa. */ numero: string; passo: Passo; altura: number; pg: number; y: number; cartao: number; fim: number; inteira: boolean };
 
 const TINTA = '#12263F', SUAVE = '#4A5A70', TITULO = '#1F2B47', MARINHO = '#0A1172', AZUL = '#4468B0', BRANCO = '#ffffff';
 const PONTO = '#C6C8DA', ARO = '#A9ADC9', SOMBRA = '#0A0D12', CONTORNO = '#F0F1F4';
@@ -34,13 +34,13 @@ const FIM_UTIL = A4.altura - BAIXO;
 const DIAMETRO = 32, RAIO = DIAMETRO / 2;
 const EIXO = MARGEM + RAIO; // o centro do número, por onde desce a linha
 const CARTAO = MARGEM + DIAMETRO + 12, LARGURA_DO_CARTAO = A4.largura - MARGEM - CARTAO, RESPIRO = 14, CANTO = 9;
-const TEXTO = CARTAO + RESPIRO, RECUO = 14; // onde começa o texto da etapa e quanto a subetapa entra
+const TEXTO = CARTAO + RESPIRO, RECUO = 14; // onde começa o texto da etapa e quanto a atividade entra
 const ESPACO = { etapa: 18, sub: 9 }; // o espaço antes de cada parte
 const ALTURA_MAX_DO_TOPO = 430; // descrição maior que isso continua abaixo da textura, no fundo branco
-const ALTURA_COM_A_PRIMEIRA = (FIM_UTIL - TOPO) / 3; // até aqui, a etapa só fica na página se a primeira subetapa couber junto
+const ALTURA_COM_A_PRIMEIRA = (FIM_UTIL - TOPO) / 3; // até aqui, a etapa só fica na página se a primeira atividade couber junto
 const PAGINA_SEM_FIM = 200000;
 
-// A linha: pontos redondos, um a cada PASSO; o galho da subetapa sai de um deles e termina num círculo vazio.
+// A linha: pontos redondos, um a cada PASSO; o galho da atividade sai de um deles e termina num círculo vazio.
 const PASSO = 5.2, RAIO_DO_PONTO = 1.25, CURVA = 11, RAIO_DO_ARO = 3.1, ALTURA_DO_GALHO = 8;
 
 // A sombra do cartão e do círculo é a "shadow-medium" (0 4px 6px -1px e 0 2px 4px -2px, a 10%). Como o PDF não tem sombra,
@@ -163,7 +163,7 @@ async function medir(documento: Bloco): Promise<Map<string, Posicao>> {
 
 /**
  * Escolhe antes de quais partes a página vira, a partir de onde o título "Etapas do processo" ficou. A etapa leva a primeira
- * subetapa junto, a não ser que as duas sejam longas; as outras subetapas seguem na página seguinte quando não cabem.
+ * atividade junto, a não ser que as duas sejam longas; as outras atividades seguem na página seguinte quando não cabem.
  * Assim a página não fica com um vazio grande. O título não fica sozinho no fim da página.
  */
 function paginar(partes: Parte[], titulo: Posicao, alturaDoTitulo: number) {
@@ -219,7 +219,7 @@ function reta(de: number, ate: number, galhos: number[]): Bloco[] {
   return pontos;
 }
 const setaParaBaixo = (y: number): Bloco => ({ type: 'polyline', closePath: true, color: PONTO, points: [{ x: EIXO - 4.6, y: y - 6.5 }, { x: EIXO + 4.6, y: y - 6.5 }, { x: EIXO, y }] });
-/** O caminho da linha até a subetapa: uma curva suave e um círculo vazio ao lado do nome. `fecha`: a linha termina aqui. */
+/** O caminho da linha até a atividade: uma curva suave e um círculo vazio ao lado do nome. `fecha`: a linha termina aqui. */
 function galho(p: Parte, fecha: boolean): Bloco[] {
   const y = alturaDoGalho(p), aro = TEXTO + RECUO - 8 - RAIO_DO_ARO, fim = aro - RAIO_DO_ARO - 4.2;
   const c = fecha ? [[0, -CURVA], [0, -CURVA * 0.45], [CURVA * 0.45, 0], [CURVA, 0]] : [[0, -CURVA], [6.5, -CURVA * 0.5], [CURVA * 0.9, 0], [CURVA * 1.7, 0]];
@@ -273,7 +273,8 @@ export async function gerarPdfDoProcesso(d: DadosDoPdf): Promise<Buffer> {
   const temDescricao = !!textoPuro(d.descricao).trim();
   const descricao = (margem: number[]): Bloco[] => (temDescricao ? [{ stack: ajustarGlifos(textoRicoPdf(d.descricao)), fontSize: 11.5, lineHeight: 1.4, color: TINTA, margin: margem }] : []);
   const nova = (etapa: number, passo: Passo, numero = ''): Parte => ({ etapa, sub: !!numero, numero, passo, altura: 0, pg: 1, y: 0, cartao: 0, fim: 0, inteira: true });
-  const partes = d.etapas.flatMap((e, i) => [nova(i, e), ...e.subetapas.map((s, k) => nova(i, s, `${i + 1}.${k + 1}`))]);
+  // A equipe da atividade só aparece quando não é a da etapa (decisão 307).
+  const partes = d.etapas.flatMap((e, i) => [nova(i, e), ...e.subetapas.map((s, k) => nova(i, { ...s, equipe: equipeDaAtividade(e, s) }, `${i + 1}.${k + 1}`))]);
 
   // Cada montagem recebe blocos novos: o pdfmake guarda anotações nos que já usou.
   const base = (extra: Bloco): Bloco => ({ pageSize: 'A4', pageMargins: [MARGEM, TOPO, MARGEM, BAIXO], info: { title: `Etapas do processo: ${nome}` }, defaultStyle: { font: 'Jakarta', fontSize: 10, color: TINTA }, images: imagens, ...extra });

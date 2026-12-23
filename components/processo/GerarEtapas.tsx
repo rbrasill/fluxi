@@ -5,7 +5,7 @@ import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { textoPuro } from '@/lib/pop/texto-rico';
-import { comRespostas, type EtapasGuardadas, type PropostaDeEtapas } from '@/lib/processo/etapas';
+import { comRespostas, equipeDaAtividade, type EtapasGuardadas, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { atualizarProcesso, gerarEtapas } from '@/lib/processos';
 import { gravarEtapas } from './gravar';
 import { useAoVoltar, useJanela } from './janela';
@@ -111,7 +111,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
   useEffect(() => { if (proposta) caixa.current?.focus(); }, [proposta, caixa]);
 
   if (proposta) {
-    const subetapas = proposta.etapas.reduce((n, e) => n + e.subetapas.length, 0);
+    const atividades = proposta.etapas.reduce((n, e) => n + e.subetapas.length, 0);
     // Os textos como vão ficar: cada resposta escolhida já aparece no lugar dela.
     const etapas = comRespostas(proposta, respostas.map((r) => r ?? -1));
     return (
@@ -148,12 +148,15 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
             </div>
           )}
           <div className="etapas-bloco">
-            <h3>{proposta.etapas.length === 1 ? '1 etapa' : `${proposta.etapas.length} etapas`}{subetapas > 0 && ` e ${subetapas === 1 ? '1 subetapa' : `${subetapas} subetapas`}`}</h3>
+            <h3>{proposta.etapas.length === 1 ? '1 etapa' : `${proposta.etapas.length} etapas`}{atividades > 0 && ` e ${atividades === 1 ? '1 atividade' : `${atividades} atividades`}`}</h3>
             <ol className="etapas-mini">
               {etapas.map((e, i) => (
                 <li key={e.id}><b>{i + 1}</b>
-                  <div><strong>{e.nome}</strong><small>{e.equipe}</small><p>{e.texto}</p>
-                    {e.subetapas.map((s) => <div className="etapas-mini-sub" key={s.id}><strong>{s.nome}</strong><small>{s.equipe}</small><p>{s.texto}</p></div>)}
+                  <div><strong>{e.nome}</strong>{e.equipe && <small>{e.equipe}</small>}{e.texto && <p>{e.texto}</p>}
+                    {e.subetapas.map((s, k) => {
+                      const quem = equipeDaAtividade(e, s);
+                      return <div className="etapas-mini-sub" key={s.id}><strong><span>{i + 1}.{k + 1}</span>{s.nome}</strong>{quem && <small>{quem}</small>}{s.texto && <p>{s.texto}</p>}</div>;
+                    })}
                   </div>
                 </li>
               ))}

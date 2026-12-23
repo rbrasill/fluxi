@@ -3477,7 +3477,7 @@ a.custos-nome:hover { text-decoration: underline; }
 .etapas-proc .notice, .dialogo-gerar-etapas .etapas-bloco > .notice { margin: 0; }
 .etapas-lista, .etapas-pub, .etapas-mini { list-style: none; margin: 0; padding: 0; }
 /* A lista (decisão 306): um cartão só, uma etapa por linha. `--col` é a coluna do número e `--vao` a distância até o texto;
-   a linha de pontos desce pelo meio do número e entra em cada subetapa (`--y`: a altura do nome dela no cartão). */
+   a linha de pontos desce pelo meio do número e entra em cada atividade da etapa (`--y`: a altura do nome dela no cartão). */
 .etapas-lista { --col: 42px; --vao: 18px; --y: 27px; --entre: 10px; border: 1px solid var(--neutro-borda); border-width: 1px 0; }
 .etapas-lista > li { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); column-gap: var(--vao); padding: 9px 4px; }
 .etapas-lista > li + li { border-top: 1px solid var(--neutro-borda); }
@@ -3511,7 +3511,9 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-lapis { margin: -3px -4px -3px 0; }
 .etapas-lapis:hover { background: #E9EBF0; color: var(--indigo-700); }
 .etapas-lista .etapas-sub p { margin-top: 6px; font-size: 14px; color: #4B566A; }
-/* A linha vai do número até a última subetapa, em trechos: cada um termina onde sai o caminho seguinte, sempre com pontos inteiros. */
+/* A atividade só com o nome (decisão 307): o cartão fica de uma linha, com o mesmo respiro em cima e embaixo. */
+.etapas-sub.etapas-sub-so-nome { padding-bottom: 10px; }
+/* A linha vai do número até a última atividade, em trechos: cada um termina onde sai o caminho seguinte, sempre com pontos inteiros. */
 .etapas-trilho { position: absolute; left: calc(var(--col) / -2 - var(--vao) - 1.5px); top: calc(var(--y) - 11px); bottom: calc(-1 * (var(--entre) + var(--y) - 11px)); width: 3px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3' height='5.2'%3E%3Ccircle cx='1.5' cy='1.5' r='1.35' fill='%23C6C8DA'/%3E%3C/svg%3E") top left / 3px 5.2px no-repeat round; }
 .etapas-trilho-topo { top: 51px; bottom: calc(-1 * (12px + var(--y) - 11px)); }
 .etapas-galho { position: absolute; left: calc(var(--col) / -2 - var(--vao) - 1.5px); top: calc(var(--y) - 11px); overflow: visible; }
@@ -3552,6 +3554,7 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-mini small { font-size: 13px; color: var(--neutro-texto-2); }
 .etapas-mini p { margin: 2px 0 0; color: var(--neutro-texto); white-space: pre-line; }
 .etapas-mini-sub { margin-top: 8px; padding-left: 12px; border-left: 2px dotted #BDB8CC; }
+.etapas-mini-sub strong span { margin-right: 6px; color: var(--indigo-700); }
 
 /* A leitura das etapas (página pública, prévia e versões), no desenho do PDF (decisões 300 e 303). O número fica numa coluna
    de 36px e o texto começa 12px depois: a linha de pontos desce pelo meio do número, a 30px da borda dos blocos. */
@@ -3588,6 +3591,7 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
   .etapas-editar span { display: none; }
   .etapas-seta { width: 36px; height: 44px; }
   .etapas-sub { padding: 12px 10px 16px 18px; }
+  .etapas-sub.etapas-sub-so-nome { padding-bottom: 12px; }
   .etapas-lapis, .etapas-ordem button { width: 44px; height: 44px; }
   .etapas-lapis { margin: -7px -4px -6px 0; }
   .etapas-mais, .etapas-todas { min-height: 44px; }

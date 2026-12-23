@@ -1,5 +1,5 @@
 /**
- * O caminho até uma subetapa, como no PDF (decisões 300, 303 e 306): uma curva de pontos redondos e um círculo vazio na
+ * O caminho até uma atividade da etapa, como no PDF (decisões 300, 303 e 306): uma curva de pontos redondos e um círculo vazio na
  * ponta. `largura` vai da linha que desce até o fim do círculo, que tem o centro a 11px do topo.
  */
 export const Galho = ({ largura, raio = 3.3, className }: { largura: number; raio?: number; className: string }) => {

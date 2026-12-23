@@ -1,10 +1,11 @@
 import { Icone } from '@/components/Icone';
 import { Galho } from '@/components/processo/Galho';
-import type { EtapaPublica } from '@/lib/processo/etapas';
+import { equipeDaAtividade, type EtapaPublica } from '@/lib/processo/etapas';
 
 // As etapas do processo para leitura (decisão 299), com o mesmo desenho do PDF (decisões 300 e 303): o número num círculo,
-// o título num cartão, quem faz em azul, a linha de pontos que desce até a próxima etapa e a subetapa saindo dela numa
-// curva, até um círculo vazio. Usadas na página pública, na prévia e nas versões publicadas do processo.
+// o título num cartão, quem faz em azul, a linha de pontos que desce até a próxima etapa e cada atividade da etapa
+// (decisão 307) saindo dela numa curva, até um círculo vazio. A equipe da atividade só aparece quando não é a da etapa.
+// Usadas na página pública, na prévia e nas versões publicadas do processo.
 
 const Equipe = ({ nome }: { nome: string }) => (nome ? <span className="etapas-equipe"><Icone nome="pessoa" tamanho={15} />{nome}</span> : null);
 
@@ -34,7 +35,7 @@ export function EtapasPublicas({ etapas, pdf }: { etapas: EtapaPublica[] | undef
                     {(!ultima || k < e.subetapas.length - 1) && <span className="etapas-pub-linha" aria-hidden="true" />}
                     <Galho largura={56} className="etapas-pub-galho" />
                     <h4><span className="etapas-pub-sub-num">{i + 1}.{k + 1}</span> {s.nome}</h4>
-                    <Equipe nome={s.equipe} />
+                    <Equipe nome={equipeDaAtividade(e, s)} />
                     {s.texto && <p>{s.texto}</p>}
                   </div>
                 ))}

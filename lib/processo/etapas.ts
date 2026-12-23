@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
 // As etapas do processo (decisão 299): como ele acontece, em texto, para quem precisa entender o processo. Cada etapa tem
-// quem faz (a equipe ou o cargo, com o setor, nunca o nome de uma pessoa) e um texto curto. A parte feita por outra
-// equipe, ou um desvio, vira uma subetapa. Aparecem na página do processo, na página pública e no PDF.
+// quem faz (a equipe ou o cargo, com o setor, nunca o nome de uma pessoa), um texto curto e as atividades: as ações feitas
+// dentro dela, na ordem (decisão 307). A atividade pode ter só o nome, e a equipe dela só é preenchida quando é outra.
+// No que o banco guarda, a lista de atividades continua com o nome antigo, `subetapas`: trocar mudaria o que já está
+// salvo e publicado. Aparecem na página do processo, na página pública e no PDF.
 
 export const LIMITES_DAS_ETAPAS = { etapas: 40, subetapas: 12, nome: 140, equipe: 140, texto: 1200 } as const;
 const L = LIMITES_DAS_ETAPAS;
@@ -26,6 +28,11 @@ export type EtapasGuardadas = { etapas: EtapaDoProcesso[]; salvo_em: string };
 export type EtapaPublica = { nome: string; equipe: string; texto: string; subetapas: { nome: string; equipe: string; texto: string }[] };
 
 const semMarcas = ({ nome, equipe, texto }: Passo) => ({ nome, equipe, texto });
+const semCaixa = (t: string) => t.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+/** Quem faz a atividade, para mostrar: vazio quando é a equipe da etapa, que já aparece no título dela (decisão 307). */
+export const equipeDaAtividade = (etapa: { equipe: string }, atividade: { equipe: string }) => (semCaixa(atividade.equipe) === semCaixa(etapa.equipe) ? '' : atividade.equipe.trim());
+/** A atividade que só repete o nome da etapa, sem dizer mais nada. */
+export const repeteAEtapa = (etapa: { nome: string }, atividade: { nome: string; texto: string }) => !atividade.texto.trim() && semCaixa(atividade.nome) === semCaixa(etapa.nome);
 export const paraPublicar = (etapas: EtapaDoProcesso[] | null | undefined): EtapaPublica[] =>
   (etapas ?? []).map((e) => ({ ...semMarcas(e), subetapas: e.subetapas.map(semMarcas) }));
 
