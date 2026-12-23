@@ -28,6 +28,9 @@ type Parte = { etapa: number; sub: boolean; /** O número da atividade ("9.2"); 
 
 const TINTA = '#12263F', SUAVE = '#4A5A70', TITULO = '#1F2B47', MARINHO = '#0A1172', AZUL = '#4468B0', BRANCO = '#ffffff';
 const PONTO = '#C6C8DA', ARO = '#A9ADC9', SOMBRA = '#0A0D12', CONTORNO = '#F0F1F4';
+// O cartão do título (decisão 309): o tom que o Rafael escolheu, com a textura do cabeçalho do meio para a direita. A imagem
+// `titulo.png` tem esse mesmo tom no fundo, então não aparece emenda entre ela e o cartão. O cabeçalho (`topo.jpg`) é #F9F8F6.
+const FUNDO_DO_TITULO = '#FAFAF7';
 const A4 = { largura: 595.28, altura: 841.89 };
 const MARGEM = 46, TOPO = 42, BAIXO = 44;
 const FIM_UTIL = A4.altura - BAIXO;
@@ -53,7 +56,7 @@ const DESFOQUE = [
 const CAMADAS = DESFOQUE.flatMap(({ desce, encolhe, passos }) => [...passos, 0, ...passos.map((v) => -v)].map((v) => ({ sobra: v - encolhe, desce })));
 const OPACIDADE_DA_CAMADA = 1.01 / 255;
 
-let pronto: Promise<{ logo: string; topo: string }> | null = null;
+let pronto: Promise<{ logo: string; topo: string; titulo: string }> | null = null;
 function preparar() {
   pronto ??= (async () => {
     const raiz = path.join(process.cwd(), 'templates');
@@ -71,8 +74,8 @@ function preparar() {
     });
     pdfmake.setLocalAccessPolicy(() => false);
     pdfmake.setUrlAccessPolicy(() => false);
-    const [logo, topo] = await Promise.all([readFile(path.join(raiz, 'pop/imagens/logo.png')), readFile(path.join(raiz, 'processo/imagens/topo.jpg'))]);
-    return { logo: `data:image/png;base64,${logo.toString('base64')}`, topo: `data:image/jpeg;base64,${topo.toString('base64')}` };
+    const [logo, topo, titulo] = await Promise.all([readFile(path.join(raiz, 'pop/imagens/logo.png')), readFile(path.join(raiz, 'processo/imagens/topo.jpg')), readFile(path.join(raiz, 'processo/imagens/titulo.png'))]);
+    return { logo: `data:image/png;base64,${logo.toString('base64')}`, topo: `data:image/jpeg;base64,${topo.toString('base64')}`, titulo: `data:image/png;base64,${titulo.toString('base64')}` };
   })().catch((e) => { pronto = null; throw e; }); // uma leitura que falhou não fica guardada
   return pronto;
 }
@@ -208,9 +211,16 @@ const sombra = (forma: (sobra: number, desce: number) => Bloco): Bloco[] => CAMA
 function cartao(p: Parte): Bloco[] {
   return [
     ...sombra((s, d) => ({ type: 'rect', x: CARTAO - s, y: p.y - s + d, w: LARGURA_DO_CARTAO + s * 2, h: p.cartao + s * 2, r: Math.max(0, CANTO + s) })),
-    { type: 'rect', x: CARTAO, y: p.y, w: LARGURA_DO_CARTAO, h: p.cartao, r: CANTO, color: BRANCO, lineColor: CONTORNO, lineWidth: 0.5 },
+    { type: 'rect', x: CARTAO, y: p.y, w: LARGURA_DO_CARTAO, h: p.cartao, r: CANTO, color: FUNDO_DO_TITULO, lineColor: CONTORNO, lineWidth: 0.5 },
   ];
 }
+// A textura ocupa a parte direita do cartão e fica um pouco para dentro da borda: o PDF não recorta a imagem pelo canto
+// arredondado, e com essa folga ela não passa dele. A altura do cartão varia com o título; a imagem é cortada, não esticada.
+const LARGURA_DA_TEXTURA = 285, FOLGA_DA_TEXTURA = CANTO * 0.3;
+const textura = (p: Parte): Bloco => ({
+  image: 'titulo', cover: { width: LARGURA_DA_TEXTURA, height: p.cartao - FOLGA_DA_TEXTURA * 2, align: 'right', valign: 'center' },
+  absolutePosition: { x: CARTAO + LARGURA_DO_CARTAO - FOLGA_DA_TEXTURA - LARGURA_DA_TEXTURA, y: p.y + FOLGA_DA_TEXTURA },
+});
 function circulo(p: Parte): Bloco[] {
   return [
     ...sombra((s, d) => ({ type: 'ellipse', x: EIXO, y: centro(p) + d, r1: RAIO + s, r2: RAIO + s })),
@@ -327,6 +337,7 @@ export async function gerarPdfDoProcesso(d: DadosDoPdf): Promise<Buffer> {
     background: (pagina: number): Bloco[] => [
       ...(pagina === 1 ? [{ image: 'topo', cover: { width: A4.largura, height: alturaDoTopo, align: 'center', valign: 'center' } }] : []),
       { canvas: fundo(partes, pagina), absolutePosition: { x: 0, y: 0 } },
+      ...partes.filter((p) => p.pg === pagina && !p.sub && p.cartao > FOLGA_DA_TEXTURA * 2 + 4).map(textura),
       ...partes.filter((p) => p.pg === pagina && !p.sub).map(numero),
     ],
     footer: (pagina: number, total: number): Bloco => ({
