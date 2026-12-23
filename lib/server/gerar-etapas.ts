@@ -31,8 +31,8 @@ const campoMantem = z.string().describe('O id da etapa ou atividade de <etapas_e
 const campoNome = z.string().describe('Verbo no infinitivo + objeto, até 8 palavras. Ex.: "Conferir o pedido"');
 const EtapaDaMaia = z.object({
   mantem: campoMantem, nome: campoNome,
-  equipe: z.string().describe('Quem executa a etapa: o cargo ou a equipe, sem a área. Ex.: "Analista", "Gerente", "Equipe de atendentes". Vazio quando as fontes só dizem a área. Nunca o nome de uma pessoa'),
-  onde: z.string().describe('Onde a etapa acontece: a área ou o setor, com o nome que as fontes usam (ex.: "Financeiro", "Compras"); fora da organização, quem é de fora (ex.: "Cliente", "Fornecedor", "Banco"). Vazio quando as fontes não dizem'),
+  equipe: z.string().describe('Quem executa a etapa: o cargo ou a equipe, sem a área. Ex.: "Analista", "Supervisor", "Equipe de manutenção". Vazio quando as fontes só dizem a área. Nunca o nome de uma pessoa'),
+  onde: z.string().describe('Onde a etapa acontece: a área ou o setor, com o nome que as fontes usam (ex.: "Compras", "Manutenção", "Loja"); fora da organização, quem é de fora (ex.: "Cliente", "Fornecedor", "Transportadora"). Vazio quando as fontes não dizem'),
   texto: z.string().describe('O que a etapa entrega e o que vale para ela inteira, em uma a três frases curtas, na terceira pessoa do presente'),
 });
 // Para a Maia, a lista se chama "atividades"; no que o processo guarda, continua `subetapas` (ver lib/processo/etapas.ts).
@@ -54,7 +54,7 @@ const EtapasDaMaiaSchema = z.object({
     frase_do_texto: z.string().describe('Só quando a dúvida é com um texto de <etapas_editadas>: a frase desse texto que traz a informação em dúvida, copiada exatamente como está, inteira. Vazia nos outros casos'),
     opcoes: z.array(z.object({
       resposta: z.string().describe('A resposta em si, em poucas palavras, na mesma forma das outras opções da pergunta. Ex.: "Dois dias" e "Cinco dias"; "No mesmo dia" e "No dia seguinte". Nunca "Manter como está" nem outra frase que não diga a resposta'),
-      origem: z.string().describe('Quem disse, pelo cargo ou pela área, nunca pelo nome. Ex.: "Analista de compras", "Coordenadora do financeiro". Para as outras fontes: "Fluxograma" ou "POP". Vazio quando a resposta só está no texto editado e nenhuma fonte diz o mesmo'),
+      origem: z.string().describe('Quem disse, pelo cargo ou pela área, nunca pelo nome. Ex.: "Analista de compras", "Supervisora de produção". Para as outras fontes: "Fluxograma" ou "POP". Vazio quando a resposta só está no texto editado e nenhuma fonte diz o mesmo'),
       conversa: z.number().int().describe('O número da conversa de onde a resposta veio (o atributo "numero" de <conversa>); 0 quando não veio de uma conversa'),
       no_texto: z.boolean().describe('Verdadeiro na opção que diz o que o texto editado já traz (ver "frase_do_texto"). Falso nas outras'),
       frase: z.string().describe('A frase completa que entra no texto da etapa ou da atividade se a pessoa escolher esta resposta: no lugar da marca da divergência ou, no texto editado, no lugar de "frase_do_texto". Vazia na opção com "no_texto" verdadeiro'),
@@ -80,7 +80,7 @@ Como juntar as fontes:
 - O que várias pessoas contaram com palavras diferentes é uma etapa só. Não repita.
 - Não deixe de fora etapa nem atividade que alguém contou, mesmo que só uma pessoa a conheça.
 - As conversas de mapeamento trazem as etapas. O que uma conversa chama de etapa pode ser, aqui, uma atividade de uma etapa maior. As de regras de negócio ajudam nas condições, nos prazos e nas exceções.
-- O fluxograma confirma a ordem e as decisões. Os POPs completam o que as conversas não disseram, sem levar para cá o passo a passo de tela.
+- O fluxograma confirma a ordem e as decisões. Os POPs completam o que as conversas não disseram, sem levar para cá o passo a passo da execução.
 - Não invente nada: nenhuma etapa, atividade, prazo, valor, sistema ou responsável que não esteja nas fontes.
 
 Etapa e atividade:
@@ -89,19 +89,19 @@ Etapa e atividade:
 - O que a mesma equipe faz em sequência para chegar ao mesmo resultado é uma etapa só, com uma atividade para cada ação.
 - Também é atividade a parte da etapa que outra equipe ou outro cargo faz, e o que se faz num desvio (um pedido recusado que precisa ser refeito, um caso fora da regra).
 - A etapa de uma ação só fica sem atividades: o nome e o texto dela já dizem o que é feito. Não crie atividade que só repete o nome da etapa.
-- A atividade diz o que é feito, e não como: cliques, telas e o passo a passo são do POP.
+- A atividade diz o que é feito, e não como: cliques, telas, o jeito de operar um equipamento e o passo a passo são do POP.
 - No máximo 12 atividades por etapa.
 
 Quem executa ("equipe"):
-- É o cargo ou a equipe de quem executa, sem a área, que vai em "onde". Ex.: "Analista", "Gerente", "Equipe de atendentes".
+- É o cargo ou a equipe de quem executa, sem a área, que vai em "onde". Ex.: "Analista", "Supervisor", "Equipe de manutenção".
 - Nenhum nome de pessoa em lugar nenhum: nem no nome, nem em quem executa, nem em onde acontece, nem no texto, nem nas divergências. Quando a fonte só traz o nome de quem executa, use o cargo dessa pessoa, se alguma fonte disser qual é. Se nenhuma disser, "equipe" fica vazia.
-- Quando as fontes só dizem a área ("o financeiro paga"), "equipe" fica vazia e a área vai em "onde".
+- Quando as fontes só dizem a área ("o almoxarifado entrega"), "equipe" fica vazia e a área vai em "onde".
 - Quando as fontes chamam o mesmo cargo de jeitos diferentes, escolha um e use sempre o mesmo.
 - Na etapa, "equipe" é quem responde por ela: quem executa a maior parte das atividades.
 - Na atividade, "equipe" fica vazia quando quem executa é o mesmo da etapa. Preencha só quando é outro cargo ou outra equipe.
 
 Onde acontece ("onde"):
-- É a área ou o setor em que a etapa acontece, com o nome que as fontes usam (ex.: "Financeiro", "Compras"). Quando ela acontece fora da organização, é quem é de fora (ex.: "Cliente", "Fornecedor", "Banco").
+- É a área ou o setor em que a etapa acontece, com o nome que as fontes usam (ex.: "Compras", "Manutenção", "Loja"). Quando ela acontece fora da organização, é quem é de fora (ex.: "Cliente", "Fornecedor", "Transportadora").
 - O que a própria pessoa entrevistada executa acontece na área dela, que vem em "Quem é a pessoa". Para o trabalho de outra pessoa ou equipe, vale a área que alguma fonte disser.
 - Não invente: quando nenhuma fonte diz onde a etapa acontece, "onde" fica vazio. A área do cadastro do processo, no bloco <processo>, diz de quem é o processo, e não onde cada etapa acontece.
 - Use sempre o mesmo nome para a mesma área.

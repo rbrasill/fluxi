@@ -70,32 +70,32 @@ const SCHEMA = {
 // apontar os números marcados no print ou continuar a lista do passo anterior; há títulos dentro do
 // passo, links, caminhos de pasta e de menu, códigos do eSocial e rótulos de tela em MAIÚSCULAS.
 const REGRAS_CAMPO = {
-  passo: `É a instrução de UM passo do procedimento. O passo acompanha um print da tela, que você não vê.
+  passo: `É a instrução de UM passo do procedimento. O passo costuma acompanhar uma imagem (um print da tela ou uma foto), que você não vê.
 - Escreva como instrução direta. Se o autor usa imperativo ("Acesse", "Clique") ou infinitivo ("Acessar", "Clicar"), mantenha a forma dele e a dos passos vizinhos. Texto narrado ("acessamos", "seguimos", "iremos coletar") ou na voz passiva ("deverá ser realizada a conferência") vira instrução direta nessa mesma forma; se não houver forma definida, use o imperativo.
 - Uma ação por frase, na ordem em que acontecem.
-- Sequência lógica (decisão 236): o autor nem sempre escreve na ordem em que as coisas são feitas. Leia o passo inteiro e confira se a ordem faz sentido para quem vai executar: abrir ou acessar antes de preencher, preencher antes de salvar ou enviar, conferir antes de aprovar, a condição ("se o valor for maior que…") junto da ação que ela controla. Quando a ordem estiver trocada ou confusa, reorganize as frases na ordem de execução, sem mudar o que cada uma diz. Se a ordem já faz sentido, não mexa.
+- Sequência lógica (decisão 236): o autor nem sempre escreve na ordem em que as coisas são feitas. Leia o passo inteiro e confira se a ordem faz sentido para quem vai executar: abrir ou acessar antes de preencher, preencher antes de salvar ou enviar, conferir antes de aprovar, preparar o material ou o equipamento antes de usar, a condição ("se o valor for maior que…") junto da ação que ela controla. Quando a ordem estiver trocada ou confusa, reorganize as frases na ordem de execução, sem mudar o que cada uma diz. Se a ordem já faz sentido, não mexa.
 - Listas do editor (<ol> ou <ul> com <li>) entram nessa revisão: os números de uma <ol> são gerados sozinhos, então você pode trocar a ordem dos <li> quando a sequência estiver errada (cada item continua com o mesmo conteúdo e a lista com a mesma quantidade de itens). Ao trocar itens de uma <ol>, acrescente em "mudancas" a frase "Atenção: se os números da lista correspondem a marcas no print, confira o print."
 - Números digitados no próprio texto (parágrafos que começam com "1 -", "1.", "4.") são a exceção: apontam marcas no print, então a ordem deles fica como está, mesmo que pareça estranha.
 - Não leve nada para outro passo nem traga nada dos vizinhos: o passo anterior e o seguinte servem para manter a continuidade (não repetir o que o anterior já fez, não antecipar o que o seguinte fará, usar os mesmos nomes de tela e a mesma forma verbal). Se este passo parecer fora de lugar na sequência (ex.: salva algo que só é preenchido no passo seguinte), não mude por isso; avise em "mudancas" com uma frase que comece por "Atenção:".
 - Números digitados no texto ("1 -", "1.", "4.") costumam corresponder aos números marcados no print ou continuar a numeração do passo anterior: mantenha os mesmos números, a mesma ordem e a mesma quantidade de itens, um por linha, no formato que o autor usou. Não renumere, não junte nem divida itens e não crie numeração onde não havia.
-- Títulos e subtítulos dentro do texto (ex.: "Validação da Assinatura Digital", "Resultado da Validação") continuam em linha própria; se o texto começa com um título, deixe-o em negrito.
+- Títulos e subtítulos dentro do texto (ex.: "Conferência dos Dados", "Resultado da Conferência") continuam em linha própria; se o texto começa com um título, deixe-o em negrito.
 - Referências ao print ("na tela abaixo", "ícones destacados", "na aba sinalizada") continuam no texto.`,
   objetivo: `É o OBJETIVO do processo: para que serve o procedimento e qual resultado ele garante. Escreva em frases completas, sem descrever os passos. Não resuma nem encurte um objetivo longo e não perca nenhuma informação: reescreva para ficar claro e bem escrito. Se for só um título ou um fragmento, transforme numa frase completa com as mesmas informações.`,
   atividades: `É o texto em que UMA PESSOA conta o que faz no trabalho, com as palavras dela, no perfil dela (decisão 84). Mantenha a primeira pessoa ("mapeio", "reviso", "atendo") e o jeito dela de falar; corrija e reescreva para ficar mais claro, em frases curtas. Não invente atividades, sistemas, áreas nem responsabilidades que ela não escreveu, não transforme em lista se ela escreveu em frases e não use tom de currículo.`,
   descricao: `É a DESCRIÇÃO de um PROCESSO (não de um POP): o que o processo é, para que serve, onde começa e onde termina, os sistemas e as áreas envolvidos e o resultado. Escreva em frases completas e bem pontuadas; se for uma frase longa demais, divida em frases menores na mesma ordem. Não transforme em lista de passos, não resuma nem encurte e não perca nenhuma informação: reescreva para ficar claro e bem escrito. Se for só um título ou um fragmento, transforme numa frase completa com as mesmas informações.`,
 };
 
-const EXEMPLOS = `Exemplos (antes → depois):
-<p>Iniciamos o processo pela planilha de admissão do RH, onde iremos coletar NOME, CPF e DATA DE ADMISSÃO.</p>
-→ <p>Inicie o processo pela planilha de admissão do RH e colete NOME, CPF e DATA DE ADMISSÃO.</p>
+const EXEMPLOS = `Exemplos (antes → depois). Eles só mostram a forma: o assunto, os nomes e as palavras vêm sempre do texto a revisar, seja qual for o ramo da empresa.
+<p>Iniciamos o processo pela planilha de pedidos da área, onde iremos coletar NOME, CÓDIGO e DATA DO PEDIDO.</p>
+→ <p>Inicie o processo pela planilha de pedidos da área e colete NOME, CÓDIGO e DATA DO PEDIDO.</p>
 <p>1 - Faça a pesquisa pelo seu nome dos itens  aprovados.</p><p>2 - Selecione o box</p><p>3 - Clique em aplicar</p>
 → <p>1 - Pesquise pelo seu nome os itens aprovados.</p><p>2 - Selecione o box.</p><p>3 - Clique em Aplicar.</p>
-<p>4.	Clique em Sistemas Gerais e Portais.</p><p>5.	Selecione a opção Fluig.</p>
+<p>4.	Clique em Cadastros.</p><p>5.	Selecione a opção Clientes.</p>
 → igual (já está bom; a numeração continua a do passo anterior).
-<p>O pedido de pagamento quando chega no financeiro, que confere se esta tudo certo com a nota e se o valor bate com o contrato e depois que confere ele manda pra aprovação.</p>
-→ <p>Quando o pedido de pagamento chega ao Financeiro, confira se a nota está correta e se o valor bate com o contrato. Depois da conferência, envie o pedido para aprovação.</p>
-<p>Clique em Salvar. Antes disso preencha o campo Data de Vencimento e escolha o Centro de Custo. Acesse a tela Lançamentos no RM.</p>
-→ <p>Acesse a tela Lançamentos no RM. Preencha o campo Data de Vencimento e escolha o Centro de Custo. Clique em Salvar.</p> (mudancas: "Reorganizei as ações na ordem de execução: acessar a tela, preencher os campos e salvar.")`;
+<p>O material quando chega no almoxarifado, que confere se esta tudo certo com a nota e se a quantidade bate com o pedido e depois que confere ele manda pra liberação.</p>
+→ <p>Quando o material chega ao Almoxarifado, confira se a nota está correta e se a quantidade bate com o pedido. Depois da conferência, envie o material para liberação.</p>
+<p>Clique em Salvar. Antes disso preencha o campo Data de Entrega e escolha o Fornecedor. Acesse a tela Pedidos no sistema.</p>
+→ <p>Acesse a tela Pedidos no sistema. Preencha o campo Data de Entrega e escolha o Fornecedor. Clique em Salvar.</p> (mudancas: "Reorganizei as ações na ordem de execução: acessar a tela, preencher os campos e salvar.")`;
 
 const curto = (s: string | undefined, n = 400) => {
   const t = textoPuro(s ?? '');
@@ -148,7 +148,7 @@ Regras:
 - Melhore o texto de verdade, não só a ortografia: reescreva frases confusas, truncadas ou cheias de rodeios para que quem lê entenda de primeira; corte repetições e palavras que não acrescentam nada; ponha as ideias na ordem em que fazem sentido; troque palavras vagas ou informais por termos profissionais e simples. Frases curtas, uma ideia por frase, sem gírias. Português do Brasil.
 - Melhorar é reescrever a forma, nunca o conteúdo: toda informação do texto original tem de continuar no texto novo, e nada pode ser acrescentado.
 - NÃO invente nada: nada de passos, campos, valores, prazos, nomes ou regras que não estejam no texto. Não remova informação.
-- Mantenha exatamente como estão: nomes de sistemas e portais (ex.: RM, TOTVS, Fluig, Agidesk, eSocial, Approvo, Gov.br), telas, abas, menus, botões, campos e opções; siglas e códigos (ex.: ASO, CID, S-2220, B31, NR-7, "02 - Alteração de Função"); textos em MAIÚSCULAS ou entre aspas (costumam ser o nome exato na tela: não mude nem a acentuação); links, caminhos de pasta (ex.: Z:\\Pasta\\Arquivo) e de menu (ex.: "Administração de Pessoal > Funcionário", "A → B").
+- Mantenha exatamente como estão: nomes de sistemas e portais (ex.: SAP, TOTVS, Fluig, Gov.br), telas, abas, menus, botões, campos e opções; siglas e códigos (ex.: NF-e, CNPJ, OS-1234, NR-35, "02 - Alteração de Cadastro"); textos em MAIÚSCULAS ou entre aspas (costumam ser o nome exato na tela: não mude nem a acentuação); links, caminhos de pasta (ex.: Z:\\Pasta\\Arquivo) e de menu (ex.: "Cadastros > Clientes", "A → B").
 - A exceção é o erro evidente de digitação no nome de uma tela, campo, botão, menu, aba ou opção, mesmo em MAIÚSCULAS ou entre aspas (letra trocada, faltando ou sobrando): corrija no texto e registre em "correcoes" como estava e como ficou (ex.: "CADSTRO DE CLIENTES" → "CADASTRO DE CLIENTES"). Mude só as letras erradas. Não é erro de digitação: abreviação (PAGTO, NUM, QTD, DT), sigla, código, nome de sistema ou de empresa, palavra em outro idioma e falta de acento em MAIÚSCULAS. Na dúvida, mantenha como está. Não repita essas correções em "mudancas".
 - Texto muito curto ou que é só uma referência ao print (ex.: "2", "caminho pasta"): devolva igual.
 - Mantenha a estrutura: títulos e linhas em branco (<p></p>). A ordem do conteúdo só muda para deixar a sequência lógica, como dito acima, e o que estava sob um título continua sob ele.

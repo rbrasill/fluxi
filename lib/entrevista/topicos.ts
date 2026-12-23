@@ -5,10 +5,10 @@ export const TOPICOS = [
   { id: 'gatilho', nome: 'Início', o_que: 'o que dispara o processo, quem pede e com que frequência acontece' },
   { id: 'etapas', nome: 'Etapas', o_que: 'a sequência de atividades do início ao fim, na ordem em que acontecem' },
   { id: 'responsaveis', nome: 'Responsáveis', o_que: 'quem executa cada etapa (o cargo), onde ela acontece (a área, o setor ou quem é de fora) e quem aprova' },
-  { id: 'ferramentas', nome: 'Ferramentas', o_que: 'sistemas, planilhas, formulários e documentos usados em cada etapa' },
+  { id: 'ferramentas', nome: 'Ferramentas', o_que: 'o que é usado em cada etapa: sistemas, planilhas, formulários e documentos, ou equipamentos, máquinas e materiais, conforme o trabalho' },
   { id: 'entradas', nome: 'Entradas', o_que: 'o que precisa existir ou chegar para cada etapa acontecer' },
   { id: 'saidas', nome: 'Saídas', o_que: 'o que cada etapa produz e para quem vai' },
-  { id: 'regras', nome: 'Regras', o_que: 'prazos, critérios de decisão, alçadas e aprovações' },
+  { id: 'regras', nome: 'Regras', o_que: 'prazos, critérios de decisão, limites, alçadas e aprovações; onde o trabalho pede, também as exigências de segurança e de qualidade' },
   { id: 'excecoes', nome: 'Exceções', o_que: 'o que acontece quando algo sai do padrão e os caminhos alternativos' },
   { id: 'dificuldades', nome: 'Dificuldades', o_que: 'gargalos, retrabalho, esperas e o que costuma dar problema' },
 ] as const;
@@ -22,14 +22,14 @@ export const TOPICOS = [
  */
 export const PERGUNTAS_EXTRAS = [
   { id: 'retrabalho', pergunta: 'Quais tarefas ou entregas costumam voltar para correção? Com que frequência isso acontece?', para_a_maia: 'o que costuma voltar para a pessoa corrigir e por quê; depois peça o número, ancorado no que é recente: das últimas dez vezes, quantas voltaram' },
-  { id: 'espera', pergunta: 'Em quais etapas do processo você precisa esperar por outras pessoas? Quanto tempo levou a última espera?', para_a_maia: 'em que etapas ela fica esperando alguém (uma resposta, uma aprovação, um documento), quem ela espera e quanto tempo esperou na última vez' },
+  { id: 'espera', pergunta: 'Em quais etapas do processo você precisa esperar por outras pessoas? Quanto tempo levou a última espera?', para_a_maia: 'em que etapas ela fica esperando alguém (uma resposta, uma aprovação, um documento, um material), quem ela espera e quanto tempo esperou na última vez' },
   { id: 'atalhos', pergunta: 'Você usa alguma planilha, anotação ou atalho que não está documentado? Qual?', para_a_maia: 'que planilha, anotação ou atalho próprio ela usa e que não está em nenhum manual nem sistema oficial, e para que serve; pergunte com curiosidade, como quem quer aprender o jeito dela de trabalhar, nunca como fiscalização' },
   { id: 'ausencia', pergunta: 'Como as atividades são realizadas quando você está ausente, de férias ou indisponível?', para_a_maia: 'o que acontece com o trabalho quando ela está ausente, de férias ou indisponível: quem assume e o que fica parado' },
   { id: 'tempo', pergunta: 'Quanto tempo você leva para concluir uma tarefa, desconsiderando o tempo de espera?', para_a_maia: 'quanto tempo ela trabalha de fato em uma tarefa, sem contar o tempo parado esperando; se variar muito, peça o caso mais comum' },
   { id: 'parados', pergunta: 'Quantas tarefas estão aguardando sua execução ou conclusão neste momento?', para_a_maia: 'quantas tarefas estão com ela neste momento, esperando para ser feitas ou concluídas, e o que as segura' },
   { id: 'melhoria', pergunta: 'Se pudesse melhorar uma coisa neste processo, o que você mudaria?', para_a_maia: 'qual é a coisa que ela mudaria neste processo, se pudesse mudar uma só, e por quê; só ouça, sem opinar nem prometer mudança; faça perto do fim' },
   { id: 'simplificar', pergunta: 'Existe alguma atividade que você considera desnecessária ou que poderia ser simplificada?', para_a_maia: 'que atividade ela acha desnecessária ou que poderia ser mais simples, e por quê; só ouça, sem opinar; faça perto do fim, junto da pergunta sobre o que ela mudaria, se as duas estiverem marcadas' },
-  { id: 'faltas', pergunta: 'Quais informações ou recursos costumam faltar para você realizar seu trabalho?', para_a_maia: 'que informações ou recursos (um dado, um documento, um acesso, uma ferramenta) costumam faltar para ela trabalhar, em que etapa fazem falta e o que ela faz quando faltam' },
+  { id: 'faltas', pergunta: 'Quais informações ou recursos costumam faltar para você realizar seu trabalho?', para_a_maia: 'que informações ou recursos (um dado, um documento, um acesso, uma ferramenta, um material) costumam faltar para ela trabalhar, em que etapa fazem falta e o que ela faz quando faltam' },
   { id: 'dependencia', pergunta: 'Existe alguma etapa do processo que depende de uma única pessoa ou área para avançar? Qual?', para_a_maia: 'se alguma etapa só anda quando uma única pessoa ou área age, qual é e o que acontece quando essa pessoa ou área não está disponível; se ela não souber de outras partes do processo, vale só a parte que ela conhece' },
 ] as const;
 /**
@@ -86,16 +86,16 @@ export const rotuloDaFinalidade = (f: Finalidade | null | undefined) => (f === '
 
 /** O que a entrevista de regras de negócio precisa descobrir (decisão 89). */
 export const TOPICOS_REGRAS = [
-  { id: 'condicoes', nome: 'Condições e critérios', o_que: 'quando pode e quando não pode; o que precisa ser verdade para seguir, aprovar ou recusar; o que muda conforme a situação em que o caso está (em dia, pendente, vencido, cancelado)' },
+  { id: 'condicoes', nome: 'Condições e critérios', o_que: 'quando pode e quando não pode; o que precisa ser verdade para seguir, aprovar, liberar ou recusar; o que muda conforme a situação em que o caso está (aberto, pendente, vencido, cancelado)' },
   { id: 'termos', nome: 'Termos', o_que: 'o que querem dizer as palavras de que as regras dependem ("estratégico", "urgente", "cliente especial")' },
-  { id: 'limites', nome: 'Limites e alçadas', o_que: 'valores, quantidades e percentuais máximos ou mínimos, e quem pode autorizar o quê' },
+  { id: 'limites', nome: 'Limites e alçadas', o_que: 'valores, quantidades, medidas e percentuais máximos ou mínimos, e quem pode autorizar o quê' },
   { id: 'prazos', nome: 'Prazos', o_que: 'até quando, de quanto em quanto tempo, o que vence e o que acontece quando vence' },
-  { id: 'obrigacoes', nome: 'Obrigações', o_que: 'o que é sempre obrigatório fazer, conferir, registrar ou guardar' },
-  { id: 'proibicoes', nome: 'Proibições', o_que: 'o que nunca pode ser feito, e por quem; inclusive o que a mesma pessoa não pode fazer sozinha (quem pede não aprova, ninguém aprova a própria despesa)' },
-  { id: 'gatilhos', nome: 'Gatilhos', o_que: 'o que tem de acontecer sempre que algo acontece (quando o pagamento atrasa, o cliente é avisado; quando o estoque baixa de um limite, pede-se reposição)' },
+  { id: 'obrigacoes', nome: 'Obrigações', o_que: 'o que é sempre obrigatório fazer, usar, conferir, registrar ou guardar' },
+  { id: 'proibicoes', nome: 'Proibições', o_que: 'o que nunca pode ser feito, e por quem; inclusive o que a mesma pessoa não pode fazer sozinha (quem pede não aprova, ninguém confere o próprio trabalho)' },
+  { id: 'gatilhos', nome: 'Gatilhos', o_que: 'o que tem de acontecer sempre que algo acontece (quando uma entrega atrasa, o cliente é avisado; quando o estoque baixa de um limite, pede-se reposição)' },
   { id: 'calculos', nome: 'Cálculos', o_que: 'como se chega a um valor, a uma nota, a uma classificação ou a uma prioridade' },
   { id: 'excecoes', nome: 'Exceções', o_que: 'quando a regra não vale, quem autoriza a exceção e como fica registrado' },
-  { id: 'comportamento', nome: 'Comportamento', o_que: 'como as pessoas devem agir ao executar: postura, comunicação, cuidado, sigilo' },
+  { id: 'comportamento', nome: 'Comportamento', o_que: 'como as pessoas devem agir ao executar: postura, comunicação, cuidado, segurança, sigilo' },
   { id: 'origem', nome: 'Origem', o_que: 'de onde a regra vem: lei, norma, contrato, política interna ou costume' },
   { id: 'consequencias', nome: 'Consequências', o_que: 'o que acontece quando a regra não é cumprida' },
 ] as const;

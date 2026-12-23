@@ -59,17 +59,17 @@ function montarPrompt(p: PedidoOrdem) {
     const corpo = t ? (t.length > MAX_POR_PASSO ? `${t.slice(0, MAX_POR_PASSO)}…` : t) : '(sem texto)';
     return `Passo ${i + 1}${s.print ? ' [tem print]' : ''}: ${corpo}`;
   }).join('\n');
-  return `Você revisa POPs (Procedimentos Operacionais Padrão) de uma empresa brasileira. Abaixo estão os passos de UMA etapa, na ordem em que o autor escreveu. Cada passo costuma acompanhar um print da tela, que você não vê.
+  return `Você revisa POPs (Procedimentos Operacionais Padrão) de uma empresa brasileira. Abaixo estão os passos de UMA etapa, na ordem em que o autor escreveu. Cada passo costuma acompanhar uma imagem (um print da tela ou uma foto), que você não vê.
 
 Sua tarefa: conferir se a sequência dos passos faz sentido para quem vai executar e, se não fizer, sugerir a ordem certa.
-- Pense na ordem real de execução: acessar o sistema ou a tela antes de trabalhar nela; abrir antes de preencher; preencher antes de salvar, enviar ou gerar; conferir antes de aprovar; o resultado de uma ação depois dela.
+- Pense na ordem real de execução: acessar o sistema ou a tela antes de trabalhar nela; abrir antes de preencher; preencher antes de salvar, enviar ou gerar; conferir antes de aprovar; preparar o material ou o equipamento antes de usar; o resultado de uma ação depois dela.
 - Só mude a ordem quando houver um erro claro de sequência, que atrapalharia quem executa. Ordem diferente da que você escreveria, mas que funciona, fica como está. Na dúvida, mantenha.
 - Mova passos inteiros. Você não reescreve, não junta, não divide, não cria nem remove passos.
 - Itens numerados que continuam de um passo para o outro (um passo termina no item 3 e o seguinte começa no 4) apontam marcas nos prints: esses passos mantêm a ordem entre si.
 - Passos "(sem texto)" ou só com print: deixe-os junto do passo que estava antes deles, a não ser que o texto ao redor mostre outro lugar.
 - "ordem" traz TODOS os números de 1 a ${p.passos.length}, cada um uma vez. Se a ordem já faz sentido, devolva 1, 2, 3… e "motivos" vazio.
 - ${INSTRUCAO_DADOS_DE_ACESSO} Em "passo", o número do passo onde está o valor.
-- Em "motivos", até 4 frases curtas dizendo o que foi para antes do quê e por quê (ex.: "O passo 4 (acessar a tela Lançamentos) vem antes do passo 2 (preencher a data), porque a data é preenchida nessa tela."). Português do Brasil, sem jargão.
+- Em "motivos", até 4 frases curtas dizendo o que foi para antes do quê e por quê (ex.: "O passo 4 (acessar a tela Pedidos) vem antes do passo 2 (preencher a data), porque a data é preenchida nessa tela."). Português do Brasil, sem jargão.
 ${p.pop ? `\nPOP: ${p.pop}` : ''}${p.etapa ? `\nEtapa: ${p.etapa}` : ''}
 
 Passos:
