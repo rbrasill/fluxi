@@ -217,7 +217,32 @@ export const FontesSchema = z.object({
 });
 export type Fontes = z.infer<typeof FontesSchema>;
 
-const numerosDe = (t: string) => [...new Set(t.match(/\d+(?:[.,]\d+)*/g) ?? [])].sort().join(' ');
+// As falas vêm de conversa, e o número costuma vir por extenso ("vinte e um dias"): conta do mesmo jeito que em algarismos
+// (decisão 317). "Um" e "uma" sozinhos são artigo na maioria das vezes e ficam de fora.
+const POR_EXTENSO = new Map<string, number>([
+  ...['dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'].map((x, i): [string, number] => [x, i + 2]),
+  ...['vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'].map((x, i): [string, number] => [x, (i + 2) * 10]),
+  ...['duzent', 'trezent', 'quatrocent', 'quinhent', 'seiscent', 'setecent', 'oitocent', 'novecent'].flatMap((x, i): [string, number][] => [[`${x}os`, (i + 2) * 100], [`${x}as`, (i + 2) * 100]]),
+  ['duas', 2], ['catorze', 14], ['cem', 100], ['cento', 100], ['mil', 1000],
+]);
+/** Os números de um texto, em algarismos ou por extenso, para conferir que a reescrita não mudou nem perdeu nenhum. */
+export function numerosDe(t: string) {
+  const achados = new Set<string>(); let soma = 0, ultimo = 0, ligado = false; // `ligado`: a palavra anterior foi "e" ou parte do número
+  const fechar = () => { if (soma) achados.add(String(soma)); soma = 0; ultimo = 0; ligado = false; };
+  for (const [palavra] of t.toLowerCase().matchAll(/\d+(?:[.,]\d+)*|\p{L}+|[^\p{L}\d\s]/gu)) {
+    if (/^\d/.test(palavra)) { fechar(); achados.add(/^\d{1,3}(\.\d{3})+$/.test(palavra) ? palavra.replace(/\./g, '') : palavra); continue; }
+    if (palavra === 'e' && soma) { ligado = true; continue; }
+    const valor = POR_EXTENSO.get(palavra) ?? (ligado && ultimo >= 20 && (palavra === 'um' || palavra === 'uma') ? 1 : 0);
+    if (!valor) { fechar(); continue; }
+    if (valor === 1000 && soma && soma < 1000) { soma *= 1000; ultimo = 1000; continue; } // "dois mil"
+    // "cento e vinte e um" é um número só; "sete e quatorze" são dois.
+    if (soma && ((ultimo === 1000 && valor < 1000) || (ultimo >= 100 && ultimo < 1000 && valor < 100) || (ultimo >= 20 && ultimo < 100 && valor < 10))) soma += valor;
+    else { fechar(); soma = valor; }
+    ultimo = valor; ligado = false;
+  }
+  fechar();
+  return [...achados].sort().join(' ');
+}
 /** Sem travessão nem espaço sobrando: o texto vai para a página e para o PDF. */
 const limpo = (t: string, max: number) => t.replace(/(\d)\s*[—–]\s*(?=\d)/g, '$1 a ').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
 
