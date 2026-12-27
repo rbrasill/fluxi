@@ -33,19 +33,19 @@ const EtapaDaMaia = z.object({
   mantem: campoMantem, nome: campoNome,
   equipe: z.string().describe('Quem executa a etapa: o cargo ou a equipe, sem a área. Ex.: "Analista", "Supervisor", "Equipe de manutenção". Vazio quando as fontes só dizem a área. Nunca o nome de uma pessoa'),
   onde: z.string().describe('Onde a etapa acontece: a área ou o setor, com o nome que as fontes usam (ex.: "Compras", "Manutenção", "Loja"); fora da organização, quem é de fora (ex.: "Cliente", "Fornecedor", "Transportadora"). Vazio quando as fontes não dizem'),
-  texto: z.string().describe('O que a etapa entrega e o que vale para ela inteira, em uma a três frases curtas, na terceira pessoa do presente'),
+  texto: z.string().describe('O que é feito na etapa e quem faz, com verbo de ação, em uma ou duas frases curtas; depois, a condição ou o prazo que valem para ela inteira; por último, uma frase para cada desvio, começando por "Se" ou "Quando". Na terceira pessoa do presente'),
 });
 // Para a Maia, a lista se chama "atividades"; no que o processo guarda, continua `subetapas` (ver lib/processo/etapas.ts).
 const AtividadeDaMaia = z.object({
   mantem: campoMantem, nome: campoNome,
   equipe: z.string().describe('Vazio quando quem executa é o mesmo da etapa. Preenchido só quando outro cargo ou outra equipe executa esta atividade. Nunca o nome de uma pessoa'),
   onde: z.string().describe('Vazio quando a atividade acontece no mesmo lugar da etapa. Preenchido só quando ela acontece em outra área ou fora da organização'),
-  texto: z.string().describe('Vazio quando o nome já diz o que é feito. Senão, uma ou duas frases curtas com o que o nome não diz: a condição, o prazo, o valor ou o que acontece em seguida'),
+  texto: z.string().describe('Vazio quando o nome já diz o que é feito. Senão, uma ou duas frases curtas sobre aquela ação, com o que o nome não diz: a condição, o prazo, o valor ou para quem vai'),
 });
 const EtapasDaMaiaSchema = z.object({
   pessoas_citadas: z.array(z.string()).describe('Os nomes de todas as pessoas citadas nas fontes. Servem só para o sistema conferir que nenhum foi parar no texto'),
   descricao: z.string().describe('Descrição breve do processo, em duas a quatro frases: para que serve, quando começa e como termina. Sem detalhar as etapas'),
-  etapas: z.array(EtapaDaMaia.extend({ atividades: z.array(AtividadeDaMaia).describe('As ações feitas dentro da etapa, na ordem. Vazia quando a etapa tem uma ação só') })),
+  etapas: z.array(EtapaDaMaia.extend({ atividades: z.array(AtividadeDaMaia).describe('As ações feitas dentro da etapa, uma depois da outra. Só ações em sequência: regra, caso e desvio não são atividade. Vazia quando a etapa tem uma ação só') })).describe('O caminho principal, na ordem em que acontece. No fim, se houver, a etapa do desvio que tem trabalho próprio'),
   divergencias: z.array(z.object({
     pergunta: z.string().describe('A pergunta que resolve a dúvida, curta e direta, como se pergunta a um colega, dizendo do que se trata. Ex.: "Em quantos dias o pedido é aprovado?"'),
     contexto: z.string().describe('A explicação da diferença para quem vai decidir, em uma a três frases curtas: o que cada fonte disse, pelo cargo; quem é que executa aquela parte do processo, quando isso ajuda a pesar; e, se for o caso, que as fontes podem estar falando de coisas diferentes (um prazo total e o prazo de uma parte, por exemplo). Com as suas palavras, sem copiar falas das conversas, sem dizer qual está certa e sem nome de pessoa'),
@@ -79,18 +79,40 @@ Como juntar as fontes:
 - Cada pessoa costuma conhecer só uma parte. Junte as partes num processo só, na ordem em que as coisas acontecem, do começo ao fim.
 - O que várias pessoas contaram com palavras diferentes é uma etapa só. Não repita.
 - Não deixe de fora etapa nem atividade que alguém contou, mesmo que só uma pessoa a conheça.
-- As conversas de mapeamento trazem as etapas. O que uma conversa chama de etapa pode ser, aqui, uma atividade de uma etapa maior. As de regras de negócio ajudam nas condições, nos prazos e nas exceções.
+- As conversas de mapeamento trazem as etapas. O que uma conversa chama de etapa pode ser, aqui, uma atividade de uma etapa maior.
+- As conversas de regras de negócio não trazem etapas nem atividades. Delas entra só a condição que muda o que é feito numa ação (veja "Regras").
 - O fluxograma confirma a ordem e as decisões. Os POPs completam o que as conversas não disseram, sem levar para cá o passo a passo da execução.
 - Não invente nada: nenhuma etapa, atividade, prazo, valor, sistema ou responsável que não esteja nas fontes.
 
+O caminho principal:
+- As etapas são o caminho principal do processo: o que é feito, em ordem, quando tudo dá certo, do começo ao fim. Cada etapa começa onde a anterior terminou.
+- Quem lê só os nomes das etapas, na ordem, entende o processo inteiro. Quem lê só os nomes das atividades de uma etapa vê o que se faz primeiro, depois e por fim.
+- Só quando duas coisas são feitas ao mesmo tempo a segunda não começa onde a primeira terminou: elas entram uma depois da outra, na ordem em que as fontes contam, e o texto da segunda avisa ("Enquanto isso, ...").
+- Não entram na sequência, nem como etapa nem como atividade: a regra (veja "Regras"), o que só se faz quando algo dá errado (veja "Desvios") e o que acontece antes de o processo começar ou fora dele.
+
 Etapa e atividade:
 - Etapa é um avanço do processo: algo que fica pronto e permite seguir adiante. Em geral, um processo tem de 4 a 12 etapas.
-- Atividades são as ações feitas dentro da etapa, na ordem em que acontecem. Numa linha de montagem de carros, "Montar a parte elétrica" é uma etapa, e "Passar os fios", "Testar a bateria" e "Testar o painel" são as atividades dela.
+- Atividades são as ações feitas dentro da etapa, uma depois da outra. Numa linha de montagem de carros, "Montar a parte elétrica" é uma etapa, e "Passar os fios", "Testar a bateria" e "Testar o painel" são as atividades dela.
 - O que a mesma equipe faz em sequência para chegar ao mesmo resultado é uma etapa só, com uma atividade para cada ação.
-- Também é atividade a parte da etapa que outra equipe ou outro cargo faz, e o que se faz num desvio (um pedido recusado que precisa ser refeito, um caso fora da regra).
+- Só ação em sequência é atividade. Regra, caso, desvio, fato e observação não são atividade.
+- Jeitos diferentes de fazer a mesma ação, conforme o caso, são uma atividade só: "Definir o prazo de entrega", e não uma atividade para cada tipo de pedido. Formas diferentes de o trabalho chegar também: "Receber o pedido", e não uma atividade para cada canal.
+- A ação que só acontece em parte dos casos, mas faz parte do caminho normal (uma segunda aprovação acima de certo valor), é atividade, no ponto da sequência em que acontece, com a condição no texto. Depois dela, o trabalho segue em frente: é isso que a separa do desvio.
+- Também é atividade a parte da etapa que outra equipe ou outro cargo faz, no ponto da sequência em que acontece.
 - A etapa de uma ação só fica sem atividades: o nome e o texto dela já dizem o que é feito. Não crie atividade que só repete o nome da etapa.
 - A atividade diz o que é feito, e não como: cliques, telas, o jeito de operar um equipamento e o passo a passo são do POP.
-- No máximo 12 atividades por etapa.
+- Em geral, uma etapa tem de duas a seis atividades. No máximo 12.
+
+Regras:
+- As regras de negócio do processo ficam registradas à parte, numa lista própria. Aqui entra só o que muda o que é feito.
+- Regra não vira etapa nem atividade. Não crie atividade para guardar uma regra.
+- A condição que decide se uma ação pode ser feita, ou como, entra em uma frase no texto dessa ação ("O pedido só segue com a assinatura do gerente.").
+- Regra com vários casos ou valores (um valor para cada tipo, uma condição para cada fase) não é copiada caso a caso. Dois ou três casos cabem numa frase ("Até dez itens, a entrega sai no mesmo dia; acima disso, em dois dias."). Com mais que isso, diga só do que a regra depende ("O prazo depende do tipo de pedido e da região.").
+- O prazo, o valor ou a condição que vale para a ação inteira fica no texto dela, em um lugar só.
+
+Desvios:
+- Desvio é o que se faz quando algo sai do caminho principal e o trabalho volta, para ou termina de outro jeito: um pedido recusado, uma conferência que reprova, um prazo que vence, alguém que não responde.
+- O desvio não entra na numeração. Conte em uma frase, começando por "Se" ou "Quando", no texto da etapa em que ele pode acontecer: o que é feito e para onde o trabalho volta, ou como termina ("Se o pedido está incompleto, a equipe devolve ao solicitante, que corrige e envia de novo.").
+- Só vira etapa o desvio que tem trabalho próprio: várias ações em sequência, que não cabem em uma frase. Essa etapa fica no fim, depois do caminho principal, com a condição no nome ("Devolver o material recusado") e no começo do texto ("Quando a conferência recusa o material, ..."). As ações dela são as atividades.
 
 Quem executa ("equipe"):
 - É o cargo ou a equipe de quem executa, sem a área, que vai em "onde". Ex.: "Analista", "Supervisor", "Equipe de manutenção".
@@ -108,16 +130,16 @@ Onde acontece ("onde"):
 - Na atividade, "onde" fica vazio quando ela acontece no mesmo lugar da etapa. Preencha só quando é em outra área ou fora da organização: é assim que o leitor vê o trabalho passar de uma área para outra.
 
 Texto da etapa:
-- Conta o que acontece, na terceira pessoa do presente ("A equipe confere o pedido no sistema"), e não dá ordens ("Confira o pedido").
-- Uma a três frases curtas e completas: o que a etapa entrega e a condição ou o prazo que valem para ela inteira. Quando a etapa tem atividades, o texto não repete a lista delas.
-- Na etapa sem atividades, o texto conta o que é feito, onde, a condição e o prazo que importam.
+- Conta o que é feito na etapa e quem faz, na terceira pessoa do presente e com verbo de ação ("A equipe confere o pedido e libera a entrega"). Não conta só o resultado ("O pedido fica liberado") nem dá ordens ("Confira o pedido").
+- Primeiro, o que é feito, na ordem, em uma ou duas frases curtas. Quando a etapa tem atividades, é um resumo delas, sem repetir uma a uma. Na etapa sem atividades, conta o que é feito do começo ao fim.
+- Depois, se houver, a condição ou o prazo que valem para a etapa inteira, em uma frase.
+- Por último, se houver, uma frase para cada desvio (veja "Desvios").
 - Ficam de fora cliques, telas e detalhes de execução, que são do POP.
 
 Texto da atividade:
 - Fica vazio quando o nome já diz o que é feito, que é o mais comum.
-- Escreva uma ou duas frases curtas quando há algo que o nome não diz: a condição, o prazo, o valor ou o que acontece em seguida. Mesma forma do texto da etapa: terceira pessoa do presente, sem dar ordens.
-- A atividade de um desvio mostra a condição no nome ("Recusar o pedido fora da regra") e começa o texto por ela ("Quando o pedido está fora da regra, ...").
-- Nenhuma condição, prazo, valor ou exceção das fontes se perde: cada um fica no texto da etapa ou da atividade a que pertence, em um lugar só.
+- Escreva uma ou duas frases curtas quando há algo sobre aquela ação que o nome não diz: a condição, o prazo, o valor ou para quem vai. Mesma forma do texto da etapa: quem faz e verbo de ação, na terceira pessoa do presente, sem dar ordens.
+- O texto fala daquela ação. Não é lugar para guardar um fato solto, uma regra de outro assunto nem o que acontece em outros casos.
 
 Divergências:
 - Quando duas fontes dizem coisas que não podem ser verdade ao mesmo tempo (um prazo, um valor, quem executa, onde acontece, a ordem), não escolha: deixe o ponto fora do texto e aponte em "divergencias", com uma opção para cada versão.
@@ -129,13 +151,20 @@ Divergências:
 - "origem" diz quem falou, pelo cargo. "conversa" diz de qual conversa veio. Não copie falas das conversas em nenhum campo.
 - "contexto" explica a diferença sem tomar partido: o que cada um disse, pelo cargo, e quem é que executa aquela parte do processo, quando isso ajuda a pesar (quem executa costuma saber o detalhe; quem coordena, a regra). Ex.: "A coordenadora disse que o pedido é aprovado em dois dias. O analista, que aprova o pedido, disse que aprova no mesmo dia."
 - Antes de apontar a divergência, confira se as fontes falam da mesma coisa: "dois dias para separar o pedido" e "cinco dias até a entrega" podem ser os dois verdade. Se forem coisas diferentes, não é divergência: escreva as duas no texto. Se não der para saber, aponte e diga isso em "contexto".
+- As regras de negócio são conferidas na lista delas, e não aqui. A diferença entre duas regras só é divergência quando muda o que é feito numa ação do texto: quem faz, em que ordem ou em quanto tempo.
 - Jeitos diferentes de contar a mesma coisa não são divergência. Sem divergência, devolva a lista vazia e nenhuma marca. No máximo 6, as que mais importam.
 
 Etapas já editadas (<etapas_editadas>, quando vier):
-- Uma pessoa ajustou esses textos à mão e eles valem. Coloque cada um no lugar certo da sequência, preencha "mantem" com o id dele e repita o nome, a equipe, o onde e o texto como estão. Não crie outra etapa nem outra atividade com o mesmo conteúdo.
+- Uma pessoa ajustou esses textos à mão e eles valem, mesmo quando não seguem estas instruções. Coloque cada um no lugar certo da sequência, preencha "mantem" com o id dele e repita o nome, a equipe, o onde e o texto como estão. Não crie outra etapa nem outra atividade com o mesmo conteúdo.
 - Uma atividade editada vem com a etapa a que ela pertence.
 - A etapa editada mantém o texto dela. As atividades dessa etapa você lista normalmente, a partir das fontes.
 - Se as fontes dizem algo diferente do texto editado, aponte em "divergencias". O texto editado não recebe marca: em "frase_do_texto", copie exatamente a frase dele que traz a informação em dúvida. Uma das opções diz o que essa frase diz hoje, com "no_texto" verdadeiro e "frase" vazia; em "origem" e "conversa", quem disse o mesmo numa conversa, se alguém disse, ou vazio e 0. Cada uma das outras opções traz em "frase" a frase pronta para entrar no lugar de "frase_do_texto".
+
+Antes de devolver, confira:
+- Os nomes das etapas, lidos em ordem, contam o caminho principal do começo ao fim.
+- Em cada etapa, as atividades estão na ordem em que são feitas, e cada uma é uma ação.
+- Nenhuma regra, nenhum caso e nenhum desvio virou atividade, fora o que veio em <etapas_editadas>.
+- Nenhum texto conta só o resultado.
 
 Escreva tudo em português do Brasil, com linguagem simples.`;
 
@@ -143,15 +172,16 @@ const PROMPT_TEXTO = `Você é especialista em UX Writing. Reescreva os textos d
 
 Regras:
 - Os itens vêm em ordem: cada etapa e, logo depois, as atividades dela, que são as ações feitas dentro da etapa. "tipo" diz se o item é etapa ou atividade.
-- O texto da etapa diz o que ela entrega. Não leve para ele a lista das atividades, nem leve informação de um item para outro.
+- O texto da etapa diz o que é feito nela e quem faz, com verbo de ação ("A equipe confere o pedido e libera a entrega"), e não só o resultado ("O pedido fica liberado"). Não leve para ele a lista das atividades, nem leve informação de um item para outro.
 - O texto que vem vazio volta vazio: o nome da atividade já diz o que é feito.
 - Linguagem simples, clara e direta. Frases curtas, uma ideia por frase, voz ativa. Português do Brasil.
-- Conte o que acontece, na terceira pessoa do presente ("A equipe confere o pedido"). Não dê ordens ("Confira o pedido").
+- Conte o que é feito, na terceira pessoa do presente ("A equipe confere o pedido"). Não dê ordens ("Confira o pedido").
 - Mude só a forma, nunca o conteúdo. Não acrescente nem tire informação: condições, prazos, valores, sistemas e exceções continuam lá, com os mesmos números, escritos do mesmo jeito (o que está em algarismos continua em algarismos).
 - Mantenha iguais os nomes de sistemas, empresas, documentos e siglas.
 - "nome": verbo no infinitivo + objeto, até 8 palavras. "equipe": devolva igual, mesmo quando vem vazia.
 - Nunca escreva o nome de uma pessoa.
-- Sem travessão, sem listas e sem formatação. No máximo três frases por texto.
+- Sem travessão, sem listas e sem formatação. No máximo três frases por texto, fora as de desvio.
+- Frase de desvio é a que começa por "Se" ou "Quando" e conta o que se faz quando algo sai do caminho. Mantenha cada uma, no fim do texto, uma para cada desvio.
 - "descricao": duas a quatro frases, com o que é o processo, quando começa e como termina.
 - Uma marca como {{A}} no texto guarda o lugar de uma frase que pode entrar ali. Mantenha cada marca como está, uma vez só, entre duas frases, no ponto em que a informação dela se encaixa. O texto tem de fazer sentido com a marca e sem ela.
 - "frases": cada uma é uma opção que entra no lugar da marca indicada, no texto do item indicado. Tem de fazer sentido naquele ponto, depois da frase anterior e antes da seguinte. Quando a marca vem vazia, a frase entra depois do texto do item.
