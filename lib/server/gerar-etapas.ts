@@ -38,9 +38,9 @@ const EtapaDaMaia = z.object({
 // Para a Maia, a lista se chama "atividades"; no que o processo guarda, continua `subetapas` (ver lib/processo/etapas.ts).
 const AtividadeDaMaia = z.object({
   mantem: campoMantem, nome: campoNome,
-  equipe: z.string().describe('Vazio quando quem executa é o mesmo da etapa. Preenchido só quando outro cargo ou outra equipe executa esta atividade. Nunca o nome de uma pessoa'),
+  equipe: z.string().describe('Vazio quando quem executa é o mesmo da etapa. Preenchido só quando outro cargo ou outra equipe executa esta atividade. Quando é outra pessoa e as fontes não dizem o cargo, vazio, e o texto diz quem faz. Nunca o nome de uma pessoa'),
   onde: z.string().describe('Vazio quando a atividade acontece no mesmo lugar da etapa. Preenchido só quando ela acontece em outra área ou fora da organização'),
-  texto: z.string().describe('Vazio quando o nome já diz o que é feito. Senão, uma ou duas frases curtas sobre aquela ação, com o que o nome não diz: a condição, o prazo, o valor ou para quem vai'),
+  texto: z.string().describe('Vazio quando o nome já diz o que é feito. Senão, uma ou duas frases curtas sobre aquela ação, com o que o nome não diz: a condição, o prazo, o valor ou para quem vai. Quando a ação muda conforme o caso, uma frase curta para cada caso'),
 });
 const EtapasDaMaiaSchema = z.object({
   pessoas_citadas: z.array(z.string()).describe('Os nomes de todas as pessoas citadas nas fontes. Servem só para o sistema conferir que nenhum foi parar no texto'),
@@ -96,6 +96,7 @@ Etapa e atividade:
 - O que a mesma equipe faz em sequência para chegar ao mesmo resultado é uma etapa só, com uma atividade para cada ação.
 - Só ação em sequência é atividade. Regra, caso, desvio, fato e observação não são atividade.
 - Jeitos diferentes de fazer a mesma ação, conforme o caso, são uma atividade só: "Definir o prazo de entrega", e não uma atividade para cada tipo de pedido. Formas diferentes de o trabalho chegar também: "Receber o pedido", e não uma atividade para cada canal.
+- Quando cada caso tem ações próprias, a atividade continua uma só, mas nenhuma dessas ações se perde: o texto conta o que é feito em cada caso e quem faz, em uma frase curta para cada um ("Na retirada na loja, o cliente assina o recibo no balcão. Na entrega em casa, o motorista recolhe a assinatura e devolve o recibo.").
 - A ação que só acontece em parte dos casos, mas faz parte do caminho normal (uma segunda aprovação acima de certo valor), é atividade, no ponto da sequência em que acontece, com a condição no texto. Depois dela, o trabalho segue em frente: é isso que a separa do desvio.
 - Também é atividade a parte da etapa que outra equipe ou outro cargo faz, no ponto da sequência em que acontece.
 - A etapa de uma ação só fica sem atividades: o nome e o texto dela já dizem o que é feito. Não crie atividade que só repete o nome da etapa.
@@ -103,16 +104,19 @@ Etapa e atividade:
 - Em geral, uma etapa tem de duas a seis atividades. No máximo 12.
 
 Regras:
-- As regras de negócio do processo ficam registradas à parte, numa lista própria. Aqui entra só o que muda o que é feito.
+- Aqui entra a regra que muda o que é feito: se uma ação pode ser feita, como, em quanto tempo ou com que limite.
 - Regra não vira etapa nem atividade. Não crie atividade para guardar uma regra.
 - A condição que decide se uma ação pode ser feita, ou como, entra em uma frase no texto dessa ação ("O pedido só segue com a assinatura do gerente.").
-- Regra com vários casos ou valores (um valor para cada tipo, uma condição para cada fase) não é copiada caso a caso. Dois ou três casos cabem numa frase ("Até dez itens, a entrega sai no mesmo dia; acima disso, em dois dias."). Com mais que isso, diga só do que a regra depende ("O prazo depende do tipo de pedido e da região.").
+- Regra com vários casos ou valores (um valor para cada tipo, uma condição para cada fase): dois ou três casos cabem numa frase ("Até dez itens, a entrega sai no mesmo dia; acima disso, em dois dias."). Com mais que isso, depende de ela já estar registrada ou não:
+  - A regra que está na lista de uma conversa de regras de negócio já está registrada à parte. Não copie os casos: diga só do que ela depende ("O prazo depende do tipo de pedido e da região.").
+  - A regra que só foi contada numa conversa de mapeamento não está em lista nenhuma, e o que ficar de fora se perde. Escreva todos os casos com os valores, no texto da ação, em uma ou duas frases ("O prazo de entrega é de um dia na cidade, três na região, cinco no estado e dez fora dele.").
+- Limite ou exigência de segurança ou de saúde fica sempre no texto da ação, com o valor, mesmo quando está na lista.
 - O prazo, o valor ou a condição que vale para a ação inteira fica no texto dela, em um lugar só.
 
 Desvios:
 - Desvio é o que se faz quando algo sai do caminho principal e o trabalho volta, para ou termina de outro jeito: um pedido recusado, uma conferência que reprova, um prazo que vence, alguém que não responde.
 - O desvio não entra na numeração. Conte em uma frase, começando por "Se" ou "Quando", no texto da etapa em que ele pode acontecer: o que é feito e para onde o trabalho volta, ou como termina ("Se o pedido está incompleto, a equipe devolve ao solicitante, que corrige e envia de novo.").
-- Só vira etapa o desvio que tem trabalho próprio: várias ações em sequência, que não cabem em uma frase. Essa etapa fica no fim, depois do caminho principal, com a condição no nome ("Devolver o material recusado") e no começo do texto ("Quando a conferência recusa o material, ..."). As ações dela são as atividades.
+- Só vira etapa o desvio que tem trabalho próprio: várias ações em sequência, que não cabem em uma frase. Essa etapa fica no fim, depois do caminho principal, com a condição no nome ("Devolver o material recusado") e no começo do texto ("Quando a conferência recusa o material, ..."). As ações dela são as atividades. Na etapa em que o desvio começa, uma frase curta avisa que o trabalho segue para lá.
 
 Quem executa ("equipe"):
 - É o cargo ou a equipe de quem executa, sem a área, que vai em "onde". Ex.: "Analista", "Supervisor", "Equipe de manutenção".
@@ -121,6 +125,7 @@ Quem executa ("equipe"):
 - Quando as fontes chamam o mesmo cargo de jeitos diferentes, escolha um e use sempre o mesmo.
 - Na etapa, "equipe" é quem responde por ela: quem executa a maior parte das atividades.
 - Na atividade, "equipe" fica vazia quando quem executa é o mesmo da etapa. Preencha só quando é outro cargo ou outra equipe.
+- Quando quem executa a atividade não é o mesmo da etapa e as fontes não dizem o cargo, "equipe" fica vazia, a área vai em "onde", se alguma fonte disser, e o texto diz quem faz ("O almoxarifado separa o material."). Assim ninguém lê que foi a equipe da etapa.
 
 Onde acontece ("onde"):
 - É a área ou o setor em que a etapa acontece, com o nome que as fontes usam (ex.: "Compras", "Manutenção", "Loja"). Quando ela acontece fora da organização, é quem é de fora (ex.: "Cliente", "Fornecedor", "Transportadora").
@@ -139,7 +144,7 @@ Texto da etapa:
 Texto da atividade:
 - Fica vazio quando o nome já diz o que é feito, que é o mais comum.
 - Escreva uma ou duas frases curtas quando há algo sobre aquela ação que o nome não diz: a condição, o prazo, o valor ou para quem vai. Mesma forma do texto da etapa: quem faz e verbo de ação, na terceira pessoa do presente, sem dar ordens.
-- O texto fala daquela ação. Não é lugar para guardar um fato solto, uma regra de outro assunto nem o que acontece em outros casos.
+- O texto fala daquela ação. Não é lugar para guardar um fato solto nem uma regra de outro assunto.
 
 Divergências:
 - Quando duas fontes dizem coisas que não podem ser verdade ao mesmo tempo (um prazo, um valor, quem executa, onde acontece, a ordem), não escolha: deixe o ponto fora do texto e aponte em "divergencias", com uma opção para cada versão.
@@ -165,6 +170,7 @@ Antes de devolver, confira:
 - Em cada etapa, as atividades estão na ordem em que são feitas, e cada uma é uma ação.
 - Nenhuma regra, nenhum caso e nenhum desvio virou atividade, fora o que veio em <etapas_editadas>.
 - Nenhum texto conta só o resultado.
+- Toda regra contada só no mapeamento, e que muda o que é feito, está no texto com todos os seus casos e valores.
 
 Escreva tudo em português do Brasil, com linguagem simples.`;
 
@@ -180,7 +186,8 @@ Regras:
 - Mantenha iguais os nomes de sistemas, empresas, documentos e siglas.
 - "nome": verbo no infinitivo + objeto, até 8 palavras. "equipe": devolva igual, mesmo quando vem vazia.
 - Nunca escreva o nome de uma pessoa.
-- Sem travessão, sem listas e sem formatação. No máximo três frases por texto, fora as de desvio.
+- Sem travessão, sem listas e sem formatação. No máximo três frases por texto, fora as de desvio e as que contam um caso cada uma.
+- Quando o texto traz vários casos com valores, ou uma frase para cada caso, mantenha todos.
 - Frase de desvio é a que começa por "Se" ou "Quando" e conta o que se faz quando algo sai do caminho. Mantenha cada uma, no fim do texto, uma para cada desvio.
 - "descricao": duas a quatro frases, com o que é o processo, quando começa e como termina.
 - Uma marca como {{A}} no texto guarda o lugar de uma frase que pode entrar ali. Mantenha cada marca como está, uma vez só, entre duas frases, no ponto em que a informação dela se encaixa. O texto tem de fazer sentido com a marca e sem ela.
