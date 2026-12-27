@@ -27,13 +27,15 @@ const Quem = ({ equipe, onde }: { equipe: string; onde?: string }) => (equipe ||
   </span>
 ) : null);
 
-export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxograma, pops, leitura, aoMudar, aoMudarDescricao }: {
+export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxograma, pops, regras, leitura, aoMudar, aoMudarDescricao }: {
   processoId: string;
   guardadas: EtapasGuardadas | null;
   descricao: string;
   temFluxograma: boolean;
   /** Quantos POPs ativos o processo tem. */
   pops: number;
+  /** Quantas regras confirmadas, sem acesso restrito, o processo tem. */
+  regras: number;
   leitura: boolean;
   aoMudar: (g: EtapasGuardadas) => void;
   /** A descrição nova, escolhida ao gerar as etapas. `salva`: o diálogo já gravou. */
@@ -166,7 +168,7 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
 
       {edicao && <DialogoDaEtapa key={`${edicao.mae ?? ''}:${edicao.passo?.id ?? 'nova'}`} etapas={etapas} edicao={edicao} aoGravar={gravar} aoAbrir={(id) => setAbertas((a) => [...new Set([...a, id])])} aoFechar={() => setEdicao(null)} />}
       {gerando && (
-        <GerarEtapas processoId={processoId} guardadas={guardadas} descricao={descricao} temFluxograma={temFluxograma} pops={pops}
+        <GerarEtapas processoId={processoId} guardadas={guardadas} descricao={descricao} temFluxograma={temFluxograma} pops={pops} regras={regras}
           aoSalvar={(g, html, salva) => { aoMudar(g); if (html) aoMudarDescricao(html, salva); setAbertas([]); setGerando(false); }} aoFechar={() => setGerando(false)} />
       )}
     </section>

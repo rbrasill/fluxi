@@ -115,7 +115,7 @@ function ProcessoPage() {
   const [entrevistas, setEntrevistas] = useState<number | null>(null); // quantas entrevistas ativas (vem da seção)
   const [pedidoDeConvite, setPedidoDeConvite] = useState(0);
   const [finalidadeDoConvite, setFinalidadeDoConvite] = useState<Finalidade>('processo');
-  const [regras, setRegras] = useState<{ disponivel: boolean; confirmadas: number; sugeridas: number } | null>(null);
+  const [regras, setRegras] = useState<{ disponivel: boolean; confirmadas: number; semRestricao: number; sugeridas: number } | null>(null);
   const [arquivos, setArquivos] = useState<PopComArquivos[] | null>(null); // a central de arquivos (decisão 141)
   const [filtroPop, setFiltroPop] = useState<FiltroPop>('todos');
   const [buscaPop, setBuscaPop] = useState('');
@@ -441,7 +441,7 @@ function ProcessoPage() {
 
           {/* As etapas em texto (decisão 299), entre a descrição e o fluxograma. */}
           {p.etapas_disponivel && (
-            <EtapasDoProcesso processoId={p.id} guardadas={p.etapas} descricao={descricao} temFluxograma={!!p.fluxograma} pops={p.pops.filter((o) => !o.arquivado_em).length} leitura={semEdicao}
+            <EtapasDoProcesso processoId={p.id} guardadas={p.etapas} descricao={descricao} temFluxograma={!!p.fluxograma} pops={p.pops.filter((o) => !o.arquivado_em).length} regras={regras?.semRestricao ?? 0} leitura={semEdicao}
               aoMudar={(etapas) => { setP((x) => x && { ...x, etapas }); setMudouDesdePublicar(true); }} aoMudarDescricao={descricaoDasEtapas} />
           )}
 

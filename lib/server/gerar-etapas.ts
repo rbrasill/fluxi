@@ -7,6 +7,7 @@ import { textoDoDesenho } from '@/lib/processo/desenho';
 import { LIMITES_DAS_ETAPAS, equipeDaAtividade, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, ondeDaAtividade, repeteAEtapa, semLacunas, type Divergencia, type EtapaDoProcesso, type OpcaoDaDivergencia, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { registrarUso } from './custos';
 import { custoAnalise, textoParaFluxograma } from './entrevistas';
+import { regrasConfirmadas } from './regras';
 import * as guardadas from './etapas-guardadas';
 import * as fluxogramas from './fluxogramas';
 import { ErroApi } from './http';
@@ -40,7 +41,7 @@ const AtividadeDaMaia = z.object({
   mantem: campoMantem, nome: campoNome,
   equipe: z.string().describe('Vazio quando quem executa é o mesmo da etapa. Preenchido só quando outro cargo ou outra equipe executa esta atividade. Quando é outra pessoa e as fontes não dizem o cargo, vazio, e o texto diz quem faz. Nunca o nome de uma pessoa'),
   onde: z.string().describe('Vazio quando a atividade acontece no mesmo lugar da etapa. Preenchido só quando ela acontece em outra área ou fora da organização'),
-  texto: z.string().describe('Vazio quando o nome já diz o que é feito. Senão, uma ou duas frases curtas sobre aquela ação, com o que o nome não diz: a condição, o prazo, o valor ou para quem vai. Quando a ação muda conforme o caso, uma frase curta para cada caso'),
+  texto: z.string().describe('Nunca vazio. Uma ou duas frases curtas: quem faz e o que é feito, com o que o nome não diz (com o quê, para quê, para quem vai, a condição, o prazo ou o valor). Quando a ação muda conforme o caso, uma frase curta para cada caso'),
 });
 const EtapasDaMaiaSchema = z.object({
   pessoas_citadas: z.array(z.string()).describe('Os nomes de todas as pessoas citadas nas fontes. Servem só para o sistema conferir que nenhum foi parar no texto'),
@@ -54,7 +55,7 @@ const EtapasDaMaiaSchema = z.object({
     frase_do_texto: z.string().describe('Só quando a dúvida é com um texto de <etapas_editadas>: a frase desse texto que traz a informação em dúvida, copiada exatamente como está, inteira. Vazia nos outros casos'),
     opcoes: z.array(z.object({
       resposta: z.string().describe('A resposta em si, em poucas palavras, na mesma forma das outras opções da pergunta. Ex.: "Dois dias" e "Cinco dias"; "No mesmo dia" e "No dia seguinte". Nunca "Manter como está" nem outra frase que não diga a resposta'),
-      origem: z.string().describe('Quem disse, pelo cargo ou pela área, nunca pelo nome. Ex.: "Analista de compras", "Supervisora de produção". Para as outras fontes: "Fluxograma" ou "POP". Vazio quando a resposta só está no texto editado e nenhuma fonte diz o mesmo'),
+      origem: z.string().describe('Quem disse, pelo cargo ou pela área, nunca pelo nome. Ex.: "Analista de compras", "Supervisora de produção". Para as outras fontes: "Fluxograma", "POP" ou a regra com o código ("Regra RN-03"). Vazio quando a resposta só está no texto editado e nenhuma fonte diz o mesmo'),
       conversa: z.number().int().describe('O número da conversa de onde a resposta veio (o atributo "numero" de <conversa>); 0 quando não veio de uma conversa'),
       no_texto: z.boolean().describe('Verdadeiro na opção que diz o que o texto editado já traz (ver "frase_do_texto"). Falso nas outras'),
       frase: z.string().describe('A frase completa que entra no texto da etapa ou da atividade se a pessoa escolher esta resposta: no lugar da marca da divergência ou, no texto editado, no lugar de "frase_do_texto". Vazia na opção com "no_texto" verdadeiro'),
@@ -68,19 +69,22 @@ const SISTEMA = `Você organiza processos de trabalho. Recebe conversas em que p
 O processo pode ser de qualquer ramo: obra, indústria, comércio, serviço, escritório ou outro. Os exemplos destas instruções só mostram a forma de escrever. O assunto, os cargos, os prazos e as palavras vêm sempre das fontes deste processo.
 
 Como ler as conversas:
-- Cada conversa diz o seu tipo: "mapeamento do processo" ou "regras de negócio". A de mapeamento traz o resumo que a entrevistadora (a Maia, uma IA) escreveu no fim e a transcrição inteira. A transcrição é a fonte; o resumo organiza o que foi dito.
+- Cada conversa traz o resumo que a entrevistadora (a Maia, uma IA) escreveu no fim e a transcrição inteira. A transcrição é a fonte; o resumo organiza o que foi dito.
 - Vale o que a pessoa disse ou confirmou. O que a entrevistadora explicou por conta própria não é etapa do processo.
 - O que foi dito depois vale sobre o que foi dito antes, inclusive quando a pessoa voltou à ligação para completar (está marcado na transcrição).
 - Etapa marcada no resumo como corrigida ou incluída por uma pessoa depois da conversa foi revisada por quem conhece o processo: vale como está.
 - Fora isso, se o resumo e a transcrição de uma mesma conversa não baterem, vale a transcrição. Nada disso é divergência: divergência é só entre fontes diferentes.
-- A conversa de regras de negócio traz a lista das regras que saíram dela, cada uma confirmada ou ainda sugerida, e a transcrição. Só as regras da lista valem. A transcrição serve para entender o contexto delas: o que a pessoa disse ali e não está na lista (uma regra descartada na revisão ou de acesso restrito, por exemplo) não entra em texto nenhum. Regra "sugerida" ainda não foi validada: não escreva como fato; use só para redigir melhor uma condição que o mapeamento já traz.
+
+Como ler as regras (<regras_confirmadas>, quando vier):
+- É a lista das regras do processo que uma pessoa já confirmou, cada uma com o seu código: RN é regra de negócio; RC, regra de comportamento; DF, a definição de uma palavra. Valem como estão escritas.
+- Elas já estão registradas nessa lista, que tem uma tela própria. Não é para copiar a lista aqui, e nenhuma regra dela vira etapa ou atividade. Dela entra só a condição que muda o que é feito numa ação que as outras fontes contam (veja "Regras").
+- Use a definição para entender o que as pessoas disseram, sem copiar.
 
 Como juntar as fontes:
 - Cada pessoa costuma conhecer só uma parte. Junte as partes num processo só, na ordem em que as coisas acontecem, do começo ao fim.
 - O que várias pessoas contaram com palavras diferentes é uma etapa só. Não repita.
 - Não deixe de fora etapa nem atividade que alguém contou, mesmo que só uma pessoa a conheça.
-- As conversas de mapeamento trazem as etapas. O que uma conversa chama de etapa pode ser, aqui, uma atividade de uma etapa maior.
-- As conversas de regras de negócio não trazem etapas nem atividades. Delas entra só a condição que muda o que é feito numa ação (veja "Regras").
+- As conversas trazem as etapas. O que uma conversa chama de etapa pode ser, aqui, uma atividade de uma etapa maior.
 - O fluxograma confirma a ordem e as decisões. Os POPs completam o que as conversas não disseram, sem levar para cá o passo a passo da execução.
 - Não invente nada: nenhuma etapa, atividade, prazo, valor, sistema ou responsável que não esteja nas fontes.
 
@@ -108,8 +112,8 @@ Regras:
 - Regra não vira etapa nem atividade. Não crie atividade para guardar uma regra.
 - A condição que decide se uma ação pode ser feita, ou como, entra em uma frase no texto dessa ação ("O pedido só segue com a assinatura do gerente.").
 - Regra com vários casos ou valores (um valor para cada tipo, uma condição para cada fase): dois ou três casos cabem numa frase ("Até dez itens, a entrega sai no mesmo dia; acima disso, em dois dias."). Com mais que isso, depende de ela já estar registrada ou não:
-  - A regra que está na lista de uma conversa de regras de negócio já está registrada à parte. Não copie os casos: diga só do que ela depende ("O prazo depende do tipo de pedido e da região.").
-  - A regra que só foi contada numa conversa de mapeamento não está em lista nenhuma, e o que ficar de fora se perde. Escreva todos os casos com os valores, no texto da ação, em uma ou duas frases ("O prazo de entrega é de um dia na cidade, três na região, cinco no estado e dez fora dele.").
+  - A regra que está em <regras_confirmadas> já está registrada à parte. Não copie os casos: diga só do que ela depende ("O prazo depende do tipo de pedido e da região.").
+  - A regra que só foi contada numa conversa não está em lista nenhuma, e o que ficar de fora se perde. Escreva todos os casos com os valores, no texto da ação, em uma ou duas frases ("O prazo de entrega é de um dia na cidade, três na região, cinco no estado e dez fora dele.").
 - Limite ou exigência de segurança ou de saúde fica sempre no texto da ação, com o valor, mesmo quando está na lista.
 - O prazo, o valor ou a condição que vale para a ação inteira fica no texto dela, em um lugar só.
 
@@ -142,21 +146,23 @@ Texto da etapa:
 - Ficam de fora cliques, telas e detalhes de execução, que são do POP.
 
 Texto da atividade:
-- Fica vazio quando o nome já diz o que é feito, que é o mais comum.
-- Escreva uma ou duas frases curtas quando há algo sobre aquela ação que o nome não diz: a condição, o prazo, o valor ou para quem vai. Mesma forma do texto da etapa: quem faz e verbo de ação, na terceira pessoa do presente, sem dar ordens.
+- Toda atividade tem texto, de uma ou duas frases curtas. Mesma forma do texto da etapa: quem faz e verbo de ação, na terceira pessoa do presente, sem dar ordens.
+- Conta o que as fontes dizem daquela ação e o nome não diz: com o que ela é feita (um sistema, um documento, um equipamento, um material), para quê, para quem vai, a condição, o prazo ou o valor.
+- Não repete o nome com outras palavras. Para "Conferir o pedido", escreva "O conferente compara o pedido com a nota e separa o que veio errado.", e não "O conferente confere o pedido.".
+- Quando as fontes contam pouco daquela ação, diga quem faz e em que momento ela acontece, pela atividade de antes ou pela de depois ("Com o pedido conferido, o analista libera a entrega."). Não invente detalhe para encher o texto.
 - O texto fala daquela ação. Não é lugar para guardar um fato solto nem uma regra de outro assunto.
 
 Divergências:
 - Quando duas fontes dizem coisas que não podem ser verdade ao mesmo tempo (um prazo, um valor, quem executa, onde acontece, a ordem), não escolha: deixe o ponto fora do texto e aponte em "divergencias", com uma opção para cada versão.
 - Só o ponto em dúvida sai do texto. O que as fontes contam do mesmo jeito continua nele.
-- No texto da etapa ou da atividade a que a dúvida pertence, no lugar exato em que a informação em dúvida entraria, escreva a marca da divergência: {{A}} para a primeira da lista "divergencias", {{B}} para a segunda, e assim por diante. A marca fica sozinha entre duas frases, ou no começo ou no fim do texto, e aparece uma vez só. O texto tem de fazer sentido sem ela. No texto que ficaria vazio, escreva só a marca.
+- No texto da etapa ou da atividade a que a dúvida pertence, no lugar exato em que a informação em dúvida entraria, escreva a marca da divergência: {{A}} para a primeira da lista "divergencias", {{B}} para a segunda, e assim por diante. A marca fica sozinha entre duas frases, ou no começo ou no fim do texto, e aparece uma vez só. O texto tem de fazer sentido sem ela, e nunca é só a marca.
 - Cada opção traz a frase pronta para entrar no lugar da marca: completa, terminada com ponto, e que faça sentido ali, depois da frase anterior e antes da seguinte.
 - Quem vai escolher não leu as conversas, e é o texto que precisa ajudá-la a decidir. Escreva para ela como um bom texto de tela: palavras do dia a dia, frases curtas, voz ativa, uma ideia por frase, sem termo técnico e sem enrolar.
 - "pergunta" é curta e direta e diz do que se trata. "resposta" diz a resposta em si ("Dois dias"), e não "Manter como está". As respostas de uma mesma pergunta têm a mesma forma, para dar para comparar: "Dois dias" e "Cinco dias", e não "Dois dias" e "O fornecedor pede cinco dias para entregar". Se elas não cabem na mesma forma, é sinal de que falam de coisas diferentes.
 - "origem" diz quem falou, pelo cargo. "conversa" diz de qual conversa veio. Não copie falas das conversas em nenhum campo.
 - "contexto" explica a diferença sem tomar partido: o que cada um disse, pelo cargo, e quem é que executa aquela parte do processo, quando isso ajuda a pesar (quem executa costuma saber o detalhe; quem coordena, a regra). Ex.: "A coordenadora disse que o pedido é aprovado em dois dias. O analista, que aprova o pedido, disse que aprova no mesmo dia."
 - Antes de apontar a divergência, confira se as fontes falam da mesma coisa: "dois dias para separar o pedido" e "cinco dias até a entrega" podem ser os dois verdade. Se forem coisas diferentes, não é divergência: escreva as duas no texto. Se não der para saber, aponte e diga isso em "contexto".
-- As regras de negócio são conferidas na lista delas, e não aqui. A diferença entre duas regras só é divergência quando muda o que é feito numa ação do texto: quem faz, em que ordem ou em quanto tempo.
+- As regras são conferidas na lista delas, e não aqui. A diferença entre duas regras, ou entre uma regra e uma conversa, só é divergência quando muda o que é feito numa ação do texto: quem faz, em que ordem ou em quanto tempo.
 - Jeitos diferentes de contar a mesma coisa não são divergência. Sem divergência, devolva a lista vazia e nenhuma marca. No máximo 6, as que mais importam.
 
 Etapas já editadas (<etapas_editadas>, quando vier):
@@ -170,7 +176,8 @@ Antes de devolver, confira:
 - Em cada etapa, as atividades estão na ordem em que são feitas, e cada uma é uma ação.
 - Nenhuma regra, nenhum caso e nenhum desvio virou atividade, fora o que veio em <etapas_editadas>.
 - Nenhum texto conta só o resultado.
-- Toda regra contada só no mapeamento, e que muda o que é feito, está no texto com todos os seus casos e valores.
+- Toda atividade tem texto, e nenhum só repete o nome dela.
+- Toda regra contada só nas conversas, e que muda o que é feito, está no texto com todos os seus casos e valores.
 
 Escreva tudo em português do Brasil, com linguagem simples.`;
 
@@ -179,7 +186,7 @@ const PROMPT_TEXTO = `Você é especialista em UX Writing. Reescreva os textos d
 Regras:
 - Os itens vêm em ordem: cada etapa e, logo depois, as atividades dela, que são as ações feitas dentro da etapa. "tipo" diz se o item é etapa ou atividade.
 - O texto da etapa diz o que é feito nela e quem faz, com verbo de ação ("A equipe confere o pedido e libera a entrega"), e não só o resultado ("O pedido fica liberado"). Não leve para ele a lista das atividades, nem leve informação de um item para outro.
-- O texto que vem vazio volta vazio: o nome da atividade já diz o que é feito.
+- O texto da atividade diz o que o nome dela não diz. Não o troque por uma repetição do nome. O texto que vem vazio volta vazio.
 - Linguagem simples, clara e direta. Frases curtas, uma ideia por frase, voz ativa. Português do Brasil.
 - Conte o que é feito, na terceira pessoa do presente ("A equipe confere o pedido"). Não dê ordens ("Confira o pedido").
 - Mude só a forma, nunca o conteúdo. Não acrescente nem tire informação: condições, prazos, valores, sistemas e exceções continuam lá, com os mesmos números, escritos do mesmo jeito (o que está em algarismos continua em algarismos).
@@ -214,6 +221,7 @@ export const FontesSchema = z.object({
   entrevistas: z.array(z.string().uuid()).min(1, 'Escolha pelo menos uma conversa.'),
   fluxograma: z.boolean(),
   pops: z.boolean(),
+  regras: z.boolean().default(true), // uma aba aberta antes da decisão 318 não manda este campo
 });
 export type Fontes = z.infer<typeof FontesSchema>;
 
@@ -411,7 +419,7 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
       const textos = passos.map((x, i) => {
         const y = itens.get(i + 1);
         if (!y) throw new Error(`faltou o item ${i + 1}`);
-        // O texto que foi vazio volta vazio: a atividade só com o nome não ganha um texto inventado na reescrita.
+        // O texto que foi vazio volta vazio: a reescrita não tem as conversas, e o que ela pusesse ali seria inventado.
         const novo = { nome: limpo(semLacunas(y.nome), L.nome), equipe: x.equipe, texto: x.texto ? limpo(y.texto, L.texto) : '' };
         if (novo.nome.length < 2 || (x.texto && !novo.texto)) throw new Error(`o item ${i + 1} voltou vazio`);
         // O item que mudou um número, ou que perdeu, repetiu, inventou ou tirou do lugar uma lacuna, fica como o Claude
@@ -436,14 +444,21 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
   return resultado.descricao;
 }
 
+/** As regras confirmadas do processo em texto; vazio se não há nenhuma que possa aparecer nas etapas (decisão 318). */
+async function blocoDasRegras(id: string) {
+  const regras = await regrasConfirmadas(id);
+  return regras.length ? `<regras_confirmadas>\n${regras.map((r) => `${r.codigo}: ${r.texto}`).join('\n')}\n</regras_confirmadas>` : '';
+}
+
 /** Gera a proposta de etapas do processo, para a pessoa conferir. */
 export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) => boolean): Promise<PropostaDeEtapas> {
   const inicio = Date.now();
   const atual = await guardadas.doProcesso(id);
   if (!atual.disponivel) throw new ErroApi(409, 'As etapas do processo ainda não estão disponíveis: falta aplicar a migração 0049 no banco.');
   const atuais = atual.guardadas?.etapas ?? [];
-  const [conversas, desenho, pops, cadastrados, processo] = await Promise.all([
+  const [conversas, regras, desenho, pops, cadastrados, processo] = await Promise.all([
     textoParaFluxograma(id, fontes.entrevistas, 'etapas'), // já traz o nome, a área e a descrição do processo
+    fontes.regras ? blocoDasRegras(id) : '',
     fontes.fluxograma ? blocoDoFluxograma(id) : '',
     fontes.pops ? blocoDosPops(id, vePop) : '',
     guardadas.nomesCadastrados(),
@@ -452,7 +467,7 @@ export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) =
   let uso: UsoIa | null = null;
   let r: DaMaia;
   try {
-    r = await chamarEstruturado(EtapasDaMaiaSchema, SISTEMA, [conversas, desenho, pops, blocoDasEditadas(atuais)].filter(Boolean).join('\n\n'),
+    r = await chamarEstruturado(EtapasDaMaiaSchema, SISTEMA, [conversas, regras, desenho, pops, blocoDasEditadas(atuais)].filter(Boolean).join('\n\n'),
       { modelo: MODELO_FLUXO, maxTokens: 24_000, esforco: 'medium', limiteMs: LIMITE_JUNTAR_MS, naoCoube: NAO_COUBE, aoUsar: (u) => { uso = u; } });
   } finally {
     const u = uso as UsoIa | null;

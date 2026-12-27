@@ -31,54 +31,36 @@ const CAMPOS = 'id, processo_id, tipo, texto, situacao, numero, pop_id, origem, 
 
 // --- A migração 0024 já está no banco? Enquanto não estiver, o app segue como antes, sem regras ---
 
-let pronto = false;
-let conferidoEm = 0;
+/**
+ * Confere no banco se um recurso existe: o "sim" vale para sempre, o "não" vale um minuto (não insiste a cada pedido). Quem
+ * pergunta enquanto a conferência está em andamento espera a mesma resposta: antes, recebia um "não" que não era verdade,
+ * e uma regra restrita podia passar por aberta logo depois de o servidor ligar (decisão 318).
+ */
+function conferirNoBanco(perguntar: () => Promise<boolean>) {
+  let tem = false, conferidoEm = 0;
+  let andando: Promise<boolean> | null = null;
+  return async () => {
+    if (tem) return true;
+    if (andando) return andando;
+    if (Date.now() - conferidoEm < 60_000) return false;
+    conferidoEm = Date.now();
+    // Sem resposta do banco: segue sem o recurso e confere de novo daqui a pouco.
+    andando = perguntar().catch(() => false).then((r) => { tem = r; andando = null; return r; });
+    return andando;
+  };
+}
 /** Verdadeiro quando o banco já tem a finalidade das entrevistas e a tabela de regras (migração 0024). */
-export async function bancoTemRegras() {
-  if (pronto) return true;
-  if (Date.now() - conferidoEm < 60_000) return false; // não insiste a cada pedido
-  conferidoEm = Date.now();
-  try {
-    const [a, b] = await Promise.all([
-      supabase().from('entrevistas').select('finalidade').limit(1),
-      supabase().from('regras').select('id').limit(1),
-    ]);
-    pronto = !a.error && !b.error;
-  } catch {
-    pronto = false; // sem resposta do banco: segue sem as regras e confere de novo daqui a pouco
-  }
-  return pronto;
-}
-let temAjuste = false;
-let ajusteConferidoEm = 0;
+export const bancoTemRegras = conferirNoBanco(async () => {
+  const [a, b] = await Promise.all([supabase().from('entrevistas').select('finalidade').limit(1), supabase().from('regras').select('id').limit(1)]);
+  return !a.error && !b.error;
+});
 /** Verdadeiro quando o banco já guarda o pedido de ajuste das regras (migração 0026). */
-export async function bancoTemAjuste() {
-  if (temAjuste) return true;
-  if (Date.now() - ajusteConferidoEm < 60_000) return false;
-  ajusteConferidoEm = Date.now();
-  try {
-    const { error } = await supabase().from('regras').select('ajuste').limit(1);
-    temAjuste = !error;
-  } catch {
-    temAjuste = false;
-  }
-  return temAjuste;
-}
-let temRestricao = false;
-let restricaoConferidaEm = 0;
+export const bancoTemAjuste = conferirNoBanco(async () => !(await supabase().from('regras').select('ajuste').limit(1)).error);
 /** Verdadeiro quando o banco já guarda o acesso restrito das regras (migração 0043). */
-export async function bancoTemRestricao() {
-  if (temRestricao) return true;
-  if (Date.now() - restricaoConferidaEm < 60_000) return false;
-  restricaoConferidaEm = Date.now();
-  try {
-    const [a, b] = await Promise.all([supabase().from('regras').select('restrita').limit(1), supabase().from('regra_acessos').select('id').limit(1)]);
-    temRestricao = !a.error && !b.error;
-  } catch {
-    temRestricao = false;
-  }
-  return temRestricao;
-}
+export const bancoTemRestricao = conferirNoBanco(async () => {
+  const [a, b] = await Promise.all([supabase().from('regras').select('restrita').limit(1), supabase().from('regra_acessos').select('id').limit(1)]);
+  return !a.error && !b.error;
+});
 /** Os campos da regra; com a migração 0026, também o pedido de ajuste; com a 0043, o acesso restrito. */
 const campos = async () => {
   const [ajuste, restricao] = await Promise.all([bancoTemAjuste(), bancoTemRestricao()]);
@@ -608,6 +590,21 @@ export async function regrasParaOFluxograma(processoId: string, entrevistas: str
     porConversa.set(x.entrevista_id, [...(porConversa.get(x.entrevista_id) ?? []), { texto: x.texto, confirmada: x.situacao === 'confirmada' }]);
   }
   return porConversa;
+}
+
+/**
+ * As regras confirmadas do processo, para a Maia montar as etapas (decisão 318): as mesmas da aba "Regras do processo",
+ * vindas de uma conversa ou escritas à mão. As de acesso restrito ficam de fora, porque as etapas são vistas por todo o
+ * processo e podem ser publicadas. Se não der para saber quais são restritas, a consulta falha em vez de deixar passar.
+ */
+export async function regrasConfirmadas(processoId: string): Promise<{ codigo: string; texto: string }[]> {
+  if (!(await bancoTemRegras())) return [];
+  const ler = (colunas: string) => supabase().from('regras').select(colunas).eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).eq('situacao', 'confirmada').order('tipo').order('numero');
+  let { data, error } = await ler('tipo, numero, texto, restrita');
+  if (error?.code === '42703') ({ data, error } = await ler('tipo, numero, texto')); // antes da migração 0043 não há regra restrita
+  if (error) throw error;
+  return ((data ?? []) as unknown as (Pick<Linha, 'tipo' | 'numero' | 'texto'> & { restrita?: boolean })[])
+    .filter((r) => !r.restrita).map((r) => ({ codigo: codigoDaRegra(r.tipo, r.numero), texto: r.texto.replace(/\s+/g, ' ').trim() }));
 }
 
 export async function regrasParaAMaia(processoId: string): Promise<RegrasParaAMaia> {

@@ -683,8 +683,8 @@ export async function listar(pessoa?: Pessoa | null) {
  * de cada conversa, tudo o que foi gerado: quem é a pessoa, a descrição do processo, a ficha inteira (etapas com
  * responsável, ferramentas, entradas, saídas, regras e exceções), as dificuldades, os pontos em aberto, as
  * perguntas para outra pessoa e a transcrição, com a marca de onde a pessoa voltou para completar. Só entram
- * conversas deste processo, e só as que têm falas. O mesmo material serve às etapas do processo (decisão 299): `para`
- * só muda o que as mensagens dizem.
+ * conversas deste processo, e só as que têm falas. O mesmo material serve às etapas do processo (decisão 299), só que
+ * nelas entram apenas as conversas de mapeamento: as regras vêm da lista de confirmadas do processo (decisão 318).
  */
 export async function textoParaFluxograma(processoId: string, ids: string[], para: 'fluxograma' | 'etapas' = 'fluxograma') {
   const noDestino = para === 'fluxograma' ? 'no fluxograma' : 'nas etapas';
@@ -697,8 +697,10 @@ export async function textoParaFluxograma(processoId: string, ids: string[], par
   ]);
   for (const r of [proc, conv]) if (r.error) throw r.error;
   if (!proc.data) throw new ErroApi(404, 'Processo não encontrado');
-  const linhas = (conv.data ?? []) as unknown as Record<string, unknown>[];
-  if (linhas.length !== unicos.length) throw new ErroApi(404, 'Conversa não encontrada neste processo.');
+  const todas = (conv.data ?? []) as unknown as Record<string, unknown>[];
+  if (todas.length !== unicos.length) throw new ErroApi(404, 'Conversa não encontrada neste processo.');
+  const linhas = para === 'etapas' ? todas.filter((l) => finalidadeDe(l) !== 'regras') : todas;
+  if (!linhas.length) throw new ErroApi(422, 'Marque pelo menos uma conversa de mapeamento do processo: é dela que saem as etapas.', 'so_regras');
   const nomes = await nomesDasPessoas(linhas.map((l) => l.entrevistado_id as string | null));
   const lista = (rotulo: string, itens: string[] | undefined) => (itens?.length ? `; ${rotulo}: ${itens.join(', ')}` : '');
   // As conversas de regras de negócio ajudam nas decisões, mas a sequência sai do mapeamento: sem ele não há o que desenhar.

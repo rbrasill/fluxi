@@ -43,8 +43,10 @@ function Destacado({ texto, frase }: { texto: string; frase: string }) {
   return <>{texto.slice(0, onde)}<mark>{texto.slice(onde, fim)}</mark>{texto.slice(fim)}</>;
 }
 
-export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, pops, aoSalvar, aoFechar }: {
+export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, pops, regras, aoSalvar, aoFechar }: {
   processoId: string; guardadas: EtapasGuardadas | null; descricao: string; temFluxograma: boolean; pops: number;
+  /** Quantas regras confirmadas, sem acesso restrito, o processo tem. */
+  regras: number;
   /** As etapas gravadas e a descrição nova em HTML (nula: fica a atual). `descricaoSalva` falso: a página ainda precisa gravá-la. */
   aoSalvar: (g: EtapasGuardadas, descricao: string | null, descricaoSalva: boolean) => void;
   aoFechar: () => void;
@@ -54,6 +56,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [fluxograma, setFluxograma] = useState(temFluxograma);
   const [comPops, setComPops] = useState(pops > 0);
+  const [comRegras, setComRegras] = useState(true);
   const [proposta, setProposta] = useState<PropostaDeEtapas | null>(null);
   const [respostas, setRespostas] = useState<(number | null)[]>([]);
   const atual = textoPuro(descricao).replace(/\s+/g, ' ').trim();
@@ -62,13 +65,14 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
   const [ocupado, setOcupado] = useState<'' | 'gerando' | 'salvando'>('');
   const [erro, setErro] = useState('');
 
-  // As mesmas conversas do fluxograma: concluídas, fora de ligação, não arquivadas e com as etapas confirmadas.
+  // As conversas de mapeamento concluídas, fora de ligação, não arquivadas e com as etapas confirmadas. As de regras de
+  // negócio não entram: a Maia lê as regras que elas geraram e alguém confirmou (decisão 318).
   const vivo = useRef(true);
   const conhecidas = useRef<Set<string> | null>(null); // as conversas que já apareceram na lista (nulo: ainda não carregou)
   const carregar = useCallback(() => listarEntrevistasDoProcesso(processoId).then((l) => {
     if (!vivo.current) return;
-    const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em);
-    const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras'));
+    const comResultado = l.filter((x) => x.finalidade !== 'regras' && x.tem_resultado && !x.em_ligacao && !x.arquivado_em);
+    const prontas = comResultado.filter((x) => !x.etapas_a_confirmar);
     const antes = conhecidas.current;
     conhecidas.current = new Set(prontas.map((x) => x.id));
     setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0));
@@ -84,7 +88,6 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
   // A pessoa confirmou as etapas de uma conversa em outra aba e voltou: a lista se atualiza sozinha.
   useAoVoltar(() => { if (!proposta && !ocupado && conhecidas.current) void carregar().catch(() => {}); });
 
-  const temMapeamento = !!conversas?.some((c) => marcadas.includes(c.id) && c.finalidade !== 'regras');
   const faltam = proposta ? respostas.filter((r) => r === null).length : 0;
   const editadas = (guardadas?.etapas ?? []).some((e) => e.editada || e.subetapas.some((s) => s.editada));
 
@@ -92,7 +95,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
     setErro('');
     setOcupado('gerando');
     try {
-      const p = await gerarEtapas(processoId, { entrevistas: marcadas, fluxograma: fluxograma && temFluxograma, pops: comPops && pops > 0 });
+      const p = await gerarEtapas(processoId, { entrevistas: marcadas, regras: comRegras && regras > 0, fluxograma: fluxograma && temFluxograma, pops: comPops && pops > 0 });
       setRespostas(p.divergencias.map(() => null));
       setDescricaoNova(!atual);
       setProposta(p);
@@ -248,18 +251,19 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
               <ul>{aConfirmar.map((c) => <li key={c.id}><a href={`/app/entrevistas/${c.id}`} target="_blank" rel="noreferrer">{c.entrevistado ?? 'Pessoa entrevistada'}</a></li>)}</ul>
             </div>
           )}
-          {conversas?.length === 0 && !aConfirmar.length && !erro && <p className="notice">Este processo ainda não tem conversa concluída com a Maia. Convide quem participa dele na aba Entrevistas.</p>}
+          {conversas?.length === 0 && !aConfirmar.length && !erro && <p className="notice">Este processo ainda não tem conversa de mapeamento concluída com a Maia. Convide quem participa dele na aba Entrevistas.</p>}
           {!!conversas?.length && (
             <div className="lista-pessoas conversas-fluxo" role="group" aria-label="Conversas com a Maia deste processo">
-              {conversas.map((c) => opcao(c.id, <>{c.entrevistado ?? 'Pessoa entrevistada'}{c.finalidade === 'regras' && <span className="chip-regra chip-maia chip-finalidade">Regras de negócio</span>}</>, quandoFoiAEntrevista(c), marcadas.includes(c.id),
+              {conversas.map((c) => opcao(c.id, c.entrevistado ?? 'Pessoa entrevistada', quandoFoiAEntrevista(c), marcadas.includes(c.id),
                 () => setMarcadas((m) => (m.includes(c.id) ? m.filter((x) => x !== c.id) : [...m, c.id]))))}
             </div>
           )}
-          {marcadas.length > 0 && !temMapeamento && <p className="notice">Marque pelo menos uma conversa de mapeamento. As de regras de negócio ajudam nas condições, mas não descrevem as etapas.</p>}
+          {!!conversas?.length && !marcadas.length && <p className="notice">Marque pelo menos uma conversa: é dela que saem as etapas.</p>}
         </div>
         <div className="etapas-bloco">
           <h3>Usar também</h3>
           <div className="lista-pessoas">
+            {opcao('regras', 'Regras confirmadas', regras ? `${regras === 1 ? '1 regra' : `${regras} regras`} da aba Regras do processo. Ajudam nas condições de cada etapa` : 'Este processo ainda não tem regra confirmada', comRegras, () => setComRegras((x) => !x), !regras)}
             {opcao('fluxograma', 'Fluxograma As Is', temFluxograma ? 'Confirma a ordem das etapas' : 'Este processo ainda não tem fluxograma', fluxograma, () => setFluxograma((x) => !x), !temFluxograma)}
             {opcao('pops', 'POPs do processo', pops ? 'Completam o que as conversas não disseram' : 'Este processo ainda não tem POP', comPops, () => setComPops((x) => !x), !pops)}
           </div>
@@ -274,7 +278,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
             </p>
           )}
           <button type="button" className="btn" onClick={() => void cancelar()} disabled={!!ocupado}>Cancelar</button>
-          <button type="submit" className="btn btn-primary" disabled={!!ocupado || !temMapeamento}><Icone nome="ia" tamanho={16} />Gerar etapas</button>
+          <button type="submit" className="btn btn-primary" disabled={!!ocupado || !marcadas.length}><Icone nome="ia" tamanho={16} />Gerar etapas</button>
         </div>
       </form>
     </div>

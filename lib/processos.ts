@@ -94,7 +94,7 @@ export const processosSinalizados = (id: string) => api<{ sem_anterior: string[]
 export const desvincularProcesso = (id: string, relacao: RelacaoEntreProcessos, processo: string) =>
   api<ConexoesDoProcesso>(`/api/processos/${id}/conexoes?relacao=${relacao}&processo=${processo}`, { method: 'DELETE' });
 /** As etapas do processo (decisão 299): a proposta da Maia, que nada grava, e a gravação. `antes` é a versão que a tela tinha. */
-export const gerarEtapas = (id: string, fontes: { entrevistas: string[]; fluxograma: boolean; pops: boolean }) =>
+export const gerarEtapas = (id: string, fontes: { entrevistas: string[]; regras: boolean; fluxograma: boolean; pops: boolean }) =>
   api<PropostaDeEtapas>(`/api/processos/${id}/etapas/gerar`, { method: 'POST', body: JSON.stringify(fontes) });
 export const salvarEtapas = (id: string, p: { etapas: EtapaDoProcesso[]; antes: string | null; com_nomes?: boolean }) =>
   api<EtapasGuardadas>(`/api/processos/${id}/etapas`, { method: 'PUT', body: JSON.stringify(p) });

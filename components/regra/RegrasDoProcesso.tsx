@@ -34,7 +34,8 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
   papeis?: boolean; // o controle por papéis está ligado: sem ninguém escolhido, confirma quem pode pelo papel (decisão 180)
   gerencia?: boolean; atribui?: boolean; // convida para a Maia e escolhe quem confirma (decisão 178); sem isso, vale o nível
   visivel: boolean; // a aba está na frente: recarrega ao voltar para ela
-  aoCarregar?: (r: { disponivel: boolean; confirmadas: number; sugeridas: number }) => void;
+  /** `semRestricao`: quantas das confirmadas qualquer pessoa do processo vê, que são as que a Maia usa nas etapas (decisão 318). */
+  aoCarregar?: (r: { disponivel: boolean; confirmadas: number; semRestricao: number; sugeridas: number }) => void;
   aoConvidar: () => void; // abre o convite para a entrevista de regras
 }) {
   const eu = useEu();
@@ -63,7 +64,7 @@ export function RegrasDoProcesso({ processoId, arquivado, gerencia, atribui, pap
   useEffect(() => { if (visivel || d === null) void carregar(); }, [processoId, visivel]); // eslint-disable-line react-hooks/exhaustive-deps
   const sugeridas = (d?.regras ?? []).filter((r) => r.situacao === 'sugerida');
   const confirmadas = (d?.regras ?? []).filter((r) => r.situacao === 'confirmada');
-  useEffect(() => { if (d) aoCarregar?.({ disponivel: d.disponivel, confirmadas: confirmadas.length, sugeridas: sugeridas.length }); }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (d) aoCarregar?.({ disponivel: d.disponivel, confirmadas: confirmadas.length, semRestricao: confirmadas.filter((r) => !r.restrita).length, sugeridas: sugeridas.length }); }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { audio.current?.pause(); }, []);
 
   if (erro && !d) return <p className="notice">Não foi possível carregar as regras ({erro}).</p>;
