@@ -25,8 +25,9 @@ export type Recurso = TipoDeRecurso | 'fluxograma' | 'gravacao' | 'entrevista' |
 /**
  * `navegar`: abrir a organização, a área ou o processo para chegar a algo que a pessoa vê lá dentro.
  * `regras`: ver as regras de negócio do processo (tem leitura nele ou é quem confirma as regras).
+ * `consultar`: ler o documento publicado na Biblioteca (decisão 323). Quem não pode recebe "não encontrado", nunca 403.
  */
-export type Exigencia = Capacidade | 'navegar' | 'regras' | 'mover';
+export type Exigencia = Capacidade | 'navegar' | 'regras' | 'mover' | 'consultar';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALIDADE_MS = 5_000; // quanto uma mudança de acesso pode demorar para valer em outra instância do servidor
@@ -292,6 +293,16 @@ export class Acesso {
     return (this.e.areasDaOrganizacao.get(id) ?? []).some((a) => this.visivel('area', a));
   }
 
+  /**
+   * Pode ler o documento publicado na Biblioteca (decisão 323): o POP em que tem papel; o processo em que tem papel ou
+   * tem algo dentro.
+   */
+  consulta(tipo: 'processo' | 'pop', id: string | null | undefined): boolean {
+    if (!id) return false;
+    if (this.total || !this.ativo) return true;
+    return tipo === 'pop' ? this.papel('pop', id) !== null : this.visivel('processo', id);
+  }
+
   /** Tem a capacidade em algum lugar (para o que não pertence a um recurso, como melhorar um texto com IA). */
   temAlgum(...caps: Capacidade[]): boolean {
     if (this.total) return true;
@@ -320,7 +331,7 @@ export class Acesso {
     if (this.total) return;
     if (!this.ativo) {
       const cap = exigencia === 'mover' ? 'organizar' : exigencia;
-      if (cap !== 'navegar' && cap !== 'regras' && !this.legado().includes(cap)) throw new ErroApi(403, NEGADO[exigencia]);
+      if (cap !== 'navegar' && cap !== 'regras' && cap !== 'consultar' && !this.legado().includes(cap)) throw new ErroApi(403, NEGADO[exigencia]);
       return;
     }
     const masculino = recurso === 'processo' || recurso === 'pop' || recurso === 'fluxograma';
@@ -332,6 +343,10 @@ export class Acesso {
     if (opcoes.proprio && alvo.entrevistado && alvo.entrevistado === this.pessoa!.id) return;
     if (!alvo.id) throw naoEncontrado(); // fora de qualquer processo: só administradores
     await this.atualizarSeFaltar(alvo.tipo, alvo.id);
+    if (exigencia === 'consultar') {
+      if ((alvo.tipo === 'processo' || alvo.tipo === 'pop') && this.consulta(alvo.tipo, alvo.id)) return;
+      throw naoEncontrado();
+    }
     const aVista = this.visivel(alvo.tipo, alvo.id);
     if (!aVista) throw naoEncontrado();
     if (exigencia === 'navegar') return;
@@ -378,6 +393,7 @@ const NOME: Record<Recurso, string> = {
 };
 const NEGADO: Record<Exigencia, string> = {
   navegar: 'Você não tem acesso.',
+  consultar: 'Você não tem acesso.',
   ver: 'Você não tem acesso.',
   regras: 'Seu acesso não permite ver as regras de negócio.',
   mover: 'Só quem é gestor ou responsável pela criação deste POP pode mover ou copiar.',

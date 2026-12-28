@@ -137,6 +137,14 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'transcricoes': { POST: { algum: ['editar'] } },
   'transcricoes/upload': { POST: { algum: ['editar'] } },
   'transcricoes/[id]': { GET: { algum: ['editar'] } },
+  // Biblioteca (decisão 323)
+  'biblioteca': { GET: 'livre' },
+  'biblioteca/processos/[id]': { GET: ['processo', 'consultar'] },
+  'biblioteca/processos/[id]/svg': { GET: ['processo', 'consultar'] },
+  'biblioteca/processos/[id]/pdf': { GET: ['processo', 'consultar'] },
+  'biblioteca/pops/[id]': { GET: ['pop', 'consultar'] },
+  'biblioteca/pops/[id]/pdf': { GET: ['pop', 'consultar'] },
+  'biblioteca/pops/[id]/arquivos/[arquivoId]': { GET: ['pop', 'consultar'] },
   // Pessoas, grupos e acessos
   'pessoas': { GET: 'admin', POST: 'admin' },
   'pessoas/[id]': { PATCH: 'admin', DELETE: 'admin' },

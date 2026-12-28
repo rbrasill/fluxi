@@ -1,0 +1,35 @@
+// O que a Biblioteca (decisão 323) recebe do servidor: só o que está publicado e a pessoa pode consultar.
+// Só tipos: este arquivo não importa nada em tempo de execução.
+import type { ArquivoPublico } from '@/lib/anexos';
+import type { ConteudoPop } from '@/lib/pop/schema';
+import type { EtapaPublica } from '@/lib/processo/etapas';
+import type { ReferenciaPublica } from '@/lib/publico';
+
+// --- Catálogo ---
+
+export type Ref = { id: string; nome: string };
+export type AreaDaBiblioteca = { id: string; nome: string; descricao: string };
+export type ProcessoNoCatalogo = { id: string; codigo: string; nome: string; area_id: string; publicado: boolean; resumo: string; versao: string | null; publicado_em: string | null; pops: number };
+export type PopNoCatalogo = { id: string; codigo: string; identificacao: string; nome: string; processo_id: string; area_id: string; resumo: string; versao: string; publicado_em: string };
+export type Catalogo = { organizacoes: Ref[]; organizacao: Ref | null; areas: AreaDaBiblioteca[]; processos: ProcessoNoCatalogo[]; pops: PopNoCatalogo[] };
+export type ItemDoCatalogo = ({ tipo: 'processo' } & ProcessoNoCatalogo) | ({ tipo: 'pop' } & PopNoCatalogo);
+
+// --- Processo ---
+
+export type Vizinho = Ref & { area: string };
+export type ProcessoDaBiblioteca = {
+  id: string; nome: string; codigo: string; publicado: boolean; organizacao: Ref; area: Ref;
+  descricao: string; versao: string | null; publicado_em: string | null;
+  etapas: EtapaPublica[]; tem_fluxograma: boolean; pops: PopNoCatalogo[];
+  anteriores: Vizinho[]; posteriores: Vizinho[];
+  referencias: Record<string, ReferenciaPublica>; pode_editar: boolean;
+};
+
+// --- POP ---
+
+export type PopDaBiblioteca = {
+  id: string; nome: string; codigo: string; identificacao: string; versao: string; publicado_em: string;
+  organizacao: Ref; area: Ref; processo: Ref & { publicado: boolean };
+  conteudo: ConteudoPop; imagens: Record<string, string>; arquivos: ArquivoPublico[];
+  outros: PopNoCatalogo[]; referencias: Record<string, ReferenciaPublica>; pode_editar: boolean;
+};
