@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { Icone } from '@/components/Icone';
 import { NavLink } from '@/components/NavLink';
 import { ehAdmin, useEu } from '@/lib/auth/eu';
+import { vigiarSessao } from '@/lib/auth/vigiar-sessao';
 import { iniciais } from '@/lib/iniciais';
 
 // A parte do menu que depende de quem está logado (decisão 50): "Pessoas e acessos" e o "Painel da Maia"
@@ -13,26 +14,8 @@ import { iniciais } from '@/lib/iniciais';
 
 const ROTULO_NIVEL = { comum: 'Comum', gestor: 'Gestor', admin: 'Administrador' };
 
-function voltarAoLoginQuandoASessaoAcabar() {
-  const w = window as Window & { __sessaoVigiada?: boolean };
-  if (w.__sessaoVigiada) return;
-  w.__sessaoVigiada = true;
-  const original = window.fetch.bind(window);
-  window.fetch = async (...args: Parameters<typeof fetch>) => {
-    const r = await original(...args);
-    if (r.status === 401) {
-      const alvo = typeof args[0] === 'string' ? args[0] : args[0] instanceof URL ? args[0].href : args[0].url;
-      const u = new URL(alvo, location.origin);
-      if (u.origin === location.origin && u.pathname.startsWith('/api/') && !u.pathname.startsWith('/api/auth/')) {
-        location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
-      }
-    }
-    return r;
-  };
-}
-
 export function ContaMenu() {
-  useEffect(() => { voltarAoLoginQuandoASessaoAcabar(); }, []);
+  useEffect(() => { vigiarSessao(); }, []);
   const eu = useEu();
   const noPerfil = (usePathname() ?? '').startsWith('/app/perfil');
 
