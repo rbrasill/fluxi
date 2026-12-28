@@ -1087,7 +1087,7 @@ html[data-menu='recolhido'] .side .conta-sair { margin: 0; }
 .opcao-com-icone svg { flex: none; margin-top: 2px; color: var(--neutro-texto-2); } /* na primeira linha, quando o nome quebra em duas */
 /* As regras de acesso restrito, logo abaixo da opção das regras e alinhadas ao texto dela: a linha diz quantas ficam de
    fora e abre a lista para incluir algumas, uma a uma (decisão 320). */
-.lista-pessoas.fontes-extras, .dialogo-gerar-etapas .lista-pessoas.fontes-extras { max-height: none; } /* a janela rola inteira: a lista das restritas já tem a rolagem dela */
+.lista-pessoas.fontes-extras, .dialogo-gerar-etapas .lista-pessoas.fontes-extras { max-height: none; background: var(--surface); } /* a janela rola inteira: a lista das restritas já tem a rolagem dela */
 .regras-restritas { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 6px 38px; }
 .regras-restritas-topo { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
 .regras-restritas-resumo { display: inline-flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--indigo-700); }
@@ -1106,6 +1106,7 @@ html[data-menu='recolhido'] .side .conta-sair { margin: 0; }
 .regra-restrita-texto { min-width: 0; font-size: 13px; font-weight: 400; line-height: 1.45; overflow-wrap: anywhere; }
 .regra-restrita-texto b { margin-right: 2px; font-weight: 700; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .regras-restritas-abrir svg { transition: none; } }
+.regras-restritas.sozinhas { padding: 4px 10px; } /* sem a opção das disponíveis em cima, não há caixa com que alinhar */
 @media (max-width: 520px) { .regras-restritas { padding-left: 10px; } }
 .convite-contagem { margin-right: auto; align-self: center; font-size: 13px; color: var(--muted); }
 .dialog .field textarea { padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--canto); font-size: 14px; font-weight: 500; font-family: inherit; resize: vertical; }
@@ -3559,9 +3560,12 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-bloco { display: flex; flex-direction: column; gap: 10px; }
 /* A janela fica dentro do cartão da página: sem o nome dela, o título do cartão (17px) ganharia deste. */
 .dialogo-gerar-etapas .etapas-bloco h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--neutro-texto); }
-/* O ícone da Maia na frente do título das conversas com ela (decisão 319). */
-.dialogo-gerar-etapas .etapas-bloco h3.titulo-da-maia { display: flex; align-items: center; gap: 6px; }
-.titulo-da-maia svg { flex: none; color: var(--maia-600); }
+/* O título com ícone: o da Maia nas conversas com ela (decisão 319) e o das regras no bloco delas (decisão 321). */
+.etapas-bloco h3.titulo-com-icone { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 700; color: var(--neutro-texto); }
+.titulo-com-icone svg { flex: none; color: var(--neutro-texto-2); }
+.titulo-da-maia svg { color: var(--maia-600); }
+.ia-box .bloco-das-regras { margin-top: 4px; }
+.ia-box .bloco-das-regras > .notice { margin: 0; }
 .dialogo-gerar-etapas:focus, .dialogo-etapa:focus { outline: none; }
 .dialogo-gerar-etapas .lista-pessoas { max-height: 230px; }
 .etapas-duvida { margin: 0; padding: 12px 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); min-width: 0; }

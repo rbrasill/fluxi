@@ -234,7 +234,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
     );
   }
 
-  // `icone`: as fontes de "Usar também" levam o ícone da seção de onde vêm (decisão 319).
+  // `icone`: o fluxograma e os POPs levam o ícone da seção de onde vêm (decisão 319).
   const opcao = (id: string, rotulo: React.ReactNode, nota: string, marcada: boolean, aoMudar: () => void, indisponivel = false, icone = '') => (
     <label key={id} className={`pessoa-opcao${marcada && !indisponivel ? ' marcada' : ''}${indisponivel ? ' indisponivel' : ''}`}>
       <input type="checkbox" checked={marcada && !indisponivel} disabled={!!ocupado || indisponivel} onChange={aoMudar} />
@@ -247,7 +247,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
         <h2 id="titulo-gerar">{guardadas?.etapas.length ? 'Gerar as etapas de novo' : 'Gerar as etapas do processo'}</h2>
         {!!guardadas?.etapas.length && <p className="aviso">{editadas ? 'As etapas editadas ou adicionadas manualmente serão mantidas. As demais serão substituídas.' : 'As etapas atuais serão substituídas pelas novas.'}</p>}
         <div className="etapas-bloco">
-          <h3 className="titulo-da-maia"><Icone nome="ia" tamanho={16} />Conversas com a Maia</h3>
+          <h3 className="titulo-com-icone titulo-da-maia"><Icone nome="ia" tamanho={16} />Conversas com a Maia</h3>
           {conversas === null && <p className="notice">Carregando as conversas…</p>}
           {aConfirmar.length > 0 && (
             <div className="aviso conversas-a-confirmar">
@@ -265,10 +265,10 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
           )}
           {!!conversas?.length && !marcadas.length && <p className="notice">Marque pelo menos uma conversa: é dela que saem as etapas.</p>}
         </div>
+        <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} escolhidas={restritasEscolhidas} aoEscolher={setRestritasEscolhidas} marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={!!ocupado} />
+        {/* Num quadro à parte, porque não são regras (decisão 321). */}
         <div className="etapas-bloco">
-          <h3>Usar também</h3>
-          <div className="lista-pessoas fontes-extras">
-            <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} escolhidas={restritasEscolhidas} aoEscolher={setRestritasEscolhidas} ajuda="Ajudam nas condições de cada etapa" marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={!!ocupado} />
+          <div className="lista-pessoas fontes-extras" role="group" aria-label="Fluxograma e POPs do processo">
             {opcao('fluxograma', 'Fluxograma As Is', temFluxograma ? 'Confirma a ordem das etapas' : 'Este processo ainda não tem fluxograma', fluxograma, () => setFluxograma((x) => !x), !temFluxograma, 'fluxo')}
             {opcao('pops', 'POPs do processo', pops ? 'Completam o que as conversas não disseram' : 'Este processo ainda não tem POP', comPops, () => setComPops((x) => !x), !pops, 'pop')}
           </div>

@@ -298,9 +298,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
                       })}
                     </div>
                     {/* As regras confirmadas do processo, no lugar das conversas de regras de negócio (decisão 319). */}
-                    <div className="lista-pessoas conversas-fluxo fontes-extras">
-                      <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} escolhidas={restritasEscolhidas} aoEscolher={setRestritasEscolhidas} ajuda="Ajudam nas decisões do desenho" marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={ocupado} />
-                    </div>
+                    <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} escolhidas={restritasEscolhidas} aoEscolher={setRestritasEscolhidas} marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={ocupado} />
                   </>
                 )}
               </>
