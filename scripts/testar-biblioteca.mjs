@@ -26,7 +26,7 @@ function confere(nome, ok, detalhe = '') {
   feitos++;
   if (ok) return;
   falhas++;
-  console.log(`✗ ${nome}${detalhe === '' ? '' : ' — ' + (typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe))}`);
+  console.log(`✗ ${nome}${detalhe === '' ? '' : ': ' + (typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe))}`);
 }
 
 const pasta = new URL('./biblioteca/', import.meta.url);

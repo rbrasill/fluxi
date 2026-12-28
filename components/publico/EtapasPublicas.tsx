@@ -6,7 +6,7 @@ import { equipeDaAtividade, ondeDaAtividade, type EtapaPublica } from '@/lib/pro
 // o título num cartão, quem executa e onde acontece em azul (decisão 308), a linha de pontos que desce até a próxima etapa
 // e cada atividade da etapa (decisão 307) saindo dela numa curva, até um círculo vazio. Na atividade, quem executa e onde
 // acontece só aparecem quando não são os da etapa. Depois da última etapa vem a marca de fim do PDF (decisões 311 e 312).
-// Usadas na página pública, na prévia e nas versões publicadas do processo.
+// Usadas na página pública, na prévia, nas versões publicadas do processo e na Biblioteca, que liga o índice a cada etapa.
 
 const Quem = ({ equipe, onde }: { equipe: string; onde?: string }) => (equipe || onde ? (
   <div className="etapas-pub-meta">
@@ -15,7 +15,7 @@ const Quem = ({ equipe, onde }: { equipe: string; onde?: string }) => (equipe ||
   </div>
 ) : null);
 
-export function EtapasPublicas({ etapas, pdf }: { etapas: EtapaPublica[] | undefined; pdf?: string }) {
+export function EtapasPublicas({ etapas, pdf, ancoras }: { etapas: EtapaPublica[] | undefined; pdf?: string; ancoras?: boolean }) {
   if (!etapas?.length) return null;
   return (
     <section className="pub-secao" id="etapas">
@@ -27,7 +27,7 @@ export function EtapasPublicas({ etapas, pdf }: { etapas: EtapaPublica[] | undef
         {etapas.map((e, i) => {
           const ultima = i === etapas.length - 1;
           return (
-            <li key={i}>
+            <li key={i} id={ancoras ? `etapa-${i + 1}` : undefined}>
               <span className="etapas-pub-num" aria-hidden="true">{i + 1}</span>
               <div className="etapas-pub-blocos">
                 <div className="etapas-pub-bloco">
