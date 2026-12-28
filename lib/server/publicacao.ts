@@ -151,17 +151,24 @@ export const paraPublico = (r: Record<string, ReferenciaResolvida>) =>
 /** "Referenciado em" da página pública: só documentos que também estão no ar. */
 const referenciadoPublico = async (doc: referencias.Doc) => (await referencias.referenciadoEm(doc)).filter((x) => x.publico).map(({ url_app: _u, ...x }) => x);
 
+type ProcessoDoPop = Omit<NonNullable<Onde>, 'area'> & { publicado_em?: string | null; publicacao?: PublicacaoProcesso | null; area: { id: string; nome: string; organizacao: { id: string; nome: string } | null } | null };
+
 /** A versão publicada do POP pelo link público (só POP publicado, com a página online e não arquivado). */
-async function versaoPublicada(link: string) {
-  const { data, error } = await supabase().from('pops')
-    .select('id, status, link_publico_ativo, arquivado_em, publicacao, processo:processos(id, nome, arquivado_em, link_publico, link_publico_ativo, publicado_em, publicacao, area:areas(nome, organizacao:organizacoes(nome)))')
-    .eq('link_publico', link).maybeSingle();
+const versaoPublicada = (link: string) => lerVersaoPublicada({ link }, NAO_DISPONIVEL);
+
+/** O mesmo pelo id, para a Biblioteca (decisão 323): vale com a página pública desligada. Quem chama confere o acesso. */
+export const popPublicadoPorId = (id: string) => lerVersaoPublicada({ id }, 'POP não encontrado');
+
+async function lerVersaoPublicada(alvo: { link: string } | { id: string }, recusa: string) {
+  const consulta = supabase().from('pops')
+    .select('id, status, link_publico_ativo, arquivado_em, publicacao, processo:processos(id, nome, arquivado_em, link_publico, link_publico_ativo, publicado_em, publicacao, area:areas(id, nome, organizacao:organizacoes(id, nome)))');
+  const { data, error } = await ('link' in alvo ? consulta.eq('link_publico', alvo.link) : consulta.eq('tenant_id', TENANT_PADRAO).eq('id', alvo.id)).maybeSingle();
   if (error) throw error;
-  const processo = data?.processo as unknown as (Onde & { publicado_em?: string | null; publicacao?: PublicacaoProcesso | null });
+  const processo = (data?.processo ?? null) as unknown as ProcessoDoPop | null;
   // Sem versão guardada não há o que mostrar: nada é publicado sozinho (decisão 129). Antes, o POP publicado antes
   // da decisão 32 ganhava a versão guardada na primeira visita à página pública.
   const guardada = data?.publicacao as Publicacao | null | undefined;
-  if (!data || data.status !== 'publicado' || !guardada || !data.link_publico_ativo || data.arquivado_em || processo?.arquivado_em) throw new ErroApi(404, NAO_DISPONIVEL);
+  if (!data || data.status !== 'publicado' || !guardada || ('link' in alvo && !data.link_publico_ativo) || data.arquivado_em || processo?.arquivado_em) throw new ErroApi(404, recusa);
   // A versão e o histórico do documento vêm das versões publicadas (decisão 138): valem também para o que foi
   // publicado antes do versionamento, que virou a 1.0.0.
   const lista = await versoes.doPop.listar(data.id as string);
