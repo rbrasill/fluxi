@@ -4,7 +4,7 @@ import { avisar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { PreviaDoImportado } from '@/components/PreviaDoImportado';
-import { OpcaoDasRegras } from '@/components/regra/OpcaoDasRegras';
+import { OpcaoDasRegras, type RegraRestrita } from '@/components/regra/OpcaoDasRegras';
 import { useAoVoltar } from '@/components/processo/janela';
 import type { Importado } from '@/lib/importar/index.mjs';
 import { TIPOS_DE_FLUXOGRAMA, criar, gerarComIa, transcreverAudio, type BibliotecaDeFormas, type TipoDeFluxograma } from '@/lib/fluxogramas';
@@ -40,8 +40,9 @@ const FONTES: { id: Fonte; rotulo: string }[] = [
 const duracao = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`);
 
 const EXTENSOES_TEXTO = ['.txt', '.vtt', '.srt', '.md'];
+const SEM_RESTRITAS: RegraRestrita[] = [];
 
-export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is', modoInicial = 'manual', nomeSugerido = '', bibliotecaAtual, regras = 0, regrasRestritas = 0, aoFechar, aoCriar }: {
+export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is', modoInicial = 'manual', nomeSugerido = '', bibliotecaAtual, regras = 0, regrasRestritas = SEM_RESTRITAS, aoFechar, aoCriar }: {
   processoId: string;
   substituir?: boolean;
   tipo?: TipoDeFluxograma; // As Is (o padrão) ou To Be (decisão 207)
@@ -49,7 +50,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   nomeSugerido?: string;
   bibliotecaAtual?: BibliotecaDeFormas; // ao gerar de novo: a escolha que o fluxograma já tem
   regras?: number; // quantas regras confirmadas, sem acesso restrito, o processo tem: são as que a Maia lê (decisão 319)
-  regrasRestritas?: number; // quantas regras confirmadas de acesso restrito a pessoa vê: ficam de fora, e a janela avisa
+  regrasRestritas?: RegraRestrita[]; // as regras confirmadas de acesso restrito que a pessoa vê: ficam de fora, a janela avisa e deixa incluir algumas (decisão 320)
   aoFechar: () => void;
   aoCriar: (id: string) => void;
 }) {
@@ -62,6 +63,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   const [conversas, setConversas] = useState<EntrevistaDoProcesso[] | null>(null);
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [comRegras, setComRegras] = useState(true);
+  const [restritasEscolhidas, setRestritasEscolhidas] = useState<string[]>([]); // vale só para esta geração
   // Conversas que ainda têm etapas a confirmar: ficam fora da lista até alguém confirmar (decisão 166).
   const [aConfirmar, setAConfirmar] = useState<EntrevistaDoProcesso[]>([]);
   // O desenho convertido do arquivo escolhido (null até escolher) e o nome do arquivo.
@@ -161,7 +163,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
       }
       if (fonte === 'maia') {
         setEtapa(`A Maia está lendo ${marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando o fluxograma… (pode levar alguns minutos)`);
-        const f = await gerarComIa({ entrevistas: marcadas, regras: comRegras && regras > 0, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
+        const f = await gerarComIa({ entrevistas: marcadas, regras: comRegras && regras > 0, regras_restritas: restritasEscolhidas.filter((id) => regrasRestritas.some((r) => r.id === id)), origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
         return abrirGerado(f);
       }
       let conteudo = texto;
@@ -296,8 +298,8 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
                       })}
                     </div>
                     {/* As regras confirmadas do processo, no lugar das conversas de regras de negócio (decisão 319). */}
-                    <div className="lista-pessoas conversas-fluxo">
-                      <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} ajuda="Ajudam nas decisões do desenho" marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={ocupado} />
+                    <div className="lista-pessoas conversas-fluxo fontes-extras">
+                      <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} escolhidas={restritasEscolhidas} aoEscolher={setRestritasEscolhidas} ajuda="Ajudam nas decisões do desenho" marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={ocupado} />
                     </div>
                   </>
                 )}

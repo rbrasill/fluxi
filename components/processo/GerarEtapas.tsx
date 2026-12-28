@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErroCliente } from '@/lib/fluxogramas';
 import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
-import { OpcaoDasRegras } from '@/components/regra/OpcaoDasRegras';
+import { OpcaoDasRegras, type RegraRestrita } from '@/components/regra/OpcaoDasRegras';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { comRespostas, equipeDaAtividade, ondeDaAtividade, type EtapaDoProcesso, type EtapasGuardadas, type OpcaoDaDivergencia, type PropostaDeEtapas } from '@/lib/processo/etapas';
@@ -48,8 +48,8 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
   processoId: string; guardadas: EtapasGuardadas | null; descricao: string; temFluxograma: boolean; pops: number;
   /** Quantas regras confirmadas, sem acesso restrito, o processo tem: são as que a Maia lê. */
   regras: number;
-  /** Quantas regras confirmadas de acesso restrito a pessoa vê: ficam de fora, e a janela avisa (decisão 319). */
-  regrasRestritas: number;
+  /** As regras confirmadas de acesso restrito que a pessoa vê: ficam de fora, a janela avisa (decisão 319) e deixa incluir algumas, uma a uma (decisão 320). */
+  regrasRestritas: RegraRestrita[];
   /** As etapas gravadas e a descrição nova em HTML (nula: fica a atual). `descricaoSalva` falso: a página ainda precisa gravá-la. */
   aoSalvar: (g: EtapasGuardadas, descricao: string | null, descricaoSalva: boolean) => void;
   aoFechar: () => void;
@@ -60,6 +60,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
   const [fluxograma, setFluxograma] = useState(temFluxograma);
   const [comPops, setComPops] = useState(pops > 0);
   const [comRegras, setComRegras] = useState(true);
+  const [restritasEscolhidas, setRestritasEscolhidas] = useState<string[]>([]); // vale só para esta geração
   const [proposta, setProposta] = useState<PropostaDeEtapas | null>(null);
   const [respostas, setRespostas] = useState<(number | null)[]>([]);
   const atual = textoPuro(descricao).replace(/\s+/g, ' ').trim();
@@ -98,7 +99,7 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
     setErro('');
     setOcupado('gerando');
     try {
-      const p = await gerarEtapas(processoId, { entrevistas: marcadas, regras: comRegras && regras > 0, fluxograma: fluxograma && temFluxograma, pops: comPops && pops > 0 });
+      const p = await gerarEtapas(processoId, { entrevistas: marcadas, regras: comRegras && regras > 0, regras_restritas: restritasEscolhidas.filter((id) => regrasRestritas.some((r) => r.id === id)), fluxograma: fluxograma && temFluxograma, pops: comPops && pops > 0 });
       setRespostas(p.divergencias.map(() => null));
       setDescricaoNova(!atual);
       setProposta(p);
@@ -266,8 +267,8 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
         </div>
         <div className="etapas-bloco">
           <h3>Usar também</h3>
-          <div className="lista-pessoas">
-            <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} ajuda="Ajudam nas condições de cada etapa" marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={!!ocupado} />
+          <div className="lista-pessoas fontes-extras">
+            <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} escolhidas={restritasEscolhidas} aoEscolher={setRestritasEscolhidas} ajuda="Ajudam nas condições de cada etapa" marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={!!ocupado} />
             {opcao('fluxograma', 'Fluxograma As Is', temFluxograma ? 'Confirma a ordem das etapas' : 'Este processo ainda não tem fluxograma', fluxograma, () => setFluxograma((x) => !x), !temFluxograma, 'fluxo')}
             {opcao('pops', 'POPs do processo', pops ? 'Completam o que as conversas não disseram' : 'Este processo ainda não tem POP', comPops, () => setComPops((x) => !x), !pops, 'pop')}
           </div>

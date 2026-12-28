@@ -87,7 +87,7 @@ async function processoDasRegras(id: string) {
 /** A pessoa nas regras: `papel_nas_regras` diz se o papel dela no processo permite propor e confirmar (decisão 180). */
 /** `ve_pop`: se a pessoa vê o POP (o acesso restrito de um POP também vale na aba de regras). Sem ele, vê todos. */
 /** `gere_regras`: gerencia os acessos do processo (Gestor), e por isso vê todas as regras e mexe no cadeado (decisão 190). */
-type QuemNasRegras = (Pessoa & { papel_nas_regras?: boolean; gere_regras?: boolean; ve_pop?: (popId: string) => boolean }) | null | undefined;
+export type QuemNasRegras = (Pessoa & { papel_nas_regras?: boolean; gere_regras?: boolean; ve_pop?: (popId: string) => boolean }) | null | undefined;
 const vePop = (pessoa: QuemNasRegras, popId: string) => !pessoa?.ve_pop || pessoa.ve_pop(popId);
 
 /**
@@ -572,25 +572,49 @@ export type RegrasParaAMaia = {
   duvidas: { id: string; texto: string; conflito: string }[];
 };
 
+/** Quais regras confirmadas vão para a Maia: as disponíveis e as de acesso restrito que a pessoa escolheu (decisão 320). */
+export type RegrasNaGeracao = {
+  /** As confirmadas sem acesso restrito. Entram por padrão. */
+  disponiveis?: boolean;
+  /** As de acesso restrito escolhidas, uma a uma, por quem gera. Só entram as que essa pessoa vê. */
+  restritas?: string[];
+  /** Quem gera, para conferir se vê cada regra restrita escolhida. */
+  pessoa?: QuemNasRegras;
+};
+
+const MSG_REGRA_ESCOLHIDA = 'Uma das regras de acesso restrito escolhidas não está mais disponível para você. Feche esta janela e abra de novo.';
+
 /**
  * As regras confirmadas do processo, para a Maia montar as etapas (decisão 318) e desenhar o fluxograma (decisão 319): as
  * mesmas da aba "Regras do processo", vindas de uma conversa ou escritas à mão. As de acesso restrito ficam de fora, porque
- * as etapas e o fluxograma são vistos por todo o processo e podem ser publicados. Se não der para saber quais são
- * restritas, a consulta falha em vez de deixar passar.
+ * as etapas e o fluxograma são vistos por todo o processo e podem ser publicados. Só entra a restrita que a pessoa
+ * escolheu ao gerar e que ela mesma vê (decisão 320): a escolha de uma regra que ela não vê, ou que deixou de existir, é
+ * recusada, com a mesma mensagem nos dois casos. Se não der para saber quais são restritas, a consulta falha em vez de
+ * deixar passar.
  */
-export async function regrasConfirmadas(processoId: string): Promise<{ codigo: string; texto: string }[]> {
-  if (!(await bancoTemRegras())) return [];
+export async function regrasConfirmadas(processoId: string, quais: RegrasNaGeracao = {}): Promise<{ codigo: string; texto: string }[]> {
+  const disponiveis = quais.disponiveis ?? true, escolhidas = new Set(quais.restritas ?? []);
+  if (!(await bancoTemRegras())) { if (escolhidas.size) throw new ErroApi(409, MSG_REGRA_ESCOLHIDA, 'regra_restrita'); return []; }
   const ler = (colunas: string) => supabase().from('regras').select(colunas).eq('tenant_id', TENANT_PADRAO).eq('processo_id', processoId).eq('situacao', 'confirmada').order('tipo').order('numero');
-  let { data, error } = await ler('tipo, numero, texto, restrita');
-  if (error?.code === '42703') ({ data, error } = await ler('tipo, numero, texto')); // antes da migração 0043 não há regra restrita
+  let { data, error } = await ler('id, tipo, numero, texto, situacao, criado_por, restrita');
+  if (error?.code === '42703') ({ data, error } = await ler('id, tipo, numero, texto, situacao, criado_por')); // antes da migração 0043 não há regra restrita
   if (error) throw error;
-  return ((data ?? []) as unknown as (Pick<Linha, 'tipo' | 'numero' | 'texto'> & { restrita?: boolean })[])
-    .filter((r) => !r.restrita).map((r) => ({ codigo: codigoDaRegra(r.tipo, r.numero), texto: r.texto.replace(/\s+/g, ' ').trim() }));
+  const linhas = (data ?? []) as unknown as Pick<Linha, 'id' | 'tipo' | 'numero' | 'texto' | 'situacao' | 'criado_por' | 'restrita'>[];
+  if (escolhidas.size) {
+    // Só a regra ainda restrita é conferida: a escolhida que deixou de ser restrita entra direto, porque todo o processo já a vê.
+    const restritas = linhas.filter((l) => l.restrita && escolhidas.has(l.id));
+    const ve = restritas.length ? await visaoDe(quais.pessoa, await processoDasRegras(processoId), restritas) : () => true;
+    const confirmadas = new Set(linhas.map((l) => l.id));
+    if ([...escolhidas].some((id) => !confirmadas.has(id)) || restritas.some((l) => !ve(l))) throw new ErroApi(409, MSG_REGRA_ESCOLHIDA, 'regra_restrita');
+  }
+  return linhas.filter((r) => escolhidas.has(r.id) || (!r.restrita && disponiveis))
+    .map((r) => ({ codigo: codigoDaRegra(r.tipo, r.numero), texto: r.texto.replace(/\s+/g, ' ').trim() }));
 }
 
-/** A lista das regras confirmadas em texto, como vai para a Maia; vazio se não há nenhuma que possa aparecer no resultado. */
-export async function blocoDasRegrasConfirmadas(processoId: string) {
-  const regras = await regrasConfirmadas(processoId);
+/** A lista das regras confirmadas em texto, como vai para a Maia; vazio se não há nenhuma para mandar. */
+export async function blocoDasRegrasConfirmadas(processoId: string, quais: RegrasNaGeracao = {}) {
+  if (quais.disponiveis === false && !quais.restritas?.length) return '';
+  const regras = await regrasConfirmadas(processoId, quais);
   return regras.length ? `<regras_confirmadas>\n${regras.map((r) => `${r.codigo}: ${r.texto}`).join('\n')}\n</regras_confirmadas>` : '';
 }
 

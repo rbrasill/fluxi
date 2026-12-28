@@ -1085,8 +1085,28 @@ html[data-menu='recolhido'] .side .conta-sair { margin: 0; }
 /* A opção com o ícone da seção de onde ela vem, e a linha das regras de acesso restrito que ficam de fora (decisão 319). */
 .opcao-com-icone { display: inline-flex; align-items: flex-start; gap: 6px; }
 .opcao-com-icone svg { flex: none; margin-top: 2px; color: var(--neutro-texto-2); } /* na primeira linha, quando o nome quebra em duas */
-.pessoa-opcao-nome small.opcao-restritas { display: inline-flex; align-items: flex-start; gap: 5px; margin-top: 2px; color: var(--indigo-700); font-weight: 500; }
-.pessoa-opcao-nome small.opcao-restritas svg { flex: none; margin-top: 2px; }
+/* As regras de acesso restrito, logo abaixo da opção das regras e alinhadas ao texto dela: a linha diz quantas ficam de
+   fora e abre a lista para incluir algumas, uma a uma (decisão 320). */
+.lista-pessoas.fontes-extras, .dialogo-gerar-etapas .lista-pessoas.fontes-extras { max-height: none; } /* a janela rola inteira: a lista das restritas já tem a rolagem dela */
+.regras-restritas { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 6px 38px; }
+.regras-restritas-topo { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
+.regras-restritas-resumo { display: inline-flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--indigo-700); }
+.regras-restritas-resumo svg { flex: none; margin-top: 2px; }
+.regras-restritas-abrir { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 8px; border: 0; border-radius: var(--canto); background: transparent; color: var(--primary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.regras-restritas-abrir:hover:not(:disabled) { background: var(--primary-soft); }
+.regras-restritas-abrir:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.regras-restritas-abrir:disabled { opacity: .5; cursor: default; }
+.regras-restritas-abrir svg { transition: transform .15s ease; }
+.regras-restritas-abrir[aria-expanded="true"] svg { transform: rotate(180deg); }
+.regras-restritas-painel { display: flex; flex-direction: column; gap: 8px; }
+.aviso.regras-restritas-aviso { margin: 0; padding: 8px 12px; font-size: 13px; }
+.regras-restritas-lista { display: flex; flex-direction: column; gap: 4px; max-height: min(340px, 55dvh); overflow: auto; }
+.regras-restritas-lista .pessoa-opcao { align-items: flex-start; }
+.regras-restritas-lista .pessoa-opcao input { margin-top: 1px; }
+.regra-restrita-texto { min-width: 0; font-size: 13px; font-weight: 400; line-height: 1.45; overflow-wrap: anywhere; }
+.regra-restrita-texto b { margin-right: 2px; font-weight: 700; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .regras-restritas-abrir svg { transition: none; } }
+@media (max-width: 520px) { .regras-restritas { padding-left: 10px; } }
 .convite-contagem { margin-right: auto; align-self: center; font-size: 13px; color: var(--muted); }
 .dialog .field textarea { padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--canto); font-size: 14px; font-weight: 500; font-family: inherit; resize: vertical; }
 .lista-entrevistas .linha-pop .pop-nome { min-width: 0; }

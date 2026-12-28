@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { IconeIa } from '@/components/IconeIa';
+import type { RegraRestrita } from '@/components/regra/OpcaoDasRegras';
 import { LIMITES_DAS_ETAPAS, equipeDaAtividade, ondeDaAtividade, type EtapaDoProcesso, type EtapasGuardadas, type Passo } from '@/lib/processo/etapas';
 import { urlPdfDasEtapas } from '@/lib/processos';
 import { Galho } from './Galho';
@@ -36,8 +37,8 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
   pops: number;
   /** Quantas regras confirmadas, sem acesso restrito, o processo tem. */
   regras: number;
-  /** Quantas regras confirmadas de acesso restrito a pessoa vê (decisão 319). */
-  regrasRestritas: number;
+  /** As regras confirmadas de acesso restrito que a pessoa vê (decisões 319 e 320). */
+  regrasRestritas: RegraRestrita[];
   leitura: boolean;
   aoMudar: (g: EtapasGuardadas) => void;
   /** A descrição nova, escolhida ao gerar as etapas. `salva`: o diálogo já gravou. */

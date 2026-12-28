@@ -23,6 +23,7 @@ import { EtapasDoProcesso } from '@/components/processo/EtapasDoProcesso';
 import { FaixaArquivado } from '@/components/FaixaArquivado';
 import { MoverCopiar } from '@/components/MoverCopiar';
 import { NovoFluxograma } from '@/components/NovoFluxograma';
+import type { RegraRestrita } from '@/components/regra/OpcaoDasRegras';
 import { TIPOS_DE_FLUXOGRAMA, criarToBeDoAsIs, etapasForaDoFluxograma, marcarFluxogramaAtualizado, tornarAsIs, type EtapasFora, type TipoDeFluxograma } from '@/lib/fluxogramas';
 import { EntrevistasDoProcesso } from '@/components/entrevista/EntrevistasDoProcesso';
 import { RegrasDoProcesso } from '@/components/regra/RegrasDoProcesso';
@@ -48,6 +49,7 @@ const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 // "Regras do processo" (decisões 89 e 199) só aparece quando o banco já tem as regras (migração 0024).
 type Aba = 'visao' | 'pops' | 'arquivos' | 'entrevistas' | 'regras' | 'versoes';
 const ABAS: { id: Aba; rotulo: string }[] = [{ id: 'visao', rotulo: 'Visão geral' }, { id: 'pops', rotulo: 'POPs' }, { id: 'arquivos', rotulo: 'Arquivos' }, { id: 'entrevistas', rotulo: 'Entrevistas' }, { id: 'regras', rotulo: 'Regras do processo' }, { id: 'versoes', rotulo: 'Versões' }];
+const SEM_REGRAS_RESTRITAS: RegraRestrita[] = [];
 const ICONE_DA_ABA: Record<Aba, string> = { visao: 'layout', pops: 'pop', arquivos: 'clipe', entrevistas: 'microfone', regras: 'balanca', versoes: 'versoes' };
 // Vale o último "#" do endereço: ao voltar por um link para a aba em que a página já tinha sido aberta, o Next às vezes
 // repete o trecho ("#entrevistas#entrevistas"), e a aba não pode se perder por isso (decisão 205).
@@ -115,7 +117,7 @@ function ProcessoPage() {
   const [entrevistas, setEntrevistas] = useState<number | null>(null); // quantas entrevistas ativas (vem da seção)
   const [pedidoDeConvite, setPedidoDeConvite] = useState(0);
   const [finalidadeDoConvite, setFinalidadeDoConvite] = useState<Finalidade>('processo');
-  const [regras, setRegras] = useState<{ disponivel: boolean; confirmadas: number; semRestricao: number; sugeridas: number } | null>(null);
+  const [regras, setRegras] = useState<{ disponivel: boolean; confirmadas: number; semRestricao: number; sugeridas: number; restritas: RegraRestrita[] } | null>(null);
   const [arquivos, setArquivos] = useState<PopComArquivos[] | null>(null); // a central de arquivos (decisão 141)
   const [filtroPop, setFiltroPop] = useState<FiltroPop>('todos');
   const [buscaPop, setBuscaPop] = useState('');
@@ -318,7 +320,8 @@ function ProcessoPage() {
   const veTudo = acesso.carregado ? acesso.pode('ver') : !acesso.ativo;
   const veRegras = acesso.carregado ? acesso.regras : !acesso.ativo;
   // As regras confirmadas de acesso restrito que a pessoa vê: não vão para a Maia, e as janelas de gerar avisam (decisão 319).
-  const regrasRestritas = regras ? regras.confirmadas - regras.semRestricao : 0;
+  // Ali ela pode incluir algumas, uma a uma (decisão 320).
+  const regrasRestritas = regras?.restritas ?? SEM_REGRAS_RESTRITAS;
   const publicado = !!p.publicado_em;
   const naoPublicadas = publicado && (p.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = p.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão

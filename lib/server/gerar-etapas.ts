@@ -7,7 +7,7 @@ import { textoDoDesenho } from '@/lib/processo/desenho';
 import { LIMITES_DAS_ETAPAS, equipeDaAtividade, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, ondeDaAtividade, repeteAEtapa, semLacunas, type Divergencia, type EtapaDoProcesso, type OpcaoDaDivergencia, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { registrarUso } from './custos';
 import { custoAnalise, textoParaFluxograma } from './entrevistas';
-import { blocoDasRegrasConfirmadas } from './regras';
+import { blocoDasRegrasConfirmadas, type QuemNasRegras } from './regras';
 import * as guardadas from './etapas-guardadas';
 import * as fluxogramas from './fluxogramas';
 import { ErroApi } from './http';
@@ -222,6 +222,8 @@ export const FontesSchema = z.object({
   fluxograma: z.boolean(),
   pops: z.boolean(),
   regras: z.boolean().default(true), // uma aba aberta antes da decisão 318 não manda este campo
+  // As regras de acesso restrito que a pessoa escolheu incluir, uma a uma (decisão 320). Só entram as que ela vê.
+  regras_restritas: z.array(z.string().uuid()).max(200).default([]),
 });
 export type Fontes = z.infer<typeof FontesSchema>;
 
@@ -444,15 +446,16 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
   return resultado.descricao;
 }
 
-/** Gera a proposta de etapas do processo, para a pessoa conferir. */
-export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) => boolean): Promise<PropostaDeEtapas> {
+/** Gera a proposta de etapas do processo, para a pessoa conferir. `pessoa`: quem gera, para as regras de acesso restrito que escolheu. */
+export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) => boolean, pessoa?: QuemNasRegras): Promise<PropostaDeEtapas> {
   const inicio = Date.now();
   const atual = await guardadas.doProcesso(id);
   if (!atual.disponivel) throw new ErroApi(409, 'As etapas do processo ainda não estão disponíveis: falta aplicar a migração 0049 no banco.');
   const atuais = atual.guardadas?.etapas ?? [];
   const [conversas, regras, desenho, pops, cadastrados, processo] = await Promise.all([
     textoParaFluxograma(id, fontes.entrevistas, 'etapas'), // já traz o nome, a área e a descrição do processo
-    fontes.regras ? blocoDasRegrasConfirmadas(id) : '', // as regras confirmadas, sem as de acesso restrito (decisão 318)
+    // As regras confirmadas (decisão 318): as de acesso restrito só entram quando a pessoa escolhe (decisão 320).
+    blocoDasRegrasConfirmadas(id, { disponiveis: fontes.regras, restritas: fontes.regras_restritas, pessoa }),
     fontes.fluxograma ? blocoDoFluxograma(id) : '',
     fontes.pops ? blocoDosPops(id, vePop) : '',
     guardadas.nomesCadastrados(),
