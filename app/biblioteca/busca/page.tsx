@@ -1,15 +1,17 @@
 'use client';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { CampoDeBusca } from '@/components/biblioteca/CampoDeBusca';
 import { useBiblioteca } from '@/components/biblioteca/Contexto';
 import { Carregando, Falha } from '@/components/biblioteca/Estados';
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
+import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { buscarNoCatalogo } from '@/lib/biblioteca/busca';
 
 // A busca da Biblioteca, por nome, sobre o catálogo que a tela já tem. O endereço acompanha o termo e os filtros
-// (?q=&tipo=&area=), trocando a entrada do histórico: o voltar leva à tela anterior.
+// (?q=&tipo=&area=), trocando a entrada do histórico: o voltar leva à tela anterior. A troca é direto no histórico, que o Next acompanha,
+// para digitar não fazer pedidos ao servidor.
 
 type Filtros = { q: string; tipo: '' | 'processo' | 'pop'; area: string };
 
@@ -24,7 +26,6 @@ function lerEndereco(endereco: string): Filtros {
 const quantos = (n: number, nome: string) => `${n} ${nome}${n === 1 ? '' : 's'}`;
 
 function Busca() {
-  const router = useRouter();
   const endereco = useSearchParams().toString();
   const { catalogo, estado, recarregar } = useBiblioteca();
   const [filtros, setFiltros] = useState(() => lerEndereco(endereco));
@@ -48,7 +49,7 @@ function Busca() {
     const destino = u.toString();
     if (destino === (pedidos.current.at(-1) ?? endereco)) return;
     pedidos.current.push(destino);
-    router.replace(destino ? `/biblioteca/busca?${destino}` : '/biblioteca/busca', { scroll: false });
+    window.history.replaceState(null, '', destino ? `/biblioteca/busca?${destino}` : '/biblioteca/busca');
   }
 
   const pronto = estado === 'pronto' && !!catalogo;
@@ -64,6 +65,8 @@ function Busca() {
     const t = setTimeout(() => setFala(anuncio), 500);
     return () => clearTimeout(t);
   }, [anuncio, termo, filtros.tipo, area]);
+
+  useFocoNoTitulo(pronto ? 'busca' : '');
 
   if (estado === 'erro') return <Falha aoTentar={recarregar} />;
 

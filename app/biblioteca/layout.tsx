@@ -11,7 +11,6 @@ export const metadata: Metadata = { title: 'Biblioteca INCFlow' };
 export default function LayoutDaBiblioteca({ children }: { children: ReactNode }) {
   return (
     <div className="bib">
-      <a className="pular" href="#conteudo">Pular para o conteúdo</a>
       <ProvedorDaBiblioteca>
         <Topo />
         <main id="conteudo" tabIndex={-1}>{children}</main>

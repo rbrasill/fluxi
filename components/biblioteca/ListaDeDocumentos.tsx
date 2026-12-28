@@ -6,7 +6,8 @@ import type { ItemDoCatalogo } from '@/lib/biblioteca/tipos';
 import { useBiblioteca } from './Contexto';
 
 // A lista de processos e POPs da Biblioteca: ícone do tipo, nome, uma segunda linha e um texto à direita. Sem
-// `descricao`, a segunda linha diz onde o documento está: a área e, no POP, o processo.
+// `descricao`, a segunda linha diz onde o documento está: a área e, no POP, o processo. O processo ainda não publicado
+// é marcado nela.
 
 export function ListaDeDocumentos({ itens, mostrarTipo = true, descricao, direita }: {
   itens: ItemDoCatalogo[];
@@ -18,6 +19,7 @@ export function ListaDeDocumentos({ itens, mostrarTipo = true, descricao, direit
   const onde = (i: ItemDoCatalogo) => [
     catalogo?.areas.find((a) => a.id === i.area_id)?.nome,
     i.tipo === 'pop' && catalogo?.processos.find((p) => p.id === i.processo_id)?.nome,
+    i.tipo === 'processo' && !i.publicado && 'Processo não publicado',
   ].filter(Boolean).join(' · ');
 
   return (

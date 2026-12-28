@@ -9,6 +9,7 @@ import { Carregando, Falha, NaoEncontrado } from '@/components/biblioteca/Estado
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { NestaPagina } from '@/components/biblioteca/NestaPagina';
 import { PassosDoPop } from '@/components/biblioteca/PassosDoPop';
+import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { RicoPublico } from '@/components/publico/Referencias';
 import { VisualizadorImagens, type ImagemAmpliavel } from '@/components/publico/VisualizadorImagens';
 import { formatoDe, tamanhoLegivel } from '@/lib/anexos';
@@ -25,6 +26,7 @@ import './pop.css';
 // Um POP publicado na Biblioteca: o cabeçalho com os dados, o passo a passo, os arquivos e os outros POPs do processo.
 
 const LONGO = 700; // objetivo maior que isto começa cortado, com "Ler tudo"
+const RENOVAR_A_CADA = 5 * 60_000; // no máximo um pedido novo dos endereços das imagens neste intervalo
 
 function Pop({ id }: { id: string }) {
   const arquivoPedido = useSearchParams().get('arquivo'); // o "Abrir" de um arquivo no PDF traz o arquivo no endereço
@@ -35,7 +37,7 @@ function Pop({ id }: { id: string }) {
   const [inteiro, setInteiro] = useState(false);
   const [vendo, setVendo] = useState<string | null>(null); // arquivo aberto
   const [ampliada, setAmpliada] = useState<number | null>(null); // índice em `prints`
-  const renovou = useRef(false);
+  const renovouEm = useRef(0);
 
   useEffect(() => {
     let vivo = true;
@@ -44,7 +46,7 @@ function Pop({ id }: { id: string }) {
       if (!vivo) return;
       setPop(p);
       setVendo(p.arquivos.some((a) => a.id === arquivoPedido) ? arquivoPedido : null);
-      document.title = `${p.nome} · Biblioteca`;
+      document.title = `${p.nome} · Biblioteca INCFlow`;
       garantirOrganizacao(p.organizacao.id);
     }).catch((e) => { if (vivo) setFalha(e instanceof ErroCliente && e.status === 404 ? 'nao-encontrado' : 'erro'); });
     return () => { vivo = false; };
@@ -52,14 +54,17 @@ function Pop({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, tentativa, garantirOrganizacao]);
 
-  // Os endereços das imagens vencem com a página aberta há muito tempo: pede o POP de novo, uma vez só por visita.
+  // Os endereços das imagens vencem com a página aberta há muito tempo: pede o POP de novo. O intervalo mínimo evita que
+  // uma imagem que falha sempre vire um pedido atrás do outro.
   const renovarImagens = useCallback(() => {
-    if (renovou.current) return;
-    renovou.current = true;
+    if (Date.now() - renovouEm.current < RENOVAR_A_CADA) return;
+    renovouEm.current = Date.now();
     obterPop(id).then(({ imagens }) => setPop((p) => p && { ...p, imagens })).catch(() => { /* fica como está */ });
   }, [id]);
   const fecharArquivo = useCallback(() => setVendo(null), []);
   const abrirArquivo = useCallback((arquivoId: string) => abrirArquivoDoPop(id, arquivoId), [id]);
+
+  useFocoNoTitulo(pop || falha === 'nao-encontrado' ? id : '');
 
   if (falha === 'nao-encontrado') return <NaoEncontrado />;
   if (falha) return <Falha aoTentar={() => setTentativa((n) => n + 1)} />;

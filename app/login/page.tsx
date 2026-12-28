@@ -60,7 +60,9 @@ export default function Login() {
     setEnviando(true);
     const r = await postar('/api/auth/validar', { email, codigo }).catch(() => ({ ok: false, status: 0, erro: 'Sem conexão. Tente de novo.', mensagem: undefined }));
     if (r.ok) {
-      window.location.href = destinoSeguro(new URLSearchParams(window.location.search).get('next'), window.location.origin);
+      const destino = destinoSeguro(new URLSearchParams(window.location.search).get('next'), window.location.origin);
+      // O #seção não chega ao servidor: no redirecionamento para cá, o navegador o deixa no endereço do próprio login.
+      window.location.href = destino.includes('#') ? destino : destino + window.location.hash;
       return;
     }
     setEnviando(false);

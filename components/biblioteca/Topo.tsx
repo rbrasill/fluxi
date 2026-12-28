@@ -70,26 +70,30 @@ export function Topo() {
   }
 
   return (
-    <header className="topo">
-      <div className="w">
-        <Link className="logo" href="/biblioteca">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-incflow-escuro.png" alt="INCFlow" />
-          <span>Biblioteca</span>
-        </Link>
-        {!semBusca && <CampoDeBusca key={caminho} id="q-topo" />}
-        <div className="topo-lado">
-          {catalogo && catalogo.organizacoes.length > 1 && (
-            <div className="topo-org">
-              <label className="vh" htmlFor="topo-organizacao">Organização</label>
-              <select id="topo-organizacao" value={organizacaoEscolhida ?? catalogo.organizacao?.id ?? ''} onChange={(e) => trocar(e.target.value)}>
-                {catalogo.organizacoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-              </select>
-            </div>
-          )}
-          <MenuDaConta />
+    <>
+      {/* O foco vai ao conteúdo sem pôr #conteudo no histórico, que o Next não saberia desfazer. */}
+      <a className="pular" href="#conteudo" onClick={(e) => { e.preventDefault(); const m = document.getElementById('conteudo'); m?.scrollIntoView(); m?.focus({ preventScroll: true }); }}>Pular para o conteúdo</a>
+      <header className="topo">
+        <div className="w">
+          <Link className="logo" href="/biblioteca">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-incflow-escuro.png" alt="INCFlow" />
+            <span>Biblioteca</span>
+          </Link>
+          {!semBusca && <CampoDeBusca key={caminho} id="q-topo" />}
+          <div className="topo-lado">
+            {catalogo && catalogo.organizacoes.length > 1 && (
+              <div className="topo-org">
+                <label className="vh" htmlFor="topo-organizacao">Organização</label>
+                <select id="topo-organizacao" value={organizacaoEscolhida ?? catalogo.organizacao?.id ?? ''} onChange={(e) => trocar(e.target.value)}>
+                  {catalogo.organizacoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+                </select>
+              </div>
+            )}
+            <MenuDaConta />
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }

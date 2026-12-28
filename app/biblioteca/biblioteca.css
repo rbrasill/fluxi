@@ -239,6 +239,9 @@
 /* A imagem do passo: um botão sem moldura que amplia. */
 .bib .passos .imagem { display: block; width: fit-content; max-width: 100%; margin-top: 14px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: zoom-in; }
 .bib .passos .imagem img { display: block; max-width: 100%; height: auto; border: 1px solid #C5CEDA; border-radius: 10px; }
+.bib .passos .imagem.retrato img { width: 100%; }
+/* Sem as medidas na publicação, não dá para saber antes se está em pé. */
+.bib .passos .imagem img:not([width]) { max-height: 520px; }
 
 @media (min-width: 621px) {
   .bib .etapas-pub h3 { font-size: 18px; }
@@ -260,6 +263,8 @@
   .bib .idx a[aria-current], .bib .faixa.bpo ~ .pagina .idx a[aria-current] { background: none; color: inherit; font-weight: 500; }
 }
 @media (max-width: 620px) {
+  .bib nav.trilha.trilha { padding-top: 8px; }
+  .bib .trilha a { display: inline-flex; align-items: center; min-height: 40px; }
   .bib :is(.tipos, .areas, .viz) { grid-template-columns: minmax(0, 1fr); }
   .bib .areas a { display: grid; grid-template-columns: 26px 1fr; column-gap: 16px; padding: 18px; }
   .bib .areas b { margin: 0; }

@@ -41,7 +41,7 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
       <label className="vh" htmlFor={id}>Buscar processo ou POP</label>
       <div className="campo">
         <Icone nome="busca" tamanho={20} />
-        <input ref={campo} id={id} type="search" placeholder="Nome, código ou assunto" autoComplete="off" enterKeyHint="search" value={valor} onChange={(e) => mudar(e.target.value)} />
+        <input ref={campo} id={id} type="search" placeholder="Nome, código ou área" autoComplete="off" enterKeyHint="search" value={valor} onChange={(e) => mudar(e.target.value)} />
         {valor && (
           <button type="button" className="limpa" aria-label="Limpar busca" onClick={() => { mudar(''); campo.current?.focus(); }}>
             <Icone nome="fechar" tamanho={18} />

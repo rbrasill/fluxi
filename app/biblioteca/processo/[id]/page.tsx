@@ -7,6 +7,7 @@ import { useBiblioteca } from '@/components/biblioteca/Contexto';
 import { Carregando, Falha, NaoEncontrado } from '@/components/biblioteca/Estados';
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { NestaPagina } from '@/components/biblioteca/NestaPagina';
+import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { EtapasPublicas } from '@/components/publico/EtapasPublicas';
 import { RicoPublico } from '@/components/publico/Referencias';
 import { VisualizadorImagens } from '@/components/publico/VisualizadorImagens';
@@ -53,7 +54,7 @@ function Vizinhos({ titulo, itens }: { titulo: string; itens: Vizinho[] }) {
       <h2>{titulo}</h2>
       {itens.length
         ? <ListaDeDocumentos
-            itens={itens.map((v) => ({ tipo: 'processo' as const, id: v.id, nome: v.nome, codigo: '', area_id: '', publicado: true, resumo: '', versao: null, publicado_em: null, pops: 0 }))}
+            itens={itens.map((v) => ({ tipo: 'processo' as const, id: v.id, nome: v.nome, codigo: '', codigo_publicado: null, area_id: '', publicado: true, resumo: '', versao: null, publicado_em: null, pops: 0 }))}
             mostrarTipo={false}
             descricao={(v) => area.get(v.id) ?? ''}
           />
@@ -87,11 +88,12 @@ function Documento({ p }: { p: ProcessoDaBiblioteca }) {
   ];
   const fato = (icone: string, rotulo: string, valor: string) => ({ icone, rotulo, valor });
   const area = fato('area', 'Área', p.area.nome);
+  const editar = p.pode_editar ? `/app/processos/${p.id}` : undefined;
 
   if (!p.publicado) {
     return (
       <>
-        <CabecalhoDoDocumento tipo="processo" caminho={caminho} nome={p.nome} texto={null} fatos={[area]} />
+        <CabecalhoDoDocumento tipo="processo" caminho={caminho} nome={p.nome} texto={null} fatos={[area]} editar={editar} />
         <div className="w sec">
           <p className="nao-publicado">Este processo ainda não foi publicado. Os POPs abaixo já estão disponíveis.</p>
           <Pops pops={p.pops} />
@@ -124,7 +126,7 @@ function Documento({ p }: { p: ProcessoDaBiblioteca }) {
           fato('pop', 'POPs', p.pops.length ? String(p.pops.length) : ''),
         ]}
         pdf={p.etapas.length ? urlDoPdf('processo', p.id) : undefined}
-        editar={p.pode_editar ? `/app/processos/${p.id}` : undefined}
+        editar={editar}
       />
       <div className="w pagina">
         <NestaPagina itens={indice} />
@@ -157,10 +159,12 @@ function Processo({ id }: { id: string }) {
       if (!viva) return;
       setProcesso(p);
       garantirOrganizacao(p.organizacao.id);
-      document.title = `${p.nome} · Biblioteca`;
+      document.title = `${p.nome} · Biblioteca INCFlow`;
     }).catch((e) => { if (viva) setFalha(e instanceof ErroCliente && e.status === 404 ? 'nao-encontrado' : 'erro'); });
     return () => { viva = false; };
   }, [id, tentativa, garantirOrganizacao]);
+
+  useFocoNoTitulo(processo || falha === 'nao-encontrado' ? id : '');
 
   if (falha === 'nao-encontrado') return <NaoEncontrado />;
   if (falha) return <Falha aoTentar={() => setTentativa((n) => n + 1)} />;

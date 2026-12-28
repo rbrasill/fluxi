@@ -9,7 +9,7 @@ export function Carregando() {
 }
 
 export function NaoEncontrado() {
-  useEffect(() => { document.title = 'Documento não encontrado · Biblioteca'; }, []);
+  useEffect(() => { document.title = 'Documento não encontrado · Biblioteca INCFlow'; }, []);
   return (
     <div className="w sec">
       <div className="vazio">

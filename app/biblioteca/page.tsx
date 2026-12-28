@@ -5,6 +5,7 @@ import { CampoDeBusca } from '@/components/biblioteca/CampoDeBusca';
 import { useBiblioteca } from '@/components/biblioteca/Contexto';
 import { Carregando, Falha } from '@/components/biblioteca/Estados';
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
+import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { Icone } from '@/components/Icone';
 import { exemplosDeBusca, processosDaArea, recentes } from '@/lib/biblioteca/catalogo';
 import { dataBr } from '@/lib/publico';
@@ -14,6 +15,7 @@ import { dataBr } from '@/lib/publico';
 export default function InicioDaBiblioteca() {
   const { catalogo, estado, recarregar } = useBiblioteca();
   useEffect(() => { document.title = 'Biblioteca INCFlow'; }, []);
+  useFocoNoTitulo(estado === 'pronto' && catalogo ? 'inicio' : '');
   if (estado === 'erro') return <Falha aoTentar={recarregar} />;
   if (estado !== 'pronto' || !catalogo) return <Carregando />;
 

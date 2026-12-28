@@ -86,9 +86,11 @@ export function NestaPagina({ itens }: { itens: { ancora: string; rotulo: string
       if (d) d.open = false;
       setAberto(false);
     }
-    // Endereço novo: o "hashchange" rola. O mesmo de antes: rola aqui.
-    if (doEndereco() === ancora) rolarAte(ancora, true);
-    else location.hash = ancora;
+    // `pushState`, que o Next acompanha: com `location.hash` a entrada do histórico fica sem o estado dele, e o voltar a
+    // partir de outro documento mudaria o endereço sem mudar a tela. Ele não dispara "hashchange": rola e marca aqui.
+    if (doEndereco() !== ancora) history.pushState(null, '', `#${ancora}`);
+    rolarAte(ancora, true);
+    setAtual(ancora);
   }
 
   return (

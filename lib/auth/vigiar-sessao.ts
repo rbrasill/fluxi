@@ -12,7 +12,7 @@ export function vigiarSessao() {
       const alvo = typeof args[0] === 'string' ? args[0] : args[0] instanceof URL ? args[0].href : args[0].url;
       const u = new URL(alvo, location.origin);
       if (u.origin === location.origin && u.pathname.startsWith('/api/') && !u.pathname.startsWith('/api/auth/')) {
-        location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+        location.href = `/login?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
       }
     }
     return r;

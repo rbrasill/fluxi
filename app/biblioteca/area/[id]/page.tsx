@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBiblioteca } from '@/components/biblioteca/Contexto';
 import { Carregando, Falha, NaoEncontrado } from '@/components/biblioteca/Estados';
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
+import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { obterCatalogo } from '@/lib/biblioteca/cliente';
 import type { Catalogo } from '@/lib/biblioteca/tipos';
 
@@ -17,7 +18,7 @@ export default function AreaDaBiblioteca() {
   /** A resposta do pedido por área: `catalogo` nulo quando o pedido falhou. */
   const [procura, setProcura] = useState<{ id: string; catalogo: Catalogo | null } | null>(null);
   const [tentativa, setTentativa] = useState(0);
-  const vista = useRef<string | null>(null); // a área que já apareceu no catálogo do topo
+  const vista = useRef<{ id: string; org?: string } | null>(null); // a área que já apareceu no catálogo do topo, e onde
 
   const temArea = (c: Catalogo | null | undefined) => !!c?.areas.some((a) => a.id === id);
   const dados = temArea(catalogo) ? catalogo : temArea(procura?.catalogo) ? procura!.catalogo : null;
@@ -25,9 +26,10 @@ export default function AreaDaBiblioteca() {
 
   useEffect(() => {
     if (estado !== 'pronto') return;
-    if (catalogo?.areas.some((a) => a.id === id)) { vista.current = id; return; }
-    // A área estava à vista e saiu: a pessoa trocou de organização, e o topo já está indo para o início.
-    if (vista.current === id) return;
+    if (catalogo?.areas.some((a) => a.id === id)) { vista.current = { id, org: catalogo.organizacao?.id }; return; }
+    // A área estava à vista e a organização mudou: a pessoa trocou no topo, que já está indo para o início. Na mesma
+    // organização, ela saiu numa releitura: o pedido por área diz se ainda existe.
+    if (vista.current?.id === id && vista.current.org !== catalogo?.organizacao?.id) return;
     let valendo = true;
     obterCatalogo({ area: id }).then((c) => {
       if (!valendo) return;
@@ -39,6 +41,9 @@ export default function AreaDaBiblioteca() {
 
   const nome = estado === 'pronto' ? area?.nome : undefined;
   useEffect(() => { if (nome) document.title = `${nome} · Biblioteca INCFlow`; }, [nome]);
+
+  const chegou = estado === 'pronto' && (!!area || (procura?.id === id && !!procura.catalogo));
+  useFocoNoTitulo(chegou ? id : '');
 
   if (estado === 'erro') return <Falha aoTentar={recarregar} />;
   if (estado !== 'pronto') return <Carregando />;
