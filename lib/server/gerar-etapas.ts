@@ -7,7 +7,7 @@ import { textoDoDesenho } from '@/lib/processo/desenho';
 import { LIMITES_DAS_ETAPAS, equipeDaAtividade, lacunaDe, lacunasDe, lacunasNoLugar, nomesNasEtapas, ondeDaAtividade, repeteAEtapa, semLacunas, type Divergencia, type EtapaDoProcesso, type OpcaoDaDivergencia, type Passo, type PropostaDeEtapas } from '@/lib/processo/etapas';
 import { registrarUso } from './custos';
 import { custoAnalise, textoParaFluxograma } from './entrevistas';
-import { regrasConfirmadas } from './regras';
+import { blocoDasRegrasConfirmadas } from './regras';
 import * as guardadas from './etapas-guardadas';
 import * as fluxogramas from './fluxogramas';
 import { ErroApi } from './http';
@@ -444,12 +444,6 @@ async function escrever(p: { etapas: EtapaDoProcesso[]; divergencias: Divergenci
   return resultado.descricao;
 }
 
-/** As regras confirmadas do processo em texto; vazio se não há nenhuma que possa aparecer nas etapas (decisão 318). */
-async function blocoDasRegras(id: string) {
-  const regras = await regrasConfirmadas(id);
-  return regras.length ? `<regras_confirmadas>\n${regras.map((r) => `${r.codigo}: ${r.texto}`).join('\n')}\n</regras_confirmadas>` : '';
-}
-
 /** Gera a proposta de etapas do processo, para a pessoa conferir. */
 export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) => boolean): Promise<PropostaDeEtapas> {
   const inicio = Date.now();
@@ -458,7 +452,7 @@ export async function gerar(id: string, fontes: Fontes, vePop: (popId: string) =
   const atuais = atual.guardadas?.etapas ?? [];
   const [conversas, regras, desenho, pops, cadastrados, processo] = await Promise.all([
     textoParaFluxograma(id, fontes.entrevistas, 'etapas'), // já traz o nome, a área e a descrição do processo
-    fontes.regras ? blocoDasRegras(id) : '',
+    fontes.regras ? blocoDasRegrasConfirmadas(id) : '', // as regras confirmadas, sem as de acesso restrito (decisão 318)
     fontes.fluxograma ? blocoDoFluxograma(id) : '',
     fontes.pops ? blocoDosPops(id, vePop) : '',
     guardadas.nomesCadastrados(),

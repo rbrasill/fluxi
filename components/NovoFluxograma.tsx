@@ -4,13 +4,14 @@ import { avisar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { PreviaDoImportado } from '@/components/PreviaDoImportado';
+import { OpcaoDasRegras } from '@/components/regra/OpcaoDasRegras';
 import { useAoVoltar } from '@/components/processo/janela';
 import type { Importado } from '@/lib/importar/index.mjs';
 import { TIPOS_DE_FLUXOGRAMA, criar, gerarComIa, transcreverAudio, type BibliotecaDeFormas, type TipoDeFluxograma } from '@/lib/fluxogramas';
 
 // Cria o fluxograma do processo (um por processo, decisão 31): desenhado à mão ou gerado com IA a
-// partir de uma descrição, da transcrição ou do áudio de uma reunião, ou das conversas com a Maia sobre
-// o processo (decisão 63). Gravação de tela não vira fluxograma (decisão 33): ela serve só ao POP. Com
+// partir de uma descrição, da transcrição ou do áudio de uma reunião, ou das conversas de mapeamento com a Maia sobre
+// o processo (decisão 63), junto com as regras confirmadas dele (decisão 319). Gravação de tela não vira fluxograma (decisão 33): ela serve só ao POP. Com
 // `substituir`, o processo já tem fluxograma e a IA gera outro no lugar dele (o desenho atual é perdido;
 // o aviso fica no diálogo). Também traz o desenho pronto de outra ferramenta (Bizagi, Visio, BPMN ou XPDL), sem IA: a
 // conversão roda no navegador, o arquivo não é enviado, e o desenho entra como rascunho (decisões 220 e 224). Nos três
@@ -40,13 +41,15 @@ const duracao = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${Math.
 
 const EXTENSOES_TEXTO = ['.txt', '.vtt', '.srt', '.md'];
 
-export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is', modoInicial = 'manual', nomeSugerido = '', bibliotecaAtual, aoFechar, aoCriar }: {
+export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is', modoInicial = 'manual', nomeSugerido = '', bibliotecaAtual, regras = 0, regrasRestritas = 0, aoFechar, aoCriar }: {
   processoId: string;
   substituir?: boolean;
   tipo?: TipoDeFluxograma; // As Is (o padrão) ou To Be (decisão 207)
   modoInicial?: Modo;
   nomeSugerido?: string;
   bibliotecaAtual?: BibliotecaDeFormas; // ao gerar de novo: a escolha que o fluxograma já tem
+  regras?: number; // quantas regras confirmadas, sem acesso restrito, o processo tem: são as que a Maia lê (decisão 319)
+  regrasRestritas?: number; // quantas regras confirmadas de acesso restrito a pessoa vê: ficam de fora, e a janela avisa
   aoFechar: () => void;
   aoCriar: (id: string) => void;
 }) {
@@ -58,6 +61,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   // As conversas com a Maia deste processo que já têm resultado (null enquanto carrega) e as escolhidas.
   const [conversas, setConversas] = useState<EntrevistaDoProcesso[] | null>(null);
   const [marcadas, setMarcadas] = useState<string[]>([]);
+  const [comRegras, setComRegras] = useState(true);
   // Conversas que ainda têm etapas a confirmar: ficam fora da lista até alguém confirmar (decisão 166).
   const [aConfirmar, setAConfirmar] = useState<EntrevistaDoProcesso[]>([]);
   // O desenho convertido do arquivo escolhido (null até escolher) e o nome do arquivo.
@@ -76,9 +80,10 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
   const ocupado = etapa !== '';
 
   // As conversas já vêm todas marcadas, sem limite (decisão 294): o fluxograma do processo junta o que cada pessoa contou.
+  // Só as de mapeamento: as de regras de negócio não entram, a Maia lê as regras confirmadas do processo (decisão 319).
   const conhecidas = useRef<Set<string> | null>(null); // as conversas que já apareceram na lista (nulo: ainda não carregou)
   const carregarConversas = useCallback(() => listarEntrevistasDoProcesso(processoId)
-      .then((l) => { const comResultado = l.filter((x) => x.tem_resultado && !x.em_ligacao && !x.arquivado_em); /* as de mapeamento primeiro: as de regras de negócio só ajudam nas decisões (decisão 255) */ const prontas = comResultado.filter((x) => !x.etapas_a_confirmar).sort((a, b) => Number(a.finalidade === 'regras') - Number(b.finalidade === 'regras')); setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0)); /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ const antes = conhecidas.current; conhecidas.current = new Set(prontas.map((x) => x.id)); setConversas(prontas); /* na primeira vez, todas marcadas; depois fica o que a pessoa escolheu, e a que acabou de ficar pronta entra marcada */ setMarcadas((m) => prontas.filter((x) => (antes ? m.includes(x.id) || !antes.has(x.id) : true)).map((x) => x.id)); })
+      .then((l) => { const comResultado = l.filter((x) => x.finalidade !== 'regras' && x.tem_resultado && !x.em_ligacao && !x.arquivado_em); const prontas = comResultado.filter((x) => !x.etapas_a_confirmar); setAConfirmar(comResultado.filter((x) => x.etapas_a_confirmar > 0)); /* sem a conversa em ligação (decisão 69) nem as arquivadas (decisão 72) */ const antes = conhecidas.current; conhecidas.current = new Set(prontas.map((x) => x.id)); setConversas(prontas); /* na primeira vez, todas marcadas; depois fica o que a pessoa escolheu, e a que acabou de ficar pronta entra marcada */ setMarcadas((m) => prontas.filter((x) => (antes ? m.includes(x.id) || !antes.has(x.id) : true)).map((x) => x.id)); })
       .catch(() => { if (!conhecidas.current) setConversas([]); }), [processoId]);
   useEffect(() => { void carregarConversas(); }, [carregarConversas]);
   // A pessoa confirmou as etapas de uma conversa em outra aba e voltou: a lista se atualiza sozinha.
@@ -156,7 +161,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
       }
       if (fonte === 'maia') {
         setEtapa(`A Maia está lendo ${marcadas.length === 1 ? 'a conversa' : `as ${marcadas.length} conversas`} e montando o fluxograma… (pode levar alguns minutos)`);
-        const f = await gerarComIa({ entrevistas: marcadas, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
+        const f = await gerarComIa({ entrevistas: marcadas, regras: comRegras && regras > 0, origem: 'entrevista', nome: nome.trim() || undefined, processo_id: processoId, substituir, tipo, biblioteca });
         return abrirGerado(f);
       }
       let conteudo = texto;
@@ -173,9 +178,7 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
     }
   }
 
-  // A sequência do processo sai das conversas de mapeamento: só com as de regras de negócio não há o que desenhar.
-  const temMapeamento = !!conversas?.some((c) => marcadas.includes(c.id) && c.finalidade !== 'regras');
-  const podeEnviar = modo === 'importar' ? !!importado : modo !== 'ia' || (fonte === 'maia' ? temMapeamento : fonte === 'audio' ? !!audio : texto.trim().length >= 30);
+  const podeEnviar = modo === 'importar' ? !!importado : modo !== 'ia' || (fonte === 'maia' ? marcadas.length > 0 : fonte === 'audio' ? !!audio : texto.trim().length >= 30);
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="novo-titulo" onClick={() => !ocupado && aoFechar()}>
@@ -277,21 +280,24 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
                     </ul>
                   </div>
                 )}
-                {conversas?.length === 0 && aConfirmar.length === 0 && <p className="notice">Este processo ainda não tem conversa concluída com a Maia. Convide quem executa o processo na seção “Entrevistas com a Maia”; quando a conversa terminar, ela aparece aqui.</p>}
+                {conversas?.length === 0 && aConfirmar.length === 0 && <p className="notice">Este processo ainda não tem conversa de mapeamento concluída com a Maia. Convide quem executa o processo na seção “Entrevistas com a Maia”; quando a conversa terminar, ela aparece aqui.</p>}
                 {conversas && conversas.length > 0 && (
                   <>
-                    {marcadas.length > 0 && !temMapeamento && <p className="notice">Marque pelo menos uma conversa de mapeamento do processo. As conversas de regras de negócio ajudam nas decisões, mas não descrevem as etapas.</p>}
                     <div className="lista-pessoas conversas-fluxo" role="group" aria-label="Conversas com a Maia deste processo">
                       {conversas.map((c) => {
                         const marcada = marcadas.includes(c.id);
                         return (
                           <label key={c.id} className={`pessoa-opcao${marcada ? ' marcada' : ''}`}>
                             <input type="checkbox" checked={marcada} disabled={ocupado} onChange={() => alternar(c.id)} />
-                            <span className="pessoa-opcao-nome"><span>{c.entrevistado ?? 'Pessoa entrevistada'}{c.finalidade === 'regras' && <span className="chip-regra chip-maia chip-finalidade">Regras de negócio</span>}</span><small>{quandoFoiAEntrevista(c)}{c.duracao_s ? ` · ${duracao(c.duracao_s)}` : ''}</small></span>
+                            <span className="pessoa-opcao-nome"><span>{c.entrevistado ?? 'Pessoa entrevistada'}</span><small>{quandoFoiAEntrevista(c)}{c.duracao_s ? ` · ${duracao(c.duracao_s)}` : ''}</small></span>
                             {c.pendencias > 0 && <span className="pessoa-opcao-aviso">{c.pendencias} em aberto</span>}
                           </label>
                         );
                       })}
+                    </div>
+                    {/* As regras confirmadas do processo, no lugar das conversas de regras de negócio (decisão 319). */}
+                    <div className="lista-pessoas conversas-fluxo">
+                      <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} ajuda="Ajudam nas decisões do desenho" marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={ocupado} />
                     </div>
                   </>
                 )}
@@ -352,11 +358,10 @@ export function NovoFluxograma({ processoId, substituir = false, tipo = 'as_is',
         {etapa && <p className="form-etapa" role="status"><span className="spinner" />{etapa}</p>}
 
         <div className="dialog-actions ia-acoes">
-          {/* Só quando há o que escolher: com uma conversa, o aviso não ajuda a decidir nada. */}
+          {/* Só quando há o que escolher: com uma conversa, a contagem não diz nada. */}
           {modo === 'ia' && fonte === 'maia' && conversas && conversas.length > 1 && (
             <p className="notice nota-das-conversas" aria-live="polite">
               <b>{marcadas.length === 1 ? '1 conversa marcada' : `${marcadas.length} conversas marcadas`}</b>
-              <span>Quanto mais conversas, maior o tempo e o custo da análise da Maia.</span>
             </p>
           )}
           <button type="button" className="btn" onClick={aoFechar} disabled={ocupado}>Cancelar</button>

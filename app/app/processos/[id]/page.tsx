@@ -317,6 +317,8 @@ function ProcessoPage() {
   // Sem papel no processo, mas com algo dentro dele (decisão 179): a descrição, o fluxograma e os POPs que a pessoa vê.
   const veTudo = acesso.carregado ? acesso.pode('ver') : !acesso.ativo;
   const veRegras = acesso.carregado ? acesso.regras : !acesso.ativo;
+  // As regras confirmadas de acesso restrito que a pessoa vê: não vão para a Maia, e as janelas de gerar avisam (decisão 319).
+  const regrasRestritas = regras ? regras.confirmadas - regras.semRestricao : 0;
   const publicado = !!p.publicado_em;
   const naoPublicadas = publicado && (p.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = p.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão
@@ -441,7 +443,7 @@ function ProcessoPage() {
 
           {/* As etapas em texto (decisão 299), entre a descrição e o fluxograma. */}
           {p.etapas_disponivel && (
-            <EtapasDoProcesso processoId={p.id} guardadas={p.etapas} descricao={descricao} temFluxograma={!!p.fluxograma} pops={p.pops.filter((o) => !o.arquivado_em).length} regras={regras?.semRestricao ?? 0} leitura={semEdicao}
+            <EtapasDoProcesso processoId={p.id} guardadas={p.etapas} descricao={descricao} temFluxograma={!!p.fluxograma} pops={p.pops.filter((o) => !o.arquivado_em).length} regras={regras?.semRestricao ?? 0} regrasRestritas={regrasRestritas} leitura={semEdicao}
               aoMudar={(etapas) => { setP((x) => x && { ...x, etapas }); setMudouDesdePublicar(true); }} aoMudarDescricao={descricaoDasEtapas} />
           )}
 
@@ -643,6 +645,8 @@ function ProcessoPage() {
           substituir={fluxoDialogo.modo === 'substituir'}
           tipo={fluxoDialogo.tipo}
           nomeSugerido={p.nome}
+          regras={regras?.semRestricao ?? 0}
+          regrasRestritas={regrasRestritas}
           bibliotecaAtual={fluxoDialogo.modo === 'substituir' ? (fluxoDialogo.tipo === 'to_be' ? p.fluxograma_to_be : p.fluxograma)?.biblioteca : undefined}
           aoFechar={() => setFluxoDialogo(null)}
           aoCriar={(fid) => router.push(`/app/fluxogramas/${fid}`)}

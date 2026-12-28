@@ -1082,6 +1082,11 @@ html[data-menu='recolhido'] .side .conta-sair { margin: 0; }
 .pessoa-opcao-nome { display: flex; flex-direction: column; font-weight: 600; min-width: 0; }
 .pessoa-opcao-nome small { font-weight: 400; color: var(--muted); font-size: 12px; }
 .pessoa-opcao-aviso { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* A opção com o ícone da seção de onde ela vem, e a linha das regras de acesso restrito que ficam de fora (decisão 319). */
+.opcao-com-icone { display: inline-flex; align-items: flex-start; gap: 6px; }
+.opcao-com-icone svg { flex: none; margin-top: 2px; color: var(--neutro-texto-2); } /* na primeira linha, quando o nome quebra em duas */
+.pessoa-opcao-nome small.opcao-restritas { display: inline-flex; align-items: flex-start; gap: 5px; margin-top: 2px; color: var(--indigo-700); font-weight: 500; }
+.pessoa-opcao-nome small.opcao-restritas svg { flex: none; margin-top: 2px; }
 .convite-contagem { margin-right: auto; align-self: center; font-size: 13px; color: var(--muted); }
 .dialog .field textarea { padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--canto); font-size: 14px; font-weight: 500; font-family: inherit; resize: vertical; }
 .lista-entrevistas .linha-pop .pop-nome { min-width: 0; }
@@ -3534,6 +3539,9 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-bloco { display: flex; flex-direction: column; gap: 10px; }
 /* A janela fica dentro do cartão da página: sem o nome dela, o título do cartão (17px) ganharia deste. */
 .dialogo-gerar-etapas .etapas-bloco h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--neutro-texto); }
+/* O ícone da Maia na frente do título das conversas com ela (decisão 319). */
+.dialogo-gerar-etapas .etapas-bloco h3.titulo-da-maia { display: flex; align-items: center; gap: 6px; }
+.titulo-da-maia svg { flex: none; color: var(--maia-600); }
 .dialogo-gerar-etapas:focus, .dialogo-etapa:focus { outline: none; }
 .dialogo-gerar-etapas .lista-pessoas { max-height: 230px; }
 .etapas-duvida { margin: 0; padding: 12px 14px; border: 1px solid var(--neutro-borda); border-radius: var(--canto); min-width: 0; }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErroCliente } from '@/lib/fluxogramas';
 import { confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
+import { OpcaoDasRegras } from '@/components/regra/OpcaoDasRegras';
 import { listarEntrevistasDoProcesso, quandoFoiAEntrevista, type EntrevistaDoProcesso } from '@/lib/entrevistas';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { comRespostas, equipeDaAtividade, ondeDaAtividade, type EtapaDoProcesso, type EtapasGuardadas, type OpcaoDaDivergencia, type PropostaDeEtapas } from '@/lib/processo/etapas';
@@ -43,10 +44,12 @@ function Destacado({ texto, frase }: { texto: string; frase: string }) {
   return <>{texto.slice(0, onde)}<mark>{texto.slice(onde, fim)}</mark>{texto.slice(fim)}</>;
 }
 
-export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, pops, regras, aoSalvar, aoFechar }: {
+export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, pops, regras, regrasRestritas, aoSalvar, aoFechar }: {
   processoId: string; guardadas: EtapasGuardadas | null; descricao: string; temFluxograma: boolean; pops: number;
-  /** Quantas regras confirmadas, sem acesso restrito, o processo tem. */
+  /** Quantas regras confirmadas, sem acesso restrito, o processo tem: são as que a Maia lê. */
   regras: number;
+  /** Quantas regras confirmadas de acesso restrito a pessoa vê: ficam de fora, e a janela avisa (decisão 319). */
+  regrasRestritas: number;
   /** As etapas gravadas e a descrição nova em HTML (nula: fica a atual). `descricaoSalva` falso: a página ainda precisa gravá-la. */
   aoSalvar: (g: EtapasGuardadas, descricao: string | null, descricaoSalva: boolean) => void;
   aoFechar: () => void;
@@ -230,19 +233,20 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
     );
   }
 
-  const opcao = (id: string, rotulo: React.ReactNode, nota: string, marcada: boolean, aoMudar: () => void, indisponivel = false) => (
+  // `icone`: as fontes de "Usar também" levam o ícone da seção de onde vêm (decisão 319).
+  const opcao = (id: string, rotulo: React.ReactNode, nota: string, marcada: boolean, aoMudar: () => void, indisponivel = false, icone = '') => (
     <label key={id} className={`pessoa-opcao${marcada && !indisponivel ? ' marcada' : ''}${indisponivel ? ' indisponivel' : ''}`}>
       <input type="checkbox" checked={marcada && !indisponivel} disabled={!!ocupado || indisponivel} onChange={aoMudar} />
-      <span className="pessoa-opcao-nome"><span>{rotulo}</span><small>{nota}</small></span>
+      <span className="pessoa-opcao-nome"><span className={icone ? 'opcao-com-icone' : undefined}>{icone && <Icone nome={icone} tamanho={16} />}{rotulo}</span><small>{nota}</small></span>
     </label>
   );
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-gerar" onClick={(ev) => { if (ev.target === ev.currentTarget) void cancelar(); }}>
       <form ref={caixa} tabIndex={-1} className="dialog dialog-lg dialogo-gerar-etapas" onSubmit={(ev) => { ev.preventDefault(); void gerar(); }}>
         <h2 id="titulo-gerar">{guardadas?.etapas.length ? 'Gerar as etapas de novo' : 'Gerar as etapas do processo'}</h2>
-        {!!guardadas?.etapas.length && <p className="aviso">{editadas ? 'As etapas que alguém editou ou incluiu são mantidas. As outras são substituídas.' : 'As etapas atuais serão substituídas pelas novas.'}</p>}
+        {!!guardadas?.etapas.length && <p className="aviso">{editadas ? 'As etapas editadas ou adicionadas manualmente serão mantidas. As demais serão substituídas.' : 'As etapas atuais serão substituídas pelas novas.'}</p>}
         <div className="etapas-bloco">
-          <h3>Conversas com a Maia</h3>
+          <h3 className="titulo-da-maia"><Icone nome="ia" tamanho={16} />Conversas com a Maia</h3>
           {conversas === null && <p className="notice">Carregando as conversas…</p>}
           {aConfirmar.length > 0 && (
             <div className="aviso conversas-a-confirmar">
@@ -263,9 +267,9 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
         <div className="etapas-bloco">
           <h3>Usar também</h3>
           <div className="lista-pessoas">
-            {opcao('regras', 'Regras confirmadas', regras ? `${regras === 1 ? '1 regra' : `${regras} regras`} da aba Regras do processo. Ajudam nas condições de cada etapa` : 'Este processo ainda não tem regra confirmada', comRegras, () => setComRegras((x) => !x), !regras)}
-            {opcao('fluxograma', 'Fluxograma As Is', temFluxograma ? 'Confirma a ordem das etapas' : 'Este processo ainda não tem fluxograma', fluxograma, () => setFluxograma((x) => !x), !temFluxograma)}
-            {opcao('pops', 'POPs do processo', pops ? 'Completam o que as conversas não disseram' : 'Este processo ainda não tem POP', comPops, () => setComPops((x) => !x), !pops)}
+            <OpcaoDasRegras disponiveis={regras} restritas={regrasRestritas} ajuda="Ajudam nas condições de cada etapa" marcada={comRegras} aoMudar={() => setComRegras((x) => !x)} desligada={!!ocupado} />
+            {opcao('fluxograma', 'Fluxograma As Is', temFluxograma ? 'Confirma a ordem das etapas' : 'Este processo ainda não tem fluxograma', fluxograma, () => setFluxograma((x) => !x), !temFluxograma, 'fluxo')}
+            {opcao('pops', 'POPs do processo', pops ? 'Completam o que as conversas não disseram' : 'Este processo ainda não tem POP', comPops, () => setComPops((x) => !x), !pops, 'pop')}
           </div>
         </div>
         {erro && <p className="form-erro" role="alert">{erro}</p>}
@@ -274,7 +278,6 @@ export function GerarEtapas({ processoId, guardadas, descricao, temFluxograma, p
           {!!conversas && conversas.length > 1 && (
             <p className="notice nota-das-conversas" aria-live="polite">
               <b>{marcadas.length === 1 ? '1 conversa marcada' : `${marcadas.length} conversas marcadas`}</b>
-              <span>Quanto mais conversas, maior o tempo e o custo da análise da Maia.</span>
             </p>
           )}
           <button type="button" className="btn" onClick={() => void cancelar()} disabled={!!ocupado}>Cancelar</button>

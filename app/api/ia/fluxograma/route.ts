@@ -6,17 +6,20 @@ import { custoAnalise, marcarEtapasNoFluxograma, textoParaFluxograma } from '@/l
 import { registrarUso } from '@/lib/server/custos';
 import { contextoDoProcesso } from '@/lib/server/contexto-do-processo';
 import { BIBLIOTECAS, TIPOS, criar } from '@/lib/server/fluxogramas';
+import { blocoDasRegrasConfirmadas } from '@/lib/server/regras';
 import { ErroApi, responder } from '@/lib/server/http';
 import { extrairFluxo, type UsoIa } from '@/lib/server/ia';
 
 export const maxDuration = 300;
 
 // O fluxograma nasce de um texto (descrição ou transcrição de reunião) ou de conversas com a Maia sobre o
-// processo (decisão 63): nesse caso vêm os ids das conversas, e o servidor monta o texto.
+// processo (decisão 63): nesse caso vêm os ids das conversas, e o servidor monta o texto. Com `regras`, a lista das
+// regras confirmadas do processo vai junto, sem as de acesso restrito (decisão 319).
 const Pedido = z.object({
   nome: z.string().trim().max(200).optional(),
   texto: z.string().trim().max(400_000).optional(),
   entrevistas: z.array(z.string().uuid()).min(1, 'Escolha pelo menos uma conversa.').optional(), // sem limite de quantidade (decisão 294)
+  regras: z.boolean().default(true), // só vale com as conversas; a aba aberta antes da mudança não manda, e as regras entram
   origem: z.enum(['descricao', 'transcricao', 'entrevista']),
   processo_id: z.string().uuid().optional(),
   substituir: z.boolean().optional(), // o processo já tem fluxograma: troca o desenho
@@ -33,7 +36,8 @@ export const POST = (req: Request) =>
     let contexto = ''; // o bloco <processo>; nas conversas com a Maia ele já vem dentro do texto
     if (p.origem === 'entrevista') {
       if (!p.processo_id || !p.entrevistas?.length) throw new ErroApi(400, 'Escolha pelo menos uma conversa com a Maia deste processo.');
-      texto = await textoParaFluxograma(p.processo_id, p.entrevistas);
+      const [conversas, regras] = await Promise.all([textoParaFluxograma(p.processo_id, p.entrevistas), p.regras ? blocoDasRegrasConfirmadas(p.processo_id) : '']);
+      texto = [conversas, regras].filter(Boolean).join('\n\n');
     } else {
       if ((p.texto ?? '').length < 30) throw new ErroApi(400, 'Descreva o processo com mais detalhes.');
       texto = p.texto!;
