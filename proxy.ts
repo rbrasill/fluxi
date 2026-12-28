@@ -23,6 +23,8 @@ const ESCRITA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  */
 const DOWNLOADS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^\/api\/organizacoes\/([0-9a-f-]{36})\/relatorio\/?$/i, (m) => `/app/organizacoes/${m[1]}`],
+  [/^\/api\/biblioteca\/processos\/([0-9a-f-]{36})\/pdf\/?$/i, (m) => `/biblioteca/processo/${m[1]}`],
+  [/^\/api\/biblioteca\/pops\/([0-9a-f-]{36})\/pdf\/?$/i, (m) => `/biblioteca/pop/${m[1]}`],
 ];
 function paraOLogin(req: NextRequest) {
   if (req.method !== 'GET') return null;

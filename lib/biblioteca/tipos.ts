@@ -9,8 +9,9 @@ import type { ReferenciaPublica } from '@/lib/publico';
 
 export type Ref = { id: string; nome: string };
 export type AreaDaBiblioteca = { id: string; nome: string; descricao: string };
-export type ProcessoNoCatalogo = { id: string; codigo: string; nome: string; area_id: string; publicado: boolean; resumo: string; versao: string | null; publicado_em: string | null; pops: number };
-export type PopNoCatalogo = { id: string; codigo: string; identificacao: string; nome: string; processo_id: string; area_id: string; resumo: string; versao: string; publicado_em: string };
+// `codigo` é o de hoje; `codigo_publicado`, o que ficou na versão publicada, só quando é outro (a busca aceita os dois).
+export type ProcessoNoCatalogo = { id: string; codigo: string; codigo_publicado?: string | null; nome: string; area_id: string; publicado: boolean; resumo: string; versao: string | null; publicado_em: string | null; pops: number };
+export type PopNoCatalogo = { id: string; codigo: string; codigo_publicado?: string | null; identificacao: string; nome: string; processo_id: string; area_id: string; resumo: string; versao: string; publicado_em: string };
 export type Catalogo = { organizacoes: Ref[]; organizacao: Ref | null; areas: AreaDaBiblioteca[]; processos: ProcessoNoCatalogo[]; pops: PopNoCatalogo[] };
 export type ItemDoCatalogo = ({ tipo: 'processo' } & ProcessoNoCatalogo) | ({ tipo: 'pop' } & PopNoCatalogo);
 

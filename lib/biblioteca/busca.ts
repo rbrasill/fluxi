@@ -50,10 +50,17 @@ export function buscarNoCatalogo(c: Catalogo, q: string, filtros: { tipo?: 'proc
   const areas = new Map(c.areas.map((a) => [a.id, a.nome]));
   const processos = new Map(c.processos.map((p) => [p.id, p.nome]));
 
+  /** Uma letra só, enquanto a pessoa começa a escrever: os nomes com uma palavra que começa por ela. */
+  const letra = ts.length === 1 && ts[0].length === 1 ? ts[0] : null;
+
   /** A nota do item; zero quando algum termo não casa. */
   const nota = (i: ItemDoCatalogo) => {
-    if (codigo.length >= 3 && semPontuacao(i.codigo + (i.tipo === 'pop' ? i.identificacao : '')).includes(codigo)) return 60;
-    const nome = pal(i.nome), processo = pal((i.tipo === 'pop' && processos.get(i.processo_id)) || ''), area = pal(areas.get(i.area_id) ?? '');
+    // Cada código por si: juntos, o fim de um e o começo do outro dariam um achado falso.
+    const codigos = [i.codigo, i.codigo_publicado ?? '', i.tipo === 'pop' ? i.identificacao : ''];
+    if (codigo.length >= 3 && codigos.some((c) => semPontuacao(c).includes(codigo))) return 60;
+    const nome = pal(i.nome);
+    if (letra) return nome.some((p) => p.startsWith(letra)) ? 1 : 0;
+    const processo = pal((i.tipo === 'pop' && processos.get(i.processo_id)) || ''), area = pal(areas.get(i.area_id) ?? '');
     let soma = 0;
     for (const t of ts) {
       const valor = Math.max(melhor(t, nome) * 10, melhor(t, processo) * 5, melhor(t, area) * 4);

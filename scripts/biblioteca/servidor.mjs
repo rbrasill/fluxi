@@ -1,9 +1,13 @@
 // O servidor da Biblioteca (lib/server/biblioteca.ts) com um banco de mentira: quem consulta o quê, e o que nunca sai.
 // O banco responde no lugar da rede (`fetch`), com as linhas fictícias de dados.mjs. A classe `Acesso` é a de verdade.
+import { isDeepStrictEqual } from 'node:util';
+import { GET as rotaDoSvg } from '../../app/api/biblioteca/processos/[id]/svg/route.ts';
 import { Acesso } from '../../lib/server/acesso.ts';
-import { abrirArquivo, pdfDoPop, pdfDoProcesso, pop, processo, svgDoProcesso } from '../../lib/server/biblioteca.ts';
+import { abrirArquivo, catalogo, pdfDoPop, pdfDoProcesso, pop, processo, svgDoProcesso } from '../../lib/server/biblioteca.ts';
 import { TENANT_PADRAO } from '../../lib/server/supabase.ts';
-import { A1, A2, A_DA_O2, O1, O2, P1, P2, P_ARQUIVADO, P_DA_O2, P_FORA, Q1, Q2, Q_ARQUIVADO, Q_RASCUNHO, linhas } from './dados.mjs';
+import {
+  A1, A2, A_DA_O2, CODIGO_ANTIGO_P1, CODIGO_ANTIGO_Q1, O1, O2, P1, P2, P_ARQUIVADO, P_DA_O2, P_FORA, Q1, Q2, Q_ARQUIVADO, Q_RASCUNHO, linhas as linhasComuns,
+} from './dados.mjs';
 
 const EU = '50000000-0000-4000-8000-000000000001';
 const ARQUIVO = '60000000-0000-4000-8000-000000000001';
@@ -11,6 +15,23 @@ const ARQUIVO_FORA = '60000000-0000-4000-8000-000000000002';
 const POP_DE_OUTRO_CLIENTE = '40000000-0000-4000-8000-000000000098';
 const PROCESSO_DE_OUTRO_CLIENTE = '30000000-0000-4000-8000-000000000098';
 const OUTRO_CLIENTE = '70000000-0000-4000-8000-000000000001';
+
+// Além das linhas em comum: um processo publicado antes do versionamento e dois POPs de acesso restrito em P2.
+const P_ANTIGO = '30000000-0000-4000-8000-000000000097';
+const Q_RESTRITO = '40000000-0000-4000-8000-000000000097', Q_RESTRITO_2 = '40000000-0000-4000-8000-000000000096';
+const popRestrito = (id, codigo, nome, identificacao) => ({
+  id, codigo, processo_id: P2, status: 'publicado', arquivado_em: null, versao: '1.0.0',
+  publicacao: { nome, codigo, identificacao, publicado_em: '2026-12-06T13:00:00.000Z', objetivo: 'Assunto reservado.' },
+});
+const linhas = {
+  ...linhasComuns,
+  processos: [...linhasComuns.processos, {
+    id: P_ANTIGO, codigo: 'PR-TTT-UUU-888', nome: 'RASCUNHO estoque', area_id: A2, arquivado_em: null,
+    publicacao: { nome: 'Controle de estoque', codigo: 'TT12-UU34', descricao: 'Mantém o saldo em dia.', publicado_em: '2026-03-02T13:00:00.000Z' },
+  }],
+  // A ordem por nome é o contrário da ordem por identificação.
+  pops: [...linhasComuns.pops, popRestrito(Q_RESTRITO, 'PO-RRR-SSS-111', 'Apurar avaria', 'ALMX-003'), popRestrito(Q_RESTRITO_2, 'PO-RRR-SSS-222', 'Bloquear lote', 'ALMX-002')],
+};
 
 // --- As linhas do banco: o publicado e, ao lado, o que está em trabalho e nunca pode sair ---
 
@@ -28,8 +49,12 @@ function tabelas() {
     descricao: DE_TRABALHO,
     publicado_em: p.publicacao?.publicado_em ?? null,
     area: areas.find((a) => a.id === p.area_id),
-    publicacao: p.publicacao && { ...p.publicacao, codigo: p.codigo, versao_hash: 'h', fluxograma: { nome: 'Fluxo', link_publico: 'link', atualizado_em: p.publicacao.publicado_em } },
-    publicacao_svg: p.publicacao && '<svg/>',
+    publicacao: p.publicacao && {
+      ...p.publicacao,
+      versao_hash: 'h',
+      ...(p.id === P_ANTIGO ? {} : { fluxograma: { nome: 'Fluxo', link_publico: 'link', atualizado_em: p.publicacao.publicado_em } }),
+    },
+    publicacao_svg: p.publicacao && p.id !== P_ANTIGO ? '<svg/>' : null,
   }));
   const p1 = processos.find((p) => p.id === P1);
   Object.assign(p1.publicacao, {
@@ -48,7 +73,7 @@ function tabelas() {
     processo: processos.find((p) => p.id === o.processo_id),
     publicacao: o.publicacao && {
       ...o.publicacao,
-      codigo: o.codigo, versao: o.versao, versao_hash: 'h', autor: '', criado_em: '2026-10-01', historico: [],
+      versao: o.versao, versao_hash: 'h', autor: '', criado_em: '2026-10-01', historico: [],
       arquivos: o.id === Q1 ? [{ id: ARQUIVO, nome: 'tabela.pdf', descricao: 'Tabela de prazos' }] : [],
       conteudo: { objetivo: `<p>${referencia('pop', Q2, 'entrega salva no texto')}</p>`, procedimentos: [{ nome: 'Abrir', passos: [{ texto: 'Abra o sistema.' }] }], envolvidos: [], executor: 'Comprador' },
     },
@@ -97,15 +122,15 @@ function bancoDeMentira(pedidos) {
 
 // --- As pessoas ---
 
-// O1 > A1 > P1, de acesso restrito (Q1) e O1 > A2 > P2 (Q2); O2 > A_DA_O2 > P_DA_O2
-const doPop = (processo_id) => ({ processo_id, restrito: false, responsavel: null, validador: null, criador: null });
+// O1 > A1 > P1, de acesso restrito (Q1); O1 > A2 > P2 (Q2 e os dois POPs de acesso restrito) e P_ANTIGO; O2 > A_DA_O2 > P_DA_O2
+const doPop = (processo_id, restrito = false) => ({ processo_id, restrito, responsavel: null, validador: null, criador: null });
 const estrutura = () => ({
   areas: new Map([[A1, { organizacao_id: O1, restrito: false }], [A2, { organizacao_id: O1, restrito: false }], [A_DA_O2, { organizacao_id: O2, restrito: false }]]),
-  processos: new Map([[P1, { area_id: A1, restrito: true, confirmador: null }], [P2, { area_id: A2, restrito: false, confirmador: null }], [P_DA_O2, { area_id: A_DA_O2, restrito: false, confirmador: null }]]),
-  pops: new Map([[Q1, doPop(P1)], [Q2, doPop(P2)]]),
+  processos: new Map([[P1, { area_id: A1, restrito: true, confirmador: null }], [P2, { area_id: A2, restrito: false, confirmador: null }], [P_ANTIGO, { area_id: A2, restrito: false, confirmador: null }], [P_DA_O2, { area_id: A_DA_O2, restrito: false, confirmador: null }]]),
+  pops: new Map([[Q1, doPop(P1)], [Q2, doPop(P2)], [Q_RESTRITO, doPop(P2, true)], [Q_RESTRITO_2, doPop(P2, true)]]),
   areasDaOrganizacao: new Map([[O1, [A1, A2]], [O2, [A_DA_O2]]]),
-  processosDaArea: new Map([[A1, [P1]], [A2, [P2]], [A_DA_O2, [P_DA_O2]]]),
-  popsDoProcesso: new Map([[P1, [Q1]], [P2, [Q2]]]),
+  processosDaArea: new Map([[A1, [P1]], [A2, [P2, P_ANTIGO]], [A_DA_O2, [P_DA_O2]]]),
+  popsDoProcesso: new Map([[P1, [Q1]], [P2, [Q2, Q_RESTRITO, Q_RESTRITO_2]]]),
   popComoNivel: true,
 });
 const pessoa = { id: EU, nome: 'Pessoa de teste', email: 'teste@exemplo.com', nivel: 'comum' };
@@ -126,6 +151,7 @@ async function conferir(confere, pedidos) {
   const daOrganizacao = leitorEm(`organizacao:${O1}`);
   const deTudo = leitorEm(`organizacao:${O1}`, `organizacao:${O2}`, `processo:${P1}`);
   const admin = new Acesso({ ...pessoa, nivel: 'admin' }, true, null, null);
+  const modoAntigo = new Acesso(pessoa, false, null, null); // antes dos papéis: todo mundo consulta tudo
 
   // Quem não consulta recebe "não encontrado", igual ao que não existe.
   confere('sem acesso: processo', await resposta(() => processo(semNada, P1)) === SEM_PROCESSO);
@@ -148,6 +174,7 @@ async function conferir(confere, pedidos) {
   // Quem tem papel: tudo o que foi publicado, inclusive ligações com outra organização que a pessoa consulta.
   const completo = await processo(deTudo, P1);
   confere('processo: o publicado', completo.publicado && completo.nome === 'Compra de materiais' && completo.etapas.length === 1 && completo.pops.length === 1 && !completo.pode_editar, completo);
+  confere('processo: o código de hoje, não o da publicação', completo.codigo === 'PR-AAA-BBB-222' && completo.pops[0].codigo === 'PO-EEE-FFF-444', completo);
   confere('processo: nada de trabalho', soPublicado(completo), completo);
   confere('processo: vizinho publicado de outra organização, com a área', completo.anteriores.length === 1 && completo.anteriores[0].id === P_DA_O2 && completo.anteriores[0].area === 'Vendas', completo.anteriores);
   confere('processo: vizinho não publicado não aparece', completo.posteriores.length === 0, completo.posteriores);
@@ -164,16 +191,53 @@ async function conferir(confere, pedidos) {
   confere('só um POP: nada de trabalho no processo', soPublicado(contexto), contexto);
   const oPop = await pop(soDoPop, Q1);
   confere('só um POP: abre com a página pública desligada', oPop.nome === 'Abrir pedido de compra no sistema' && oPop.processo.nome === 'Compra de materiais' && oPop.processo.publicado, oPop);
+  confere('POP: o código de hoje, não o da publicação', oPop.codigo === 'PO-EEE-FFF-444', oPop.codigo);
   confere('POP: referência ao que não consulta sai', Object.keys(oPop.referencias).length === 0 && !JSON.stringify(oPop).includes('Conferir entrega'), oPop.referencias);
   confere('POP: nada de trabalho', soPublicado(oPop), oPop);
   const comReferencia = await pop(deTudo, Q1);
   confere('POP: quem consulta o destino recebe o nome publicado', comReferencia.referencias[`pop:${Q2}`]?.nome === 'Conferir entrega do fornecedor' && soPublicado(comReferencia), comReferencia.referencias);
+
+  // POP de acesso restrito: quem não está na lista dele não o encontra, nem na lista nem pelo endereço.
+  const ids = (itens) => itens.map((i) => i.id).sort().join();
+  const doProcesso2 = (c) => c.processos.find((p) => p.id === P2);
+  const semORestrito = await catalogo(daOrganizacao, {});
+  confere('POP restrito: fora do catálogo e da contagem do processo', ids(semORestrito.pops) === Q2 && doProcesso2(semORestrito).pops === 1 && !JSON.stringify(semORestrito).includes('Apurar avaria'), semORestrito);
+  confere('POP restrito: 404 pelo endereço', await resposta(() => pop(daOrganizacao, Q_RESTRITO)) === SEM_POP && await resposta(() => pdfDoPop(daOrganizacao, Q_RESTRITO, 'https://x.test')) === SEM_POP);
+  confere('POP restrito: fora dos outros POPs do processo', (await pop(daOrganizacao, Q2)).outros.length === 0);
+  const naLista = leitorEm(`organizacao:${O1}`, `pop:${Q_RESTRITO}`);
+  const comORestrito = await catalogo(naLista, {});
+  confere('POP restrito: quem está na lista vê esse, e só esse', ids(comORestrito.pops) === ids([{ id: Q2 }, { id: Q_RESTRITO }]) && doProcesso2(comORestrito).pops === 2, comORestrito);
+  confere('POP restrito: quem está na lista abre', (await pop(naLista, Q_RESTRITO)).nome === 'Apurar avaria');
+
+  // O catálogo inteiro, com o acesso de verdade.
+  confere('catálogo: processo restrito fora, os outros da organização dentro', ids(semORestrito.processos) === ids([{ id: P2 }, { id: P_ANTIGO }]) && ids(semORestrito.organizacoes) === O1, semORestrito);
+  const comPapelNoProcesso = await catalogo(leitorEm(`processo:${P2}`), {});
+  confere('catálogo: papel só num processo', ids(comPapelNoProcesso.processos) === P2 && ids(comPapelNoProcesso.pops) === Q2 && ids(comPapelNoProcesso.areas) === A2 && doProcesso2(comPapelNoProcesso).pops === 1, comPapelNoProcesso);
+  confere('catálogo: sem acesso, vazio', (await catalogo(semNada, {})).organizacao === null);
+  const doAdmin = await catalogo(admin, {});
+  confere('catálogo: administrador vê tudo o que está publicado', ids(doAdmin.processos) === ids([{ id: P1 }, { id: P2 }, { id: P_ANTIGO }]) && ids(doAdmin.pops) === ids([{ id: Q1 }, { id: Q2 }, { id: Q_RESTRITO }, { id: Q_RESTRITO_2 }]) && doAdmin.organizacoes.length === 2 && doProcesso2(doAdmin).pops === 3, doAdmin);
+  confere('catálogo: nada de trabalho', soPublicado(doAdmin), doAdmin);
+  confere('catálogo: o código de hoje e o da publicação', doAdmin.processos.find((p) => p.id === P1).codigo_publicado === CODIGO_ANTIGO_P1 && doAdmin.pops.find((o) => o.id === Q1).codigo_publicado === CODIGO_ANTIGO_Q1 && doAdmin.pops.find((o) => o.id === Q2).codigo_publicado === null, doAdmin);
+  confere('modo antigo de acesso: o mesmo catálogo do administrador', isDeepStrictEqual(await catalogo(modoAntigo, {}), doAdmin));
+  confere('modo antigo de acesso: processo com os vizinhos, e POP', (await processo(modoAntigo, P1)).anteriores[0]?.id === P_DA_O2 && (await pop(modoAntigo, Q_RESTRITO)).id === Q_RESTRITO);
+
+  // Os POPs de um processo vêm pela identificação, não pelo nome.
+  const emOrdem = (itens) => itens.map((o) => o.identificacao).join();
+  confere('POPs do processo, por identificação', emOrdem((await processo(admin, P2)).pops) === 'ALMX-001,ALMX-002,ALMX-003');
+  confere('outros POPs, por identificação', emOrdem((await pop(admin, Q2)).outros) === 'ALMX-002,ALMX-003');
+
+  // Publicação antiga: sem versão, etapas, conexões nem fluxograma.
+  const antigo = await processo(daOrganizacao, P_ANTIGO);
+  confere('publicação antiga: abre sem o que não existia', antigo.publicado && antigo.nome === 'Controle de estoque' && antigo.codigo === 'PR-TTT-UUU-888' && antigo.versao === null && antigo.publicado_em === '2026-03-02T13:00:00.000Z' && !antigo.tem_fluxograma && [antigo.etapas, antigo.anteriores, antigo.posteriores, antigo.pops].every((l) => l.length === 0), antigo);
+  confere('publicação antiga: sem fluxograma e sem etapas para o PDF', await resposta(() => svgDoProcesso(P_ANTIGO)) === SEM_PROCESSO && await resposta(() => pdfDoProcesso(P_ANTIGO)) === '409 Este processo ainda não tem etapas para baixar.');
 
   // Processo sem publicação: só o caminho até os POPs.
   const semPublicacao = await processo(daOrganizacao, P2);
   confere('processo não publicado: só nome e POPs', !semPublicacao.publicado && semPublicacao.nome === 'Recebimento' && semPublicacao.descricao === '' && semPublicacao.etapas.length === 0 && !semPublicacao.tem_fluxograma && semPublicacao.pops.length === 1 && soPublicado(semPublicacao), semPublicacao);
   confere('processo não publicado: sem fluxograma e sem PDF', await resposta(() => svgDoProcesso(P2)) === SEM_PROCESSO && await resposta(() => pdfDoProcesso(P2)) === SEM_PROCESSO);
   confere('processo publicado: a imagem guardada', await svgDoProcesso(P1) === '<svg/>');
+  const imagem = await rotaDoSvg(new Request('https://x.test'), { params: Promise.resolve({ id: P1 }) });
+  confere('fluxograma: sem cache, para a publicação nova aparecer logo', imagem.status === 200 && imagem.headers.get('cache-control') === 'private, no-cache' && imagem.headers.get('content-security-policy').startsWith("default-src 'none'"), imagem.status);
 
   // Arquivo: só o que está na versão publicada, e só se ainda existir (aqui não há cadastro de arquivos).
   confere('arquivo fora da publicação', await resposta(() => abrirArquivo(Q1, ARQUIVO_FORA)) === SEM_ARQUIVO);
@@ -200,7 +264,8 @@ async function conferir(confere, pedidos) {
 }
 
 export default async function (confere) {
-  const variaveis = { SUPABASE_URL: 'http://banco.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste' };
+  // Sem o segredo do login, a rota roda no modo aberto do desenvolvimento.
+  const variaveis = { SUPABASE_URL: 'http://banco.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste', INC_AUTH_SECRET: '' };
   const antes = Object.fromEntries(Object.keys(variaveis).map((nome) => [nome, process.env[nome]]));
   const redeDeVerdade = globalThis.fetch;
   const pedidos = [];

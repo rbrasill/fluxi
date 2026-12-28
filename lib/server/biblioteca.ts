@@ -15,7 +15,7 @@ import { TENANT_PADRAO, supabase } from './supabase';
 import * as telas from './telas';
 
 // A Biblioteca (decisão 323) no servidor: lê só o que foi publicado. Do cadastro atual vêm os nomes de organização,
-// área e do processo ainda não publicado; nunca o conteúdo de trabalho.
+// área e do processo ainda não publicado, e o código (as publicações antigas guardam o da época); nunca o conteúdo de trabalho.
 
 const VALIDADE_MS = 30_000; // quanto uma publicação pode demorar para aparecer
 const PAGINA = 1000; // o banco devolve no máximo 1.000 linhas por consulta
@@ -33,26 +33,26 @@ async function ler<T>(tabela: string, campos: string): Promise<T[]> {
 
 type Processo = LinhasDoCatalogo['processos'][number];
 type Pop = LinhasDoCatalogo['pops'][number];
-type LinhaDoProcesso = Omit<Processo, 'publicacao'> & { pub_nome: string | null; pub_descricao: string | null; pub_versao: string | null; pub_em: string | null };
-type LinhaDoPop = Omit<Pop, 'publicacao'> & { pub_nome: string | null; pub_identificacao: string | null; pub_em: string | null; pub_objetivo: string | null };
+type LinhaDoProcesso = Omit<Processo, 'publicacao'> & { pub_nome: string | null; pub_codigo: string | null; pub_descricao: string | null; pub_versao: string | null; pub_em: string | null };
+type LinhaDoPop = Omit<Pop, 'publicacao'> & { pub_nome: string | null; pub_codigo: string | null; pub_identificacao: string | null; pub_em: string | null; pub_objetivo: string | null };
 
 async function buscarLinhas(): Promise<LinhasDoCatalogo> {
   const [organizacoes, areas, processos, pops] = await Promise.all([
     ler<LinhasDoCatalogo['organizacoes'][number]>('organizacoes', 'id, nome'),
     ler<LinhasDoCatalogo['areas'][number]>('areas', 'id, nome, descricao, organizacao_id'),
-    ler<LinhaDoProcesso>('processos', 'id, codigo, nome, area_id, arquivado_em, pub_nome:publicacao->>nome, pub_descricao:publicacao->>descricao, pub_versao:publicacao->>versao, pub_em:publicacao->>publicado_em'),
-    ler<LinhaDoPop>('pops', 'id, codigo, processo_id, status, arquivado_em, versao, pub_nome:publicacao->>nome, pub_identificacao:publicacao->>identificacao, pub_em:publicacao->>publicado_em, pub_objetivo:publicacao->conteudo->>objetivo'),
+    ler<LinhaDoProcesso>('processos', 'id, codigo, nome, area_id, arquivado_em, pub_nome:publicacao->>nome, pub_codigo:publicacao->>codigo, pub_descricao:publicacao->>descricao, pub_versao:publicacao->>versao, pub_em:publicacao->>publicado_em'),
+    ler<LinhaDoPop>('pops', 'id, codigo, processo_id, status, arquivado_em, versao, pub_nome:publicacao->>nome, pub_codigo:publicacao->>codigo, pub_identificacao:publicacao->>identificacao, pub_em:publicacao->>publicado_em, pub_objetivo:publicacao->conteudo->>objetivo'),
   ]);
   return {
     organizacoes,
     areas: areas.map((a) => ({ ...a, descricao: a.descricao ?? '' })),
-    processos: processos.map(({ pub_nome, pub_descricao, pub_versao, pub_em, ...p }) => ({
+    processos: processos.map(({ pub_nome, pub_codigo, pub_descricao, pub_versao, pub_em, ...p }) => ({
       ...p,
-      publicacao: pub_em ? { nome: pub_nome ?? '', descricao: textoPuro(pub_descricao), versao: pub_versao ?? undefined, publicado_em: pub_em } : null,
+      publicacao: pub_em ? { nome: pub_nome ?? '', codigo: pub_codigo, descricao: textoPuro(pub_descricao), versao: pub_versao ?? undefined, publicado_em: pub_em } : null,
     })),
-    pops: pops.map(({ pub_nome, pub_identificacao, pub_em, pub_objetivo, ...o }) => ({
+    pops: pops.map(({ pub_nome, pub_codigo, pub_identificacao, pub_em, pub_objetivo, ...o }) => ({
       ...o,
-      publicacao: pub_em ? { nome: pub_nome ?? '', identificacao: pub_identificacao ?? '', publicado_em: pub_em, objetivo: textoPuro(pub_objetivo) } : null,
+      publicacao: pub_em ? { nome: pub_nome ?? '', codigo: pub_codigo, identificacao: pub_identificacao ?? '', publicado_em: pub_em, objetivo: textoPuro(pub_objetivo) } : null,
     })),
   };
 }
@@ -78,12 +78,13 @@ export async function catalogo(acesso: Acesso, pedido: { org?: string | null; ar
  * outra organização, e o catálogo da página traz uma por vez.
  */
 async function catalogoInteiro(acesso: Acesso): Promise<Catalogo> {
-  const linhas = await linhasDoCatalogo();
-  const da = (org: string | null) => montarCatalogo(linhas, (t, id) => acesso.consulta(t, id), { org });
-  const base = da(null);
-  const partes = base.organizacoes.map((o) => (o.id === base.organizacao?.id ? base : da(o.id)));
-  return { ...base, areas: partes.flatMap((c) => c.areas), processos: partes.flatMap((c) => c.processos), pops: partes.flatMap((c) => c.pops) };
+  return montarCatalogo(await linhasDoCatalogo(), (t, id) => acesso.consulta(t, id), { todas: true });
 }
+
+/** Os POPs de um processo como na página pública: por identificação e, depois, por nome. */
+const popsDoProcesso = (c: Catalogo, processoId: string) => c.pops
+  .filter((o) => o.processo_id === processoId)
+  .sort((a, b) => a.identificacao.localeCompare(b.identificacao, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const processoNaoEncontrado = () => new ErroApi(404, 'Processo não encontrado');
@@ -110,15 +111,15 @@ export async function processo(acesso: Acesso, id: string): Promise<ProcessoDaBi
     catalogoInteiro(acesso),
   ]);
   const { publicacao: pub, area } = p;
-  const pops = c.pops.filter((o) => o.processo_id === p.id);
+  const pops = popsDoProcesso(c, p.id);
   if (!area?.organizacao || (!pub && !pops.length)) throw processoNaoEncontrado();
-  const comum = { id: p.id, organizacao: area.organizacao, area: { id: area.id, nome: area.nome }, pops, pode_editar: acesso.pode('processo', p.id, 'editar') };
+  const comum = { id: p.id, codigo: p.codigo, organizacao: area.organizacao, area: { id: area.id, nome: area.nome }, pops, pode_editar: acesso.pode('processo', p.id, 'editar') };
   if (!pub) {
-    return { ...comum, nome: p.nome, codigo: p.codigo, publicado: false, descricao: '', versao: null, publicado_em: null, etapas: [], tem_fluxograma: false, anteriores: [], posteriores: [], referencias: {} };
+    return { ...comum, nome: p.nome, publicado: false, descricao: '', versao: null, publicado_em: null, etapas: [], tem_fluxograma: false, anteriores: [], posteriores: [], referencias: {} };
   }
   const descricao = pub.descricao ?? '';
   return {
-    ...comum, nome: pub.nome, codigo: pub.codigo, publicado: true, descricao, versao: pub.versao ?? null, publicado_em: pub.publicado_em,
+    ...comum, nome: pub.nome, publicado: true, descricao, versao: pub.versao ?? null, publicado_em: pub.publicado_em,
     etapas: pub.etapas ?? [], tem_fluxograma: !!pub.fluxograma,
     // Quem chega ao processo só por um POP dele não vê as conexões, como na página do processo no app.
     ...vizinhosVisiveis(!acesso.ativo || acesso.papel('processo', p.id) ? pub.conexoes : undefined, c),
@@ -169,11 +170,12 @@ export async function pop(acesso: Acesso, id: string): Promise<PopDaBiblioteca> 
   const noCatalogo = c.processos.find((x) => x.id === doPop.id);
   const publicado = noCatalogo?.publicado ?? (!!doPop.publicacao && acesso.consulta('processo', doPop.id));
   return {
-    id: popId, nome: p.nome, codigo: p.codigo, identificacao: p.identificacao, versao: p.versao, publicado_em: p.publicado_em,
+    // O código de hoje vem do catálogo; o que acabou de ser publicado e ainda não está nele levou o de hoje na publicação.
+    id: popId, nome: p.nome, codigo: c.pops.find((o) => o.id === popId)?.codigo ?? p.codigo, identificacao: p.identificacao, versao: p.versao, publicado_em: p.publicado_em,
     organizacao, area,
     processo: { id: doPop.id, nome: noCatalogo?.nome ?? doPop.publicacao?.nome ?? doPop.nome, publicado },
     conteudo: p.conteudo, imagens: Object.fromEntries(imagens), arquivos,
-    outros: c.pops.filter((o) => o.processo_id === doPop.id && o.id !== popId),
+    outros: popsDoProcesso(c, doPop.id).filter((o) => o.id !== popId),
     referencias: paraPublico(referenciasDaBiblioteca(refs, c)),
     pode_editar: acesso.pode('pop', popId, 'editar'),
   };

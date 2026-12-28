@@ -13,6 +13,9 @@ export const P1 = id(3, 1), P2 = id(3, 2), P_ARQUIVADO = id(3, 3), P_DA_O2 = id(
 export const P_FORA = id(3, 99);
 export const Q1 = id(4, 1), Q2 = id(4, 2), Q_RASCUNHO = id(4, 3), Q_ARQUIVADO = id(4, 4);
 
+/** Os códigos que P1 e Q1 tinham quando foram publicados: hoje são outros. */
+export const CODIGO_ANTIGO_P1 = 'AB12-CD34', CODIGO_ANTIGO_Q1 = 'EF56-GH78';
+
 // --- Catálogo ---
 
 /** As linhas do banco (`LinhasDoCatalogo`), fora da ordem alfabética, para a ordenação ser conferida. */
@@ -28,30 +31,30 @@ export const linhas = {
     { id: P2, codigo: 'PR-CCC-DDD-333', nome: 'Recebimento', area_id: A2, arquivado_em: null, publicacao: null },
     {
       id: P1, codigo: 'PR-AAA-BBB-222', nome: 'RASCUNHO compra', area_id: A1, arquivado_em: null,
-      publicacao: { nome: 'Compra de materiais', descricao: 'Atende os pedidos de material.', versao: '1.2.0', publicado_em: '2026-12-10T13:00:00.000Z' },
+      publicacao: { nome: 'Compra de materiais', codigo: CODIGO_ANTIGO_P1, descricao: 'Atende os pedidos de material.', versao: '1.2.0', publicado_em: '2026-12-10T13:00:00.000Z' },
     },
     {
       id: P_ARQUIVADO, codigo: 'PR-EEE-FFF-444', nome: 'Compra por telefone', area_id: A1, arquivado_em: '2026-11-20T13:00:00.000Z',
-      publicacao: { nome: 'Compra por telefone', descricao: 'Forma antiga de comprar.', versao: '1.0.0', publicado_em: '2026-10-05T13:00:00.000Z' },
+      publicacao: { nome: 'Compra por telefone', codigo: 'PR-EEE-FFF-444', descricao: 'Forma antiga de comprar.', versao: '1.0.0', publicado_em: '2026-10-05T13:00:00.000Z' },
     },
     {
       id: P_DA_O2, codigo: 'PR-GGG-HHH-555', nome: 'Proposta comercial', area_id: A_DA_O2, arquivado_em: null,
-      publicacao: { nome: 'Proposta comercial', descricao: 'Da consulta do cliente ao envio da proposta.', versao: '1.0.0', publicado_em: '2026-12-01T13:00:00.000Z' },
+      publicacao: { nome: 'Proposta comercial', codigo: 'PR-GGG-HHH-555', descricao: 'Da consulta do cliente ao envio da proposta.', versao: '1.0.0', publicado_em: '2026-12-01T13:00:00.000Z' },
     },
   ],
   pops: [
     {
       id: Q2, codigo: 'PO-GGG-HHH-555', processo_id: P2, status: 'publicado', arquivado_em: null, versao: '1.0.0',
-      publicacao: { nome: 'Conferir entrega do fornecedor', identificacao: 'ALMX-001', publicado_em: '2026-12-05T13:00:00.000Z', objetivo: 'Conferir se a entrega está de acordo com o pedido.' },
+      publicacao: { nome: 'Conferir entrega do fornecedor', codigo: 'PO-GGG-HHH-555', identificacao: 'ALMX-001', publicado_em: '2026-12-05T13:00:00.000Z', objetivo: 'Conferir se a entrega está de acordo com o pedido.' },
     },
     {
       id: Q1, codigo: 'PO-EEE-FFF-444', processo_id: P1, status: 'publicado', arquivado_em: null, versao: '2.0.0',
-      publicacao: { nome: 'Abrir pedido de compra no sistema', identificacao: 'COMP-001', publicado_em: '2026-12-15T13:00:00.000Z', objetivo: 'Registrar o pedido de compra com todos os dados.' },
+      publicacao: { nome: 'Abrir pedido de compra no sistema', codigo: CODIGO_ANTIGO_Q1, identificacao: 'COMP-001', publicado_em: '2026-12-15T13:00:00.000Z', objetivo: 'Registrar o pedido de compra com todos os dados.' },
     },
     { id: Q_RASCUNHO, codigo: 'PO-JJJ-KKK-666', processo_id: P1, status: 'rascunho', arquivado_em: null, versao: '0.1.0', publicacao: null },
     {
       id: Q_ARQUIVADO, codigo: 'PO-LLL-MMM-777', processo_id: P_ARQUIVADO, status: 'publicado', arquivado_em: null, versao: '1.0.0',
-      publicacao: { nome: 'Pedir por telefone', identificacao: 'COMP-002', publicado_em: '2026-10-06T13:00:00.000Z', objetivo: 'Fazer o pedido por telefone.' },
+      publicacao: { nome: 'Pedir por telefone', codigo: 'PO-LLL-MMM-777', identificacao: 'COMP-002', publicado_em: '2026-10-06T13:00:00.000Z', objetivo: 'Fazer o pedido por telefone.' },
     },
   ],
 };
@@ -59,7 +62,7 @@ export const linhas = {
 const P_COTACAO = id(3, 11);
 const processoExtra = (n, letra, nome, descricao, dia) => ({
   id: id(3, 10 + n), codigo: `PR-${letra.repeat(3)}-${letra.repeat(3)}-222`, nome, area_id: A1, arquivado_em: null,
-  publicacao: { nome, descricao, versao: '1.0.0', publicado_em: `2026-11-${dia}T13:00:00.000Z` },
+  publicacao: { nome, codigo: `PR-${letra.repeat(3)}-${letra.repeat(3)}-222`, descricao, versao: '1.0.0', publicado_em: `2026-11-${dia}T13:00:00.000Z` },
 });
 /** As mesmas linhas, com seis processos publicados em `A1` (o arquivado não conta). */
 export const linhasComSeis = {
@@ -75,11 +78,11 @@ export const linhasComSeis = {
 };
 
 const popQ1NoCatalogo = {
-  id: Q1, codigo: 'PO-EEE-FFF-444', identificacao: 'COMP-001', nome: 'Abrir pedido de compra no sistema', processo_id: P1, area_id: A1,
+  id: Q1, codigo: 'PO-EEE-FFF-444', codigo_publicado: CODIGO_ANTIGO_Q1, identificacao: 'COMP-001', nome: 'Abrir pedido de compra no sistema', processo_id: P1, area_id: A1,
   resumo: 'Registrar o pedido de compra com todos os dados.', versao: '2.0.0', publicado_em: '2026-12-15T13:00:00.000Z',
 };
 const popQ2NoCatalogo = {
-  id: Q2, codigo: 'PO-GGG-HHH-555', identificacao: 'ALMX-001', nome: 'Conferir entrega do fornecedor', processo_id: P2, area_id: A2,
+  id: Q2, codigo: 'PO-GGG-HHH-555', codigo_publicado: null, identificacao: 'ALMX-001', nome: 'Conferir entrega do fornecedor', processo_id: P2, area_id: A2,
   resumo: 'Conferir se a entrega está de acordo com o pedido.', versao: '1.0.0', publicado_em: '2026-12-05T13:00:00.000Z',
 };
 /** O `Catalogo` de `linhas` para quem consulta tudo, sem pedir organização nem área. */
@@ -91,8 +94,8 @@ export const catalogoDeExemplo = {
     { id: A1, nome: 'Compras', descricao: 'Compra de materiais e serviços.' },
   ],
   processos: [
-    { id: P1, codigo: 'PR-AAA-BBB-222', nome: 'Compra de materiais', area_id: A1, publicado: true, resumo: 'Atende os pedidos de material.', versao: '1.2.0', publicado_em: '2026-12-10T13:00:00.000Z', pops: 1 },
-    { id: P2, codigo: 'PR-CCC-DDD-333', nome: 'Recebimento', area_id: A2, publicado: false, resumo: '', versao: null, publicado_em: null, pops: 1 },
+    { id: P1, codigo: 'PR-AAA-BBB-222', codigo_publicado: CODIGO_ANTIGO_P1, nome: 'Compra de materiais', area_id: A1, publicado: true, resumo: 'Atende os pedidos de material.', versao: '1.2.0', publicado_em: '2026-12-10T13:00:00.000Z', pops: 1 },
+    { id: P2, codigo: 'PR-CCC-DDD-333', codigo_publicado: null, nome: 'Recebimento', area_id: A2, publicado: false, resumo: '', versao: null, publicado_em: null, pops: 1 },
   ],
   pops: [popQ1NoCatalogo, popQ2NoCatalogo],
 };
