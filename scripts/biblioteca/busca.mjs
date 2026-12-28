@@ -1,0 +1,19 @@
+// A busca por nome da Biblioteca (lib/biblioteca/busca.ts): nome, código, identificação, processo do POP e área.
+import { buscarNoCatalogo, casa, norm } from '../../lib/biblioteca/busca.ts';
+import { A1, catalogoDeExemplo as c } from './dados.mjs';
+
+export default async function (confere) {
+  confere('norm: minúsculas, sem acento', norm('Renegociação ÁGIL') === 'renegociacao agil');
+  confere('casa: igual, começo, mesma raiz, um erro, nada', casa('folha', 'folha') === 1 && casa('fol', 'folha') === 0.9 && casa('cadastrar', 'cadastro') === 0.7 && casa('renegociasao', 'renegociacao') === 0.6 && casa('abc', 'xyz') === 0);
+  const nomes = (q, f) => buscarNoCatalogo(c, q, f).map((x) => x.nome);
+  confere('sem acento e com erro de digitação', nomes('recebimento')[0] === 'Recebimento' && nomes('compra de materiais')[0] === 'Compra de materiais' && nomes('conpra materiais')[0] === 'Compra de materiais');
+  confere('por código e por identificação, com ou sem traço', nomes('COMP-001')[0] === 'Abrir pedido de compra no sistema' && nomes('comp001')[0] === 'Abrir pedido de compra no sistema' && nomes('PR-AAA-BBB-222')[0] === 'Compra de materiais');
+  confere('por área e pelo nome do processo do POP', nomes('almoxarifado').includes('Recebimento') && nomes('compra').includes('Abrir pedido de compra no sistema'));
+  confere('todos os termos precisam casar', nomes('compra xyzxyz').length === 0);
+  confere('processo antes de POP no empate, depois o nome', nomes('compra')[0] === 'Compra de materiais');
+  confere('sem termo: tudo, em ordem de nome, e os filtros valem', nomes('').length === c.processos.length + c.pops.length && nomes('', { tipo: 'pop' }).length === c.pops.length && nomes('', { area: A1 }).every((n) => !n.startsWith('Receb')));
+  confere('só espaços vale como sem termo, em ordem de nome', nomes('   ').join('|') === 'Abrir pedido de compra no sistema|Compra de materiais|Conferir entrega do fornecedor|Recebimento');
+  confere('filtros com termo', nomes('compra', { tipo: 'processo' }).join('|') === 'Compra de materiais' && nomes('compra', { tipo: '', area: A1 }).length === 2 && nomes('almoxarifado', { area: A1 }).length === 0);
+  confere('o item traz o tipo', buscarNoCatalogo(c, 'COMP-001')[0].tipo === 'pop' && buscarNoCatalogo(c, 'recebimento')[0].tipo === 'processo');
+  confere('texto sem letra nem número: nada encontrado, sem erro', nomes('(+*').length === 0);
+}
