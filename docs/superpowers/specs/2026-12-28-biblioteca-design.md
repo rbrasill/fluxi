@@ -1,6 +1,6 @@
 # Biblioteca de processos e POPs: desenho
 
-Data: 28/12/2026. Situação: aguardando a aprovação do Rafael. Ainda não há código no produto.
+Data: 28/12/2026. Situação: revisado, aguardando a aprovação do Rafael. Ainda não há código no produto.
 
 ## Para que serve
 
@@ -35,7 +35,7 @@ O desenho das telas foi validado num protótipo de navegação (decisão 323). O
 ## Restrições
 
 - Toda conferência de acesso é feita no servidor. Rota nova de API precisa de regra em `lib/server/guarda.ts`, e `node scripts/conferir-regras-de-acesso.mjs` precisa passar.
-- Sem acesso, a resposta é a mesma de "não existe" (404), como no resto do INCFlow.
+- Quem não tem o documento à vista recebe a mesma resposta de "não existe" (404), como no resto do INCFlow.
 - O Rafael aplica as migrações. O código precisa funcionar antes e depois de cada uma.
 - Textos da interface em português, seguindo as diretrizes de UX do projeto: sem explicar o óbvio, mesmos termos do INCFlow ("Quem executa", "Onde acontece", "Identificação").
 - Nada de nome de pessoa nos exemplos e nos testes. Testes com dados fictícios.
@@ -77,14 +77,15 @@ Tudo em `/biblioteca` pede login pelo mesmo caminho do resto do site: sem sessã
 
 ### Quem vê o quê
 
-- **Processo publicado:** aparece para quem tem a capacidade "ver" no processo, se ele tem versão publicada e não está arquivado.
+- **Processo publicado:** aparece para quem tem o processo à vista no INCFlow (tem papel nele ou num POP dele), se ele tem versão publicada e não está arquivado.
+- **Quem não tem papel no processo, só num POP dele:** vê a descrição, as etapas e o fluxograma publicados, para ter contexto, e só os POPs que pode ver. Não vê os processos anteriores e posteriores. É a regra que a decisão 179 já aplica no INCFlow.
 - **POP publicado:** aparece para quem tem "ver" no POP, se ele está publicado e nem ele nem o processo estão arquivados.
 - **Área:** aparece quando tem pelo menos um processo ou POP que a pessoa vê na biblioteca.
 - **Organização:** aparece quando tem pelo menos uma área assim.
 - Área, processo e POP de acesso restrito seguem a regra de hoje: só quem está na lista.
 - A chave que põe a página pública no ar não muda nada aqui. Publicado aparece na biblioteca, com a página pública ligada ou desligada.
 
-O conteúdo vem sempre da cópia guardada na publicação (`processos.publicacao`, `processos.publicacao_svg`, `pops.publicacao`). Nenhuma rota da biblioteca lê os campos de trabalho.
+O conteúdo vem sempre da cópia guardada na publicação (`processos.publicacao`, `processos.publicacao_svg`, `pops.publicacao`): descrição, etapas, fluxograma, objetivo, passos, imagens e arquivos. Só os nomes que a cópia não guarda vêm do cadastro atual, como as páginas públicas já fazem: organização, área, o processo ainda não publicado e os documentos citados numa referência.
 
 ### Topo
 
@@ -119,7 +120,7 @@ Segue o protótipo, que segue o PDF das etapas:
 Regras:
 
 - **Anteriores e posteriores:** vêm das conexões guardadas na publicação. Só entram os que a pessoa vê na biblioteca. Sem nenhum dos dois lados, a seção não aparece.
-- **Referências no texto:** viram link para a página da biblioteca quando o destino é visível ali. Senão, ficam como texto.
+- **Referências no texto:** viram link para a página da biblioteca quando o destino é visível ali para a pessoa. Senão, ficam como texto, sem marca de indisponível.
 - **Para quem pode editar:** "Abrir no INCFlow", que leva à página do processo no INCFlow.
 
 **Processo não publicado com POP publicado.** A página mostra o caminho, "PROCESSO", o nome, a área e o aviso "Este processo ainda não foi publicado. Os POPs abaixo já estão disponíveis.", seguido da lista de POPs. Não mostra descrição, etapas, fluxograma nem conexões. Um processo sem versão publicada e sem POP publicado não tem página.
@@ -142,8 +143,8 @@ O protótipo mostrava um espaço reservado no lugar das imagens. Na versão real
 
 Como no protótipo: campo, filtros de tipo e de área, quantidade de resultados, e cada resultado com o trecho encontrado em destaque e a etapa em que está.
 
-- **O que é buscado:** nome, código, identificação, área, descrição e objetivo, nomes e textos das etapas, das atividades e dos passos.
-- **Tolerância:** sem acento, começo de palavra, mesma raiz ("cadastrar" encontra "cadastro") e um erro de digitação em palavras de cinco letras ou mais. As regras estão em `docs/design/biblioteca/_busca.js`.
+- **O que é buscado:** nome, código, identificação, área, o nome do processo do POP, descrição e objetivo, e os nomes, os textos e "quem executa" das etapas, das atividades e dos passos. Vale o que está em `docs/design/biblioteca/_busca.js`.
+- **Tolerância:** sem acento, começo de palavra, mesma raiz ("cadastrar" encontra "cadastro") e um erro de digitação em palavras de cinco letras ou mais. As regras estão no mesmo arquivo.
 - **Sugestões:** até seis enquanto a pessoa digita, com teclado (setas, Enter, Esc) e a tecla "/" para ir à busca.
 - **Onde roda:** no navegador. O servidor entrega um índice só com o que a pessoa vê na organização escolhida, e digitar não gera pedidos. O índice é pedido quando a pessoa usa a busca pela primeira vez e fica guardado enquanto a aba está aberta.
 - **Limite conhecido:** serve bem ao volume de hoje (8 processos e 32 POPs publicados). Se o índice passar de uns 2 MB, a busca pelo texto de dentro precisa ir para o servidor. Isso fica para quando acontecer.
@@ -158,7 +159,7 @@ Como no protótipo: campo, filtros de tipo e de área, quantidade de resultados,
 
 - **Campo novo:** `areas.icone`, no mesmo formato do ícone do processo. Migração `0050_icone_da_area.sql`, aplicada pelo Rafael.
 - **Onde se escolhe:** na página da área no INCFlow, no menu de ações, "Escolher ícone", para quem pode organizar a área. Reaproveita o seletor de ícone do processo, sem a escolha de cor.
-- **Onde aparece:** nos cartões de área da biblioteca, na cor da marca. No INCFlow, no cartão e no título da área, no lugar do ícone fixo.
+- **Onde aparece:** nos cartões de área da biblioteca, na cor da marca. No INCFlow, no cartão da área, no lugar do ícone fixo.
 - **Sem ícone ou sem a migração:** o ícone padrão de área.
 
 ### Estados
@@ -177,20 +178,21 @@ Todas em `/api/biblioteca`, só de leitura:
 | `GET /api/biblioteca` | As organizações que a pessoa vê e, da escolhida, áreas, processos e POPs para o início, as listas e as sugestões por nome | livre; a rota filtra pelo acesso |
 | `GET /api/biblioteca/indice` | Os textos para a busca, da organização escolhida | livre; a rota filtra pelo acesso |
 | `GET /api/biblioteca/processos/[id]` | O processo publicado, ou o aviso de não publicado com os POPs | processo, navegar; a rota entrega só o que a pessoa vê |
-| `GET /api/biblioteca/processos/[id]/svg` | O fluxograma da versão publicada | processo, ver |
-| `GET /api/biblioteca/processos/[id]/pdf` | O PDF das etapas da versão publicada | processo, ver |
+| `GET /api/biblioteca/processos/[id]/svg` | O fluxograma da versão publicada | processo, navegar |
+| `GET /api/biblioteca/processos/[id]/pdf` | O PDF das etapas da versão publicada | processo, navegar |
 | `GET /api/biblioteca/pops/[id]` | O POP publicado, com os endereços das imagens | pop, ver |
 | `GET /api/biblioteca/pops/[id]/pdf` | O PDF da versão publicada | pop, ver |
 | `GET /api/biblioteca/pops/[id]/arquivos/[arquivoId]` | Abre um arquivo da versão publicada | pop, ver |
 
 - A montagem do processo e do POP reaproveita o que já monta as páginas públicas e as versões publicadas (`lib/server/publicacao.ts`), trocando o link público pelo id e os links das referências pelos da biblioteca.
-- Os PDFs reaproveitam os geradores e a memória de PDFs que já existem.
+- Os PDFs reaproveitam os geradores e a memória de PDFs que já existem. No PDF do POP baixado pela biblioteca, os links (fluxograma, arquivos e referências) apontam para a biblioteca, e não para as páginas públicas, que podem estar desligadas. Quem abrir o link passa pelo login.
+- As regras "navegar" seguem o que o INCFlow já usa para a página, o fluxograma e o PDF das etapas do processo.
 - O servidor pode guardar por pouco tempo o que lê das publicações, por organização, e filtrar pelo acesso a cada pedido. Uma publicação nova precisa aparecer em até um minuto.
 
 ### Código reaproveitado
 
 - **Etapas do processo:** `components/publico/EtapasPublicas.tsx` já tem o desenho do PDF.
-- **Texto com referências:** `RicoPublico`, com os links apontando para a biblioteca.
+- **Texto com referências:** `RicoPublico`. As referências são resolvidas no servidor já para a biblioteca: destino visível com o link da biblioteca, o resto como texto.
 - **Imagens e arquivos:** `VisualizadorImagens` e `VisualizadorDeArquivo`.
 - **Ícone:** `SeletorDeIcone` e `lib/icones`.
 - **Desenho novo:** o topo, o início, as listas, o cabeçalho do processo e do POP, os passos do POP e a busca vêm de `docs/design/biblioteca/estilo.css`.
@@ -199,16 +201,16 @@ Todas em `/api/biblioteca`, só de leitura:
 
 Cada etapa vai para a prévia, o Rafael confere e promove.
 
-1. **Leitura:** o espaço da biblioteca com o topo, o seletor de organização, início, área, processo (publicado e não publicado), POP, imagens, arquivos e PDFs, o item "Biblioteca" no menu do INCFlow e "Abrir no INCFlow".
-2. **Busca:** índice, sugestões, página de busca, filtros e resultado aberto no ponto encontrado.
+1. **Leitura:** o espaço da biblioteca com o topo, o seletor de organização, início, área, processo (publicado e não publicado), POP, imagens, arquivos e PDFs, o item "Biblioteca" no menu do INCFlow e "Abrir no INCFlow". Como o início depende da busca, a página de busca já entra aqui, procurando por nome, código, identificação e área, com os filtros e a tolerância a acento e erro de digitação.
+2. **Busca completa:** o índice com o texto de dentro, o trecho em destaque, as sugestões enquanto a pessoa digita e o resultado aberto no ponto encontrado.
 3. **Ícone da área e entrada:** a migração, o seletor na página da área e a entrada depois do login.
 
 ## Como conferir
 
 - Checagem de tipos, `next build` e `node scripts/conferir-regras-de-acesso.mjs`.
-- **Acesso, no servidor, com dados fictícios:** pessoa sem acesso recebe 404 em cada rota; área, processo e POP restritos não aparecem no início, nas listas, no índice da busca nem por endereço; administrador vê tudo.
+- **Acesso, no servidor, com dados fictícios e um banco de mentira:** um roteiro guardado no repositório (`npm run testar:biblioteca`, como o do importador). Pessoa sem o documento à vista recebe 404 em cada rota; quem só tem um POP do processo vê o que a regra acima permite e nada mais; área, processo e POP restritos não aparecem no início, nas listas, no índice da busca nem por endereço; administrador vê tudo.
 - **Só o publicado:** com o rascunho diferente da versão publicada, a biblioteca mostra a publicada em todas as rotas, inclusive no índice e nos PDFs; processo não publicado não entrega descrição, etapas nem fluxograma.
-- **Telas, a 1280 e 390 px:** as mesmas conferências do protótipo (título, foco, links, rolagem lateral, índice, busca, filtros, fluxograma ampliado, linha dos passos), mais o seletor de organização, o processo não publicado, as imagens ampliadas, os arquivos e os estados de carregando, vazio e erro.
+- **Telas, a 1280 e 390 px, rodadas à mão como nas outras entregas:** as mesmas conferências do protótipo (título, foco, links, rolagem lateral, índice, busca, filtros, fluxograma ampliado, linha dos passos), mais o seletor de organização, o processo não publicado, as imagens ampliadas, os arquivos e os estados de carregando, vazio e erro.
 - **Entrada:** quem só consulta cai na biblioteca; quem tem tarefa ou edita cai em "Minhas tarefas".
 
 ## Fica para quem implementa
@@ -229,7 +231,9 @@ Cada etapa vai para a prévia, o Rafael confere e promove.
 - Os exemplos de busca do início são nomes de processos publicados.
 - O ícone escolhido para a área também aparece no INCFlow.
 - A regra de quem cai na biblioteca ao entrar.
-- A entrega em três etapas.
+- A entrega em três etapas, com a busca por nome já na primeira.
+- Os links do PDF do POP baixado pela biblioteca apontam para a biblioteca.
+- O teste de acesso fica guardado no repositório; os de tela continuam rodados à mão.
 
 ## Depois desta entrega
 
