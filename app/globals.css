@@ -3560,6 +3560,20 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .etapas-bloco { display: flex; flex-direction: column; gap: 10px; }
 /* A janela fica dentro do cartão da página: sem o nome dela, o título do cartão (17px) ganharia deste. */
 .dialogo-gerar-etapas .etapas-bloco h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--neutro-texto); }
+/* A janela de editar ou incluir uma etapa ou uma atividade (decisão 322): a faixa do topo e os ícones levam a cor de cada uma,
+   para as duas janelas não se confundirem. A etapa usa o azul da tag "Processo"; a atividade, o índigo do número na lista. */
+.janela-do-passo { --respiro: 28px; --cor-passo: #075985; --fundo-passo: #DDF2FC; padding-top: 0; }
+.janela-do-passo.passo-atividade { --cor-passo: var(--indigo-700); --fundo-passo: #E9EBFB; }
+.passo-faixa { display: flex; align-items: center; gap: 12px; margin: 0 calc(-1 * var(--respiro)) 6px; padding: 18px var(--respiro); background: var(--fundo-passo); color: var(--cor-passo); }
+.janela-do-passo .passo-faixa h2 { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700; color: inherit; }
+.passo-quadro { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: #fff; }
+.passo-numero { flex: none; padding: 4px 10px; border-radius: 7px; background: #fff; font-size: 13px; line-height: 1.4; font-weight: 700; }
+.campo-com-icone { position: relative; display: block; }
+.campo-com-icone > svg { position: absolute; left: 14px; top: 13px; color: var(--cor-passo); pointer-events: none; }
+.field .campo-com-icone > :is(input, select) { width: 100%; padding-left: 42px; }
+.field .campo-com-icone > select { padding-left: 38px; }
+.campo-com-icone > input:placeholder-shown { text-overflow: ellipsis; } /* no celular, o texto de exemplo não cabe inteiro ao lado do ícone */
+@media (max-width: 560px) { .janela-do-passo { --respiro: 20px; padding-top: 0; } .passo-faixa { padding-top: 14px; padding-bottom: 14px; } }
 /* O título com ícone: o da Maia nas conversas com ela (decisão 319) e o das regras no bloco delas (decisão 321). */
 .etapas-bloco h3.titulo-com-icone { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 700; color: var(--neutro-texto); }
 .titulo-com-icone svg { flex: none; color: var(--neutro-texto-2); }

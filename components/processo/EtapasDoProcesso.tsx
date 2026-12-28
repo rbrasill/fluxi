@@ -181,7 +181,13 @@ export function EtapasDoProcesso({ processoId, guardadas, descricao, temFluxogra
 const novoId = () => Math.random().toString(36).slice(2, 10);
 const mover = <T,>(lista: T[], de: number, para: number) => { const l = [...lista]; const [x] = l.splice(de, 1); l.splice(para, 0, x); return l; };
 
-/** Editar, incluir ou excluir uma etapa ou uma atividade. O que a pessoa muda fica marcado: a Maia mantém ao gerar de novo. */
+/** Um campo da janela, com o ícone dentro dele, à esquerda. */
+const Campo = ({ rotulo, icone, children }: { rotulo: string; icone: string; children: React.ReactNode }) => (
+  <label className="field"><span>{rotulo}</span><span className="campo-com-icone"><Icone nome={icone} />{children}</span></label>
+);
+
+/** Editar, incluir ou excluir uma etapa ou uma atividade. A faixa do topo diz qual das duas é: azul, a cor da tag "Processo",
+    na etapa, e índigo, a cor do número na lista, na atividade (decisão 322). O que a pessoa muda fica marcado: a Maia mantém ao gerar de novo. */
 function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
   etapas: EtapaDoProcesso[]; edicao: Edicao;
   aoGravar: (novas: EtapaDoProcesso[]) => Promise<boolean>; aoAbrir: (etapaId: string) => void; aoFechar: () => void;
@@ -198,6 +204,8 @@ function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const quantas = passo ? irmas.length : irmas.length + 1;
+  // O número de quem está sendo editado, como na lista: "05" ou "5.1". Quem está sendo incluído ainda não tem.
+  const numero = !passo ? '' : mae ? `${etapas.findIndex((e) => e.id === mae) + 1}.${onde + 1}` : String(onde + 1).padStart(2, '0');
   const mudouOTexto = nome.trim() !== (passo?.nome ?? '') || equipe.trim() !== (passo?.equipe ?? '') || lugar.trim() !== (passo?.onde ?? '') || texto.trim() !== (passo?.texto ?? '');
   const mudou = mudouOTexto || posicao !== onde;
 
@@ -241,20 +249,24 @@ function DialogoDaEtapa({ etapas, edicao, aoGravar, aoAbrir, aoFechar }: {
   }
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-da-etapa"
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby={numero ? 'titulo-da-etapa numero-da-etapa' : 'titulo-da-etapa'}
       onMouseDown={(ev) => { fora.current = ev.target === ev.currentTarget; }} onClick={(ev) => { if (fora.current && ev.target === ev.currentTarget) void fechar(); }}>
-      <form ref={caixa} tabIndex={-1} className="dialog dialog-lg dialogo-etapa" onSubmit={salvar}>
-        <h2 id="titulo-da-etapa">{passo ? `Editar ${tipo}` : `Adicionar ${tipo}`}</h2>
-        <label className="field"><span>Nome</span><input value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={L.nome} required minLength={2} autoFocus data-foco-inicial placeholder="O que é feito. Ex.: Conferir o pedido" disabled={salvando} /></label>
-        <label className="field"><span>Quem executa</span><input value={equipe} onChange={(ev) => setEquipe(ev.target.value)} maxLength={L.equipe} placeholder={mae ? 'Só quando é outro cargo ou outra equipe' : 'Cargo ou equipe. Ex.: Analista, Equipe de atendentes'} disabled={salvando} /></label>
-        <label className="field"><span>Onde acontece</span><input value={lugar} onChange={(ev) => setLugar(ev.target.value)} maxLength={L.onde} placeholder={mae ? 'Só quando é em outro lugar' : 'Área, setor ou quem é de fora. Ex.: Financeiro, Cliente'} disabled={salvando} /></label>
+      <form ref={caixa} tabIndex={-1} className={`dialog dialog-lg dialogo-etapa janela-do-passo passo-${tipo}`} onSubmit={salvar}>
+        <div className="passo-faixa">
+          <span className="passo-quadro"><Icone nome={mae ? 'bifurcacao' : 'lista-numerada'} tamanho={21} /></span>
+          <h2 id="titulo-da-etapa">{passo ? `Editar ${tipo}` : `Adicionar ${tipo}`}</h2>
+          {numero && <span className="passo-numero" id="numero-da-etapa">{numero}</span>}
+        </div>
+        <Campo rotulo={`Nome da ${tipo}`} icone="texto"><input value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={L.nome} required minLength={2} autoFocus data-foco-inicial placeholder="O que é feito. Ex.: Conferir o pedido" disabled={salvando} /></Campo>
+        <Campo rotulo="Quem executa" icone="pessoa"><input value={equipe} onChange={(ev) => setEquipe(ev.target.value)} maxLength={L.equipe} placeholder={mae ? 'Só quando é outro cargo ou outra equipe' : 'Cargo ou equipe. Ex.: Analista, Equipe de atendentes'} disabled={salvando} /></Campo>
+        <Campo rotulo="Onde acontece" icone="local"><input value={lugar} onChange={(ev) => setLugar(ev.target.value)} maxLength={L.onde} placeholder={mae ? 'Só quando é em outro lugar' : 'Área, setor ou quem é de fora. Ex.: Financeiro, Cliente'} disabled={salvando} /></Campo>
         <label className="field"><span>O que acontece</span><textarea rows={mae ? 3 : 5} value={texto} onChange={(ev) => setTexto(ev.target.value)} maxLength={L.texto} disabled={salvando} /></label>
         {quantas > 1 && (
-          <label className="field"><span>Posição</span>
+          <Campo rotulo="Posição" icone="ordem">
             <select value={posicao} onChange={(ev) => setPosicao(Number(ev.target.value))} disabled={salvando}>
               {Array.from({ length: quantas }, (_, i) => <option key={i} value={i}>{i + 1}ª {tipo}</option>)}
             </select>
-          </label>
+          </Campo>
         )}
         {erro && <p className="form-erro" role="alert">{erro}</p>}
         <div className="dialog-actions">

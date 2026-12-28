@@ -3484,6 +3484,18 @@ O Rafael marcou na tela dois acertos sobre a decisão 319: o nome "Regras de neg
 - **Sem migração.**
 - **Verificado:** testes de tela das duas janelas a 1440 e 390 px, sem regra, sem regra restrita e com 1, 3 e todas restritas. Os testes de tela anteriores das etapas, checagem de tipos e build.
 
+## 322. Janelas de etapa e de atividade com cor e ícones próprios (28/12/2026)
+
+As janelas "Editar etapa" e "Editar atividade" eram iguais. O Rafael pediu ícones para diferenciar uma da outra, com a cor da tag do processo na de etapa. Viu duas propostas em imagem para cada uma e escolheu a da faixa colorida.
+
+- **Faixa no topo:** traz o ícone, o título e o número de quem está sendo editado, como na lista ("05" ou "5.1").
+- **Cores:** a etapa usa o azul da tag "Processo", com o ícone de lista numerada. A atividade usa o índigo do número dela na lista, com o ícone de ramificação que já aparece ao lado de "Atividades".
+- **Ícones dentro dos campos:** nome, "Quem executa", "Onde acontece" e "Posição", na cor da janela. "O que acontece" fica sem ícone, a pedido.
+- **Nome do campo:** "Nome" passou a ser "Nome da etapa" e "Nome da atividade".
+- **Adicionar etapa e adicionar atividade:** são a mesma janela e ganharam a mesma faixa, sem o número, que ainda não existe.
+- **Sem migração.**
+- **Verificado:** teste de tela das quatro janelas a 1440 e 390 px: título, número, cores, ícones, rótulos, nome da janela para o leitor de tela, foco, rolagem lateral e o que é salvo. Os testes de tela anteriores das etapas, checagem de tipos e build.
+
 ## Em aberto
 - Validação do POP antes da publicação (análise de 11 e 14/12, sem decisão nem código). Pedido do Rafael: o POP só pode ser publicado depois que outra pessoa validar, porque pode haver informação incompleta ou incorreta (hoje, pelas decisões 177, 180 e 183, a validação vem depois da publicação, é opcional e não bloqueia nada). Fluxo proposto: o autor envia o rascunho para validação, já com os campos obrigatórios da publicação; quem valida escolhe "Validar" ou "Pedir ajustes" (com o motivo), sempre uma pessoa só, sem níveis; validado, o autor publica (nunca automático); editar o rascunho depois de validado derruba a validação. Pede migração (a impressão digital do conteúdo validado, quando foi enviado e o motivo da devolução), novos botões, avisos no Início com outro momento e conferir se quem valida (papel Leitor no POP) enxerga o rascunho. Falta decidir: (1) se a validação vale só para a primeira publicação ("somente uma validação, depois somente ajustes"), ou se uma "mudança no procedimento" pede validação de novo; (2) se quem valida recebe um aviso a cada nova versão publicada, sem bloquear; (3) selo "Publicado sem validação" nos POPs já publicados; (4) quem valida quando ninguém foi escolhido (hoje: quem tem o papel, menos o autor) e o que fazer com o validador ausente (hoje: o administrador troca a pessoa)
 - Maia, supervisor silencioso (decisões 244, 245 e 247): validar numa entrevista nossa, no preview, se o recado sai com uma pergunta só e espaçado, se a Maia devolve a palavra quando a pessoa para a narração para perguntar algo, se o supervisor volta depois da conferência quando aparece assunto novo, se a retomada sem fala da pessoa recomeça pela abertura e se o teclado entra aos poucos. Só depois testar com colaborador. Depois de validado, decidir se a conferência anunciada do fim sai
