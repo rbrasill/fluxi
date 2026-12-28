@@ -1,0 +1,9 @@
+/* O que só a página do POP precisa além de biblioteca.css: a lista de arquivos e o texto quando não há índice. */
+.bib .pagina > .texto:only-child { grid-column: 1 / -1; }
+.bib .arquivos li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px 18px; align-items: center; padding: 16px 8px; }
+.bib .arquivos .arq-icone { width: 48px; height: 48px; border-radius: 12px; }
+@media (max-width: 620px) {
+  .bib .arquivos li { grid-template-columns: 44px minmax(0, 1fr); gap: 8px 14px; padding: 16px 0; }
+  .bib .arquivos .arq-icone { width: 44px; height: 44px; }
+  .bib .arquivos .btn { grid-column: 2; justify-self: start; }
+}
