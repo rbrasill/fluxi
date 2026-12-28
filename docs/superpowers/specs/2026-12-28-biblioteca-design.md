@@ -1,6 +1,6 @@
 # Biblioteca de processos e POPs: desenho
 
-Data: 28/12/2026. Situação: revisado, aguardando a aprovação do Rafael. Ainda não há código no produto.
+Data: 28/12/2026. Situação: revisado e ampliado com o papel Leitor da biblioteca, aguardando a aprovação do Rafael. Ainda não há código no produto.
 
 ## Para que serve
 
@@ -15,11 +15,13 @@ O desenho das telas foi validado num protótipo de navegação (decisão 323). O
 - Consulta só com login, numa área própria, com o desenho aprovado.
 - Mostrar só a versão publicada de cada processo e de cada POP.
 - Cada pessoa vê o que o acesso dela permite, com as regras que já valem no INCFlow.
+- Consulta ampla sem trabalho para o administrador: o acesso padrão passa a ser de leitor da biblioteca, que não entra no INCFlow.
 - Achar o documento por nome, código, identificação, área ou pelo texto de dentro.
 
 ## Fora do escopo
 
-- Mudar o que o Leitor vê dentro do INCFlow. As permissões de hoje ficam como estão.
+- Entrada pelo domínio do e-mail da empresa, sem cadastro feito pelo administrador. Fica como melhoria futura, em "Em aberto" de `docs/decisoes.md`.
+- Mudar o que Leitor, Colaborador, Editor e Gestor fazem dentro do INCFlow.
 - Links públicos. Continuam como hoje até a decisão registrada em "Em aberto" de `docs/decisoes.md`.
 - Cobrança e contagem de usuários.
 - Campo de responsável pelo processo.
@@ -30,6 +32,7 @@ O desenho das telas foi validado num protótipo de navegação (decisão 323). O
 
 - Aparecer na biblioteca qualquer texto de rascunho: descrição, etapa, passo, fluxograma ou arquivo que ainda não foi publicado.
 - A pessoa achar, pela busca ou por um endereço, um documento que o acesso dela não permite ver.
+- Quem só tem o papel de leitor da biblioteca conseguir ler, por qualquer rota do INCFlow, um rascunho, uma regra de negócio, uma conversa ou um fluxograma de trabalho.
 - Um documento ser publicado sozinho por causa da biblioteca. Publicar continua sendo sempre de uma pessoa.
 
 ## Restrições
@@ -44,13 +47,15 @@ O desenho das telas foi validado num protótipo de navegação (decisão 323). O
 
 1. **Espaço próprio, como no protótipo (escolhido pelo Rafael).** Endereço próprio, topo próprio, login. O INCFlow ganha um item "Biblioteca" no menu.
 2. **Dentro do INCFlow, como item do menu lateral.** Menos trabalho, mas o desenho aprovado perde largura para o menu e quem só consulta continua dentro do ambiente de edição.
-3. **Espaço próprio, e o Leitor deixa de entrar no INCFlow.** É o mais coerente com cobrar por usuário, mas muda o controle de acesso. Fica como decisão à parte, depois da biblioteca no ar.
+3. **Espaço próprio, e quem só consulta deixa de entrar no INCFlow.** É o mais coerente com cobrar por usuário, mas muda o controle de acesso.
 
-O caminho 1 foi escolhido porque entrega o desenho aprovado sem mexer nas permissões.
+O Rafael escolheu o caminho 1 e, na mesma conversa, decidiu que o perfil padrão é o de leitor da biblioteca. O resultado é o caminho 3, entregue em etapas: primeiro a biblioteca, sem mexer nas permissões, depois o papel novo.
 
 ## O que o Rafael decidiu
 
 - Caminho 1.
+- **Perfil padrão:** leitor da biblioteca. Se o administrador achar necessário que a pessoa veja o INCFlow, ele habilita, e ela vê o INCFlow normalmente.
+- **Entrada pelo domínio do e-mail:** boa ideia, mas não entra agora. Fica registrada como melhoria futura.
 - **Duas organizações:** quem vê uma só entra direto nela. Quem vê mais de uma escolhe no topo.
 - **POP de processo não publicado:** o POP fica disponível. A página do processo existe e informa que o processo não está publicado.
 - **Ícone da área:** a pessoa escolhe, e o campo novo entra por migração.
@@ -77,15 +82,41 @@ Tudo em `/biblioteca` pede login pelo mesmo caminho do resto do site: sem sessã
 
 ### Quem vê o quê
 
-- **Processo publicado:** aparece para quem tem o processo à vista no INCFlow (tem papel nele ou num POP dele), se ele tem versão publicada e não está arquivado.
+- **Processo publicado:** aparece para quem pode consultar o processo ou um POP dele, se o processo tem versão publicada e não está arquivado.
 - **Quem não tem papel no processo, só num POP dele:** vê a descrição, as etapas e o fluxograma publicados, para ter contexto, e só os POPs que pode ver. Não vê os processos anteriores e posteriores. É a regra que a decisão 179 já aplica no INCFlow.
-- **POP publicado:** aparece para quem tem "ver" no POP, se ele está publicado e nem ele nem o processo estão arquivados.
+- **POP publicado:** aparece para quem pode consultar o POP, se ele está publicado e nem ele nem o processo estão arquivados.
 - **Área:** aparece quando tem pelo menos um processo ou POP que a pessoa vê na biblioteca.
 - **Organização:** aparece quando tem pelo menos uma área assim.
 - Área, processo e POP de acesso restrito seguem a regra de hoje: só quem está na lista.
 - A chave que põe a página pública no ar não muda nada aqui. Publicado aparece na biblioteca, com a página pública ligada ou desligada.
 
 O conteúdo vem sempre da cópia guardada na publicação (`processos.publicacao`, `processos.publicacao_svg`, `pops.publicacao`): descrição, etapas, fluxograma, objetivo, passos, imagens e arquivos. Só os nomes que a cópia não guarda vêm do cadastro atual, como as páginas públicas já fazem: organização, área, o processo ainda não publicado e os documentos citados numa referência.
+
+### Papel novo: Leitor da biblioteca
+
+Hoje o menor papel é o Leitor, que entra no INCFlow e vê rascunhos, regras de negócio e fluxogramas. O papel novo fica abaixo dele.
+
+| | Leitor da biblioteca | Leitor | Colaborador, Editor e Gestor |
+|---|---|---|---|
+| Consultar o publicado na Biblioteca | sim | sim | sim |
+| Ver processos, POPs, fluxogramas e regras no INCFlow | não | sim | sim |
+| O resto | não | não | como hoje |
+
+- **Capacidade nova:** "Consultar o publicado na Biblioteca". Todos os papéis têm. As rotas da biblioteca conferem essa capacidade, e não a de ver o INCFlow.
+- **Acesso padrão:** as opções passam a ser Nenhum, Leitor da biblioteca, Leitor e Editor. Organização nova nasce com Leitor da biblioteca.
+- **Como o administrador habilita alguém a ver o INCFlow:** dá o papel Leitor, ou um maior, à pessoa ou a um grupo, no popup Acessos da organização, da área, do processo ou do POP. É o que ele já faz hoje para dar qualquer papel.
+- **Tarefas:** quem é responsável por criar um POP, valida um POP ou confirma regras continua recebendo o acesso daquela tarefa (decisão 179) e entra no INCFlow para fazê-la, vendo só o que a tarefa dá.
+- **Telas do Controle de acesso:** a tabela de papéis ganha a coluna e a linha novas, e "Por que esta pessoa tem acesso" mostra o papel novo.
+
+**No servidor, o papel novo só vale para consultar.** Para todo o resto do INCFlow, quem só tem Leitor da biblioteca é tratado como quem não tem acesso: não tem o recurso "à vista", não passa nas regras "navegar" e não aparece nada para ele nas listas (organizações, áreas, processos, POPs, fluxogramas, gravações, conversas, busca de referências). Hoje a regra "navegar" deixa passar quem tem qualquer papel no recurso, e a página do processo entrega a descrição e o fluxograma de trabalho a essa pessoa. Sem esse cuidado, o papel novo abriria os rascunhos.
+
+**Migração `0050_leitor_da_biblioteca.sql`, aplicada pelo Rafael:**
+
+- A tabela de acessos passa a aceitar o papel novo.
+- O acesso padrão das organizações que hoje é Leitor vira Leitor da biblioteca.
+- Um papel Leitor dado à mão, a uma pessoa ou a um grupo, fica como está.
+- **Efeito no dia:** quem só tinha o acesso padrão deixa de ver o INCFlow e passa a ver só a biblioteca. Quem é Colaborador, Editor, Gestor ou administrador não muda. Antes de aplicar, o Rafael dá Leitor a quem precisa continuar vendo o INCFlow sem editar.
+- **Antes da migração:** nada muda. O padrão continua Leitor, que também consulta a biblioteca.
 
 ### Topo
 
@@ -94,7 +125,7 @@ Logo do INCFlow, "Biblioteca" e a busca. A busca some no início e na página de
 O protótipo não tinha login. A versão real acrescenta, à direita:
 
 - **Organização:** um seletor, só para quem vê mais de uma. A escolha fica guardada no navegador e vale para o início, as áreas e a busca. Abrir um documento de outra organização troca a seleção para a dele.
-- **Conta:** o nome da pessoa, com "Sair". Para quem trabalha no INCFlow, também "Ir para o INCFlow" (a mesma regra da entrada, abaixo).
+- **Conta:** o nome da pessoa, com "Sair". Para quem tem algo no INCFlow, também "Ir para o INCFlow" (a regra está em "Entrada", abaixo).
 
 ### Início
 
@@ -152,12 +183,13 @@ Como no protótipo: campo, filtros de tipo e de área, quantidade de resultados,
 ### Entrada depois do login e ligação com o INCFlow
 
 - **Menu do INCFlow:** ganha o item "Biblioteca", que abre `/biblioteca`.
-- **Entrada:** hoje todo mundo cai em "Minhas tarefas". Passa a cair na biblioteca quem só consulta: não é administrador, não tem nenhuma capacidade além de "ver" em lugar nenhum e está com "Minhas tarefas" vazia. Os demais continuam em "Minhas tarefas". Um endereço pedido antes do login continua valendo.
-- **Permissões:** não mudam. Quem só consulta ainda consegue abrir o INCFlow pelo endereço, como hoje. A biblioteca só deixa de oferecer o caminho.
+- **Entrada:** hoje todo mundo cai em "Minhas tarefas". Passa a cair na biblioteca quem não tem nada no INCFlow: não é administrador, não tem nenhuma capacidade além de consultar a biblioteca e está com "Minhas tarefas" vazia. Os demais continuam em "Minhas tarefas". Um endereço da biblioteca pedido antes do login continua valendo.
+- **Endereço do INCFlow aberto por quem não tem nada lá:** a pessoa é levada para a biblioteca. Os dados já estão protegidos no servidor; isto só evita uma tela vazia.
+- **"Ir para o INCFlow" no menu da conta:** aparece para quem não se encaixa na regra acima.
 
 ### Ícone da área
 
-- **Campo novo:** `areas.icone`, no mesmo formato do ícone do processo. Migração `0050_icone_da_area.sql`, aplicada pelo Rafael.
+- **Campo novo:** `areas.icone`, no mesmo formato do ícone do processo. Migração `0051_icone_da_area.sql`, aplicada pelo Rafael.
 - **Onde se escolhe:** na página da área no INCFlow, no menu de ações, "Escolher ícone", para quem pode organizar a área. Reaproveita o seletor de ícone do processo, sem a escolha de cor.
 - **Onde aparece:** nos cartões de área da biblioteca, na cor da marca. No INCFlow, no cartão da área, no lugar do ícone fixo.
 - **Sem ícone ou sem a migração:** o ícone padrão de área.
@@ -177,16 +209,16 @@ Todas em `/api/biblioteca`, só de leitura:
 |---|---|---|
 | `GET /api/biblioteca` | As organizações que a pessoa vê e, da escolhida, áreas, processos e POPs para o início, as listas e as sugestões por nome | livre; a rota filtra pelo acesso |
 | `GET /api/biblioteca/indice` | Os textos para a busca, da organização escolhida | livre; a rota filtra pelo acesso |
-| `GET /api/biblioteca/processos/[id]` | O processo publicado, ou o aviso de não publicado com os POPs | processo, navegar; a rota entrega só o que a pessoa vê |
-| `GET /api/biblioteca/processos/[id]/svg` | O fluxograma da versão publicada | processo, navegar |
-| `GET /api/biblioteca/processos/[id]/pdf` | O PDF das etapas da versão publicada | processo, navegar |
-| `GET /api/biblioteca/pops/[id]` | O POP publicado, com os endereços das imagens | pop, ver |
-| `GET /api/biblioteca/pops/[id]/pdf` | O PDF da versão publicada | pop, ver |
-| `GET /api/biblioteca/pops/[id]/arquivos/[arquivoId]` | Abre um arquivo da versão publicada | pop, ver |
+| `GET /api/biblioteca/processos/[id]` | O processo publicado, ou o aviso de não publicado com os POPs | consultar o processo ou um POP dele; a rota entrega só o que a pessoa vê |
+| `GET /api/biblioteca/processos/[id]/svg` | O fluxograma da versão publicada | a mesma do processo |
+| `GET /api/biblioteca/processos/[id]/pdf` | O PDF das etapas da versão publicada | a mesma do processo |
+| `GET /api/biblioteca/pops/[id]` | O POP publicado, com os endereços das imagens | pop, consultar |
+| `GET /api/biblioteca/pops/[id]/pdf` | O PDF da versão publicada | pop, consultar |
+| `GET /api/biblioteca/pops/[id]/arquivos/[arquivoId]` | Abre um arquivo da versão publicada | pop, consultar |
 
 - A montagem do processo e do POP reaproveita o que já monta as páginas públicas e as versões publicadas (`lib/server/publicacao.ts`), trocando o link público pelo id e os links das referências pelos da biblioteca.
 - Os PDFs reaproveitam os geradores e a memória de PDFs que já existem. No PDF do POP baixado pela biblioteca, os links (fluxograma, arquivos e referências) apontam para a biblioteca, e não para as páginas públicas, que podem estar desligadas. Quem abrir o link passa pelo login.
-- As regras "navegar" seguem o que o INCFlow já usa para a página, o fluxograma e o PDF das etapas do processo.
+- Na primeira etapa, antes de o papel novo existir, "consultar" é o mesmo que ter o documento à vista no INCFlow. A capacidade já nasce com nome próprio, para a terceira etapa só acrescentar o papel.
 - O servidor pode guardar por pouco tempo o que lê das publicações, por organização, e filtrar pelo acesso a cada pedido. Uma publicação nova precisa aparecer em até um minuto.
 
 ### Código reaproveitado
@@ -203,7 +235,8 @@ Cada etapa vai para a prévia, o Rafael confere e promove.
 
 1. **Leitura:** o espaço da biblioteca com o topo, o seletor de organização, início, área, processo (publicado e não publicado), POP, imagens, arquivos e PDFs, o item "Biblioteca" no menu do INCFlow e "Abrir no INCFlow". Como o início depende da busca, a página de busca já entra aqui, procurando por nome, código, identificação e área, com os filtros e a tolerância a acento e erro de digitação.
 2. **Busca completa:** o índice com o texto de dentro, o trecho em destaque, as sugestões enquanto a pessoa digita e o resultado aberto no ponto encontrado.
-3. **Ícone da área e entrada:** a migração, o seletor na página da área e a entrada depois do login.
+3. **Leitor da biblioteca e entrada:** o papel novo, o acesso padrão, as telas do Controle de acesso, a migração 0050, a entrada depois do login e o desvio de quem não tem nada no INCFlow.
+4. **Ícone da área:** a migração 0051 e o seletor na página da área.
 
 ## Como conferir
 
@@ -211,7 +244,8 @@ Cada etapa vai para a prévia, o Rafael confere e promove.
 - **Acesso, no servidor, com dados fictícios e um banco de mentira:** um roteiro guardado no repositório (`npm run testar:biblioteca`, como o do importador). Pessoa sem o documento à vista recebe 404 em cada rota; quem só tem um POP do processo vê o que a regra acima permite e nada mais; área, processo e POP restritos não aparecem no início, nas listas, no índice da busca nem por endereço; administrador vê tudo.
 - **Só o publicado:** com o rascunho diferente da versão publicada, a biblioteca mostra a publicada em todas as rotas, inclusive no índice e nos PDFs; processo não publicado não entrega descrição, etapas nem fluxograma.
 - **Telas, a 1280 e 390 px, rodadas à mão como nas outras entregas:** as mesmas conferências do protótipo (título, foco, links, rolagem lateral, índice, busca, filtros, fluxograma ampliado, linha dos passos), mais o seletor de organização, o processo não publicado, as imagens ampliadas, os arquivos e os estados de carregando, vazio e erro.
-- **Entrada:** quem só consulta cai na biblioteca; quem tem tarefa ou edita cai em "Minhas tarefas".
+- **Leitor da biblioteca, no mesmo roteiro de acesso:** com só esse papel, a pessoa consulta a biblioteca, e toda rota de dados do INCFlow que não é da biblioteca responde como para quem não tem acesso ou devolve lista vazia. A conferência percorre a tabela de regras inteira, para nenhuma rota ficar de fora. Com uma tarefa atribuída, a pessoa vê só o que a tarefa dá.
+- **Entrada:** quem não tem nada no INCFlow cai na biblioteca; quem tem tarefa, vê ou edita cai em "Minhas tarefas".
 
 ## Fica para quem implementa
 
@@ -230,11 +264,14 @@ Cada etapa vai para a prévia, o Rafael confere e promove.
 - A busca vale para a organização escolhida, e não para todas de uma vez.
 - Os exemplos de busca do início são nomes de processos publicados.
 - O ícone escolhido para a área também aparece no INCFlow.
-- A regra de quem cai na biblioteca ao entrar.
-- A entrega em três etapas, com a busca por nome já na primeira.
+- Habilitar alguém a ver o INCFlow é dar o papel Leitor, e não uma chave por pessoa. Assim vale por organização, área, processo ou POP, serve para grupos e usa a tela que já existe.
+- O nome do papel: "Leitor da biblioteca".
+- Na migração, só o acesso padrão muda. O Leitor dado à mão continua vendo o INCFlow.
+- A regra de quem cai na biblioteca ao entrar, e o desvio de quem abre o INCFlow sem ter nada lá.
+- A entrega em quatro etapas, com a busca por nome já na primeira e o papel novo antes do ícone da área.
 - Os links do PDF do POP baixado pela biblioteca apontam para a biblioteca.
 - O teste de acesso fica guardado no repositório; os de tela continuam rodados à mão.
 
 ## Depois desta entrega
 
-Registrados em `docs/decisoes.md`, em "Em aberto" ou na decisão 323: os links públicos, o Leitor só na biblioteca (caminho 3), o responsável pelo processo e o modelo de cobrança.
+Registrados em `docs/decisoes.md`, em "Em aberto" ou na decisão 323: os links públicos, a entrada pelo domínio do e-mail da empresa, o responsável pelo processo e o modelo de cobrança.
