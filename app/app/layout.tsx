@@ -27,6 +27,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <nav className="nav" aria-label="Principal">
           <NavLink href="/app/tarefas" titulo="Minhas tarefas"><Icone nome="tarefas" /><span className="nav-texto">Minhas tarefas</span></NavLink>
           <NavLink href="/app/areas" tambem={["/app/processos", "/app/pops", "/app/fluxogramas", "/app/gravacoes"]} titulo="Áreas"><Icone nome="areas" /><span className="nav-texto">Áreas</span></NavLink>
+          <NavLink href="/biblioteca" titulo="Biblioteca"><Icone nome="livro" /><span className="nav-texto">Biblioteca</span></NavLink>
           <span className="nav-label">ESTRUTURA</span>
           <NavLink href="/app/organizacoes" titulo="Organizações"><Icone nome="empresa" /><span className="nav-texto">Organizações</span></NavLink>
           <span className="nav-label">LABORATÓRIO</span>
