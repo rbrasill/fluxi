@@ -661,7 +661,7 @@ function ProcessoPage() {
           aoCriar={novoPop} aoFechar={() => setCriandoPop(false)} />
       )}
       {escolhendoIcone && (
-        <SeletorDeIcone processo={{ id: p.id, nome: nome.trim() || p.nome, icone: p.icone }} aoFechar={() => setEscolhendoIcone(false)}
+        <SeletorDeIcone alvo={{ tipo: 'processo', id: p.id, nome: nome.trim() || p.nome, icone: p.icone }} aoFechar={() => setEscolhendoIcone(false)}
           aoSalvar={(icone) => { setP((x) => x && { ...x, icone }); setEscolhendoIcone(false); }} />
       )}
       {movendo && (

@@ -3,13 +3,14 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { CartaoArea } from '@/components/CartaoArea';
 import { Icone } from '@/components/Icone';
+import type { IconeDoProcesso } from '@/lib/icones';
 import { corDoAvatar, sigla } from '@/lib/iniciais';
 
 // As áreas com busca, ordem e a opção de ver em cartões ou em lista (decisão 82). Usada na página da organização
 // e na tela Áreas do menu (decisão 104), para as duas serem iguais. Com mais de uma organização, a tela Áreas
 // agrupa por organização; a busca e a ordem valem para todos os grupos.
 
-export type AreaNaLista = { id: string; nome: string; total_processos: number; organizacao?: { id: string; nome: string } | null };
+export type AreaNaLista = { id: string; nome: string; icone?: IconeDoProcesso | null; total_processos: number; organizacao?: { id: string; nome: string } | null };
 type Ordem = 'az' | 'za' | 'processos';
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const processos = (n: number) => `${n} ${n === 1 ? 'processo' : 'processos'}`;
@@ -45,7 +46,7 @@ export function ListaDeAreas({ areas, titulo, agruparPorOrganizacao = false, aoN
   const conteudo = (lista: AreaNaLista[], comNova: boolean) => vista === 'cartoes'
     ? (
       <div className="grade-areas">
-        {lista.map((a) => <CartaoArea key={a.id} id={a.id} nome={a.nome} totalProcessos={a.total_processos} />)}
+        {lista.map((a) => <CartaoArea key={a.id} id={a.id} nome={a.nome} icone={a.icone} totalProcessos={a.total_processos} />)}
         {comNova && aoNova && (
           <button type="button" className="cartao-area-nova" onClick={aoNova}>
             <span className="cartao-area-icone avatar-indigo"><Icone nome="mais" tamanho={20} /></span>

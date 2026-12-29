@@ -8,9 +8,11 @@ import { useEffect, useState } from 'react';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
 import { CustosDaMaia } from '@/components/CustosDaMaia';
 import { Icone } from '@/components/Icone';
+import { IconeDaArea } from '@/components/IconeDaArea';
 import { confirmar } from '@/components/Dialogos';
 import { ListaDeProcessos } from '@/components/ListaDeProcessos';
 import { NovoProcesso } from '@/components/NovoProcesso';
+import { SeletorDeIcone } from '@/components/SeletorDeIcone';
 import { atualizarArea, excluirArea, obterArea, type Area } from '@/lib/areas';
 import { restaurarProcesso } from '@/lib/processos';
 
@@ -27,6 +29,7 @@ export default function AreaPage() {
   const veCustos = acesso.admin; // os custos da Maia são só de administradores (decisão 257)
   const [menu, setMenu] = useState(false);
   const [vendoCustos, setVendoCustos] = useState(false);
+  const [personalizando, setPersonalizando] = useState(false); // seletor do ícone da área aberto (decisão 330)
 
   const carregar = () => obterArea(id).then((d) => { setA(d); setNome(d.nome); }).catch(() => setA(null));
   useEffect(() => { void carregar(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -34,6 +37,7 @@ export default function AreaPage() {
   if (a === undefined) return <div className="page"><p className="notice">Carregando…</p></div>;
   if (a === null) return <div className="page"><div className="empty"><h2>Área não encontrada</h2><Link href="/app/areas" className="btn btn-primary">Voltar</Link></div></div>;
 
+  const personaliza = organiza && a.icone !== undefined; // sem o campo, o banco ainda não tem a migração 0051
   const ativos = a.processos.filter((p) => !p.arquivado_em);
   const arquivados = a.processos.filter((p) => p.arquivado_em);
   // Restaurou o último arquivado: a aba some e a lista volta aos ativos.
@@ -77,8 +81,9 @@ export default function AreaPage() {
                 onClick={() => setMenu((m) => !m)} onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(false); }}><Icone nome="mais-acoes" /></button>
               {menu && (
                 <div className="menu-list menu-com-icones" role="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
+                  {personaliza && <button type="button" role="menuitem" onClick={() => { setMenu(false); setPersonalizando(true); }}><IconeDaArea icone={a.icone} tamanho={18} />Personalizar</button>}
                   {veCustos && <button type="button" role="menuitem" onClick={() => { setMenu(false); setVendoCustos(true); }}><Icone nome="moeda" tamanho={18} />Custos da Maia</button>}
-                  {veCustos && organiza && <span className="menu-sep" role="separator" />}
+                  {(personaliza || veCustos) && organiza && <span className="menu-sep" role="separator" />}
                   {organiza && <button type="button" role="menuitem" className="menu-perigo" onClick={() => { setMenu(false); void excluir(); }}><Icone nome="lixo" tamanho={18} />Excluir área</button>}
                 </div>
               )}
@@ -108,6 +113,10 @@ export default function AreaPage() {
           vazio={<p className="notice">{abaAtual === 'ativos' ? 'Todos os processos desta área estão arquivados.' : 'Nenhum processo arquivado.'}</p>} />
       )}
       {novo && <NovoProcesso areaId={a.id} aoFechar={() => setNovo(false)} />}
+      {personalizando && (
+        <SeletorDeIcone alvo={{ tipo: 'area', id: a.id, nome: nome.trim() || a.nome, icone: a.icone ?? null }} aoFechar={() => setPersonalizando(false)}
+          aoSalvar={(icone) => { setA((x) => x && { ...x, icone }); setPersonalizando(false); }} />
+      )}
       {vendoCustos && <CustosDaMaia nivel="area" id={a.id} nome={a.nome} aoFechar={() => setVendoCustos(false)} />}
     </div>
   );

@@ -655,6 +655,10 @@ button.link-sec { background: none; border: 0; padding: 0; font: inherit; cursor
   .linha-pop .pop-nome { flex: 1 1 calc(100% - 60px); }
   .linha-pop .notice { margin-left: auto; }
   .page-head .actions { margin-left: 0; justify-content: flex-start; }
+  /* O menu "…" abre a partir da margem da página: a partir do botão, saía da tela pela esquerda. */
+  .page-head > .actions { position: relative; }
+  .page-head > .actions > .menu { position: static; }
+  .page-head > .actions > .menu > .menu-list { left: 0; right: auto; }
   .hist-cab, .hist-linha { grid-template-columns: 100px minmax(0, 1fr) 76px 36px; gap: 6px; }
   .hist-linha input { min-width: 0; width: 100%; padding: 0 8px; }
 }
@@ -1724,6 +1728,7 @@ a.fluxo-palco:hover { background-color: var(--indigo-50); }
 .pagina-organizacao .menu-list { top: 48px; min-width: 220px; border: 1px solid var(--neutro-borda); }
 .menu-list .menu-perigo { display: flex; align-items: center; gap: 8px; color: var(--vermelho-600); }
 .menu-list .menu-perigo:hover { background: var(--vermelho-50); }
+.menu-com-icones .menu-perigo { gap: 12px; }
 .areas-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-top: 8px; }
 .areas-barra h2 { margin: 0; font-size: 22px; font-weight: 700; }
 .areas-controles { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
