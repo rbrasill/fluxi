@@ -108,7 +108,7 @@ Não há lista de acessos por aba. O que é sensível é uma capacidade do papel
 
 ## Biblioteca
 
-A Biblioteca (`/biblioteca`, decisões 323 e 324) é o lugar de consulta dos processos e POPs publicados. Só entra quem tem login, e cada pessoa vê o que o acesso dela permite.
+A Biblioteca (`/biblioteca`, decisões 323, 324 e 327) é o lugar de consulta dos processos e POPs publicados. Só entra quem tem login, e cada pessoa vê o que o acesso dela permite.
 
 - **Exigência `consultar`:** ler o documento publicado na Biblioteca.
   - No POP, é ter um papel nele, de qualquer origem (individual, grupo, herdado, acesso padrão ou atribuição).
@@ -120,6 +120,7 @@ A Biblioteca (`/biblioteca`, decisões 323 e 324) é o lugar de consulta dos pro
 | Rota | O que entrega | Regra |
 |---|---|---|
 | `GET /api/biblioteca` | As organizações que a pessoa vê e, da escolhida (`?org=`), as áreas, os processos e os POPs que ela pode consultar | livre; a rota filtra pelo acesso |
+| `GET /api/biblioteca/indice` | Os textos publicados para a busca (decisão 327), da organização escolhida (`?org=`), só dos documentos que estão no catálogo da pessoa | livre; a rota filtra pelo acesso |
 | `GET /api/biblioteca/processos/[id]` | O processo publicado ou, se ainda não foi publicado, só o nome, a área e os POPs publicados | processo, `consultar` |
 | `GET /api/biblioteca/processos/[id]/svg` | O fluxograma da versão publicada | processo, `consultar` |
 | `GET /api/biblioteca/processos/[id]/pdf` | O PDF das etapas da versão publicada | processo, `consultar` |
@@ -133,6 +134,8 @@ A Biblioteca (`/biblioteca`, decisões 323 e 324) é o lugar de consulta dos pro
 - Processo não publicado só responde quando há POP publicado que a pessoa consulta. Sem isso, é "não encontrado".
 - Processo e POP arquivados não aparecem.
 - O servidor guarda por 30 segundos o que é comum a todos (nomes, códigos e resumos das publicações) e filtra pelo acesso de cada pessoa a cada pedido.
+- O índice da busca sai do catálogo da pessoa: o que entra no catálogo é o que entra no índice, sem segunda lista de acesso. O texto de cada publicação fica na memória do servidor, é relido quando o documento é publicado de novo e só é entregue a quem tem o documento no catálogo. Do banco, a leitura pede só campos da publicação.
+- No navegador, o índice é trocado quando o catálogo muda (publicação nova, documento que sai, acesso perdido). O catálogo é relido ao trocar de página, ao voltar à aba e ao usar a busca, sempre que a cópia tem mais de um minuto.
 - O teste guardado é `npm run testar:biblioteca`, com dados fictícios e um banco de mentira.
 
 ## Como está feito
@@ -146,7 +149,7 @@ A Biblioteca (`/biblioteca`, decisões 323 e 324) é o lugar de consulta dos pro
 | **Regra de cada rota de API**, num lugar só (o endereço fixo vence o com parâmetro) | `lib/server/guarda.ts` |
 | Chamada da regra antes de toda rota | `proxy.ts` (`conferirAcesso`) |
 | Grupos, acessos e restrição | `lib/server/gestao-de-acessos.ts` |
-| Leitura da Biblioteca (catálogo, processo, POP, PDFs e arquivos) | `lib/server/biblioteca.ts`, sobre `lib/server/acervo.ts` |
+| Leitura da Biblioteca (catálogo, índice da busca, processo, POP, PDFs e arquivos) | `lib/server/biblioteca.ts`, sobre `lib/server/acervo.ts` e `lib/server/textos-da-busca.ts` |
 | Tabelas | `supabase/migrations/0039_controle_de_acesso.sql` e `0040_acesso_no_pop_e_padrao.sql` |
 
 - **Negado por padrão:** rota de API sem regra em `guarda.ts` responde 403. Rota nova precisa entrar na tabela. `node scripts/conferir-regras-de-acesso.mjs` confere se toda rota tem regra para cada método.

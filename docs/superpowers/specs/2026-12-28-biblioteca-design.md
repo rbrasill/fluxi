@@ -1,6 +1,6 @@
 # Biblioteca de processos e POPs: desenho
 
-Data: 28/12/2026. Situação: aprovado pelo Rafael em 28/12/2026. Etapa 1 implementada (decisão 324), com as sugestões da busca por nome (decisão 325); as etapas 2, 3 e 4 ainda não têm código.
+Data: 28/12/2026. Situação: aprovado pelo Rafael em 28/12/2026. Etapas 1 e 2 implementadas (decisões 324, 325 e 327); as etapas 3 e 4 ainda não têm código.
 
 ## Para que serve
 
@@ -179,6 +179,7 @@ Como no protótipo: campo, filtros de tipo e de área, quantidade de resultados,
 - **Sugestões:** até seis enquanto a pessoa digita, com teclado (setas, Enter, Esc) e a tecla "/" para ir à busca.
 - **Onde roda:** no navegador. O servidor entrega um índice só com o que a pessoa vê na organização escolhida, e digitar não gera pedidos. O índice é pedido quando a pessoa usa a busca pela primeira vez e fica guardado enquanto a aba está aberta.
 - **Limite conhecido:** serve bem ao volume de hoje (8 processos e 32 POPs publicados). Se o índice passar de uns 2 MB, a busca pelo texto de dentro precisa ir para o servidor. Isso fica para quando acontecer.
+- **Como ficou na implementação (decisão 327):** quatro pontos saíram diferentes do protótipo, de propósito. As palavras fixas do rótulo ("Etapa 1", "Objetivo") não são buscadas, só o nome da etapa ou da atividade. O resultado abre na etapa que casa com mais palavras da busca, e não na primeira que casa. Número só casa por igual ou por começo. As palavras vazias ("para", "de") não contam no texto de dentro. O índice não fica guardado a aba inteira: ele é trocado quando o catálogo mostra uma publicação nova, e usar a busca relê o catálogo com mais de um minuto.
 
 ### Entrada depois do login e ligação com o INCFlow
 
