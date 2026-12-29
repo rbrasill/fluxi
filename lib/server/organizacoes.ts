@@ -1,7 +1,9 @@
 import 'server-only';
 import { esquecerAcessos } from './acesso';
 import { ErroApi } from './http';
+import { comIconeDaArea } from './icone-da-area';
 import { TENANT_PADRAO, supabase } from './supabase';
+import type { IconeDoProcesso } from '@/lib/icones';
 
 const CAMPOS = 'id, nome, criado_em, atualizado_em';
 
@@ -50,13 +52,17 @@ export async function obter(id: string) {
   const db = supabase();
   const [o, a] = await Promise.all([
     db.from('organizacoes').select(CAMPOS).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle(),
-    db.from('areas').select('id, nome, descricao, processos(count)').eq('tenant_id', TENANT_PADRAO).eq('organizacao_id', id).order('nome'),
+    comIconeDaArea(async (icone) => {
+      const { data, error } = await db.from('areas').select(`id, nome, descricao${icone}, processos(count)`).eq('tenant_id', TENANT_PADRAO).eq('organizacao_id', id).order('nome');
+      if (error) throw error;
+      return data as unknown as { id: string; nome: string; descricao: string; icone?: IconeDoProcesso | null; processos: { count: number }[] }[];
+    }),
   ]);
-  for (const r of [o, a]) if (r.error) throw r.error;
+  if (o.error) throw o.error;
   if (!o.data) throw new ErroApi(404, 'Organização não encontrada');
   return {
     ...o.data,
-    areas: (a.data ?? []).map(({ processos, ...x }) => ({ ...x, total_processos: (processos as { count: number }[])[0]?.count ?? 0 })),
+    areas: a.map(({ processos, ...x }) => ({ ...x, total_processos: processos[0]?.count ?? 0 })),
   };
 }
 

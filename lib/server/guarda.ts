@@ -30,6 +30,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'organizacoes/[id]/relatorio': { GET: ['organizacao', 'organizar'] },
   'areas': { GET: 'livre', POST: 'livre' },
   'areas/[id]': { GET: ['area', 'navegar'], PATCH: ['area', 'organizar'], DELETE: ['area', 'organizar'] },
+  'areas/[id]/icone': { PUT: ['area', 'organizar'] },
   'processos': { GET: 'livre', POST: 'livre' },
   // Abrir o processo: também quem só tem algo dentro dele (um POP, as regras). A rota entrega só o que a pessoa vê.
   'processos/[id]': { GET: ['processo', 'navegar'], PATCH: ['processo', 'editar'], DELETE: ['processo', 'organizar'] },
