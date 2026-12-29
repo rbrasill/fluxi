@@ -34,3 +34,10 @@ export type PopDaBiblioteca = {
   conteudo: ConteudoPop; imagens: Record<string, string>; arquivos: ArquivoPublico[];
   outros: PopNoCatalogo[]; referencias: Record<string, ReferenciaPublica>; pode_editar: boolean;
 };
+
+// --- Índice da busca ---
+
+/** Um trecho buscável de um documento. `ancora` vazia: o topo dele. */
+export type ParteDoIndice = { ancora: string; rotulo: string; texto: string };
+/** `documentos` usa a chave de `chaveDoDocumento` (lib/biblioteca/indice.ts). */
+export type Indice = { organizacao: string | null; documentos: Record<string, ParteDoIndice[]> };
