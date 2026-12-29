@@ -15,7 +15,7 @@ O que sai do protótipo é descartável. Se a resposta for sim, a funcionalidade
 - Uma pessoa, com um iPhone ou um Android, conversa com a Maia, liga a câmera traseira e mostra uma atividade.
 - A Maia pergunta a partir do que vê e confirma por voz antes de tratar como certo.
 - Fotos são tiradas durante a conversa e escolhidas no fim.
-- No fim sai um rascunho com objetivo, materiais, ferramentas, passos com foto, cuidados e o que ficou por confirmar.
+- No fim sai um rascunho com os campos do POP (executor, tempo de execução, frequência, objetivo, envolvidos e passos com foto), mais materiais, ferramentas, cuidados e o que ficou por confirmar.
 - O Rafael consegue comparar, com números, a mesma atividade com e sem câmera.
 
 ## Fora do escopo do protótipo
@@ -105,7 +105,8 @@ Referência visual: `docs/design/demonstracao/telas.png`.
 
 ### 4. O rascunho
 
-- Título "Rascunho", com objetivo, materiais, ferramentas, passos com foto, cuidados e **"Para confirmar"**.
+- Título "Rascunho", com executor, tempo, frequência, objetivo, envolvidos, materiais, ferramentas, passos com foto, cuidados e **"Para confirmar"**.
+- Executor, tempo ou frequência que ninguém disse aparecem em "Para confirmar", porque o POP não publica sem eles.
 - Cada passo ensina, em vez de descrever a demonstração: "Espalhe a argamassa com o lado dentado da desempenadeira", e não "o profissional demonstra a aplicação".
 - Cada item traz a marca **"Surgiu da imagem"** quando só apareceu porque a Maia viu.
 - Se a geração falhar, aparece "Tentar de novo", sem repetir a conversa.
@@ -116,6 +117,7 @@ Referência visual: `docs/design/demonstracao/telas.png`.
 As instruções são próprias, curtas, e mantêm a voz, o nome e o jeito de falar de hoje. O que muda:
 
 - O assunto é **como fazer** uma atividade, e não o processo. O limite de detalhe das entrevistas de processo não vale aqui.
+- **Pergunta o que o POP exige:** o cargo de quem executa, quanto tempo a atividade leva e com que frequência acontece. Pergunta também para que serve e quem mais participa.
 - Ela procura: o que separar antes, a ordem dos passos, como saber que cada passo ficou bom, o que costuma dar errado, os cuidados e quando parar.
 - **Ver não é saber.** O que ela identifica pela imagem vira pergunta: "isso é uma desempenadeira dentada?". Medida, marca e texto pequeno ela pede para a pessoa ler em voz alta.
 - Pede uma coisa por vez: aproximar, virar, parar, mostrar o resultado.
@@ -135,7 +137,11 @@ O servidor manda ao Claude (o mesmo modelo da análise das entrevistas) a ativid
 
 | Campo | Conteúdo |
 |---|---|
+| Executor | o cargo, sem o nome da pessoa |
+| Tempo de execução | dias, horas e minutos, como a pessoa estimou |
+| Frequência | "a cada tanto", "tantas vezes por" ou sob demanda, como no POP |
 | Objetivo | uma ou duas frases |
+| Envolvidos | área e cargo de quem mais participa |
 | Materiais e ferramentas | listas, só com o que foi dito ou confirmado |
 | Passos | texto que ensina e foto (se houver) |
 | Cuidados | o que a pessoa alertou |
@@ -146,6 +152,17 @@ O servidor manda ao Claude (o mesmo modelo da análise das entrevistas) a ativid
 Regras: o que só foi visto, sem confirmação, nunca vira item e vai para "Para confirmar"; nada é inventado para completar; nomes de pessoas não entram; cada foto aparece em um passo, no máximo; foto que não serve a nenhum passo aparece no fim, em "Fotos sem passo". A conversa sem câmera passa pela mesma análise, sem fotos, para a comparação ser justa.
 
 Os passos usam o mesmo formato dos passos do POP de hoje (texto e imagem), para o rascunho poder virar um POP numa etapa futura. Materiais e ferramentas não têm campo próprio no POP; onde ficariam é assunto dessa etapa.
+
+### Os campos do POP, e quem preenche
+
+| Campo | Para publicar | De onde vem |
+|---|---|---|
+| Identificação (ex.: `COME-001`) | obrigatório | uma pessoa, no POP. A Maia não inventa |
+| Executor | obrigatório | a conversa |
+| Tempo de execução | obrigatório | a conversa |
+| Frequência | obrigatório | a conversa |
+| Objetivo, envolvidos, passos | opcional | a conversa |
+| Área, código, versão, datas | automático | o INCFlow |
 
 ## Restrições técnicas
 
@@ -225,3 +242,16 @@ O protótipo existe para responder:
 ## Depois do protótipo
 
 Se seguir, a funcionalidade precisa de desenho próprio para: a opção no convite e o aviso no e-mail; o acesso de quem não tem e-mail; pausar e continuar com as fotos na memória; a revisão do rascunho e a entrada no POP; prazo de guarda das fotos; e a orientação jurídica sobre imagem.
+
+### De onde vem o POP (proposta, a confirmar com o Rafael)
+
+A pergunta dele: criar o POP antes e escolhê-lo no convite, ou o POP nascer sozinho depois da conversa? A proposta é **criar antes e escolher no convite**, com um "Novo POP" dentro do próprio convite para quem ainda não criou.
+
+- O POP já nasce no processo certo, com quem cuida dele, os acessos e a identificação.
+- A Maia começa sabendo o nome da atividade, o processo e o que já está escrito, e pergunta só o que falta.
+- Uma conversa que não deu certo não deixa um POP solto ou repetido.
+- É a mesma regra da gravação de tela, que sempre pertence a um POP (decisão 31).
+
+No fim, o resultado fica como **proposta** no POP. Uma pessoa revisa e aceita, e nada que já estava escrito é trocado sem ela ver. Publicar continua manual. O convite de demonstração só aparece para quem pode editar aquele POP.
+
+O protótipo não depende disso: continua com o nome da atividade digitado e não mexe em nenhum POP.
