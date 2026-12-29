@@ -1,6 +1,6 @@
 # Maia: demonstração com a câmera, desenho do protótipo
 
-Data: 29/12/2026. Situação: aguardando a aprovação do Rafael. Nada foi implementado.
+Data: 29/12/2026. Situação: aprovado pelo Rafael em 29/12/2026. Plano de implementação: `docs/superpowers/plans/2026-12-29-maia-demonstracao-com-camera.md`.
 
 ## Para que serve
 
@@ -173,7 +173,7 @@ Os passos usam o mesmo formato dos passos do POP de hoje (texto e imagem), para 
 - **Tela do telefone:** o app pede para a tela não apagar. Se a pessoa trocar de aplicativo ou bloquear o telefone, a câmera e a voz podem parar. Ao voltar, o app diz o que aconteceu e oferece ligar de novo.
 - **Se a página fechar antes da escolha,** as fotos se perdem. O texto e as contagens não: o teste existe no servidor desde o "Ligar" e é salvo a cada 15 segundos, como nas entrevistas. Um teste que parou no meio aparece na lista como "Sem rascunho", para as quedas não sumirem da conta.
 - **Sem banco e sem migração:** cada teste é uma pasta no armazenamento que já usamos (`tenants/<cliente>/laboratorio/demonstracao/<teste>/`), com um arquivo de dados e as fotos aprovadas. O administrador pode excluir um teste, com confirmação. O servidor confere que a pasta ficou vazia antes de dizer que excluiu, porque hoje uma falha ao apagar passa em silêncio.
-- **Fotos:** JPEG, até 1.920 pixels no lado maior, no máximo 30 por teste. A chamada ao Claude de hoje só aceita texto; o protótipo tem a sua, com imagens, sem mexer na que as entrevistas usam.
+- **Fotos:** JPEG, até 1.920 pixels no lado maior, no máximo 30 por teste. A chamada ao Claude de hoje só aceita texto; ela passa a aceitar também imagens, sem mudar nada no que as entrevistas enviam.
 - **Acesso:** toda rota nova é só de administrador, na regra do servidor e na própria rota.
 - **Entrevistas de hoje:** o motor da ligação atual não muda. O protótipo tem o seu.
 
@@ -243,9 +243,9 @@ O protótipo existe para responder:
 
 Se seguir, a funcionalidade precisa de desenho próprio para: a opção no convite e o aviso no e-mail; o acesso de quem não tem e-mail; pausar e continuar com as fotos na memória; a revisão do rascunho e a entrada no POP; prazo de guarda das fotos; e a orientação jurídica sobre imagem.
 
-### De onde vem o POP (proposta, a confirmar com o Rafael)
+### De onde vem o POP (aprovado pelo Rafael em 29/12/2026)
 
-A pergunta dele: criar o POP antes e escolhê-lo no convite, ou o POP nascer sozinho depois da conversa? A proposta é **criar antes e escolher no convite**, com um "Novo POP" dentro do próprio convite para quem ainda não criou.
+A pergunta dele: criar o POP antes e escolhê-lo no convite, ou o POP nascer sozinho depois da conversa? Ficou **criar antes e escolher no convite**, com um "Novo POP" dentro do próprio convite para quem ainda não criou.
 
 - O POP já nasce no processo certo, com quem cuida dele, os acessos e a identificação.
 - A Maia começa sabendo o nome da atividade, o processo e o que já está escrito, e pergunta só o que falta.
