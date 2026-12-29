@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoAdministradores } from '@/components/SoAdministradores';
 import { abrirSessaoDaProva } from '@/lib/demonstracao';
+import { pedirAcesso } from '@/lib/demonstracao/acesso';
 import { quadroEmJpeg } from '@/lib/demonstracao/foto';
 import { disseQueVaiRegistrar } from '@/lib/demonstracao/frase';
-import { PASSOS_DA_PROVA, PERGUNTAS_DA_PROVA, proximoPasso, textoDoResultado, videoNaOferta, videoNaResposta, type IdDaPergunta, type IdDoPasso, type RespostaDaProva } from '@/lib/demonstracao/prova';
+import { PASSOS_DA_PROVA, PERGUNTAS_DA_PROVA, RESPOSTAS_DA_PROVA, proximoPasso, textoDoResultado, videoNaOferta, videoNaResposta, type IdDaPergunta, type IdDoPasso, type RespostaDaProva } from '@/lib/demonstracao/prova';
 
 // A prova nos dois telefones (protótipo da demonstração com a câmera), só administradores e sem item no menu. Uma conversa
 // mínima com a Maia para responder, em cada aparelho, antes de o resto ser construído: ela vê a câmera? o microfone
@@ -16,6 +17,7 @@ const MEDIR_MS = 5_000; // quanto tempo o microfone é medido depois de cada lig
 const ESPERA_DA_FOTO_MS = 600; // entre a Maia avisar e a foto sair
 const MICROFONE: MediaTrackConstraints = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 const RESOLUCOES = [{ lado: 1280, rotulo: '1.280 × 720' }, { lado: 1920, rotulo: '1.920 × 1.080' }, { lado: 3840, rotulo: '3.840 × 2.160' }] as const;
+const daCamera = (lado: number): MediaTrackConstraints => ({ facingMode: { ideal: 'environment' }, width: { ideal: lado }, height: { ideal: Math.round((lado * 9) / 16) } });
 const CONHECIDOS = new Set(['session.started', 'session.input_transcript.delta', 'session.output_transcript.delta', 'session.usage.updated', 'session.closed', 'session.delegation.created', 'session.thinking.appended', 'session.commentary.appended', 'session.instructions.appended', 'session.updated', 'error']);
 
 type Fase = 'parada' | 'conectando' | 'ligada' | 'encerrada';
@@ -143,8 +145,9 @@ function Prova() {
   const ligarCamera = useCallback(async () => {
     setErro(null);
     let imagem: MediaStream;
+    const pedida = performance.now();
     try {
-      imagem = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: resolucao }, height: { ideal: Math.round((resolucao * 9) / 16) } } });
+      imagem = await navigator.mediaDevices.getUserMedia({ video: daCamera(resolucao) });
     } catch (e) {
       anotar(`Câmera: não ligou (${motivoDe(e)})`);
       setErro('A câmera não ligou. Libere a câmera para este site nas configurações do navegador e tente de novo.');
@@ -158,7 +161,7 @@ function Prova() {
     r.current.cameraDesligouEm = null;
     if (video.current) { video.current.srcObject = imagem; void video.current.play().catch(() => {}); }
     const c = faixa.getSettings();
-    anotar(`Câmera ligada: ${c.width ?? '?'} × ${c.height ?? '?'}, ${c.facingMode === 'environment' ? 'traseira' : c.facingMode === 'user' ? 'frontal' : 'lado não informado'}`);
+    anotar(`Câmera ligada: ${c.width ?? '?'} × ${c.height ?? '?'}, ${c.facingMode === 'environment' ? 'traseira' : c.facingMode === 'user' ? 'frontal' : 'lado não informado'}, em ${((performance.now() - pedida) / 1000).toFixed(1)} s`); // muito tempo aqui é sinal de que o navegador perguntou de novo
     faixa.onended = () => { void desligarCamera(': a faixa terminou sozinha'); };
     setCamera(true);
     avisarAMaia('A pessoa ligou a câmera. Não anuncie esta mudança.');
@@ -257,7 +260,11 @@ function Prova() {
     try {
       x.ctx = new AudioContext(); // nasce dentro do toque, para o som sair
       void x.ctx.resume().catch(() => {});
-      x.microfone = await navigator.mediaDevices.getUserMedia({ audio: MICROFONE });
+      // Microfone e câmera pedidos juntos, uma vez só; a câmera fica liberada e desligada.
+      const acesso = await pedirAcesso({ audio: MICROFONE, video: daCamera(resolucao) });
+      x.microfone = acesso.microfone;
+      anotar(acesso.camera ? 'Acesso: microfone e câmera liberados juntos' : `Acesso: só o microfone, câmera não liberada (${acesso.motivo})`);
+      if (!acesso.camera) setErro('A câmera não foi liberada. A conversa segue por voz. Para usar a câmera, libere-a para este site nas configurações do navegador.');
       const pc = new RTCPeerConnection();
       x.pc = pc;
       x.microfone.getTracks().forEach((t) => pc.addTrack(t, x.microfone!));
@@ -317,7 +324,7 @@ function Prova() {
       setErro(e instanceof DOMException && e.name === 'NotAllowedError' ? 'O microfone não foi liberado. Libere o microfone para este site e tente de novo.' : `A ligação não abriu. ${e instanceof Error ? e.message : ''}`.trim());
       setFase(x.fotos || registro.length ? 'encerrada' : 'parada');
     }
-  }, [anotar, aoReceber, depois, desligarTudo, encerrar, enviar, manterATelaAcesa, microfoneAgora, registro.length]);
+  }, [anotar, aoReceber, depois, desligarTudo, encerrar, enviar, manterATelaAcesa, microfoneAgora, registro.length, resolucao]);
 
   // O relógio da ligação.
   useEffect(() => {
@@ -425,10 +432,10 @@ function Prova() {
         {PERGUNTAS_DA_PROVA.map((q) => (
           <fieldset key={q.id} className="prova-pergunta">
             <legend>{q.texto}</legend>
-            {(['sim', 'nao'] as const).map((valor) => (
+            {(Object.keys(RESPOSTAS_DA_PROVA) as RespostaDaProva[]).map((valor) => (
               <label key={valor}>
                 <input type="radio" name={`prova-${q.id}`} checked={respostas[q.id] === valor} onChange={() => { setCopiado(false); setRespostas((antes) => ({ ...antes, [q.id]: valor })); }} />
-                {valor === 'sim' ? 'Sim' : 'Não'}
+                {RESPOSTAS_DA_PROVA[valor]}
               </label>
             ))}
           </fieldset>

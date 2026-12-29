@@ -61,7 +61,8 @@ Antes de construir as telas, uma página mínima responde, no iPhone e no Androi
 2. O microfone **continua** quando a câmera liga e desliga no meio da conversa?
 3. A foto sai **nítida** o bastante para ler o rótulo de um produto?
 
-- Se a 2 falhar no iPhone, o microfone e a câmera passam a ser pedidos juntos, ao tocar em "Ligar", e o aviso da tela muda. Esse plano B já faz parte deste desenho.
+- **Decidido pelo Rafael em 29/12/2026:** o microfone e a câmera são pedidos juntos, ao tocar em "Ligar", para a permissão não aparecer no meio da demonstração. A câmera fica liberada, mas desligada: só filma quando a pessoa a liga. Era o plano B, e passou a ser o jeito definitivo.
+- Se a 2 ainda falhar no iPhone, volta ao Rafael com o que foi visto.
 - Se a 1 falhar, o trabalho para e volta ao Rafael com o que foi visto e as opções.
 - Se a 3 falhar, tenta-se uma resolução maior antes de voltar ao Rafael.
 
@@ -128,7 +129,7 @@ Referência visual: `docs/design/demonstracao/telas.png`.
 - Campo **"Qual atividade você vai mostrar?"** e a escolha **Com câmera** ou **Sem câmera** (a segunda serve para a comparação).
 - O aviso: "A Maia vai ver o que a câmera mostrar. Evite rostos, crachás e documentos. Mostre máquinas paradas. O INCFlow não grava o vídeo: guarda só o texto da conversa e as fotos que você aprovar. A voz e a imagem passam pela OpenAI durante a ligação, e as fotos aprovadas, pela Anthropic."
 - A pessoa marca a ciência e toca em "Ligar". Sem a marca, o botão fica apagado. A versão sem câmera fala só da voz e do texto.
-- O navegador pede o microfone. A câmera só é pedida quando a pessoa a liga.
+- O navegador pede o microfone e a câmera juntos, uma vez só (na conversa sem câmera, só o microfone). A câmera começa desligada e só filma quando a pessoa a liga. Se a câmera for negada, a conversa segue por voz.
 
 ### 2. A ligação
 

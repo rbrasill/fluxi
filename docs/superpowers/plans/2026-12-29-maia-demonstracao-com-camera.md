@@ -102,7 +102,7 @@ Feito em 29/12/2026. Além do que está acima, a prova confere três pontos pedi
 | Resultado | O que fazer |
 |---|---|
 | A Maia não vê a câmera | Parar e voltar ao Rafael com o que foi visto e as opções |
-| O microfone ou a voz param no iPhone | Seguir com o plano B do desenho: microfone e câmera pedidos juntos em "Ligar", e o aviso da tela 1 diz isso |
+| O microfone ou a voz param no iPhone | Voltar ao Rafael com o que foi visto. Pedir os dois juntos em "Ligar" já é o jeito definitivo (decidido em 29/12/2026, `pedirAcesso` em `lib/demonstracao/acesso.ts`) |
 | A foto não dá para ler | Tentar resolução maior na prova; se não resolver, voltar ao Rafael |
 | Os três certos | Seguir |
 
@@ -255,7 +255,7 @@ export class MotorDaDemonstracao {
   - tela 1: campo "Qual atividade você vai mostrar?", escolha "Com câmera" e "Sem câmera", o aviso do desenho ao pé da letra, e "Ligar" apagado até marcar "Entendi e quero participar";
   - sem câmera, o aviso não fala de imagem nem de fotos;
   - dá para escolher uma atividade já usada;
-  - ao ligar, o teste é criado com o aparelho certo, e o navegador pede só o microfone;
+  - ao ligar, o teste é criado com o aparelho certo, e o navegador pede microfone e câmera juntos, uma vez (sem câmera, só o microfone); câmera negada segue por voz;
   - tela 2: "Câmera ligada", o tempo, "3 fotos", a última fala da Maia escrita, e os botões de microfone, câmera, Foto e Encerrar; cada botão com nome para leitor de tela e pelo menos 44 px;
   - sem câmera, não há botão de câmera nem de foto;
   - no computador: "Abra esta página no telefone" e a lista, sem "Ligar";
@@ -275,7 +275,7 @@ export class MotorDaDemonstracao {
   - recarregar a página no meio: o teste abre com o texto salvo e as mesmas duas saídas, sem as fotos.
 - [ ] **Step 3: Ver falhar.**
 - [ ] **Step 4: Implementar o motor.** Regras que o código precisa cumprir:
-  - Com câmera, negocia o vídeo antes da oferta (`addTransceiver('video', { direction: 'sendonly' })`), sem pedir a câmera. Sem câmera, o vídeo não é negociado. Se a PARADA 1 pediu o plano B, câmera e microfone são pedidos juntos em `iniciar`.
+  - Com câmera, negocia o vídeo antes da oferta (`addTransceiver('video', { direction: 'sendonly' })`), com `pedirAcesso` em `iniciar`: microfone e câmera pedidos juntos, e a câmera desligada até o botão. Sem câmera, o vídeo não é negociado nem a câmera pedida.
   - `ligarCamera` pede a traseira (ideal 1.920 × 1.080) e entra com `replaceTrack`; `desligarCamera` usa `replaceTrack(null)` e para a faixa. Cada mudança manda `session.thinking.append` com `delegation_id: null`: "A câmera foi ligada: o que você vê agora é ao vivo." ou "A câmera foi desligada: você não está vendo nada agora. As imagens de antes são do passado."
   - A Maia disse a frase da foto (uma vez por fala): 600 ms depois, `tirarFoto('maia')`.
   - `tirarFoto` usa `quadroEmJpeg` num `<video>` próprio. Devolve `null`, sem contar, se a câmera está desligada, se o quadro veio vazio ou se o teste já tem 30 fotos. Senão conta, guarda o momento, anexa a última fala da pessoa em `dizia`, e manda `session.thinking.append`: "Foto N registrada." A primeira fala da Maia depois da foto fecha a medida de `demora_apos_foto_ms`.

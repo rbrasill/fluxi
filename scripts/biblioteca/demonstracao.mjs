@@ -3,6 +3,7 @@
 import { MODELO_VOZ, VOZ } from '../../lib/server/entrevistas.ts';
 import { abrirSessaoDaProva, modeloAceitaVideo, pedidoDaSessao } from '../../lib/server/demonstracao-sessao.ts';
 import { regraDe } from '../../lib/server/guarda.ts';
+import { pedirAcesso } from '../../lib/demonstracao/acesso.ts';
 import { tamanhoDaFoto } from '../../lib/demonstracao/foto.ts';
 import { FRASE_DA_FOTO, disseQueVaiRegistrar } from '../../lib/demonstracao/frase.ts';
 import { PASSOS_DA_PROVA, PERGUNTAS_DA_PROVA, proximoPasso, textoDoResultado, videoNaOferta, videoNaResposta } from '../../lib/demonstracao/prova.ts';
@@ -58,6 +59,26 @@ export default async function (confere) {
     if (chaveDeAntes === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = chaveDeAntes;
   }
 
+  // O acesso: microfone e câmera pedidos juntos, no começo. A câmera fica liberada, mas desligada.
+  {
+    const faixa = (kind) => ({ kind, parou: false, stop() { this.parou = true; } });
+    const fluxo = (...f) => ({ getAudioTracks: () => f.filter((x) => x.kind === 'audio'), getVideoTracks: () => f.filter((x) => x.kind === 'video'), getTracks: () => f, removeTrack(x) { f.splice(f.indexOf(x), 1); } });
+    const erro = (name) => Object.assign(new Error('recusado'), { name });
+    const pedidos = [], audio = faixa('audio'), video = faixa('video');
+    const a = await pedirAcesso({ audio: { channelCount: 1 }, video: { facingMode: 'environment' } }, async (o) => { pedidos.push(o); return fluxo(audio, video); });
+    confere('acesso: um pedido só, com microfone e câmera', pedidos.length === 1 && !!pedidos[0].audio && !!pedidos[0].video, pedidos);
+    confere('acesso: a câmera fica liberada e desligada; o microfone segue', a.camera === true && video.parou && !audio.parou && a.microfone.getTracks().length === 1);
+    const deNovo = [], sozinho = faixa('audio');
+    const b = await pedirAcesso({ audio: true, video: true }, async (o) => { deNovo.push(o); if (o.video) throw erro('NotAllowedError'); return fluxo(sozinho); });
+    confere('acesso: câmera negada, a conversa segue só com o microfone', deNovo.length === 2 && !deNovo[1].video && b.camera === false && !sozinho.parou && /NotAllowedError/.test(b.motivo), b.motivo);
+    let falhou = '';
+    try { await pedirAcesso({ audio: true, video: true }, async () => { throw erro('NotAllowedError'); }); } catch (e) { falhou = e.name; }
+    confere('acesso: sem microfone não há conversa', falhou === 'NotAllowedError');
+    const soVoz = [];
+    const c = await pedirAcesso({ audio: true }, async (o) => { soVoz.push(o); return fluxo(faixa('audio')); });
+    confere('acesso: a conversa sem câmera não pede a câmera', soVoz.length === 1 && !('video' in soVoz[0]) && c.camera === false && c.motivo === null);
+  }
+
   // A foto: o tamanho em que o quadro da câmera é guardado.
   confere('foto: o lado maior cai para 1.920, na mesma proporção', igual(tamanhoDaFoto(3840, 2160), { largura: 1920, altura: 1080 }) && igual(tamanhoDaFoto(2160, 3840), { largura: 1080, altura: 1920 }));
   confere('foto: menor que o limite fica como veio', igual(tamanhoDaFoto(1280, 720), { largura: 1280, altura: 720 }) && igual(tamanhoDaFoto(1920, 1080), { largura: 1920, altura: 1080 }));
@@ -87,6 +108,7 @@ export default async function (confere) {
   });
   confere('resultado: aparelho, tela e data', /Navegador de teste/.test(texto) && /390 × 844/.test(texto) && /2026-12-29T15:04:05/.test(texto));
   confere('resultado: cada pergunta com a resposta, e a que ficou sem', PERGUNTAS_DA_PROVA.every((q) => texto.includes(q.texto)) && texto.includes(`${PERGUNTAS_DA_PROVA[0].texto} Sim`) && texto.includes(`${PERGUNTAS_DA_PROVA[1].texto} Não`) && texto.includes(`${PERGUNTAS_DA_PROVA[2].texto} Sem resposta`), texto);
+  confere('resultado: "não testei" é diferente de "não"', textoDoResultado({ aparelho: 'x', tela: 'y', quando: 'z', respostas: { [PERGUNTAS_DA_PROVA[1].id]: 'nao_testei' }, registro: [], conversa: [], desconhecidos: [] }).includes(`${PERGUNTAS_DA_PROVA[1].texto} Não testei`));
   confere('resultado: o registro com o tempo', texto.includes('00:00 Ligação aberta') && texto.includes('01:15 Câmera ligada'), texto);
   confere('resultado: a conversa dos dois lados', texto.includes('Maia: Oi, estou ouvindo.') && texto.includes('Pessoa: O que você vê?'));
   confere('resultado: eventos que o app não conhece', texto.includes('session.algo.novo'));

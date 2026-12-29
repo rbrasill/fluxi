@@ -11,7 +11,8 @@ export const PERGUNTAS_DA_PROVA = [
   { id: 'volta', texto: 'Depois de uma chamada ou da tela bloqueada, a conversa continuou?' },
 ] as const;
 export type IdDaPergunta = (typeof PERGUNTAS_DA_PROVA)[number]['id'];
-export type RespostaDaProva = 'sim' | 'nao';
+export const RESPOSTAS_DA_PROVA = { sim: 'Sim', nao: 'Não', nao_testei: 'Não testei' } as const;
+export type RespostaDaProva = keyof typeof RESPOSTAS_DA_PROVA;
 
 /** O roteiro, na ordem. A página marca cada passo sozinha, pelo que aconteceu na ligação. */
 export const PASSOS_DA_PROVA = [
@@ -62,7 +63,7 @@ export function textoDoResultado(r: ResultadoDaProva): string {
   const linhas = [
     'Prova da câmera', `Aparelho: ${r.aparelho}`, `Tela: ${r.tela}`, `Quando: ${r.quando}`,
     '', 'Respostas',
-    ...PERGUNTAS_DA_PROVA.map((q) => `${q.texto} ${r.respostas[q.id] === 'sim' ? 'Sim' : r.respostas[q.id] === 'nao' ? 'Não' : 'Sem resposta'}`),
+    ...PERGUNTAS_DA_PROVA.map((q) => `${q.texto} ${r.respostas[q.id] ? RESPOSTAS_DA_PROVA[r.respostas[q.id]!] : 'Sem resposta'}`),
     ...(r.passos ? ['', 'Roteiro', ...PASSOS_DA_PROVA.map((x) => `${r.passos!.includes(x.id) ? 'Feito' : 'Não feito'}: ${x.texto}`)] : []),
     '', 'Registro',
     ...(r.registro.length ? r.registro.map((x) => `${relogio(x.s)} ${x.texto}`) : ['Nada registrado']),
