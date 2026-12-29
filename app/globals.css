@@ -655,10 +655,11 @@ button.link-sec { background: none; border: 0; padding: 0; font: inherit; cursor
   .linha-pop .pop-nome { flex: 1 1 calc(100% - 60px); }
   .linha-pop .notice { margin-left: auto; }
   .page-head .actions { margin-left: 0; justify-content: flex-start; }
-  /* O menu "…" abre a partir da margem da página: a partir do botão, saía da tela pela esquerda. */
-  .page-head > .actions { position: relative; }
+  /* A fileira que tem o menu "…" ocupa uma linha só dela, e ele abre embaixo da fileira inteira, a partir da margem da
+     página: preso ao botão, saía da tela pela esquerda. */
+  .page-head > .actions:has(> .menu) { position: relative; flex-basis: 100%; }
   .page-head > .actions > .menu { position: static; }
-  .page-head > .actions > .menu > .menu-list { left: 0; right: auto; }
+  .page-head > .actions > .menu > .menu-list { left: 0; right: auto; top: calc(100% + 6px); }
   .hist-cab, .hist-linha { grid-template-columns: 100px minmax(0, 1fr) 76px 36px; gap: 6px; }
   .hist-linha input { min-width: 0; width: 100%; padding: 0 8px; }
 }
