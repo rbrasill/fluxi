@@ -1,6 +1,6 @@
 import 'server-only';
 import type { Capacidade } from '@/lib/acesso/papeis';
-import { acessoDe, type Exigencia, type Recurso } from './acesso';
+import { Acesso, acessoDe, type Exigencia, type Recurso } from './acesso';
 import { ErroApi } from './http';
 import type { Pessoa } from './login';
 
@@ -14,7 +14,7 @@ import type { Pessoa } from './login';
 // - 'admin': só administradores;
 // - 'livre': qualquer pessoa logada. A própria rota confere o que vem no corpo e mostra só o que a pessoa pode ver.
 
-type Regra = 'livre' | 'admin' | { algum: Capacidade[] } | [Recurso, Exigencia] | [Recurso, Exigencia, 'proprio'];
+export type Regra = 'livre' | 'admin' | { algum: Capacidade[] } | [Recurso, Exigencia] | [Recurso, Exigencia, 'proprio'];
 type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 const editarPop: Regra = ['pop', 'editar'];
@@ -187,20 +187,26 @@ export function regraDe(caminho: string, metodo: string): { regra: Regra | undef
   return { regra: undefined, id: null };
 }
 
-/** Confere se a pessoa pode chamar a rota. Lança `ErroApi` (403 ou 404) quando não pode. */
-export async function guardar(caminho: string, metodo: string, pessoa: Pessoa): Promise<void> {
-  if (metodo === 'OPTIONS') return;
-  const { regra, id } = regraDe(caminho, metodo);
-  if (!regra) throw new ErroApi(403, 'Esta ação não está liberada.');
+/** Confere uma regra da tabela com o acesso da pessoa. Lança `ErroApi` (403 ou 404) quando não pode. */
+export async function conferirRegra(regra: Regra, id: string | null, acesso: Acesso, pessoa: Pessoa): Promise<void> {
   if (regra === 'livre') return;
   if (regra === 'admin') {
     if (pessoa.nivel !== 'admin') throw new ErroApi(403, 'Só administradores podem fazer isso.');
     return;
   }
-  const acesso = await acessoDe(pessoa);
   if ('algum' in regra) {
     if (!acesso.temAlgum(...regra.algum)) throw new ErroApi(403, 'Você não tem acesso.');
     return;
   }
   await acesso.exigir(regra[0], id, regra[1], { proprio: regra[2] === 'proprio' });
+}
+
+/** Confere se a pessoa pode chamar a rota. Lança `ErroApi` (403 ou 404) quando não pode. */
+export async function guardar(caminho: string, metodo: string, pessoa: Pessoa): Promise<void> {
+  if (metodo === 'OPTIONS') return;
+  const { regra, id } = regraDe(caminho, metodo);
+  if (!regra) throw new ErroApi(403, 'Esta ação não está liberada.');
+  // 'livre' e 'admin' não olham o acesso: vai um vazio, que não vê nada, para não ler o banco à toa.
+  const acesso = regra === 'livre' || regra === 'admin' ? new Acesso(pessoa, true, null, null) : await acessoDe(pessoa);
+  await conferirRegra(regra, id, acesso, pessoa);
 }
