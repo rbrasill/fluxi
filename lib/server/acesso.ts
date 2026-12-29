@@ -1,5 +1,5 @@
 import 'server-only';
-import { PACOTE, maiorPapel, pode as podeNoPapel, type Capacidade, type MeuAcesso, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
+import { PACOTE, maiorPapel, pode as podeNoPapel, veOIncflow, type Capacidade, type MeuAcesso, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
 import { ErroApi } from './http';
 import type { Pessoa } from './login';
 import { TENANT_PADRAO, supabase } from './supabase';
@@ -17,6 +17,8 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // 5. O acesso também nasce da atribuição: quem é responsável pela criação de um POP edita e publica esse POP (e quem
 //    criou o POP, tendo a capacidade de criar, também); quem valida vê esse POP; quem confirma as regras vê as regras. Com algo dentro do processo, a pessoa vê a
 //    descrição e o fluxograma dele, para ter contexto.
+// 6. O papel Leitor da biblioteca só vale para consultar o publicado na Biblioteca (`consulta`). Para o resto do INCFlow,
+//    quem só tem esse papel é tratado como quem não tem acesso: nada fica à vista (`visivel`), fora o que a tarefa dá.
 //
 // Toda conferência é feita aqui, no servidor. O porteiro (proxy.ts) chama `guardar` antes de qualquer rota de API.
 
@@ -169,7 +171,7 @@ export function esquecerAcessos() {
 // --- O acesso de uma pessoa ----------------------------------------------------------------------------------------
 
 // Antes da migração, o que cada nível antigo pode (para a tela e as conferências novas não mudarem nada).
-const LEGADO_COMUM: Capacidade[] = ['ver', 'criar', 'editar', 'publicar', 'conversas', 'organizar'];
+const LEGADO_COMUM: Capacidade[] = ['consultar', 'ver', 'criar', 'editar', 'publicar', 'conversas', 'organizar'];
 const LEGADO_GESTOR: Capacidade[] = [...LEGADO_COMUM, 'entrevistas', 'atribuir'];
 
 let ultimaReleitura = 0;
@@ -282,25 +284,41 @@ export class Acesso {
     return this.total || !this.ativo || this.pode('processo', processoId, 'ver') || this.confirma(processoId);
   }
 
-  /** Tem o recurso à vista: tem papel nele ou em algo dentro dele (para navegar até lá). */
+  /**
+   * Tem o recurso à vista no INCFlow: vê o recurso ou algo dentro dele (para navegar até lá). Ter papel não basta: o
+   * Leitor da biblioteca só consulta.
+   */
   visivel(tipo: TipoDeRecurso, id: string | null | undefined): boolean {
     if (!id) return false;
     if (this.total || !this.ativo) return true;
-    if (this.papel(tipo, id)) return true;
+    if (veOIncflow(this.papel(tipo, id))) return true;
     if (!this.e || tipo === 'pop') return false;
-    if (tipo === 'processo') return this.confirma(id) || (this.e.popsDoProcesso.get(id) ?? []).some((o) => this.papel('pop', o));
+    if (tipo === 'processo') return this.confirma(id) || (this.e.popsDoProcesso.get(id) ?? []).some((o) => veOIncflow(this.papel('pop', o)));
     if (tipo === 'area') return (this.e.processosDaArea.get(id) ?? []).some((p) => this.visivel('processo', p));
     return (this.e.areasDaOrganizacao.get(id) ?? []).some((a) => this.visivel('area', a));
   }
 
   /**
-   * Pode ler o documento publicado na Biblioteca (decisão 323): o POP em que tem papel; o processo em que tem papel ou
-   * tem algo dentro.
+   * Pode ler o documento publicado na Biblioteca (decisão 323): o POP em que tem papel; o processo em que tem papel,
+   * confirma as regras ou tem papel num POP. Aqui vale qualquer papel, até o Leitor da biblioteca.
    */
   consulta(tipo: 'processo' | 'pop', id: string | null | undefined): boolean {
     if (!id) return false;
     if (this.total || !this.ativo) return true;
-    return tipo === 'pop' ? this.papel('pop', id) !== null : this.visivel('processo', id);
+    if (this.papel(tipo, id)) return true;
+    return tipo === 'processo' && (this.confirma(id) || (this.e?.popsDoProcesso.get(id) ?? []).some((o) => !!this.papel('pop', o)));
+  }
+
+  /**
+   * Usa o INCFlow: vê algo em algum lugar, ou tem um POP para criar ou validar, ou regras para confirmar. Só a parte que
+   * não lê o banco: as conversas com a Maia e as outras tarefas são conferidas por fora.
+   */
+  usaOIncflow(): boolean {
+    if (this.total || !this.ativo || this.temAlgum('ver')) return true;
+    const eu = this.pessoa!.id;
+    for (const o of this.e?.pops.values() ?? []) if (o.responsavel === eu || o.validador === eu) return true;
+    for (const p of this.e?.processos.values() ?? []) if (p.confirmador === eu) return true;
+    return false;
   }
 
   /** Tem a capacidade em algum lugar (para o que não pertence a um recurso, como melhorar um texto com IA). */
@@ -384,7 +402,7 @@ export class Acesso {
     let pode = papel ? [...PACOTE[papel]] : [];
     if (alvo.tipo === 'pop' && !this.e?.popComoNivel) pode = pode.filter((c) => c !== 'acessos');
     const noProcesso = alvo.tipo === 'processo';
-    return { ativo: true, papel, admin, pode, contexto: noProcesso && !papel && this.visivel('processo', alvo.id), regras: noProcesso ? this.veRegras(alvo.id) : undefined, mover: alvo.tipo === 'pop' ? this.moveOuCopia(alvo.id) : undefined };
+    return { ativo: true, papel, admin, pode, contexto: noProcesso && !veOIncflow(papel) && this.visivel('processo', alvo.id), regras: noProcesso ? this.veRegras(alvo.id) : undefined, mover: alvo.tipo === 'pop' ? this.moveOuCopia(alvo.id) : undefined };
   }
 }
 

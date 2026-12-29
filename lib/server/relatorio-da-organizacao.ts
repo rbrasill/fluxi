@@ -99,7 +99,7 @@ export async function dadosDoRelatorio(organizacaoId: string, acesso: Acesso, or
   const todosOsPops = await ler<LinhaDoPop>('pops',
     'id, codigo, identificacao, nome, versao, status, autor, processo_id, arquivado_em, link_publico, link_publico_ativo, publicado_em, criado_em, criado_por_id, responsavel_id, validador_id, validado_em, validado_versao, restrito, editado_por_id, editado_em, conteudo, publicacao_hash:publicacao->>versao_hash, publicacao_v:publicacao->>hash_v, publicacao_versao:publicacao->>versao, publicacao_historico:publicacao->historico',
     { coluna: 'processo_id', ids: idsDosProcessos });
-  const pops = todosOsPops.filter((p) => acesso.total || !acesso.ativo || !!acesso.papel('pop', p.id));
+  const pops = todosOsPops.filter((p) => acesso.visivel('pop', p.id));
   const idsDosPops = pops.map((p) => p.id);
   const parcial = areas.length < todasAsAreas.length || processos.length < todosOsProcessos.length || pops.length < todosOsPops.length;
 
