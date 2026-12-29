@@ -1,4 +1,5 @@
 import 'server-only';
+import { esquecerAcessos } from './acesso';
 import { ErroApi } from './http';
 import { TENANT_PADRAO, supabase } from './supabase';
 
@@ -22,9 +23,25 @@ const duplicada = (e: { code?: string }) => {
   throw e;
 };
 
+// Sem as tabelas de acesso (antes da 0039) ou com o papel recusado (antes da 0050), a organização nasce sem padrão.
+const semAcessoPadrao = (e: { code?: string; message?: string }) =>
+  e.code === '42P01' || e.code === 'PGRST205' || e.code === '23514' || /could not find the table|does not exist/i.test(e.message ?? '');
+
+/** A organização nova nasce com o acesso padrão Leitor da biblioteca (decisão 328). Uma falha aqui não a desfaz. */
+async function darAcessoPadrao(organizacaoId: string) {
+  const db = supabase();
+  const grupo = await db.from('grupos').select('id').eq('tenant_id', TENANT_PADRAO).eq('padrao', true).maybeSingle();
+  const erro = grupo.error ?? (grupo.data && (await db.from('acessos').insert({
+    tenant_id: TENANT_PADRAO, recurso_tipo: 'organizacao', recurso_id: organizacaoId, grupo_id: grupo.data.id, papel: 'leitor_biblioteca',
+  })).error);
+  if (!erro) esquecerAcessos();
+  else if (!semAcessoPadrao(erro)) console.error('Organização criada sem o acesso padrão:', erro.code, erro.message);
+}
+
 export async function criar(d: { nome: string }) {
   const { data, error } = await supabase().from('organizacoes').insert({ tenant_id: TENANT_PADRAO, nome: d.nome }).select(CAMPOS).single();
   if (error) duplicada(error);
+  await darAcessoPadrao(data!.id as string);
   return data!;
 }
 

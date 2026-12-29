@@ -11,7 +11,7 @@ import { TENANT_PADRAO, supabase } from './supabase';
 
 const Id = z.string().uuid();
 const RECURSOS = ['organizacao', 'area', 'processo', 'pop'] as const;
-const PAPEIS = ['gestor', 'editor', 'colaborador', 'leitor'] as const;
+const PAPEIS = ['gestor', 'editor', 'colaborador', 'leitor', 'leitor_biblioteca'] as const;
 const TABELA: Record<TipoDeRecurso, string> = { organizacao: 'organizacoes', area: 'areas', processo: 'processos', pop: 'pops' };
 const ACIMA: Record<TipoDeRecurso, { tipo: TipoDeRecurso; coluna: string } | null> = {
   pop: { tipo: 'processo', coluna: 'processo_id' }, processo: { tipo: 'area', coluna: 'area_id' }, area: { tipo: 'organizacao', coluna: 'organizacao_id' }, organizacao: null,
@@ -218,15 +218,20 @@ export async function definir(d: z.infer<typeof DefinirSchema>, quem: Pessoa | n
   const t = ok(await db.from(d.titular.tipo === 'pessoa' ? 'pessoas' : 'grupos').select(d.titular.tipo === 'pessoa' ? 'id, nome' : 'id, nome, padrao').eq('tenant_id', TENANT_PADRAO).eq('id', d.titular.id).maybeSingle()) as unknown as { id: string; nome: string; padrao?: boolean } | null;
   if (!t) throw new ErroApi(404, d.titular.tipo === 'pessoa' ? 'Pessoa não encontrada' : 'Grupo não encontrado');
   // O acesso padrão vale para todo mundo: nunca dá gestão.
-  if (t.padrao && d.papel && !PAPEIS_DO_PADRAO.includes(d.papel)) throw new ErroApi(409, 'O acesso padrão só pode ser Leitor ou Editor.');
+  if (t.padrao && d.papel && !PAPEIS_DO_PADRAO.includes(d.papel)) throw new ErroApi(409, 'O acesso padrão só pode ser Leitor da biblioteca, Leitor ou Editor.');
   const coluna = d.titular.tipo === 'pessoa' ? 'pessoa_id' : 'grupo_id';
+  // Antes da migração 0050, a tabela recusa o papel novo (23514): a mensagem diz o que falta.
+  const gravado = <T>(r: { data: T; error: { code?: string } | null }) => {
+    if (r.error?.code === '23514' && d.papel === 'leitor_biblioteca') throw new ErroApi(409, 'O papel Leitor da biblioteca ainda não está disponível. Falta aplicar a migração 0050.');
+    return ok(r);
+  };
   const atual = ok(await db.from('acessos').select('id, papel').eq('tenant_id', TENANT_PADRAO).eq('recurso_tipo', d.recurso).eq('recurso_id', d.id).eq(coluna, t.id).maybeSingle()) as { id: string; papel: Papel } | null;
   if (!d.papel) {
     if (atual) ok(await db.from('acessos').delete().eq('id', atual.id));
   } else if (atual) {
-    if (atual.papel !== d.papel) ok(await db.from('acessos').update({ papel: d.papel, atualizado_em: new Date().toISOString() }).eq('id', atual.id));
+    if (atual.papel !== d.papel) gravado(await db.from('acessos').update({ papel: d.papel, atualizado_em: new Date().toISOString() }).eq('id', atual.id));
   } else {
-    ok(await db.from('acessos').insert({ tenant_id: TENANT_PADRAO, recurso_tipo: d.recurso, recurso_id: d.id, [coluna]: t.id, papel: d.papel, criado_por_id: quem?.id ?? null }));
+    gravado(await db.from('acessos').insert({ tenant_id: TENANT_PADRAO, recurso_tipo: d.recurso, recurso_id: d.id, [coluna]: t.id, papel: d.papel, criado_por_id: quem?.id ?? null }));
   }
   esquecerAcessos();
   return doRecurso(d.recurso, d.id);
