@@ -1,6 +1,7 @@
 // A demonstração com a câmera (protótipo): o teste guardado no armazenamento, as contas e as rotas. Sem banco.
 import { discoDeMentira, igual, mensagemDe, statusDe } from './dubles/disco-de-mentira.mjs';
 import { LIMITES_DA_DEMONSTRACAO, aparelhoDe, chaveDaAtividade, esperaDaFotoMs, limiteDeSilencioS, passosDe, resumoDoTeste, situacaoDe } from '../../lib/demonstracao/tipos.ts';
+import { avisoDeTempo, disseADespedida, oQueFazerNoSilencio, podeLigar, proximaAcao } from '../../lib/demonstracao/regras.ts';
 import { anotar, criarTeste, excluirTeste, guardarConversa, lerTeste, listarTestes, pastaDoTeste } from '../../lib/server/demonstracao.ts';
 import { regraDe } from '../../lib/server/guarda.ts';
 
@@ -80,6 +81,19 @@ export default async function (confere) {
   confere('silêncio: 5 minutos no teste com câmera, 2 no sem câmera', limiteDeSilencioS('com_camera') === 300 && limiteDeSilencioS('sem_camera') === 120);
   confere('foto: sai 1 segundo depois do fim do som da frase', esperaDaFotoMs(59_000, 59_300) === 1300 && esperaDaFotoMs(59_000, 58_000) === 1000 && esperaDaFotoMs(59_000) === 1000 && esperaDaFotoMs(59_000, 90_000) === 3000);
   confere('atividade: agrupa sem diferenciar maiúsculas, acentos e espaços', chaveDaAtividade('  Assentar  Porcelanato ') === chaveDaAtividade('assentar porcelanáto') && chaveDaAtividade('Assentar piso') !== chaveDaAtividade('Assentar porcelanato'));
+
+  // As regras da ligação.
+  confere('despedida: reconhecida na fala da Maia, com pontuação e maiúsculas', disseADespedida('Então é isso, obrigada pela conversa!') && disseADespedida('OBRIGADA, pela conversa.') && !disseADespedida('Obrigada por me contar isso.') && !disseADespedida(''));
+  const sil = (m) => oQueFazerNoSilencio({ semFalaS: 0, limiteS: 300, perguntouHaS: null, ...m });
+  confere('silêncio: nada até 30 segundos antes do limite; aí a Maia pergunta', sil({ semFalaS: 269 }) === 'nada' && sil({ semFalaS: 270 }) === 'perguntar' && sil({ semFalaS: 400 }) === 'perguntar');
+  confere('silêncio: perguntou e ninguém respondeu em 40 segundos, encerra', sil({ semFalaS: 280, perguntouHaS: 10 }) === 'nada' && sil({ semFalaS: 5, perguntouHaS: 39 }) === 'nada' && sil({ semFalaS: 5, perguntouHaS: 40 }) === 'encerrar');
+  confere('tempo: a Maia é avisada aos 15 e aos 19 minutos, uma vez cada', avisoDeTempo(899, []) === null && avisoDeTempo(900, []) === 15 && avisoDeTempo(1000, [15]) === null && avisoDeTempo(1140, [15]) === 19 && avisoDeTempo(1199, [15, 19]) === null && avisoDeTempo(1150, []) === 19);
+  const base = { ...t1, ligacoes: [], rascunho: null };
+  confere('ligar: só no telefone, com tempo sobrando e sem rascunho', podeLigar(base, 'iPhone') && podeLigar(base, 'Android') && !podeLigar(base, 'Outro') && !podeLigar({ ...base, ligacoes: [ligacao({ duracao_s: 1200 })] }, 'iPhone') && !podeLigar({ ...base, rascunho: {} }, 'iPhone'));
+  const acao = (m, fotosNoTelefone = 0) => proximaAcao({ ...base, ...m }, fotosNoTelefone);
+  confere('depois da ligação: com fotos no telefone, escolher; sem fotos ou sem câmera, gerar', acao({ turnos }, 3) === 'escolher_fotos' && acao({ turnos }, 0) === 'gerar' && acao({ turnos, modo: 'sem_camera' }, 0) === 'gerar');
+  confere('depois da ligação: sem conversa nenhuma, só resta ligar', acao({ turnos: [] }, 0) === 'nada' && acao({ turnos: [{ quem: 'ia', texto: 'Oi.' }] }, 2) === 'nada');
+  confere('depois da ligação: fotos já registradas que o telefone não tem mais pedem a saída de gerar com as que chegaram', acao({ turnos, fotos: [{ n: 1, momento_ms: 0, quem: 'pessoa', largura: 1, altura: 1 }] }, 0) === 'gerar_com_as_que_chegaram');
 
   // As rotas: só administradores.
   const rotas = [['/api/laboratorio/demonstracao', 'GET'], ['/api/laboratorio/demonstracao', 'POST'], [`/api/laboratorio/demonstracao/${t1.id}`, 'GET'], [`/api/laboratorio/demonstracao/${t1.id}`, 'PATCH'], [`/api/laboratorio/demonstracao/${t1.id}`, 'DELETE'], [`/api/laboratorio/demonstracao/${t1.id}/conversa`, 'PUT']];
