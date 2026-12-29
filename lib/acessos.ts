@@ -106,4 +106,11 @@ export type DocumentoParaBusca = { tipo: TipoDeRecurso; id: string; nome: string
 export type LinhaDeQuemAcessa = { id: string; nome: string; email: string; papel: Papel | null; alcance: 'admin' | 'total' | 'parte'; edita: boolean; detalhe: string; onde: string };
 export type QuemAcessaORecurso = { recurso: { tipo: TipoDeRecurso; id: string; nome: string; caminho: string; restrito: boolean }; pessoas: LinhaDeQuemAcessa[] };
 export const listarDocumentos = () => api<DocumentoParaBusca[]>('/api/acessos/documentos');
+type Ref = { id: string; nome: string };
+/** O que a pessoa tem numa área: o papel que vale nela ou, sem papel, os itens de dentro que ela alcança. */
+export type Casa = { papel: Papel } | { parte: { processos: number; pops: number } };
+export type VisaoGeral = { organizacoes: Ref[]; organizacao: Ref | null; areas: Ref[]; pessoas: { id: string; nome: string; email: string; casas: Record<string, Casa> }[]; administradores: number };
+export type DetalheDaCasa = { pessoa: Ref; area: Ref; naArea: { papel: Papel; detalhe: string; onde: string } | null; itens: { tipo: 'processo' | 'pop'; id: string; nome: string; papel: Papel | null; detalhe: string }[] };
+export const visaoGeral = (org?: string | null) => api<VisaoGeral>(`/api/acessos/visao${org ? `?org=${org}` : ''}`);
+export const detalheDaCasa = (pessoa: string, area: string) => api<DetalheDaCasa>(`/api/acessos/visao/casa?pessoa=${pessoa}&area=${area}`);
 export const quemAcessa = (recurso: TipoDeRecurso, id: string) => api<QuemAcessaORecurso>(`/api/acessos/quem?recurso=${recurso}&id=${id}`);

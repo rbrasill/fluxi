@@ -163,6 +163,8 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   // Quem acessa cada documento (decisão 334): só consulta
   'acessos/documentos': { GET: 'admin' },
   'acessos/quem': { GET: 'admin' },
+  'acessos/visao': { GET: 'admin' },
+  'acessos/visao/casa': { GET: 'admin' },
 };
 
 // O endereço fixo vence o com parâmetro: "pessoas/convidaveis" antes de "pessoas/[id]", senão "convidaveis" vira um

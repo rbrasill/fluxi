@@ -177,3 +177,72 @@ export async function quemAcessa(tipo: TipoDeRecurso, id: string): Promise<{ rec
     pessoas: linhas.sort((a, b) => ordem(a) - ordem(b) || porNome(a, b)),
   };
 }
+
+// --- Visão geral: pessoas por áreas ---
+
+/** O que a pessoa tem numa área: o papel que vale nela ou, sem papel, a parte de dentro que ela alcança. */
+export type Casa = { papel: Papel } | { parte: { processos: number; pops: number } };
+
+/** As pessoas que não são administradoras e o que cada uma tem em cada área da organização. Sem acesso, a área não vem em `casas`. */
+export async function visaoGeral(org?: string | null): Promise<{
+  organizacoes: Ref[]; organizacao: Ref | null; areas: Ref[];
+  pessoas: { id: string; nome: string; email: string; casas: Record<string, Casa> }[];
+  administradores: number;
+}> {
+  await exigirAtivo();
+  const m = await mapa(), { pessoas, acessos } = await todoMundo();
+  const organizacoes = [...m.organizacoes.values()].sort(porNome);
+  // A pedida ou, sem pedido válido, a primeira por nome.
+  const organizacao = organizacoes.find((o) => o.id === org) ?? organizacoes[0] ?? null;
+  const areas = (organizacao ? m.areasDaOrganizacao.get(organizacao.id) ?? [] : []).map((id) => { const a = m.areas.get(id)!; return { id: a.id, nome: a.nome }; }).sort(porNome);
+  const administradores = pessoas.filter((p) => p.nivel === 'admin').length;
+  if (!organizacao) return { organizacoes, organizacao, areas, pessoas: [], administradores };
+  const casaDe = (a: Acesso, area: string): Casa | null => {
+    const papel = a.explicar('area', area)?.papel;
+    if (papel) return { papel };
+    const parte = parteDe(a, m, 'area', area);
+    return parte && { parte: { processos: parte.processos, pops: parte.pops } };
+  };
+  return {
+    organizacoes, organizacao, areas, administradores,
+    pessoas: pessoas.filter((p) => p.nivel !== 'admin').map((p) => {
+      const a = acessos.get(p.id)!;
+      return { id: p.id, nome: p.nome, email: p.email, casas: Object.fromEntries(areas.flatMap((x) => { const c = casaDe(a, x.id); return c ? [[x.id, c] as const] : []; })) };
+    }),
+  };
+}
+
+/**
+ * O detalhe de uma casa: o papel da pessoa na área, com a origem, e os processos e POPs de dentro em que ela tem um acesso
+ * próprio dali (dado no item ou por uma tarefa). O que só herda da área não é repetido.
+ */
+export async function detalheDaCasa(pessoaId: string, areaId: string): Promise<{
+  pessoa: Ref; area: Ref;
+  naArea: { papel: Papel; detalhe: string; onde: string } | null;
+  itens: { tipo: 'processo' | 'pop'; id: string; nome: string; papel: Papel | null; detalhe: string }[];
+}> {
+  await exigirAtivo();
+  const m = await mapa(), { pessoas, acessos, grupos } = await todoMundo();
+  const pessoa = pessoas.find((p) => p.id === pessoaId), area = m.areas.get(areaId);
+  if (!pessoa) throw new ErroApi(404, 'Pessoa não encontrada');
+  if (!area) throw new ErroApi(404, 'Área não encontrada');
+  const a = acessos.get(pessoa.id)!;
+  const daArea = a.explicar('area', areaId);
+  const itens: Awaited<ReturnType<typeof detalheDaCasa>>['itens'] = [];
+  /** Dado no próprio item, ou por uma tarefa: o que vem de cima já está dito pelo lugar de cima. */
+  const proprio = (tipo: 'processo' | 'pop', id: string) => {
+    const x = a.explicar(tipo, id);
+    return x && x.origem !== 'admin' && x.onde?.tipo === tipo && x.onde.id === id ? { papel: x.papel, detalhe: textoDaExplicacao(x, m, grupos, tipo, id).detalhe } : null;
+  };
+  const doNome = <T extends Ref>(ids: string[], de: Map<string, T>) => ids.map((i) => de.get(i)!).sort(porNome);
+  for (const p of doNome(m.processosDaArea.get(areaId) ?? [], m.processos)) {
+    const doProcesso = proprio('processo', p.id);
+    if (doProcesso) itens.push({ tipo: 'processo', id: p.id, nome: p.nome, ...doProcesso });
+    for (const q of doNome(m.popsDoProcesso.get(p.id) ?? [], m.pops)) { const doPop = proprio('pop', q.id); if (doPop) itens.push({ tipo: 'pop', id: q.id, nome: q.nome, ...doPop }); }
+  }
+  return {
+    pessoa: { id: pessoa.id, nome: pessoa.nome }, area: { id: area.id, nome: area.nome },
+    naArea: daArea?.papel ? { papel: daArea.papel, ...textoDaExplicacao(daArea, m, grupos, 'area', areaId) } : null,
+    itens,
+  };
+}

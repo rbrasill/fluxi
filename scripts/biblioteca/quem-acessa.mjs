@@ -3,7 +3,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { acessoDe, esquecerAcessos } from '../../lib/server/acesso.ts';
 import { regraDe } from '../../lib/server/guarda.ts';
-import { documentos, quemAcessa } from '../../lib/server/quem-acessa.ts';
+import { detalheDaCasa, documentos, quemAcessa, visaoGeral } from '../../lib/server/quem-acessa.ts';
 import { TENANT_PADRAO } from '../../lib/server/supabase.ts';
 
 const id = (g, n) => `${g}0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -125,13 +125,62 @@ async function conferir(confere, pedidos, dados) {
   confere('rotas: só administradores', regraDe('/api/acessos/quem', 'GET').regra === 'admin' && regraDe('/api/acessos/documentos', 'GET').regra === 'admin' && regraDe('/api/acessos/quem', 'PUT').regra === undefined);
 }
 
+/** A Visão geral: pessoas por áreas de uma organização, e o detalhe de uma casa. */
+async function conferirVisao(confere, pedidos) {
+  const igual = (nome, veio, esperado) => confere(nome, isDeepStrictEqual(veio, esperado), veio);
+  const casas = (v) => Object.fromEntries(v.pessoas.map((p) => [NOMES[p.id].split(' ')[1], p.casas]));
+  pedidos.length = 0; esquecerAcessos();
+  const v = await visaoGeral(O1);
+  confere('visão: lê cada tabela uma vez, sem uma consulta por pessoa', pedidos.length <= 12 && !pedidos.some((p) => p.filtros.pessoa_id || p.filtros.id), pedidos.map((p) => p.tabela));
+  igual('visão: organizações e áreas por nome, e a conta de administradores', [v.organizacoes, v.organizacao, v.areas, v.administradores], [[{ id: O1, nome: 'Empresa Exemplo' }, { id: O2, nome: 'Outra Empresa' }], { id: O1, nome: 'Empresa Exemplo' }, [{ id: A1, nome: 'Compras' }, { id: A2, nome: 'Financeiro' }], 1]);
+  const umPop = { parte: { processos: 0, pops: 1 } }, umProcesso = { parte: { processos: 1, pops: 0 } };
+  igual('visão: o papel na área ou a parte, e nada na área restrita', casas(v), { Ana: { [A1]: { papel: 'editor' } }, Bruno: { [A1]: { papel: 'gestor' } }, Carla: { [A1]: umProcesso }, Diego: { [A1]: { papel: 'editor' } }, Elisa: { [A1]: umPop }, Fabio: { [A1]: umProcesso }, Gabi: { [A1]: umPop } });
+  confere('visão: administrador não vem; os outros vêm por nome, com o e-mail', v.pessoas.map((p) => NOMES[p.id]).join() === 'Pessoa Ana,Pessoa Bruno,Pessoa Carla,Pessoa Diego,Pessoa Elisa,Pessoa Fabio,Pessoa Gabi' && v.pessoas.every((p) => p.email.endsWith('@exemplo.com')));
+  const v2 = await visaoGeral(O2);
+  igual('visão: outra organização, com o acesso padrão', [v2.organizacao.id, v2.areas, casas(v2).Ana, casas(v2).Bruno, casas(v2).Gabi], [O2, [{ id: A3, nome: 'Vendas' }], { [A3]: { papel: 'leitor' } }, { [A3]: { papel: 'leitor_biblioteca' } }, { [A3]: { papel: 'leitor_biblioteca' } }]);
+  confere('visão: sem pedido, ou com organização que não existe ou mal escrita, a primeira por nome', (await visaoGeral()).organizacao.id === O1 && (await visaoGeral(id(1, 77))).organizacao.id === O1 && (await visaoGeral('x')).organizacao.id === O1);
+  // Cada casa diz o mesmo que a lista de quem acessa aquela área.
+  const errados = [];
+  for (const visao of [v, v2]) for (const area of visao.areas) {
+    const linhas = new Map((await quemAcessa('area', area.id)).pessoas.map((l) => [l.id, l]));
+    for (const p of visao.pessoas) {
+      const casa = p.casas[area.id], l = linhas.get(p.id);
+      const certo = !casa ? !l : 'papel' in casa ? l?.alcance === 'total' && l.papel === casa.papel : l?.alcance === 'parte' && l.detalhe === [casa.parte.processos && `${casa.parte.processos} processo`, casa.parte.pops && `${casa.parte.pops} POP`].filter(Boolean).join(' e ');
+      if (!certo) errados.push([area.nome, NOMES[p.id], casa, l]);
+    }
+  }
+  confere('visão: cada casa bate com quem acessa a área', errados.length === 0, errados);
+
+  igual('casa: só itens de dentro, com o motivo', await detalheDaCasa(ELISA, A1), { pessoa: { id: ELISA, nome: 'Pessoa Elisa' }, area: { id: A1, nome: 'Compras' }, naArea: null, itens: [{ tipo: 'pop', id: Q1, nome: 'Abrir pedido de compra', papel: 'editor', detalhe: 'Responsável pela criação' }] });
+  const deDiego = await detalheDaCasa(DIEGO, A1);
+  igual('casa: o papel na área, de onde vem, e a exceção de dentro', [deDiego.naArea, deDiego.itens], [{ papel: 'editor', detalhe: 'Grupo Compras', onde: 'nesta área' }, [{ tipo: 'processo', id: P2, nome: 'Cotação', papel: 'colaborador', detalhe: 'Papel individual' }]]);
+  igual('casa: quem confirma as regras', (await detalheDaCasa(FABIO, A1)).itens, [{ tipo: 'processo', id: P1, nome: 'Compra de materiais', papel: null, detalhe: 'Confirma as regras' }]);
+  igual('casa: papel herdado da organização, sem itens', [(await detalheDaCasa(BRUNO, A1)).naArea, (await detalheDaCasa(BRUNO, A1)).itens, (await detalheDaCasa(ADM, A1)).naArea], [{ papel: 'gestor', detalhe: 'Papel individual', onde: 'na organização Empresa Exemplo' }, [], { papel: 'gestor', detalhe: 'Acessa tudo', onde: '' }]);
+  igual('casa: sem acesso, vazia; pessoa ou área que não existe, 404', [await detalheDaCasa(BRUNO, A2).then((d) => [d.naArea, d.itens]), await recusa(() => detalheDaCasa(id(5, 77), A1)), await recusa(() => detalheDaCasa(ANA, id(2, 77)))], [[null, []], '404 Pessoa não encontrada', '404 Área não encontrada']);
+
+  const { GET: rotaDaVisao } = await import('../../app/api/acessos/visao/route.ts'), { GET: rotaDaCasa } = await import('../../app/api/acessos/visao/casa/route.ts');
+  const chamar = async (rota, q) => { const r = await rota(new Request(`https://x.test/api/acessos/visao${q}`)); return [r.status, await r.json()]; };
+  const [s1, c1] = await chamar(rotaDaVisao, `?org=${O2}`), [s2, c2] = await chamar(rotaDaCasa, `/casa?pessoa=${DIEGO}&area=${A1}`);
+  confere('rotas da visão: respondem o mesmo que as funções', s1 === 200 && isDeepStrictEqual(c1, JSON.parse(JSON.stringify(v2))) && s2 === 200 && isDeepStrictEqual(c2, JSON.parse(JSON.stringify(deDiego))));
+  igual('rota da casa: pedido errado é 400, e o que não existe é 404', [(await chamar(rotaDaCasa, '/casa?pessoa=x&area=y'))[0], (await chamar(rotaDaCasa, `/casa?pessoa=${DIEGO}`))[0], (await chamar(rotaDaCasa, `/casa?pessoa=${DIEGO}&area=${id(2, 77)}`))[0]], [400, 400, 404]);
+  confere('rotas da visão: só administradores', regraDe('/api/acessos/visao', 'GET').regra === 'admin' && regraDe('/api/acessos/visao/casa', 'GET').regra === 'admin');
+}
+
 export default async function (confere) {
   // Sem o segredo do login, a rota roda no modo aberto do desenvolvimento.
   const variaveis = { SUPABASE_URL: 'http://banco.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste', INC_AUTH_SECRET: '', INCFLOW_ACESSOS: '' };
   const antes = Object.fromEntries(Object.keys(variaveis).map((nome) => [nome, process.env[nome]]));
   const rede = globalThis.fetch, pedidos = [], dados = banco();
-  try { Object.assign(process.env, variaveis); globalThis.fetch = bancoDeMentira(dados, pedidos); esquecerAcessos(); await conferir(confere, pedidos, dados); }
-  finally {
+  try {
+    Object.assign(process.env, variaveis);
+    globalThis.fetch = bancoDeMentira(dados, pedidos); esquecerAcessos();
+    await conferir(confere, pedidos, dados);
+    await conferirVisao(confere, pedidos);
+    // Sem organizações cadastradas, a visão vem vazia, sem quebrar.
+    globalThis.fetch = bancoDeMentira({ ...banco(), organizacoes: [], areas: [], processos: [], pops: [], acessos: [] }); esquecerAcessos();
+    const vazia = await visaoGeral();
+    confere('visão: sem organizações, tudo vazio', isDeepStrictEqual([vazia.organizacoes, vazia.organizacao, vazia.areas, vazia.pessoas], [[], null, [], []]), vazia);
+  } finally {
     globalThis.fetch = rede;
     for (const [nome, valor] of Object.entries(antes)) { if (valor === undefined) delete process.env[nome]; else process.env[nome] = valor; }
     esquecerAcessos(); // o que ficou guardado é do banco de mentira
