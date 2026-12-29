@@ -47,7 +47,7 @@ export function useAcesso(recurso: RecursoDaTela, id: string | null | undefined)
     admin: a?.admin ?? false,
     papel: (a?.papel ?? null) as Papel | null,
     pode: (cap: Capacidade) => (a ? a.pode.includes(cap) : !papeisLigados && ANTES_DOS_PAPEIS.includes(cap)),
-    /** Sem papel no processo, mas com algo dentro dele: vê a descrição e o fluxograma, para ter contexto. */
+    /** Sem ver o processo no INCFlow (sem papel, ou só Leitor da biblioteca), mas com algo dentro dele: vê a descrição e o fluxograma, para ter contexto. */
     contexto: !!a?.contexto,
     /** Vê as regras de negócio do processo. Enquanto carrega, com papéis ligados, não. */
     regras: a ? a.regras !== false : !papeisLigados,

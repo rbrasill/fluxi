@@ -24,8 +24,8 @@ const duplicada = (e: { code?: string }) => {
 };
 
 // Sem as tabelas de acesso (antes da 0039) ou com o papel recusado (antes da 0050), a organização nasce sem padrão.
-const semAcessoPadrao = (e: { code?: string; message?: string }) =>
-  e.code === '42P01' || e.code === 'PGRST205' || e.code === '23514' || /could not find the table|does not exist/i.test(e.message ?? '');
+// Só pelo código: a mensagem de "coluna não existe" é parecida, e esse erro precisa aparecer no registro.
+const semAcessoPadrao = (e: { code?: string }) => e.code === '42P01' || e.code === 'PGRST205' || e.code === '23514';
 
 /** A organização nova nasce com o acesso padrão Leitor da biblioteca (decisão 328). Uma falha aqui não a desfaz. */
 async function darAcessoPadrao(organizacaoId: string) {

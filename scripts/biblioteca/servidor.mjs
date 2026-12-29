@@ -3,7 +3,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { GET as rotaDoSvg } from '../../app/api/biblioteca/processos/[id]/svg/route.ts';
 import { Acesso } from '../../lib/server/acesso.ts';
-import { abrirArquivo, catalogo, pdfDoPop, pdfDoProcesso, pop, processo, svgDoProcesso } from '../../lib/server/biblioteca.ts';
+import { abrirArquivo, catalogo, indice, pdfDoPop, pdfDoProcesso, pop, processo, svgDoProcesso } from '../../lib/server/biblioteca.ts';
 import { TENANT_PADRAO } from '../../lib/server/supabase.ts';
 import {
   A1, A2, A_DA_O2, CODIGO_ANTIGO_P1, CODIGO_ANTIGO_Q1, O1, O2, P1, P2, P_ARQUIVADO, P_DA_O2, P_FORA, Q1, Q2, Q_ARQUIVADO, Q_RASCUNHO, linhas as linhasComuns,
@@ -136,7 +136,8 @@ const estrutura = () => ({
 });
 const pessoa = { id: EU, nome: 'Pessoa de teste', email: 'teste@exemplo.com', nivel: 'comum' };
 /** Uma pessoa com o papel Leitor em cada lugar dado. */
-const leitorEm = (...lugares) => new Acesso(pessoa, true, estrutura(), new Map(lugares.map((l) => [l, { individual: 'leitor', grupo: null, padrao: null }])));
+const comPapelEm = (papel, forma, lugares) => new Acesso(pessoa, true, estrutura(), new Map(lugares.map((l) => [l, { individual: null, grupo: null, padrao: null, [forma]: papel }])));
+const leitorEm = (...lugares) => comPapelEm('leitor', 'individual', lugares);
 
 /** "404 POP não encontrado" quando recusa; "passou" quando não. */
 const resposta = (chamada) => chamada().then(() => 'passou', (e) => `${e.status} ${e.message}`);
@@ -270,6 +271,41 @@ async function conferir(confere, pedidos) {
   confere('consulta por id não pede descrição nem conteúdo de trabalho', porId.length > 0 && porId.every((p) => !/(^|,)(descricao|conteudo|etapas)(,|$)/.test(p.campos)));
 }
 
+// Com Leitor da biblioteca num lugar, a pessoa lê na Biblioteca o mesmo que leria com Leitor ali, e nada do INCFlow.
+const LUGARES = [
+  [], [`organizacao:${O1}`], [`organizacao:${O1}`, `organizacao:${O2}`], [`organizacao:${O1}`, `organizacao:${O2}`, `processo:${P1}`], [`area:${A2}`], [`processo:${P1}`], [`processo:${P2}`],
+  [`pop:${Q1}`], [`organizacao:${O1}`, `pop:${Q_RESTRITO}`], [`processo:${P1}`, `organizacao:${O2}`],
+];
+/** Tudo o que a Biblioteca entrega à pessoa, com a recusa no lugar do que não abre. */
+async function oQueLe(acesso) {
+  const ou = (chamada) => chamada.catch((e) => `${e.status} ${e.message}`), veio = {};
+  for (const org of [null, O1, O2]) { veio[`catálogo ${org}`] = await ou(catalogo(acesso, { org })); veio[`índice ${org}`] = await ou(indice(acesso, { org })); }
+  for (const id of [P1, P2, P_ANTIGO, P_DA_O2, P_ARQUIVADO, P_FORA]) veio[`processo ${id}`] = await ou(processo(acesso, id));
+  for (const id of [Q1, Q2, Q_RESTRITO, Q_RESTRITO_2, Q_RASCUNHO, Q_ARQUIVADO]) veio[`pop ${id}`] = await ou(pop(acesso, id));
+  return veio;
+}
+async function conferirPapelNovo(confere) {
+  const doIncflow = [['organizacao', O1], ['organizacao', O2], ['area', A1], ['area', A2], ['area', A_DA_O2], ['processo', P1], ['processo', P2], ['processo', P_DA_O2], ['pop', Q1], ['pop', Q2], ['pop', Q_RESTRITO]];
+  const diferentes = [], editaveis = [], aVista = [];
+  let abertos = 0, comVizinhos = 0;
+  for (const forma of ['individual', 'grupo', 'padrao']) for (const lugares of LUGARES) {
+    const novo = comPapelEm('leitor_biblioteca', forma, lugares), onde = `${forma} ${lugares.join(' + ') || 'nada'}`;
+    const doLeitor = await oQueLe(comPapelEm('leitor', forma, lugares)), doNovo = await oQueLe(novo);
+    for (const [o, veio] of Object.entries(doNovo)) {
+      if (!isDeepStrictEqual(veio, doLeitor[o])) diferentes.push(`${onde}: ${o}`);
+      if (typeof veio !== 'object' || !/^(processo|pop) /.test(o)) continue;
+      abertos++;
+      if (veio.anteriores?.length) comVizinhos++;
+      if (veio.pode_editar !== false) editaveis.push(`${onde}: ${o}`);
+    }
+    aVista.push(...doIncflow.filter(([tipo, id]) => novo.visivel(tipo, id)).map(([tipo, id]) => `${onde}: ${tipo} ${id}`));
+  }
+  // Sem documentos abertos nem processos vizinhos, a comparação não provaria nada.
+  confere('leitor da biblioteca: lê o mesmo que o Leitor nos mesmos lugares', diferentes.length === 0 && abertos > 0 && comVizinhos > 0, { diferentes, abertos, comVizinhos });
+  confere('leitor da biblioteca: nenhum documento diz que pode editar', editaveis.length === 0, editaveis);
+  confere('leitor da biblioteca: nada à vista no INCFlow', aVista.length === 0, aVista);
+}
+
 export default async function (confere) {
   // Sem o segredo do login, a rota roda no modo aberto do desenvolvimento.
   const variaveis = { SUPABASE_URL: 'http://banco.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste', INC_AUTH_SECRET: '' };
@@ -280,6 +316,7 @@ export default async function (confere) {
     Object.assign(process.env, variaveis);
     globalThis.fetch = bancoDeMentira(pedidos);
     await conferir(confere, pedidos);
+    await conferirPapelNovo(confere);
   } finally {
     globalThis.fetch = redeDeVerdade;
     for (const [nome, valor] of Object.entries(antes)) {

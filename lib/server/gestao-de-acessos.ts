@@ -227,9 +227,9 @@ export async function definir(d: z.infer<typeof DefinirSchema>, quem: Pessoa | n
   };
   const atual = ok(await db.from('acessos').select('id, papel').eq('tenant_id', TENANT_PADRAO).eq('recurso_tipo', d.recurso).eq('recurso_id', d.id).eq(coluna, t.id).maybeSingle()) as { id: string; papel: Papel } | null;
   if (!d.papel) {
-    if (atual) ok(await db.from('acessos').delete().eq('id', atual.id));
+    if (atual) ok(await db.from('acessos').delete().eq('tenant_id', TENANT_PADRAO).eq('id', atual.id));
   } else if (atual) {
-    if (atual.papel !== d.papel) gravado(await db.from('acessos').update({ papel: d.papel, atualizado_em: new Date().toISOString() }).eq('id', atual.id));
+    if (atual.papel !== d.papel) gravado(await db.from('acessos').update({ papel: d.papel, atualizado_em: new Date().toISOString() }).eq('tenant_id', TENANT_PADRAO).eq('id', atual.id));
   } else {
     gravado(await db.from('acessos').insert({ tenant_id: TENANT_PADRAO, recurso_tipo: d.recurso, recurso_id: d.id, [coluna]: t.id, papel: d.papel, criado_por_id: quem?.id ?? null }));
   }

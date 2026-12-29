@@ -287,7 +287,7 @@ export function montarRelatorio(d: DadosDoRelatorio): Aba[] {
     { titulo: 'Pessoa ou grupo', largura: 11, valor: (a) => a.tipo_do_titular },
     { titulo: 'E-mail', largura: 34, valor: (a) => a.email },
     { titulo: 'Pessoas no grupo', largura: 10, tipo: 'inteiro', valor: (a) => a.pessoas_no_grupo },
-    { titulo: 'Papel', largura: 14, valor: (a) => a.papel },
+    { titulo: 'Papel', largura: 22, valor: (a) => a.papel },
     { titulo: 'De onde vem', largura: 30, valor: (a) => a.origem },
   ];
   const NIVEL = ['Organização', 'Área', 'Processo', 'POP'];

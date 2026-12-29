@@ -14,7 +14,7 @@ export const PAPEIS: { id: Papel; nome: string; resumo: string }[] = [
   { id: 'leitor_biblioteca', nome: 'Leitor da biblioteca', resumo: 'Só consulta, na Biblioteca, o que está publicado. Não entra no INCFlow.' },
 ];
 export const NOME_DO_PAPEL = Object.fromEntries(PAPEIS.map((p) => [p.id, p.nome])) as Record<Papel, string>;
-export const ehPapel = (x: unknown): x is Papel => typeof x === 'string' && x in NOME_DO_PAPEL;
+export const ehPapel = (x: unknown): x is Papel => typeof x === 'string' && Object.prototype.hasOwnProperty.call(NOME_DO_PAPEL, x);
 
 export const CAPACIDADES: { id: Capacidade; nome: string }[] = [
   { id: 'consultar', nome: 'Consultar o publicado na Biblioteca' },
@@ -70,7 +70,10 @@ export type MeuAcesso = {
   papel: Papel | null;
   admin: boolean;
   pode: Capacidade[];
-  /** Sem papel no processo, mas com algo dentro dele (um POP, as regras): vê a descrição e o fluxograma, para ter contexto. */
+  /**
+   * Sem ver o processo no INCFlow (sem papel nele, ou só com o de Leitor da biblioteca), mas com algo dentro dele (um POP,
+   * as regras): vê a descrição e o fluxograma, para ter contexto.
+   */
   contexto?: boolean;
   /** Vê as regras de negócio do processo (tem leitura nele ou é quem confirma as regras). */
   regras?: boolean;

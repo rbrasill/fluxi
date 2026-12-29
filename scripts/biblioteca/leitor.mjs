@@ -1,5 +1,5 @@
 // A tabela de regras das rotas (lib/server/guarda.ts) inteira, com uma pessoa que só tem o papel Leitor da biblioteca:
-// nenhuma rota do INCFlow a deixa passar, só as da Biblioteca.
+// nenhuma rota do INCFlow a deixa passar, só as da Biblioteca. E, com uma tarefa, passa só onde a tarefa já a deixaria.
 //
 // Falhou por causa de uma rota nova? Se ela protege um recurso, a regra dela está deixando passar quem só consulta. Se ela
 // é "livre", ponha a rota em LIVRES dizendo como quem só consulta fica de fora, e garanta que o método, no arquivo da
@@ -9,6 +9,7 @@
 // - propria: só o que é da própria pessoa;
 // - aberta: não traz nada de processo nem de POP;
 // - biblioteca: é da Biblioteca, e traz só o que a pessoa consulta.
+// A rota livre do INCFlow entra também em livres.mjs, que chama o método de verdade e confere o que cada pessoa recebe.
 import { readFileSync, readdirSync } from 'node:fs';
 import { Acesso, esquecerAcessos } from '../../lib/server/acesso.ts';
 import { REGRAS, conferirRegra, guardar, regraDe } from '../../lib/server/guarda.ts';
@@ -64,6 +65,9 @@ export default async function (confere) {
   const status = (promessa) => promessa.then(() => 0, (e) => (e instanceof ErroApi ? e.status : `erro (${e?.message ?? e})`));
 
   const regras = Object.entries(REGRAS).flatMap(([rota, metodos]) => Object.entries(metodos).map(([metodo, regra]) => ({ rota, metodo, regra })));
+  const chave = ({ rota, metodo }) => `${rota} ${metodo}`, pedeConsultar = ({ regra }) => Array.isArray(regra) && regra[1] === 'consultar';
+  const consultarFora = regras.filter((r) => pedeConsultar(r) && !r.rota.startsWith('biblioteca/')).map(chave);
+  confere('consultar só é exigido nas rotas da Biblioteca', consultarFora.length === 0 && regras.some(pedeConsultar), consultarFora);
   /** Chama a regra de cada rota e método com o acesso dado: `rota método` → 0 (passou), o status da recusa ou "livre". */
   const percorrer = async (acesso) => {
     const veio = new Map();
@@ -101,6 +105,26 @@ export default async function (confere) {
     const doGestor = diferencas(await percorrer(com('gestor')), (regra) => (regra === 'livre' ? 'livre' : regra === 'admin' ? 403 : 0));
     confere('nos mesmos endereços, quem é Gestor passa em tudo o que não é só de administrador', doGestor.length === 0, doGestor);
 
+    // O papel novo não soma nada a uma tarefa: fora da Biblioteca, a resposta é a de quem tem a mesma tarefa e nenhum papel.
+    const TAREFAS = {
+      'responsável pelo POP': (e) => { e.pops.get(Q1).responsavel = EU; },
+      'valida o POP': (e) => { e.pops.get(Q1).validador = EU; },
+      'confirma as regras': (e) => { e.processos.get(P1).confirmador = EU; },
+      'convidada para a conversa': () => { BANCO.entrevistas[0].entrevistado_id = EU; },
+    };
+    for (const [tarefa, dar] of Object.entries(TAREFAS)) {
+      const comTarefa = (concessoes) => { const e = estrutura(); dar(e); return new Acesso(pessoa, true, e, new Map(concessoes)); };
+      let comPapel, semPapel;
+      try {
+        comPapel = await percorrer(comTarefa([[`organizacao:${O1}`, { individual: null, grupo: null, padrao: 'leitor_biblioteca' }]]));
+        semPapel = await percorrer(comTarefa([]));
+      } finally { BANCO.entrevistas[0].entrevistado_id = OUTRA; }
+      const doIncflow = regras.filter((r) => !pedeConsultar(r)).map(chave);
+      const somadas = doIncflow.filter((r) => comPapel.get(r) !== semPapel.get(r)).map((r) => `${r}: ${comPapel.get(r)}, sem o papel ${semPapel.get(r)}`);
+      // A tarefa abre alguma coisa: sem isto, a comparação seria entre duas pessoas sem acesso.
+      confere(`leitor da biblioteca, ${tarefa}: passa só onde a tarefa deixa`, somadas.length === 0 && doIncflow.some((r) => comPapel.get(r) === 0), somadas);
+    }
+
     esquecerAcessos(); pedidos = 0;
     const semBanco = [await status(guardar('/api/icones', 'GET', pessoa)), await status(guardar('/api/pessoas', 'GET', pessoa)), await status(guardar('/api/pessoas', 'GET', { ...pessoa, nivel: 'admin' })), await status(guardar('/api/nao-existe', 'GET', pessoa))];
     confere('o porteiro resolve as rotas livres, as de administrador e as sem regra sem ler o banco', semBanco.join() === '0,403,0,403' && pedidos === 0, { semBanco, pedidos });
@@ -123,4 +147,8 @@ export default async function (confere) {
   // `visivel` ou `pode`. Cada uso entra na lista, então um segundo uso no mesmo arquivo também aparece.
   const usosDePapel = ['lib', 'app'].flatMap(codigoDe).filter((f) => f !== 'lib/server/acesso.ts').flatMap((f) => [...ler(f).matchAll(/\.papel\(/g)].map(() => f));
   confere('papel() fora do controle de acesso: só o uso da Biblioteca', usosDePapel.join() === 'lib/server/biblioteca.ts', usosDePapel);
+  // Quem consulta não vê o INCFlow: fora da Biblioteca, `consulta` deixaria passar quem só tem o papel novo.
+  const PODEM_CONSULTAR = ['lib/server/acesso.ts', 'lib/server/guarda.ts', 'lib/server/biblioteca.ts'];
+  const usosDeConsulta = ['lib', 'app'].flatMap(codigoDe).filter((f) => /\.consulta\(/.test(ler(f)) && !PODEM_CONSULTAR.includes(f));
+  confere('consulta() só no controle de acesso e na Biblioteca', usosDeConsulta.length === 0, usosDeConsulta);
 }

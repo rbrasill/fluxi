@@ -6,13 +6,15 @@ import { readdirSync } from 'node:fs';
 import { register } from 'node:module';
 
 // O código é TypeScript do Next: o Node lê sem os tipos, mas não conhece o atalho "@/", os imports sem extensão, os
-// módulos "next/…" sem ".js" nem o JSON importado sem atributo, que o empacotador do Next resolve.
+// módulos "next/…" sem ".js" nem o JSON importado sem atributo, que o empacotador do Next resolve. "next/headers" só
+// funciona dentro de um pedido do Next: no lugar dele entra um dublê, com o cookie que a parte escolher.
 register('data:text/javascript,' + encodeURIComponent(`
 import { statSync } from 'node:fs';
 const RAIZ = ${JSON.stringify(new URL('../', import.meta.url).href)};
 const existe = (u) => { try { return statSync(new URL(u)).isFile(); } catch { return false; } };
 export async function resolve(s, c, n) {
-  if (s === 'next/server' || s === 'next/headers') return n(s + '.js', c);
+  if (s === 'next/headers') return { url: new URL('scripts/biblioteca/dubles/next-headers.mjs', RAIZ).href, shortCircuit: true };
+  if (s === 'next/server') return n(s + '.js', c);
   let alvo = s;
   if (s.startsWith('@/')) alvo = new URL(s.slice(2), RAIZ).href;
   else if (/^\\.\\.?(\\/|$)/.test(s) && c.parentURL?.startsWith('file:')) alvo = new URL(s, c.parentURL).href;

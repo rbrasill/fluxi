@@ -12,8 +12,7 @@ export type Nivel = 'comum' | 'gestor' | 'admin';
  */
 export type Eu = { enabled: false } | { enabled: true; name: string; email: string; personId: string; nivel: Nivel; papeis?: boolean; incflow?: boolean };
 
-/** Só é falso com a resposta na mão dizendo que não: sem ela, ou sem o campo, ninguém é desviado. */
-export const entraNoIncflow = (eu: Eu | null | undefined) => !(eu?.enabled && eu.incflow === false);
+export { entraNoIncflow } from './incflow';
 /** Administrador de verdade, ou o modo aberto de desenvolvimento. Enquanto não carregou (null), não. */
 export const ehAdmin = (eu: Eu | null | undefined) => !!eu && (!eu.enabled || eu.nivel === 'admin');
 /** Gestor ou administrador (ou o modo aberto de desenvolvimento). */
@@ -28,6 +27,8 @@ export function carregarEu() {
   pedido ??= fetch('/api/auth/eu').then((r) => (r.ok ? (r.json() as Promise<Eu>) : null)).catch(() => null);
   return pedido;
 }
+/** Pede de novo, sem a cópia guardada: a pessoa pode ter ganhado acesso com a aba aberta. */
+export function recarregarEu() { pedido = null; return carregarEu(); }
 
 /** null enquanto carrega ou sem resposta; depois, quem está logado. */
 export function useEu() {

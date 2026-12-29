@@ -15,7 +15,8 @@ export const GET = (_: Request, { params }: Ctx) => responder(async () => {
   const pops = p.pops.filter((o) => a.visivel('pop', o.id as string));
   const gravacoes = p.gravacoes.filter((g) => ((g as { pop_id?: string | null }).pop_id ? a.visivel('pop', (g as { pop_id?: string }).pop_id) : a.pode('processo', id, 'ver')));
   if (a.pode('processo', id, 'ver')) return { ...p, pops, gravacoes };
-  // Sem papel no processo, mas com algo dentro dele: a descrição e o fluxograma, para ter contexto.
+  // Sem ver o processo (sem papel nele, ou só com o de Leitor da biblioteca), mas com algo dentro dele (um POP, as regras):
+  // a descrição e o fluxograma, para ter contexto.
   return { ...p, pops, gravacoes, referenciado_em: [], versoes: [], conexoes: null };
 });
 export const PATCH = (req: Request, { params }: Ctx) => responder(async () => {

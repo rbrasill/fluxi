@@ -316,7 +316,8 @@ function ProcessoPage() {
   const semEdicao = arquivado || !acesso.pode('editar');
   const organiza = acesso.pode('organizar');
   const gereAcessos = acesso.ativo && acesso.pode('acessos');
-  // Sem papel no processo, mas com algo dentro dele (decisão 179): a descrição, o fluxograma e os POPs que a pessoa vê.
+  // Sem ver o processo (sem papel nele, ou só com o de Leitor da biblioteca), mas com algo dentro dele (decisão 179): a
+  // descrição, o fluxograma e os POPs que a pessoa vê.
   const veTudo = acesso.carregado ? acesso.pode('ver') : !acesso.ativo;
   const veRegras = acesso.carregado ? acesso.regras : !acesso.ativo;
   // As regras confirmadas de acesso restrito que a pessoa vê: não vão para a Maia, e as janelas de gerar avisam (decisão 319).

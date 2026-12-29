@@ -56,6 +56,9 @@ export default async function (confere) {
   const queConfirma = new Acesso({ ...pessoa, id: OUTRA }, true, confirmaP1, new Map([padraoBib]));
   confere('leitor da biblioteca que valida um POP: usa o INCFlow, vê o POP e chega ao processo', queValida.usaOIncflow() && queValida.visivel('processo', P1) && queValida.pode('pop', Q1, 'ver') && !queValida.pode('pop', Q1, 'editar') && !queValida.pode('processo', P1, 'ver') && !queValida.visivel('pop', Q2));
   confere('leitor da biblioteca que confirma as regras: usa o INCFlow, vê o processo e as regras, e não os POPs', queConfirma.usaOIncflow() && queConfirma.visivel('processo', P1) && queConfirma.veRegras(P1) && queConfirma.consulta('processo', P1) && !queConfirma.pode('processo', P1, 'ver') && !queConfirma.visivel('pop', Q1));
+  const soConfirma = new Acesso({ ...pessoa, id: OUTRA }, true, confirmaP1, new Map());
+  confere('quem confirma as regras, sem papel nenhum: consulta o processo, e não os POPs dele', soConfirma.papel('processo', P1) === null && soConfirma.consulta('processo', P1) && !soConfirma.consulta('pop', Q1) && !soConfirma.consulta('processo', P2)
+    && await status(soConfirma, 'processo', P1, 'consultar') === 0 && await status(soConfirma, 'pop', Q1, 'consultar') === 404);
   // Sem papel no processo (P2, restrito), o papel num POP de dentro deixa consultar o processo.
   confere('consultar o processo: basta ter qualquer papel num POP dele', com(OUTRA, [`pop:${Q2}`, { individual: 'leitor_biblioteca', grupo: null, padrao: null }]).consulta('processo', P2) && !com(OUTRA, [`pop:${Q2}`, { individual: 'leitor_biblioteca', grupo: null, padrao: null }]).visivel('processo', P2));
   const r = await queValida.resumo('processo', P1);

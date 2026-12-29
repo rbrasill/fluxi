@@ -1,17 +1,20 @@
 // Dar o papel Leitor da biblioteca (lib/server/gestao-de-acessos.ts) e o acesso padrão da organização nova
-// (lib/server/organizacoes.ts), antes e depois da migração 0050, com um banco de mentira que também recebe escritas.
-import { esquecerAcessos } from '../../lib/server/acesso.ts';
+// (lib/server/organizacoes.ts), antes e depois da migração 0050, com um banco de mentira que também recebe escritas. E o
+// papel gravado que o código não conhece (lib/server/acesso.ts).
+import { acessoDe, esquecerAcessos } from '../../lib/server/acesso.ts';
 import { DefinirSchema, definir } from '../../lib/server/gestao-de-acessos.ts';
 import { criar } from '../../lib/server/organizacoes.ts';
 import { TENANT_PADRAO } from '../../lib/server/supabase.ts';
 
 const O1 = '10000000-0000-4000-8000-000000000001';
+const A1 = '20000000-0000-4000-8000-000000000001', P1 = '30000000-0000-4000-8000-000000000001', P2 = '30000000-0000-4000-8000-000000000002';
 const Q1 = '40000000-0000-4000-8000-000000000001';
 const EU = '50000000-0000-4000-8000-000000000001';
-const G_PADRAO = '80000000-0000-4000-8000-000000000001';
+const G_PADRAO = '80000000-0000-4000-8000-000000000001', G_DELA = '80000000-0000-4000-8000-000000000002';
 
 const RECUSA_DO_PAPEL = { code: '23514', message: 'new row for relation "acessos" violates check constraint "acessos_papel_check"' };
 const SEM_A_TABELA = { code: 'PGRST205', message: "Could not find the table 'public.grupos' in the schema cache" };
+const SEM_A_COLUNA = { code: '42703', message: 'column acessos.x does not exist' };
 const OUTRO_ERRO = { code: 'XX000', message: 'falha de teste' };
 const FALTA_A_MIGRACAO = '409 O papel Leitor da biblioteca ainda não está disponível. Falta aplicar a migração 0050.';
 
@@ -101,6 +104,9 @@ async function conferir(confere) {
   preparar({ 'POST acessos': OUTRO_ERRO });
   confere('organização nova, com outro erro no acesso: criada, e o erro vai para o registro', await criada('Empresa com Falha') && registrados.length === 1 && JSON.stringify(registrados).includes('falha de teste'), registrados);
 
+  preparar({ 'POST acessos': SEM_A_COLUNA });
+  confere('organização nova, com uma coluna faltando: criada, e o erro não some', await criada('Empresa sem Coluna') && registrados.length === 1 && JSON.stringify(registrados).includes('42703'), registrados);
+
   preparar({ 'POST acessos': RECUSA_DO_PAPEL });
   const antes = await recusa(() => definir(doPadrao('leitor_biblioteca'), null));
   confere('antes da migração 0050: dar o papel responde com a mensagem clara', antes === FALTA_A_MIGRACAO && !banco.acessos.length, antes);
@@ -129,20 +135,61 @@ async function conferir(confere) {
   await definir(doPadrao('leitor_biblioteca'), null);
   const gravados = escritas.filter((e) => e.tabela === 'acessos' && e.metodo === 'POST');
   confere('os acessos gravados levam o cliente', gravados.length === 2 && gravados.every((e) => e.corpo.tenant_id === TENANT_PADRAO), gravados);
+
+  preparar();
+  banco.acessos = [{ id: 'a1', tenant_id: TENANT_PADRAO, recurso_tipo: 'organizacao', recurso_id: O1, grupo_id: G_PADRAO, pessoa_id: null, papel: 'leitor' }];
+  await definir(doPadrao('editor'), null);
+  await definir(doPadrao(null), null);
+  const mudancas = escritas.filter((e) => e.tabela === 'acessos');
+  confere('mudar e tirar o acesso: o pedido leva o cliente', mudancas.map((e) => e.metodo).join() === 'PATCH,DELETE' && mudancas.every((e) => e.filtros.tenant_id === `eq.${TENANT_PADRAO}` && e.filtros.id === 'eq.a1') && !banco.acessos.length, mudancas);
+}
+
+/** Um papel que uma migração mais nova gravou: a linha é como se não existisse, e o resto do acesso continua valendo. */
+async function conferirPapelDesconhecido(confere) {
+  const doCliente = (l) => ({ ...l, tenant_id: TENANT_PADRAO });
+  const banco = {
+    ...tabelas(),
+    areas: [doCliente({ id: A1, organizacao_id: O1, restrito: false })],
+    processos: [P1, P2].map((id) => doCliente({ id, area_id: A1, restrito: false, confirmador_regras_id: null })),
+    pops: [doCliente({ id: Q1, processo_id: P1, restrito: false, responsavel_id: null, validador_id: null, criado_por_id: null })],
+    grupo_pessoas: [{ grupo_id: G_DELA, pessoa_id: EU }],
+  };
+  banco.grupos.push(doCliente({ id: G_DELA, nome: 'Grupo de teste', padrao: false }));
+  const avisos = [];
+  console.warn = (...partes) => avisos.push(partes.join(' '));
+  globalThis.fetch = bancoDeMentira(banco, {}, []);
+  const pessoa = { id: EU, nome: 'Pessoa de teste', email: 'teste@exemplo.com', nivel: 'comum' };
+  const acesso = (dono, tipo, id, papel) => doCliente({ id: `${tipo}-${papel}`, recurso_tipo: tipo, recurso_id: id, pessoa_id: null, grupo_id: null, papel, ...dono });
+  /** O que o acesso responde, ou o erro que lançou. */
+  const respostas = async (acessos, perguntar) => {
+    banco.acessos = acessos; avisos.length = 0; esquecerAcessos();
+    try { return perguntar(await acessoDe(pessoa)); } catch (e) { return `lançou: ${e.message}`; }
+  };
+  const donos = { 'dado à pessoa': { pessoa_id: EU }, 'dado a um grupo dela': { grupo_id: G_DELA }, 'no acesso padrão': { grupo_id: G_PADRAO } };
+  for (const [onde, dono] of Object.entries(donos)) for (const papel of ['inventado', 'constructor']) {
+    const semAcesso = await respostas([acesso(dono, 'organizacao', O1, papel)], (a) => [a.papel('processo', P1), a.visivel('processo', P1), a.visivel('organizacao', O1), a.consulta('processo', P1), a.pode('processo', P1, 'ver'), a.temAlgum('ver'), a.usaOIncflow()].join());
+    confere(`papel desconhecido (${papel}) ${onde}: sem acesso, sem erro e com aviso`, semAcesso === ',false,false,false,false,false,false' && avisos.length === 1 && avisos[0].includes(`1 (${papel})`) && !avisos[0].includes(EU) && !avisos[0].includes(O1), { semAcesso, avisos });
+    const comLeitor = await respostas([acesso(dono, 'organizacao', O1, papel), acesso(dono, 'processo', P1, 'leitor')], (a) => [a.papel('processo', P1), a.visivel('processo', P1), a.pode('pop', Q1, 'ver'), a.temAlgum('ver'), a.visivel('processo', P2)].join());
+    confere(`papel desconhecido (${papel}) ${onde}: o Leitor do processo continua valendo`, comLeitor === 'leitor,true,true,true,false', comLeitor);
+  }
+  await respostas([acesso({ pessoa_id: EU }, 'organizacao', O1, 'leitor')], (a) => a);
+  confere('só papéis conhecidos: nenhum aviso', !avisos.length, avisos);
 }
 
 export default async function (confere) {
   const variaveis = { SUPABASE_URL: 'http://banco.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste', INCFLOW_ACESSOS: '' };
   const antes = Object.fromEntries(Object.keys(variaveis).map((nome) => [nome, process.env[nome]]));
-  const rede = globalThis.fetch, relogio = Date.now, registro = console.error;
+  const rede = globalThis.fetch, relogio = Date.now, registro = console.error, aviso = console.warn;
   try {
     Object.assign(process.env, variaveis);
     // Uma parte anterior pode ter deixado guardado que o controle de acesso está desligado.
     Date.now = () => relogio() + 120_000;
     esquecerAcessos();
     await conferir(confere);
+    await conferirPapelDesconhecido(confere);
   } finally {
-    globalThis.fetch = rede; Date.now = relogio; console.error = registro;
+    globalThis.fetch = rede; Date.now = relogio; console.error = registro; console.warn = aviso;
+    esquecerAcessos(); // o que ficou guardado é do banco de mentira
     for (const [nome, valor] of Object.entries(antes)) { if (valor === undefined) delete process.env[nome]; else process.env[nome] = valor; }
   }
 }

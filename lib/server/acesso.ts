@@ -1,5 +1,5 @@
 import 'server-only';
-import { PACOTE, maiorPapel, pode as podeNoPapel, veOIncflow, type Capacidade, type MeuAcesso, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
+import { PACOTE, ehPapel, maiorPapel, pode as podeNoPapel, veOIncflow, type Capacidade, type MeuAcesso, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
 import { ErroApi } from './http';
 import type { Pessoa } from './login';
 import { TENANT_PADRAO, supabase } from './supabase';
@@ -144,6 +144,10 @@ async function concessoesDe(pessoaId: string): Promise<Concessoes> {
     dosGrupos.push(...(r.data ?? []));
     if ((r.data ?? []).length < 1000) break;
   }
+  // Um papel que este código não conhece (de uma migração mais nova) é como se não existisse: não abre nem derruba nada.
+  const conhecida = (l: { papel: unknown }) => ehPapel(l.papel);
+  const ignorados = [...(ind.data ?? []), ...dosGrupos].filter((l) => !conhecida(l)).map((l) => String(l.papel));
+  if (ignorados.length) console.warn(`Acessos ignorados por terem um papel desconhecido: ${ignorados.length} (${[...new Set(ignorados)].join(', ')})`);
   const c: Concessoes = new Map();
   const em = (l: { recurso_tipo: unknown; recurso_id: unknown }) => {
     const chave = `${l.recurso_tipo}:${l.recurso_id}`;
@@ -151,8 +155,8 @@ async function concessoesDe(pessoaId: string): Promise<Concessoes> {
     if (!x) c.set(chave, (x = { individual: null, grupo: null, padrao: null }));
     return x;
   };
-  for (const l of ind.data ?? []) em(l).individual = l.papel as Papel;
-  for (const l of dosGrupos) {
+  for (const l of (ind.data ?? []).filter(conhecida)) em(l).individual = l.papel as Papel;
+  for (const l of dosGrupos.filter(conhecida)) {
     const x = em(l);
     if (doPadrao.has(l.grupo_id as string)) x.padrao = maiorPapel(x.padrao, l.papel as Papel);
     else x.grupo = maiorPapel(x.grupo, l.papel as Papel);
