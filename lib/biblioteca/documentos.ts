@@ -1,42 +1,42 @@
 // As regras das páginas de processo e de POP da Biblioteca (decisão 323): o que aparece de referências, processos
-// vizinhos, contagens e links do PDF. Regras puras: o servidor entrega o catálogo do que a pessoa consulta.
-import { rotuloDoc, type ReferenciaResolvida, type TipoDoc } from '@/lib/referencias';
+// vizinhos, contagens e links do PDF. Regras puras: o servidor entrega o que a pessoa consulta.
+import { chaveRef, rotuloDoc, type Doc, type ReferenciaResolvida } from '@/lib/referencias';
 import type { ArquivoDoDocumento } from '@/lib/pop/documento';
 import type { EtapaPublica } from '@/lib/processo/etapas';
 import type { ConexaoPublicada, ConexoesPublicadas } from '@/lib/server/conexoes';
 import { norm } from './busca';
+import type { Consultados } from './catalogo';
 import { enderecoNaBiblioteca } from './enderecos';
-import type { Catalogo, Vizinho } from './tipos';
+import type { Vizinho } from './tipos';
 
-/** O documento no catálogo, só se publicado (todo POP do catálogo é). */
-function publicadoNoCatalogo(tipo: TipoDoc, id: string, c: Catalogo) {
-  if (tipo === 'pop') {
-    const p = c.pops.find((x) => x.id === id);
+/** O documento, só se publicado (todo POP do acervo é) e a pessoa o consulta. */
+function publicado(d: Doc, c: Consultados) {
+  if (d.tipo === 'pop') {
+    const p = c.pop(d.id);
     return p && { nome: p.nome, identificacao: p.identificacao, codigo: p.codigo };
   }
-  const p = c.processos.find((x) => x.id === id && x.publicado);
-  return p && { nome: p.nome, identificacao: null, codigo: p.codigo };
+  const p = c.processo(d.id);
+  return p?.publicado ? { nome: p.nome, identificacao: null, codigo: p.codigo } : null;
 }
 
 /**
  * Só as referências a documentos publicados que a pessoa consulta, com o nome publicado e o endereço na Biblioteca. As
  * outras saem, e o texto mostra o rótulo que já estava salvo nele.
  */
-export function referenciasDaBiblioteca(resolvidas: Record<string, ReferenciaResolvida>, c: Catalogo): Record<string, ReferenciaResolvida> {
-  return Object.fromEntries(Object.entries(resolvidas).flatMap(([chave, r]) => {
-    const doc = publicadoNoCatalogo(r.tipo, r.id, c);
+export function referenciasDaBiblioteca(docs: Doc[], c: Consultados): Record<string, ReferenciaResolvida> {
+  return Object.fromEntries(docs.flatMap(({ tipo, id }) => {
+    const doc = publicado({ tipo, id }, c);
     if (!doc) return [];
-    const referencia: ReferenciaResolvida = { ...r, ...doc, rotulo: rotuloDoc({ tipo: r.tipo, ...doc }), situacao: 'ok', publico: true, url_publica: enderecoNaBiblioteca(r.tipo, r.id) };
-    return [[chave, referencia]];
+    const referencia: ReferenciaResolvida = { tipo, id, ...doc, rotulo: rotuloDoc({ tipo, ...doc }), situacao: 'ok', publico: true, url_app: '', url_publica: enderecoNaBiblioteca(tipo, id) };
+    return [[chaveRef({ tipo, id }), referencia]];
   }));
 }
 
 /** Os processos ligados que a pessoa consulta e estão publicados, com o nome publicado e a área. */
-export function vizinhosVisiveis(conexoes: ConexoesPublicadas | undefined, c: Catalogo): { anteriores: Vizinho[]; posteriores: Vizinho[] } {
-  const areas = new Map(c.areas.map((a) => [a.id, a.nome]));
+export function vizinhosVisiveis(conexoes: ConexoesPublicadas | undefined, c: Consultados): { anteriores: Vizinho[]; posteriores: Vizinho[] } {
   const visiveis = (lista: ConexaoPublicada[] = []): Vizinho[] => lista.flatMap(({ id }) => {
-    const p = c.processos.find((x) => x.id === id && x.publicado);
-    return p ? [{ id, nome: p.nome, area: areas.get(p.area_id) ?? '' }] : [];
+    const p = c.processo(id);
+    return p?.publicado ? [{ id, nome: p.nome, area: c.nomeDaArea(p.area_id) }] : [];
   });
   return { anteriores: visiveis(conexoes?.anteriores), posteriores: visiveis(conexoes?.posteriores) };
 }

@@ -162,7 +162,10 @@ export const popPublicadoPorId = (id: string) => lerVersaoPublicada({ id }, 'POP
 async function lerVersaoPublicada(alvo: { link: string } | { id: string }, recusa: string) {
   const consulta = supabase().from('pops')
     .select('id, status, link_publico_ativo, arquivado_em, publicacao, processo:processos(id, nome, arquivado_em, link_publico, link_publico_ativo, publicado_em, publicacao, area:areas(id, nome, organizacao:organizacoes(id, nome)))');
-  const { data, error } = await ('link' in alvo ? consulta.eq('link_publico', alvo.link) : consulta.eq('tenant_id', TENANT_PADRAO).eq('id', alvo.id)).maybeSingle();
+  // Com o id, as versões são lidas junto; com o link, só depois de saber de que POP ele é.
+  const [{ data, error }, lidas] = 'link' in alvo
+    ? [await consulta.eq('link_publico', alvo.link).maybeSingle(), null]
+    : await Promise.all([consulta.eq('tenant_id', TENANT_PADRAO).eq('id', alvo.id).maybeSingle(), versoes.doPop.listar(alvo.id)]);
   if (error) throw error;
   const processo = (data?.processo ?? null) as unknown as ProcessoDoPop | null;
   // Sem versão guardada não há o que mostrar: nada é publicado sozinho (decisão 129). Antes, o POP publicado antes
@@ -171,7 +174,7 @@ async function lerVersaoPublicada(alvo: { link: string } | { id: string }, recus
   if (!data || data.status !== 'publicado' || !guardada || ('link' in alvo && !data.link_publico_ativo) || data.arquivado_em || processo?.arquivado_em) throw new ErroApi(404, recusa);
   // A versão e o histórico do documento vêm das versões publicadas (decisão 138): valem também para o que foi
   // publicado antes do versionamento, que virou a 1.0.0.
-  const lista = await versoes.doPop.listar(data.id as string);
+  const lista = lidas ?? await versoes.doPop.listar(data.id as string);
   const publicacao: Publicacao = { ...guardada, versao: lista[0]?.versao ?? guardada.versao, historico: lista.length ? historicoDasVersoes(lista) : guardada.historico };
   // O fluxograma que aparece no POP é o publicado com o processo; sem processo publicado, não aparece.
   const f = processo?.publicacao?.fluxograma;

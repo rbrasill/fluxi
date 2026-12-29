@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { Icone } from '@/components/Icone';
+import { ondeEsta } from '@/lib/biblioteca/catalogo';
 import { enderecoNaBiblioteca } from '@/lib/biblioteca/enderecos';
 import type { ItemDoCatalogo } from '@/lib/biblioteca/tipos';
 import { useBiblioteca } from './Contexto';
@@ -16,17 +17,12 @@ export function ListaDeDocumentos({ itens, mostrarTipo = true, descricao, direit
   direita?: (i: ItemDoCatalogo) => string;
 }) {
   const { catalogo } = useBiblioteca();
-  const onde = (i: ItemDoCatalogo) => [
-    catalogo?.areas.find((a) => a.id === i.area_id)?.nome,
-    i.tipo === 'pop' && catalogo?.processos.find((p) => p.id === i.processo_id)?.nome,
-    i.tipo === 'processo' && !i.publicado && 'Processo não publicado',
-  ].filter(Boolean).join(' · ');
 
   return (
     <ul className="lst">
       {itens.map((i) => {
         const pop = i.tipo === 'pop';
-        const linha = (descricao ?? onde)(i);
+        const linha = descricao ? descricao(i) : ondeEsta(i, catalogo);
         return (
           <li key={`${i.tipo}:${i.id}`}>
             <Link href={enderecoNaBiblioteca(i.tipo, i.id)}>

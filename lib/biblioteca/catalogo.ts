@@ -22,57 +22,113 @@ const outroCodigo = (atual: string, publicado?: string | null) => (publicado && 
 
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
 
-/** O catálogo de uma organização ou, com `todas`, o de todas as que a pessoa vê. */
-export function montarCatalogo(l: LinhasDoCatalogo, consulta: Consulta, pedido: { org?: string | null; area?: string | null; todas?: boolean } = {}): Catalogo {
-  const areaPorId = new Map(l.areas.map((a) => [a.id, a]));
-  const ativos = new Map(l.processos.filter((p) => !p.arquivado_em && areaPorId.has(p.area_id)).map((p) => [p.id, p]));
+type LinhaDoProcesso = LinhasDoCatalogo['processos'][number];
+type LinhaDoPop = LinhasDoCatalogo['pops'][number];
 
-  const pops: PopNoCatalogo[] = [];
-  const popsDoProcesso = new Map<string, number>();
-  for (const o of l.pops) {
-    const processo = ativos.get(o.processo_id);
-    const pub = o.publicacao;
-    if (o.status !== 'publicado' || !pub || o.arquivado_em || !processo || !consulta('pop', o.id)) continue;
-    popsDoProcesso.set(processo.id, (popsDoProcesso.get(processo.id) ?? 0) + 1);
-    pops.push({
-      id: o.id, codigo: o.codigo, codigo_publicado: outroCodigo(o.codigo, pub.codigo), identificacao: pub.identificacao, nome: pub.nome, processo_id: processo.id, area_id: processo.area_id,
-      resumo: resumir(pub.objetivo), versao: o.versao, publicado_em: pub.publicado_em,
-    });
+/** O que pode aparecer na Biblioteca, com os índices para achar um documento sem percorrer tudo. */
+export type Acervo = {
+  organizacoes: Ref[];
+  areas: Map<string, LinhasDoCatalogo['areas'][number]>;
+  /** Os processos não arquivados, publicados ou não. */
+  processos: Map<string, LinhaDoProcesso>;
+  /** Os POPs publicados e não arquivados desses processos. */
+  pops: Map<string, LinhaDoPop>;
+  popsDoProcesso: Map<string, LinhaDoPop[]>;
+};
+
+/** Monta os índices, uma vez por leitura do banco. Arquivado, rascunho e POP sem versão publicada ficam de fora aqui. */
+export function indexar(l: LinhasDoCatalogo): Acervo {
+  const areas = new Map(l.areas.map((a) => [a.id, a]));
+  const processos = new Map(l.processos.filter((p) => !p.arquivado_em && areas.has(p.area_id)).map((p) => [p.id, p]));
+  const pops = new Map(l.pops.filter((o) => o.status === 'publicado' && o.publicacao && !o.arquivado_em && processos.has(o.processo_id)).map((o) => [o.id, o]));
+  const popsDoProcesso = new Map<string, LinhaDoPop[]>();
+  for (const o of pops.values()) popsDoProcesso.set(o.processo_id, [...(popsDoProcesso.get(o.processo_id) ?? []), o]);
+  return { organizacoes: l.organizacoes, areas, processos, pops, popsDoProcesso };
+}
+
+function itemDoPop(o: LinhaDoPop, areaId: string): PopNoCatalogo {
+  const pub = o.publicacao!;
+  return {
+    id: o.id, codigo: o.codigo, codigo_publicado: outroCodigo(o.codigo, pub.codigo), identificacao: pub.identificacao, nome: pub.nome, processo_id: o.processo_id, area_id: areaId,
+    resumo: resumir(pub.objetivo), versao: o.versao, publicado_em: pub.publicado_em,
+  };
+}
+
+/** Sem publicação à vista (`consulta` falso), o processo é só o caminho até os POPs: nome e mais nada; sem POPs, nem isso. */
+function itemDoProcesso(p: LinhaDoProcesso, consulta: boolean, totalDePops: number): ProcessoNoCatalogo | null {
+  const pub = consulta ? p.publicacao : null;
+  if (!pub && !totalDePops) return null;
+  return {
+    id: p.id, codigo: p.codigo, codigo_publicado: outroCodigo(p.codigo, pub?.codigo),
+    nome: p.publicacao?.nome ?? p.nome, // o do cadastro só sem publicação nenhuma
+    area_id: p.area_id, publicado: !!pub,
+    resumo: pub ? resumir(pub.descricao) : '', versao: pub?.versao ?? null, publicado_em: pub?.publicado_em ?? null, pops: totalDePops,
+  };
+}
+
+/** O catálogo de uma organização, com o que a pessoa consulta. */
+export function montarCatalogo(a: Acervo, consulta: Consulta, pedido: { org?: string | null; area?: string | null } = {}): Catalogo {
+  const popsVisiveis = new Map<string, LinhaDoPop[]>();
+  for (const [processoId, lista] of a.popsDoProcesso) {
+    const visiveis = lista.filter((o) => consulta('pop', o.id));
+    if (visiveis.length) popsVisiveis.set(processoId, visiveis);
   }
+  const processosVisiveis = [...a.processos.values()].filter((p) => popsVisiveis.has(p.id) || (p.publicacao && consulta('processo', p.id)));
 
-  const processos: ProcessoNoCatalogo[] = [];
-  for (const p of ativos.values()) {
-    // Sem publicação à vista, o processo entra só como caminho até os POPs: nome e mais nada.
-    const pub = p.publicacao && consulta('processo', p.id) ? p.publicacao : null;
-    const total = popsDoProcesso.get(p.id) ?? 0;
-    if (!pub && !total) continue;
-    processos.push({
-      id: p.id, codigo: p.codigo, codigo_publicado: outroCodigo(p.codigo, pub?.codigo),
-      nome: p.publicacao?.nome ?? p.nome, // o do cadastro só sem publicação nenhuma
-      area_id: p.area_id, publicado: !!pub,
-      resumo: pub ? resumir(pub.descricao) : '', versao: pub?.versao ?? null, publicado_em: pub?.publicado_em ?? null, pops: total,
-    });
-  }
-
-  const comProcesso = new Set(processos.map((p) => p.area_id));
-  const areas = l.areas.filter((a) => comProcesso.has(a.id));
-  const comArea = new Set(areas.map((a) => a.organizacao_id));
-  const organizacoes = l.organizacoes.filter((o) => comArea.has(o.id)).sort(porNome).map(({ id, nome }) => ({ id, nome }));
+  const comProcesso = new Set(processosVisiveis.map((p) => p.area_id));
+  const areas = [...a.areas.values()].filter((x) => comProcesso.has(x.id));
+  const comArea = new Set(areas.map((x) => x.organizacao_id));
+  const organizacoes = a.organizacoes.filter((o) => comArea.has(o.id)).sort(porNome).map(({ id, nome }) => ({ id, nome }));
 
   // A da área pedida, senão a pedida, senão a primeira por nome; sempre entre as que a pessoa vê.
-  const daArea = areas.find((a) => a.id === pedido.area)?.organizacao_id;
+  const daArea = areas.find((x) => x.id === pedido.area)?.organizacao_id;
   const organizacao = organizacoes.find((o) => o.id === daArea) ?? organizacoes.find((o) => o.id === pedido.org) ?? organizacoes[0] ?? null;
 
-  const escolhidas = areas.filter((a) => pedido.todas || a.organizacao_id === organizacao?.id).sort(porNome);
-  const ids = new Set(escolhidas.map((a) => a.id));
+  const escolhidas = areas.filter((x) => x.organizacao_id === organizacao?.id).sort(porNome);
+  const ids = new Set(escolhidas.map((x) => x.id));
+  const daOrganizacao = processosVisiveis.filter((p) => ids.has(p.area_id));
   return {
     organizacoes,
     organizacao,
     areas: escolhidas.map(({ id, nome, descricao }) => ({ id, nome, descricao })),
-    processos: processos.filter((p) => ids.has(p.area_id)).sort(porNome),
-    pops: pops.filter((o) => ids.has(o.area_id)).sort(porNome),
+    processos: daOrganizacao.flatMap((p) => itemDoProcesso(p, consulta('processo', p.id), popsVisiveis.get(p.id)?.length ?? 0) ?? []).sort(porNome),
+    pops: daOrganizacao.flatMap((p) => (popsVisiveis.get(p.id) ?? []).map((o) => itemDoPop(o, p.area_id))).sort(porNome),
   };
 }
+
+/** O que a pessoa consulta, um documento por vez e em qualquer organização: o mesmo item do catálogo, ou nulo. */
+export type Consultados = {
+  processo(id: string): ProcessoNoCatalogo | null;
+  pop(id: string): PopNoCatalogo | null;
+  /** Os POPs do processo como na página pública: por identificação e, depois, por nome. */
+  popsDoProcesso(id: string): PopNoCatalogo[];
+  nomeDaArea(id: string): string;
+};
+
+/** Para a página de um documento: olha só o que ela pede, sem montar o catálogo. */
+export function consultados(a: Acervo, consulta: Consulta): Consultados {
+  const popsDe = (id: string) => (a.popsDoProcesso.get(id) ?? []).filter((o) => consulta('pop', o.id));
+  const item = (o: LinhaDoPop) => itemDoPop(o, a.processos.get(o.processo_id)!.area_id);
+  return {
+    processo(id) {
+      const p = a.processos.get(id);
+      return p ? itemDoProcesso(p, consulta('processo', id), popsDe(id).length) : null;
+    },
+    pop(id) {
+      const o = a.pops.get(id);
+      return o && consulta('pop', id) ? item(o) : null;
+    },
+    popsDoProcesso: (id) => popsDe(id).map(item).sort((x, y) => x.identificacao.localeCompare(y.identificacao, 'pt-BR') || porNome(x, y)),
+    nomeDaArea: (id) => a.areas.get(id)?.nome ?? '',
+  };
+}
+
+/** Onde o documento está: a área e, no POP, o processo; o processo ainda não publicado é marcado. */
+export const ondeEsta = (i: ItemDoCatalogo, c: Catalogo | null) => [
+  c?.areas.find((a) => a.id === i.area_id)?.nome,
+  i.tipo === 'pop' && c?.processos.find((p) => p.id === i.processo_id)?.nome,
+  i.tipo === 'processo' && !i.publicado && 'Processo não publicado',
+].filter(Boolean).join(' · ');
 
 /** Processos e POPs publicados, a publicação mais recente primeiro. */
 export function recentes(c: Catalogo, n = 5): ItemDoCatalogo[] {

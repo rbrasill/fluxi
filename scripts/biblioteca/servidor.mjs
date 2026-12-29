@@ -69,6 +69,7 @@ function tabelas() {
     ...o,
     nome: NOME_ATUAL,
     identificacao: 'SECRETO',
+    publicado_em: o.publicacao?.publicado_em ?? null,
     conteudo: { objetivo: DE_TRABALHO, procedimentos: [] },
     processo: processos.find((p) => p.id === o.processo_id),
     publicacao: o.publicacao && {
