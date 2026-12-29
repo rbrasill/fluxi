@@ -10,15 +10,16 @@
 
 **Spec:** a conversa com o Rafael de 29/12/2026, resumida em "Decisões", e o desenho da Biblioteca (`docs/superpowers/specs/2026-12-28-biblioteca-design.md`). Modelo do cartão e da chave: página pública (decisões 34, 35 e 129).
 
-## Decisões para o Rafael
+## Decisões (aprovadas pelo Rafael em 29/12/2026, sobre a proposta em imagem)
 
-1. **Onde fica.** A: item "Tirar da Biblioteca" no menu "…". **B (recomendo): cartão "Biblioteca" com chave**, em cima do "Página pública". Mostra se o documento está ou não na Biblioteca, que é o que hoje falta, e serve para tirar e para voltar. O plano está escrito para a B.
-2. **Os POPs do processo.** **Recomendo que saiam junto** e voltem junto, como no arquivamento. A alternativa é continuarem na Biblioteca debaixo de "Processo não publicado". Um POP sozinho também pode sair, pela chave dele.
-3. **O selo "Offline".** No alto da página e nas listas, ele fala só da página pública, e um processo que está na Biblioteca aparece como "Offline". Sugiro o selo dizer onde o documento está: "Publicado" quando está na Biblioteca e "Fora da Biblioteca" quando não está. A página pública fica só no cartão dela. É a tarefa 4, feita só com o sim do Rafael, porque muda a decisão 130.
-
-O que muda em relação ao que foi dito antes, por causa da chave:
-- **Página pública independente:** cada chave cuida do seu lugar. Tirar da Biblioteca não desliga o link público.
-- **Publicar de novo não põe de volta:** a chave continua como a pessoa deixou, como já é na página pública.
+1. **Cartão "Biblioteca" com liga e desliga**, em cima do "Página pública", no processo e no POP. Nada no menu "…".
+2. **O nome da ação é "Remover da Biblioteca".** Desligar a chave abre uma confirmação com esse nome no título e no botão, e a mensagem exata:
+   - processo: "Deseja realmente remover este processo da biblioteca? Ele não ficará disponível para consultas."
+   - POP: "Deseja realmente remover este POP da biblioteca? Ele não ficará disponível para consultas."
+3. **Os dois cartões mostram só "Versão:" e "Publicação:"**, sem texto que não foi pedido. O da página pública tem também o aviso "Acesso sem login. Link público.". Os textos explicativos de hoje saem, com a chave ligada ou desligada.
+4. **Os POPs saem e voltam junto com o processo.** Um POP também pode sair sozinho.
+5. **O selo** no alto da página e nas listas deixa de dizer "Offline": diz "Publicado" ou "Fora da Biblioteca" (muda a decisão 130).
+6. **Cada chave cuida do seu lugar:** remover da Biblioteca não desliga o link público, e publicar de novo não põe de volta.
 
 ## Global Constraints
 
@@ -93,20 +94,20 @@ alter table public.pops add column if not exists fora_da_biblioteca_em timestamp
 
 **Interfaces:** `CartaoDaBiblioteca({ tipo, id, estado, publicadoEm, alterando, aoAlternar })`, com `estado: 'rascunho' | 'dentro' | 'fora' | 'fora-pelo-processo' | 'arquivado'`. Usa as classes do cartão da página pública, sem CSS novo. Fica logo acima dele, no processo e no POP, e não aparece quando o campo não vem.
 
-| Estado | Rótulo | Texto | Chave |
-|---|---|---|---|
-| dentro | Disponível | Quem tem acesso encontra a versão publicada em {data}, com os POPs publicados. (POP: sem "com os POPs publicados") | ligada |
-| fora | Fora da Biblioteca | O processo e os POPs dele não aparecem na Biblioteca. A versão publicada continua guardada: ligue a chave para voltar. (POP: "O POP não aparece na Biblioteca. …") | desligada |
-| fora-pelo-processo (só POP) | Fora da Biblioteca | O processo deste POP está fora da Biblioteca, e o POP sai junto. | apagada |
-| rascunho | Não publicado | Publique o processo para ele aparecer na Biblioteca. (POP: "Publique o POP …") | apagada |
-| arquivado | Fora da Biblioteca | Processo arquivado: não aparece na Biblioteca. (POP: "POP arquivado: …") | apagada |
+| Estado | Rótulo | Chave |
+|---|---|---|
+| dentro | Disponível | ligada |
+| fora | Fora da Biblioteca | desligada |
+| fora-pelo-processo (só POP) | Fora da Biblioteca | apagada, com a dica "O processo deste POP está fora da Biblioteca" |
+| rascunho | Não publicado, sem versão e data | apagada |
+| arquivado | Fora da Biblioteca | apagada |
 
-"Abrir na Biblioteca" só aparece em "dentro", em nova aba. A chave muda na hora e volta se o servidor recusar, com aviso, como a da página pública. Sem permissão de publicar, fica apagada.
+"Abrir na Biblioteca" só aparece em "dentro", em nova aba. Ligar não pede confirmação. A chave muda na hora e volta se o servidor recusar, com aviso, como a da página pública. Sem permissão de publicar, fica apagada.
 
 - [ ] **Step 1: Roteiro de tela que falha** (1280 e 390 px): os cinco estados nas duas páginas; o corpo exato do pedido; recusa do servidor volta a chave e avisa; quem não publica não muda; sem a migração, sem cartão; publicar de novo não liga a chave; o cartão da página pública como hoje; sem rolagem lateral e sem erro de script.
 - [ ] **Step 2: Ver falhar, implementar, ver passar, olhar as capturas e commit.**
 
-### Task 4: O selo (só com o sim do Rafael)
+### Task 4: O selo
 
 - [ ] `SeloStatus` e a marca das pastas e listas passam a dizer "Rascunho", "Publicado" ou "Fora da Biblioteca". As listas passam a trazer a coluna, com e sem a migração. Conferir a lista de POPs, as pastas, a lista de processos e o alto das duas páginas. Commit.
 
