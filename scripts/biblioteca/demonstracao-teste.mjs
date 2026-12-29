@@ -1,7 +1,7 @@
 // A demonstração com a câmera (protótipo): o teste guardado no armazenamento, as contas e as rotas. Sem banco.
 import { discoDeMentira, igual, mensagemDe, statusDe } from './dubles/disco-de-mentira.mjs';
 import { LIMITES_DA_DEMONSTRACAO, aparelhoDe, chaveDaAtividade, esperaDaFotoMs, limiteDeSilencioS, passosDe, resumoDoTeste, situacaoDe } from '../../lib/demonstracao/tipos.ts';
-import { avisoDeTempo, disseADespedida, oQueFazerNoSilencio, podeLigar, proximaAcao } from '../../lib/demonstracao/regras.ts';
+import { avisoDeTempo, continuaDe, conversaPendente, disseADespedida, ehCortesia, emAndamento, oQueFazerNoSilencio, pausaDe, podeLigar, proximaAcao } from '../../lib/demonstracao/regras.ts';
 import { anotar, criarTeste, excluirTeste, guardarConversa, lerTeste, listarTestes, pastaDoTeste } from '../../lib/server/demonstracao.ts';
 import { regraDe } from '../../lib/server/guarda.ts';
 
@@ -26,15 +26,30 @@ export default async function (confere) {
   confere('conversa: guarda turnos, ligações e contagens', igual(depois.turnos, turnos) && depois.ligacoes[0].camera[0][1] === 70 && depois.contagens.fotos_tiradas === 2);
   confere('conversa: não mexe no resto', depois.atividade === t1.atividade && depois.criado_em === t1.criado_em && depois.rascunho === null && depois.anotacoes === null && igual(depois.fotos, []));
   const folga = LIMITES_DA_DEMONSTRACAO.teste_min * 60 + 60;
-  confere('conversa: até o teto mais um minuto de folga passa; acima, não', await statusDe(() => guardarConversa(t1.id, { turnos, ligacoes: [ligacao({ duracao_s: folga })], contagens: contagens() }, disco)) === null && await statusDe(() => guardarConversa(t1.id, { turnos, ligacoes: [ligacao({ duracao_s: folga }), ligacao({ duracao_s: 1 })], contagens: contagens() }, disco)) === 409);
+  const outroDisco = discoDeMentira(), longo = await criarTeste({ atividade: 'Longo', modo: 'com_camera', aparelho: 'iPhone' }, PESSOA, outroDisco);
+  confere('conversa: até o teto mais um minuto de folga passa; acima, não', await statusDe(() => guardarConversa(longo.id, { turnos, ligacoes: [ligacao({ duracao_s: folga })], contagens: contagens() }, outroDisco)) === null && await statusDe(() => guardarConversa(longo.id, { turnos, ligacoes: [ligacao({ duracao_s: folga }), ligacao({ duracao_s: 1 })], contagens: contagens() }, outroDisco)) === 409);
   confere('conversa: dado fora do formato é recusado', await statusDe(() => guardarConversa(t1.id, { turnos: [{ quem: 'outro', texto: 'x' }], ligacoes: [], contagens: contagens() }, disco)) === 400 && await statusDe(() => guardarConversa(t1.id, { turnos, ligacoes: [ligacao({ fim: 'sumiu' })], contagens: contagens() }, disco)) === 400 && await statusDe(() => guardarConversa(t1.id, { turnos, ligacoes: [], contagens: { fotos_tiradas: -1 } }, disco)) === 400);
-  await guardarConversa(t1.id, { turnos, ligacoes: [ligacao({ camera: [[10, 70]] })], contagens: contagens({ fotos_tiradas: 2 }) }, disco);
+
+  // Um salvamento antigo, que chega atrasado, não passa por cima do mais novo.
+  confere('conversa: uma versão mais curta do que a guardada é recusada', await statusDe(() => guardarConversa(t1.id, { turnos: [turnos[0]], ligacoes: [ligacao({ duracao_s: 40 })], contagens: contagens() }, disco)) === 409 && (await lerTeste(t1.id, disco)).turnos.length === 2);
+  confere('conversa: outra aba, com uma versão velha do teste, não apaga a ligação que ela não conhece', await statusDe(() => guardarConversa(t1.id, { turnos, ligacoes: [ligacao({ inicio: '2026-12-29T13:00:00.000Z', duracao_s: 500 })], contagens: contagens() }, disco)) === 409 && await statusDe(() => guardarConversa(t1.id, { turnos, ligacoes: [ligacao({ camera: [[10, 70]] }), ligacao({ inicio: '2026-12-29T13:00:00.000Z', duracao_s: 5 })], contagens: contagens({ fotos_tiradas: 2 }) }, disco)) === null);
+  {
+    const { gravarTeste } = await import('../../lib/server/demonstracao.ts');
+    const comErro = await criarTeste({ atividade: 'Com erro', modo: 'com_camera', aparelho: 'iPhone' }, PESSOA, discoDeMentira());
+    const d = discoDeMentira();
+    await gravarTeste({ ...comErro, erro: 'A Maia teve um erro (500).' }, d);
+    await guardarConversa(comErro.id, { turnos, ligacoes: [ligacao()], contagens: contagens() }, d);
+    const guardado = await lerTeste(comErro.id, d);
+    confere('conversa: conversa nova limpa o erro da geração anterior e anota a hora', guardado.erro === null && !Number.isNaN(Date.parse(guardado.salvo_em)), guardado);
+    await gravarTeste({ ...guardado, gerando_desde: new Date().toISOString() }, d);
+    confere('conversa: enquanto o rascunho é gerado, a conversa não muda', await statusDe(() => guardarConversa(comErro.id, { turnos, ligacoes: [ligacao(), ligacao()], contagens: contagens() }, d)) === 409);
+  }
 
   // A lista: mais novos primeiro, com a situação e o resumo.
   const t2 = await criarTeste({ atividade: 'Assentar porcelanato', modo: 'sem_camera', aparelho: 'Android' }, PESSOA, disco, new Date(Date.parse(t1.criado_em) + 60_000));
   const lista = await listarTestes(disco);
   confere('lista: os mais novos primeiro', lista.map((x) => x.id).join() === [t2.id, t1.id].join(), lista.map((x) => x.id));
-  confere('lista: cada linha com a situação, o resumo e sem a conversa', lista[1].situacao === 'sem_rascunho' && lista[1].resumo.duracao_s === 100 && lista[1].resumo.camera_s === 60 && !('turnos' in lista[1]) && lista[1].atividade === 'Assentar porcelanato' && lista[0].modo === 'sem_camera');
+  confere('lista: cada linha com a situação, o resumo e sem a conversa', lista[1].situacao === 'sem_rascunho' && lista[1].resumo.duracao_s === 105 && lista[1].resumo.camera_s === 60 && !('turnos' in lista[1]) && lista[1].atividade === 'Assentar porcelanato' && lista[0].modo === 'sem_camera');
   disco.arquivos.set(`${pastaDoTeste('11111111-1111-4111-8111-111111111111')}teste.json`, { bytes: new TextEncoder().encode('{ isto não é json'), tipo: 'application/json' });
   confere('lista: um arquivo estragado não derruba a lista', (await listarTestes(disco)).length === 2);
 
@@ -94,6 +109,55 @@ export default async function (confere) {
   confere('depois da ligação: com fotos no telefone, escolher; sem fotos ou sem câmera, gerar', acao({ turnos }, 3) === 'escolher_fotos' && acao({ turnos }, 0) === 'gerar' && acao({ turnos, modo: 'sem_camera' }, 0) === 'gerar');
   confere('depois da ligação: sem conversa nenhuma, só resta ligar', acao({ turnos: [] }, 0) === 'nada' && acao({ turnos: [{ quem: 'ia', texto: 'Oi.' }] }, 2) === 'nada');
   confere('depois da ligação: fotos já registradas que o telefone não tem mais pedem a saída de gerar com as que chegaram', acao({ turnos, fotos: [{ n: 1, momento_ms: 0, quem: 'pessoa', largura: 1, altura: 1 }] }, 0) === 'gerar_com_as_que_chegaram');
+
+  confere('despedida: resposta curta é cortesia; quem tem mais a dizer, não', ehCortesia('Obrigado, tchau!') && ehCortesia('valeu') && ehCortesia('') && !ehCortesia('Espera, esqueci de falar do rejunte, tem mais uma etapa.'));
+  const comFotos = { ...base, turnos, contagens: contagens({ fotos_tiradas: 3 }) };
+  confere('depois da ligação: fotos tiradas que não estão neste aparelho não viram "gerar sem fotos"', proximaAcao(comFotos, 0) === 'fotos_em_outro_aparelho' && proximaAcao(comFotos, 3) === 'escolher_fotos' && proximaAcao({ ...comFotos, contagens: contagens() }, 0) === 'gerar');
+  const agoraMs = Date.parse('2026-12-29T12:10:00.000Z');
+  const aberta = { ligacoes: [ligacao({ fim: null })], salvo_em: '2026-12-29T12:09:40.000Z' };
+  confere('em andamento: ligação aberta e guardada há pouco', emAndamento(aberta, agoraMs) && !emAndamento({ ...aberta, salvo_em: '2026-12-29T12:08:00.000Z' }, agoraMs) && !emAndamento({ ligacoes: [ligacao()], salvo_em: '2026-12-29T12:09:59.000Z' }, agoraMs) && !emAndamento({ ligacoes: [], salvo_em: null }, agoraMs));
+
+  // A conversa só cresce: a mesma regra no servidor e no telefone.
+  const l1 = ligacao(), l2 = ligacao({ inicio: '2026-12-29T12:05:00.000Z', duracao_s: 30, fim: null });
+  confere('continuação: as ligações guardadas continuam lá e a última não encolhe', continuaDe([], [l1]) && continuaDe([l1], [l1]) && continuaDe([l1], [l1, l2]) && continuaDe([l1, l2], [l1, { ...l2, duracao_s: 40 }])
+    && !continuaDe([l1, l2], [l1]) && !continuaDe([l1, l2], [l1, { ...l2, duracao_s: 20 }]) && !continuaDe([l1], [l2]));
+  const noServidor = { turnos: [turnos[0]], ligacoes: [l1, l2] };
+  const local = (m = {}) => ({ turnos, ligacoes: [l1, { ...l2, duracao_s: 55, fim: 'queda' }], contagens: contagens(), ...m });
+  confere('conversa no telefone: vale quando continua a do servidor e tem mais do que ela', conversaPendente(noServidor, local()) !== null && conversaPendente(noServidor, null) === null);
+  confere('conversa no telefone: igual à do servidor ou mais velha do que ela, não vale', conversaPendente({ turnos, ligacoes: local().ligacoes }, local()) === null && conversaPendente(noServidor, local({ ligacoes: [l1] })) === null && conversaPendente({ ...noServidor, rascunho: {} }, local()) === null);
+
+  // A tela depois da ligação: o que fica em destaque.
+  const parado = (m = {}, o = {}) => pausaDe({ teste: { ...base, turnos, ligacoes: [ligacao()], salvo_em: null, erro: null, gerando_desde: null, ...m }, aparelho: 'iPhone', fotosNoTelefone: 0, agora: agoraMs, ...o });
+  const v = (p) => [p.principal, p.outros.join('+'), p.recado, p.confirmar].join(' | ');
+  confere('pausa: quem pausou volta à conversa; gerar fica em segundo plano e pede confirmação', v(parado()) === 'voltar | gerar |  | true', v(parado()));
+  confere('pausa: queda, silêncio e página interrompida também voltam à conversa', ['queda', 'silencio', 'pagina', null].every((fim) => parado({ ligacoes: [ligacao({ fim })] }).principal === 'voltar'));
+  confere('pausa: depois da despedida, o destaque é o passo seguinte, sem confirmação', v(parado({ ligacoes: [ligacao({ fim: 'encerrada' })] }, { fotosNoTelefone: 2 })) === 'escolher_fotos | voltar |  | false', v(parado({ ligacoes: [ligacao({ fim: 'encerrada' })] }, { fotosNoTelefone: 2 })));
+  confere('pausa: acabou o tempo, só resta o passo seguinte', v(parado({ ligacoes: [ligacao({ duracao_s: 1200, fim: 'teto' })] })) === 'gerar |  |  | false', v(parado({ ligacoes: [ligacao({ duracao_s: 1200, fim: 'teto' })] })));
+  confere('pausa: no computador não liga; gera, avisando que a conversa acaba ali', v(parado({}, { aparelho: 'Outro' })) === 'gerar |  | no_telefone | true', v(parado({}, { aparelho: 'Outro' })));
+  confere('pausa: no computador, com as fotos no telefone, não oferece gerar', v(parado({ contagens: contagens({ fotos_tiradas: 3 }) }, { aparelho: 'Outro' })) === ' |  | fotos_em_outro_aparelho | true', v(parado({ contagens: contagens({ fotos_tiradas: 3 }) }, { aparelho: 'Outro' })));
+  confere('pausa: no telefone sem as fotos, gerar sem elas é secundário', v(parado({ contagens: contagens({ fotos_tiradas: 3 }) })) === 'voltar | gerar_sem_as_fotos | fotos_em_outro_aparelho | true', v(parado({ contagens: contagens({ fotos_tiradas: 3 }) })));
+  confere('pausa: a geração falhou, o destaque é tentar de novo pelo passo seguinte', v(parado({ erro: 'A Maia não respondeu.' }, { fotosNoTelefone: 2 })) === 'escolher_fotos | voltar |  | true' && parado({ erro: 'x' }).principal === 'gerar', v(parado({ erro: 'A Maia não respondeu.' }, { fotosNoTelefone: 2 })));
+  confere('pausa: conversa em andamento em outro aparelho, nada a fazer aqui', v(parado({ ligacoes: [ligacao({ fim: null })], salvo_em: '2026-12-29T12:09:40.000Z' })) === ' |  | em_andamento | false', v(parado({ ligacoes: [ligacao({ fim: null })], salvo_em: '2026-12-29T12:09:40.000Z' })));
+  confere('pausa: sem fala da pessoa, só voltar', v(parado({ turnos: [] })) === 'voltar |  |  | false', v(parado({ turnos: [] })));
+
+  // O que fica guardado no telefone: a conversa que a rede não levou e as fotos desmarcadas.
+  { const { apagarConversaDoTelefone, guardarConversaNoTelefone, guardarFora, lerConversaDoTelefone, lerFora } = await import('../../lib/demonstracao/no-telefone.ts');
+    const caixa = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } }; };
+    globalThis.localStorage = caixa(); globalThis.sessionStorage = caixa();
+    try {
+      const c = { turnos, ligacoes: [ligacao()], contagens: contagens() };
+      guardarConversaNoTelefone('t-1', c);
+      confere('no telefone: a conversa guardada volta inteira, só para o teste dela', JSON.stringify(lerConversaDoTelefone('t-1')) === JSON.stringify(c) && lerConversaDoTelefone('t-2') === null);
+      apagarConversaDoTelefone('t-1');
+      localStorage.setItem('incflow-demo-conversa-t-3', '{"turnos": "quebrado"');
+      localStorage.setItem('incflow-demo-conversa-t-4', '{"turnos": 3}');
+      confere('no telefone: apagada, não volta; conteúdo estragado não derruba a tela', lerConversaDoTelefone('t-1') === null && lerConversaDoTelefone('t-3') === null && lerConversaDoTelefone('t-4') === null);
+      guardarFora('t-1', [2, 5]);
+      confere('no telefone: as fotos desmarcadas ficam guardadas enquanto a aba vive', lerFora('t-1').join() === '2,5' && lerFora('t-2').length === 0);
+      globalThis.localStorage = { getItem() { throw new Error('bloqueado'); }, setItem() { throw new Error('bloqueado'); }, removeItem() { throw new Error('bloqueado'); } };
+      guardarConversaNoTelefone('t-1', c); apagarConversaDoTelefone('t-1');
+      confere('no telefone: navegador que não deixa guardar não derruba a tela', lerConversaDoTelefone('t-1') === null);
+    } finally { delete globalThis.localStorage; delete globalThis.sessionStorage; } }
 
   // As rotas: só administradores.
   const rotas = [['/api/laboratorio/demonstracao', 'GET'], ['/api/laboratorio/demonstracao', 'POST'], [`/api/laboratorio/demonstracao/${t1.id}`, 'GET'], [`/api/laboratorio/demonstracao/${t1.id}`, 'PATCH'], [`/api/laboratorio/demonstracao/${t1.id}`, 'DELETE'], [`/api/laboratorio/demonstracao/${t1.id}/conversa`, 'PUT']];

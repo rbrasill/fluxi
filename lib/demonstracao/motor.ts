@@ -8,7 +8,7 @@ import { pedirAcesso } from './acesso';
 import { quadroEmJpeg } from './foto';
 import { guardarFoto, type FotoGuardada } from './fotos-guardadas';
 import { disseQueVaiRegistrar } from './frase';
-import { TEXTO_DO_AVISO_DE_TEMPO, avisoDeTempo, disseADespedida, oQueFazerNoSilencio } from './regras';
+import { TEXTO_DO_AVISO_DE_TEMPO, avisoDeTempo, disseADespedida, ehCortesia, oQueFazerNoSilencio } from './regras';
 import { LIMITES_DA_DEMONSTRACAO, esperaDaFotoMs, limiteDeSilencioS, usadoS, type Contagens, type FimDaLigacao, type Ligacao, type Teste } from './tipos';
 
 const MICROFONE: MediaTrackConstraints = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
@@ -16,12 +16,15 @@ const CAMERA: MediaTrackConstraints = { facingMode: { ideal: 'environment' }, wi
 const SALVAR_MS = 15_000;
 const MUDO_MS = 3_000; // microfone mudo por esse tempo, e a tela avisa
 const TETO_S = LIMITES_DA_DEMONSTRACAO.teste_min * 60;
+const FRASE_MS = 6_000; // silêncio da Maia que separa uma fala dela da seguinte, na procura das frases combinadas
+const GUARDAR_MS = 8_000; // quanto o fim da ligação espera a conversa ser guardada antes de seguir
+const FECHAR_MS = 1_500; // quanto espera a OpenAI confirmar o fim da sessão
 
 /** O que a tela precisa dizer enquanto durar: cada um tem a sua mensagem. */
-export type AvisoDaLigacao = 'mudo' | 'sinal' | 'tela' | 'silencio' | 'camera_negada' | 'camera_falhou';
+export type AvisoDaLigacao = 'mudo' | 'sinal' | 'tela' | 'silencio' | 'camera_negada' | 'camera_falhou' | 'camera_parou';
 export type ConversaGuardada = Pick<Teste, 'turnos' | 'ligacoes' | 'contagens'>;
 export type EventoDaDemonstracao =
-  | { tipo: 'fase'; fase: 'conectando' | 'conversa' }
+  | { tipo: 'fase'; fase: 'conectando' | 'conversa' | 'encerrando' }
   | { tipo: 'fala'; texto: string } // a fala da Maia em andamento, para a tela
   | { tipo: 'camera'; ligada: boolean }
   | { tipo: 'microfone'; ligado: boolean }
@@ -29,6 +32,7 @@ export type EventoDaDemonstracao =
   | { tipo: 'foto_falhou'; motivo: string }
   | { tipo: 'tempo'; ligacao_s: number; resta_s: number }
   | { tipo: 'aviso'; aviso: AvisoDaLigacao; ativo: boolean }
+  | { tipo: 'saida'; conversa: ConversaGuardada } // a página está fechando no meio da ligação
   | { tipo: 'fim'; motivo: FimDaLigacao; conversa: ConversaGuardada; salvou: boolean };
 
 type Mensagem = { type: string; delta?: string; start_ms?: number; end_ms?: number; delegation?: { id?: string }; error?: { message?: string } };
@@ -36,6 +40,8 @@ type Trava = { release: () => Promise<void> };
 
 /** O navegador não oferece câmera e microfone (em geral, a página foi aberta dentro de outro aplicativo). */
 export class SemMidia extends Error {}
+/** A pessoa desistiu (saiu da página, cancelou) antes de a ligação abrir: nada ficou aberto e nada foi registrado. */
+export class LigacaoCancelada extends Error {}
 
 export class MotorDaDemonstracao {
   private pc: RTCPeerConnection | null = null;
@@ -60,10 +66,19 @@ export class MotorDaDemonstracao {
   private despediuEm: number | null = null; // quando acaba o som da despedida da Maia
   private avisosDeTempo: number[] = [];
   private maiaFalou = false;
-  private falaDaMaia = ''; // a fala em andamento, para achar as frases combinadas
+  private falaDaMaia = ''; // a fala em andamento, para a tela
+  private fraseDaMaia = ''; // a mesma fala, para achar as frases combinadas: um "tá" da pessoa no meio não a interrompe
+  private fraseEm = 0;
   private falaDaPessoa = ''; // o que a pessoa dizia, para acompanhar a foto
   private falaDaPessoaFim = 0;
+  private respostaADespedida = '';
   private fotos: number;
+  private fotosSaindo = 0;
+  private abrindoCamera = false;
+  private guardando: Promise<unknown> = Promise.resolve(); // um pedido de guardar por vez, na ordem
+  private periodicoEmCurso = false;
+  private desistir: ((e: Error) => void) | null = null;
+  private fechou: (() => void) | null = null;
   private fotoDaMaiaEm = -Infinity;
   private fotoEm: number | null = null; // espera a primeira fala da Maia depois da foto
   private cameraDesde: number | null = null;
@@ -88,12 +103,17 @@ export class MotorDaDemonstracao {
   async iniciar() {
     this.ativo = true;
     this.p.aoEvento({ tipo: 'fase', fase: 'conectando' });
+    // Depois de cada espera, confere se a pessoa não desistiu: senão o microfone ficaria ligado numa ligação que ninguém vê.
+    const seguir = <T,>(valor: T): T => { if (!this.ativo) throw new LigacaoCancelada(); return valor; };
+    const desistencia = new Promise<never>((_, errado) => { this.desistir = errado; });
+    desistencia.catch(() => {});
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') throw new SemMidia();
       this.ctx = new AudioContext(); // nasce dentro do toque, para o som sair
       void this.ctx.resume().catch(() => {});
       const acesso = await pedirAcesso(this.comCamera ? { audio: MICROFONE, video: CAMERA } : { audio: MICROFONE });
       this.microfone = acesso.microfone;
+      seguir(null);
       if (this.comCamera && !acesso.camera) this.avisar('camera_negada', true);
       const pc = new RTCPeerConnection();
       this.pc = pc;
@@ -124,20 +144,24 @@ export class MotorDaDemonstracao {
           this.aoMensagem(m);
         };
       });
+      comecou.catch(() => {});
       await pc.setLocalDescription(await pc.createOffer());
+      seguir(null);
       await new Promise<void>((pronto) => {
         if (pc.iceGatheringState === 'complete') return pronto();
         pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') pronto(); });
         setTimeout(pronto, 800);
       });
-      const { sdp, continuando } = await abrirSessaoDoTeste(this.p.teste.id, pc.localDescription!.sdp);
-      if (!this.ativo) return;
+      const prazo = new Promise<never>((_, errado) => this.depois(30_000, () => errado(new Error('A Maia demorou para atender. Tente de novo.'))));
+      prazo.catch(() => {});
+      const { sdp, continuando } = seguir(await Promise.race([abrirSessaoDoTeste(this.p.teste.id, pc.localDescription!.sdp, this.p.teste.ligacoes.length), prazo, desistencia]));
       await pc.setRemoteDescription({ type: 'answer', sdp });
-      await comecou;
+      await Promise.race([comecou, desistencia]);
+      seguir(null);
       this.inicio = performance.now();
       this.ultimaFala = this.inicio;
       this.p.aoEvento({ tipo: 'fase', fase: 'conversa' });
-      this.cadencias.push(setInterval(() => this.tique(), 1000), setInterval(() => { void this.salvar().catch(() => {}); }, SALVAR_MS));
+      this.cadencias.push(setInterval(() => this.tique(), 1000), setInterval(() => this.salvarDeTempoEmTempo(), SALVAR_MS));
       // A Maia costuma começar sozinha; se não começar, o app pede a abertura.
       this.depois(1500, () => {
         if (!this.maiaFalou) this.dizer(continuando ? 'A pessoa voltou para continuar a conversa: diga que bom que ela voltou, lembre em uma frase onde vocês pararam e siga com a próxima pergunta.' : 'Cumprimente, apresente-se e comece a conversa.');
@@ -168,7 +192,11 @@ export class MotorDaDemonstracao {
         this.falaDaPessoaFim = fim;
         this.falaDaMaia = '';
         this.ultimaFala = agora;
-        this.despediuEm = null; // a pessoa falou depois da despedida: a conversa continua
+        if (this.despediuEm !== null) {
+          // "Obrigado, tchau" é só educação, e a ligação se encerra do mesmo jeito. Quem ainda tem o que contar segura a conversa.
+          this.respostaADespedida += m.delta;
+          this.despediuEm = ehCortesia(this.respostaADespedida) ? Math.max(this.despediuEm, agora) : null;
+        }
         if (this.perguntouEm !== null) { this.perguntouEm = null; this.avisar('silencio', false); }
         break;
       case 'session.output_transcript.delta':
@@ -180,15 +208,22 @@ export class MotorDaDemonstracao {
         if (this.fotoEm !== null) { this.contagens.demora_apos_foto_ms.push(Math.round(agora - this.fotoEm)); this.fotoEm = null; }
         this.falaDaMaia += m.delta;
         this.p.aoEvento({ tipo: 'fala', texto: this.falaDaMaia.trim() });
-        if (this.comCamera && disseQueVaiRegistrar(this.falaDaMaia)) {
-          this.falaDaMaia = '';
+        if (agora - this.fraseEm > FRASE_MS) this.fraseDaMaia = '';
+        this.fraseEm = agora;
+        this.fraseDaMaia += m.delta;
+        if (this.comCamera && disseQueVaiRegistrar(this.fraseDaMaia)) {
+          this.fraseDaMaia = '';
           // A frase dita de novo logo em seguida é a mesma foto, e não outra.
           if (agora - this.fotoDaMaiaEm > LIMITES_DA_DEMONSTRACAO.frase_repetida_ms) {
             this.fotoDaMaiaEm = agora;
             this.depois(esperaDaFotoMs(agora_ms, m.end_ms), () => { void this.tirarFoto('maia'); });
           }
-        } else if (disseADespedida(this.falaDaMaia)) {
+        } else if (disseADespedida(this.fraseDaMaia)) {
+          this.fraseDaMaia = '';
+          this.respostaADespedida = '';
           this.despediuEm = agora + Math.max(0, fim - agora_ms);
+        } else if (this.despediuEm !== null) {
+          this.despediuEm = Math.max(this.despediuEm, agora); // ela ainda está falando: a ligação não corta a frase
         }
         break;
       case 'session.delegation.created':
@@ -197,6 +232,7 @@ export class MotorDaDemonstracao {
         this.enviar({ type: 'session.commentary.append', delegation_id: m.delegation?.id ?? null, content: 'Não há consulta nesta conversa. Diga em uma frase que não consegue verificar isso agora e siga.' });
         break;
       case 'session.closed':
+        this.fechou?.();
         if (this.ativo && !this.encerrando) void this.encerrar('queda');
         break;
       case 'error':
@@ -209,11 +245,15 @@ export class MotorDaDemonstracao {
   private tique() {
     if (!this.ativo || this.encerrando) return;
     const agora = performance.now(), ligacao_s = (agora - this.inicio) / 1000, usado_s = this.antes_s + ligacao_s;
-    this.ligacao.duracao_s = Math.round(ligacao_s);
-    this.p.aoEvento({ tipo: 'tempo', ligacao_s, resta_s: Math.max(0, TETO_S - usado_s) });
+    this.ligacao.duracao_s = this.duracao_s;
+    this.p.aoEvento({ tipo: 'tempo', ligacao_s: this.duracao_s, resta_s: Math.max(0, TETO_S - usado_s) });
     if (usado_s >= TETO_S) return void this.encerrar('teto');
     const marco = avisoDeTempo(usado_s, this.avisosDeTempo);
-    if (marco !== null) { this.avisosDeTempo.push(marco); this.avisarAMaia(TEXTO_DO_AVISO_DE_TEMPO[marco]); }
+    if (marco !== null) {
+      this.avisosDeTempo.push(marco);
+      // O último aviso pede a despedida: precisa virar fala, mesmo que a pessoa esteja trabalhando calada.
+      if (marco === LIMITES_DA_DEMONSTRACAO.avisos_de_tempo_min.at(-1)) this.dizer(TEXTO_DO_AVISO_DE_TEMPO[marco]); else this.avisarAMaia(TEXTO_DO_AVISO_DE_TEMPO[marco]);
+    }
     if (this.despediuEm !== null && agora - this.despediuEm >= LIMITES_DA_DEMONSTRACAO.despedida_s * 1000) return void this.encerrar('encerrada');
     const acao = oQueFazerNoSilencio({ semFalaS: (agora - this.ultimaFala) / 1000, limiteS: limiteDeSilencioS(this.p.teste.modo), perguntouHaS: this.perguntouEm === null ? null : (agora - this.perguntouEm) / 1000 });
     if (acao === 'encerrar') return void this.encerrar('silencio');
@@ -225,7 +265,7 @@ export class MotorDaDemonstracao {
     const faixa = this.microfone?.getAudioTracks()[0];
     if (faixa?.muted && faixa.enabled) {
       this.mudoDesde ??= agora;
-      if (agora - this.mudoDesde >= MUDO_MS) this.avisar('mudo', true);
+      if (agora - this.mudoDesde >= MUDO_MS && this.avisar('mudo', true)) this.somDeProblema();
     } else {
       this.mudoDesde = null;
       this.avisar('mudo', false);
@@ -235,17 +275,25 @@ export class MotorDaDemonstracao {
   // --- a câmera e as fotos ---
 
   async ligarCamera() {
-    if (!this.ativo || !this.comCamera || this.imagem) return;
+    // Um toque por vez: dois toques seguidos abririam duas câmeras, e uma delas ficaria filmando sem ninguém ver.
+    if (!this.ativo || this.encerrando || !this.comCamera || this.imagem || this.abrindoCamera) return;
+    this.abrindoCamera = true;
     let imagem: MediaStream;
     try {
       imagem = await navigator.mediaDevices.getUserMedia({ video: CAMERA });
     } catch (e) {
+      this.abrindoCamera = false;
       this.avisar(e instanceof DOMException && e.name === 'NotAllowedError' ? 'camera_negada' : 'camera_falhou', true);
+      this.avisarAMaia('A câmera não abriu: siga por voz e não peça para a pessoa mostrar nada.');
       return;
     }
-    if (!this.ativo) { imagem.getTracks().forEach((t) => t.stop()); return; }
+    const parar = () => { this.abrindoCamera = false; imagem.getTracks().forEach((t) => t.stop()); };
+    // A pessoa pausou ou saiu enquanto a câmera abria: ela não pode ficar ligada.
+    if (!this.ativo || this.encerrando) return parar();
     const faixa = imagem.getVideoTracks()[0];
     try { await this.envio?.replaceTrack(faixa); } catch { /* a foto continua funcionando; a Maia é que não vê */ }
+    if (!this.ativo || this.encerrando) return parar();
+    this.abrindoCamera = false;
     faixa.onended = () => { void this.desligarCamera(); };
     this.imagem = imagem;
     this.cameraDesde = this.agora_ms / 1000;
@@ -253,6 +301,7 @@ export class MotorDaDemonstracao {
     if (video) { video.srcObject = imagem; void video.play().catch(() => {}); }
     this.avisar('camera_negada', false);
     this.avisar('camera_falhou', false);
+    this.avisar('camera_parou', false);
     this.p.aoEvento({ tipo: 'camera', ligada: true });
     this.avisarAMaia('A câmera foi ligada: o que você vê agora é ao vivo. Não anuncie esta mudança.');
   }
@@ -272,7 +321,7 @@ export class MotorDaDemonstracao {
 
   private fecharTrechoDaCamera() {
     if (this.cameraDesde === null) return;
-    this.ligacao.camera.push([Math.round(this.cameraDesde), Math.round(this.agora_ms / 1000)]);
+    this.ligacao.camera.push([Math.round(this.cameraDesde), Math.max(Math.round(this.cameraDesde), this.duracao_s)]);
     this.cameraDesde = null;
   }
 
@@ -280,40 +329,53 @@ export class MotorDaDemonstracao {
   async tirarFoto(quem: 'pessoa' | 'maia'): Promise<FotoGuardada | null> {
     if (!this.ativo || this.encerrando) return null;
     const video = this.p.video();
+    // Quando foi a Maia que avisou da foto, ela espera a resposta para continuar: o aviso precisa virar fala.
+    const contar = (texto: string, pedido: string) => (quem === 'maia' ? this.dizer(`${texto} ${pedido}`) : this.avisarAMaia(texto));
     const falhou = (motivo: string) => {
       this.contagens.fotos_que_nao_sairam++;
       this.p.aoEvento({ tipo: 'foto_falhou', motivo });
-      this.avisarAMaia(`A foto não saiu: ${motivo}.`);
+      contar(`A foto não saiu: ${motivo}.`, 'Diga isso à pessoa em uma frase.');
       return null;
     };
     if (!this.imagem || !video) return falhou('a câmera está desligada');
-    if (this.fotos >= LIMITES_DA_DEMONSTRACAO.fotos) return falhou(`o teste já tem ${LIMITES_DA_DEMONSTRACAO.fotos} fotos`);
-    const momento_ms = Math.round(this.antes_s * 1000 + this.agora_ms);
-    const quadro = await quadroEmJpeg(video, LIMITES_DA_DEMONSTRACAO.lado_px);
+    // A foto que ainda está saindo já conta: toques rápidos não passam do limite.
+    if (this.fotos + this.fotosSaindo >= LIMITES_DA_DEMONSTRACAO.fotos) return falhou(`o teste já tem ${LIMITES_DA_DEMONSTRACAO.fotos} fotos`);
+    const momento_ms = Math.round(this.antes_s * 1000 + this.agora_ms), dizia = this.falaDaPessoa.trim().slice(-160);
+    this.fotosSaindo++;
+    const quadro = await quadroEmJpeg(video, LIMITES_DA_DEMONSTRACAO.lado_px).catch(() => null);
+    this.fotosSaindo--;
     if (!quadro) return falhou('a câmera ainda não tem imagem');
-    const foto: FotoGuardada = { n: ++this.fotos, momento_ms, quem, largura: quadro.largura, altura: quadro.altura, blob: quadro.blob, dizia: this.falaDaPessoa.trim().slice(-160) };
+    const foto: FotoGuardada = { n: ++this.fotos, momento_ms, quem, largura: quadro.largura, altura: quadro.altura, blob: quadro.blob, dizia };
     this.contagens.fotos_tiradas++;
     if (quem === 'maia') this.contagens.fotos_da_maia++;
     this.fotoEm = performance.now();
     await guardarFoto(this.p.teste.id, foto);
     this.bipe();
     this.p.aoEvento({ tipo: 'foto', foto });
-    this.avisarAMaia(`Foto registrada (foto ${foto.n}).`);
+    contar(`Foto registrada (foto ${foto.n}).`, 'Diga em poucas palavras que registrou e siga.');
     return foto;
   }
 
   /** Um som curto quando a foto sai: quem mostra a atividade não está olhando para a tela. */
-  private bipe() {
+  private bipe() { this.tocar([[1320, 0, 0.18]]); }
+  /** Dois tons graves: algo parou (a ligação caiu, o microfone emudeceu). Com vibração, onde o telefone tiver. */
+  private somDeProblema() {
+    this.tocar([[440, 0, 0.22], [330, 0.26, 0.3]]);
+    try { navigator.vibrate?.([200, 100, 200]); } catch { /* sem vibração */ }
+  }
+  private tocar(notas: [frequencia: number, comeca_s: number, dura_s: number][]) {
     const ctx = this.ctx;
     if (!ctx) return;
     try {
-      const nota = ctx.createOscillator(), volume = ctx.createGain();
-      nota.frequency.value = 1320;
-      volume.gain.setValueAtTime(0.25, ctx.currentTime);
-      volume.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
-      nota.connect(volume).connect(ctx.destination);
-      nota.start();
-      nota.stop(ctx.currentTime + 0.2);
+      for (const [frequencia, comeca, dura] of notas) {
+        const nota = ctx.createOscillator(), volume = ctx.createGain(), quando = ctx.currentTime + comeca;
+        nota.frequency.value = frequencia;
+        volume.gain.setValueAtTime(0.25, quando);
+        volume.gain.exponentialRampToValueAtTime(0.001, quando + dura);
+        nota.connect(volume).connect(ctx.destination);
+        nota.start(quando);
+        nota.stop(quando + dura + 0.02);
+      }
     } catch { /* sem som */ }
   }
 
@@ -328,38 +390,73 @@ export class MotorDaDemonstracao {
 
   // --- guardar e encerrar ---
 
+  /** A duração desta ligação, sem passar do teto: um telefone que ficou suspenso volta com o relógio muito adiante. */
+  private get duracao_s() { return Math.max(0, Math.min(Math.round(this.agora_ms / 1000), TETO_S - Math.floor(this.antes_s))); }
+
   private dados(): ConversaGuardada {
-    const aberto: [number, number][] = this.cameraDesde === null ? [] : [[Math.round(this.cameraDesde), Math.round(this.agora_ms / 1000)]];
-    return { turnos: this.conversa.turnos(), ligacoes: [...this.p.teste.ligacoes, { ...this.ligacao, camera: [...this.ligacao.camera, ...aberto] }], contagens: this.contagens };
+    const aberto: [number, number][] = this.cameraDesde === null ? [] : [[Math.round(this.cameraDesde), Math.max(Math.round(this.cameraDesde), this.duracao_s)]];
+    return { turnos: this.conversa.turnos(), ligacoes: [...this.p.teste.ligacoes, { ...this.ligacao, duracao_s: this.duracao_s, camera: [...this.ligacao.camera, ...aberto] }], contagens: this.contagens };
   }
-  private salvar(aoSair = false) {
-    return guardarConversaDoTeste(this.p.teste.id, this.dados(), aoSair);
+  /** Guarda a conversa. Um pedido por vez, na ordem: um salvamento antigo nunca chega depois de um mais novo. */
+  private salvar(conversa: ConversaGuardada = this.dados()) {
+    const pedido = this.guardando.catch(() => {}).then(() => guardarConversaDoTeste(this.p.teste.id, conversa));
+    this.guardando = pedido;
+    return pedido;
+  }
+  private salvarDeTempoEmTempo() {
+    if (this.periodicoEmCurso || !this.ativo || this.encerrando) return; // rede lenta: não empilha pedidos
+    this.periodicoEmCurso = true;
+    void this.salvar().catch(() => {}).finally(() => { this.periodicoEmCurso = false; });
   }
 
   /** Fecha a ligação e guarda a conversa. `pausa`: a pessoa parou, e pode voltar. */
   async encerrar(motivo: FimDaLigacao = 'pausa') {
     if (!this.ativo || this.encerrando) return;
+    if (!this.inicio) {
+      // A ligação ainda não tinha aberto: nada a guardar, e nada pode ficar ligado.
+      this.ativo = false;
+      this.desistir?.(new LigacaoCancelada());
+      this.soltarTudo();
+      return;
+    }
     this.encerrando = true;
-    this.ligacao.duracao_s = Math.round(this.agora_ms / 1000);
+    this.ligacao.duracao_s = this.duracao_s;
     this.ligacao.fim = motivo;
     this.fecharTrechoDaCamera();
-    this.enviar({ type: 'session.close' });
     const conversa = this.dados();
+    this.p.aoEvento({ tipo: 'fase', fase: 'encerrando' });
+    // Quem não olha para a tela precisa ouvir que a conversa parou sem despedida.
+    if (motivo === 'queda' || motivo === 'silencio' || motivo === 'teto') this.somDeProblema();
+    // A câmera e o microfone param já. A conexão espera um instante a OpenAI confirmar o fim da sessão, para ela não ficar aberta.
+    this.pararMidia();
+    const fechada = new Promise<void>((pronto) => { this.fechou = pronto; setTimeout(pronto, FECHAR_MS); });
+    this.enviar({ type: 'session.close' });
+    const prazo = new Promise<never>((_, errado) => setTimeout(() => errado(new Error('prazo')), GUARDAR_MS));
+    prazo.catch(() => {});
+    const [, guardou] = await Promise.all([fechada, Promise.race([this.salvar(conversa), prazo]).then(() => true, () => false)]);
     this.soltarTudo();
-    let salvou = true;
-    try { await guardarConversaDoTeste(this.p.teste.id, conversa); } catch { salvou = false; }
     this.ativo = false;
-    this.p.aoEvento({ tipo: 'fim', motivo, conversa, salvou });
+    this.p.aoEvento({ tipo: 'fim', motivo, conversa, salvou: guardou });
   }
 
   private aoSair = () => {
-    if (!this.ativo || this.encerrando) return;
-    this.ligacao.duracao_s = Math.round(this.agora_ms / 1000);
+    if (!this.ativo || this.encerrando || !this.inicio) return;
+    this.ligacao.duracao_s = this.duracao_s;
     this.ligacao.fim = 'pagina';
     this.enviar({ type: 'session.close' });
-    void this.salvar(true).catch(() => {});
+    const conversa = this.dados();
+    // A tela guarda uma cópia no telefone: se a rede não levar este pedido, a conversa não se perde.
+    this.p.aoEvento({ tipo: 'saida', conversa });
+    void guardarConversaDoTeste(this.p.teste.id, conversa, true).catch(() => {});
   };
-  private aoVoltar = () => { if (!document.hidden && this.ativo) void this.manterATelaAcesa(); };
+  /** A página voltou (uma chamada acabou, a tela foi desbloqueada): a tela acesa de novo, e a câmera conferida. */
+  private aoVoltar = () => {
+    if (document.hidden || !this.ativo || this.encerrando) return;
+    void this.manterATelaAcesa();
+    const faixa = this.imagem?.getVideoTracks()[0];
+    // Se o telefone parou a câmera, a tela não pode seguir dizendo "Câmera ligada" sobre uma imagem velha.
+    if (faixa && (faixa.muted || faixa.readyState !== 'live')) { void this.desligarCamera(); this.avisar('camera_parou', true); }
+  };
 
   private async manterATelaAcesa() {
     const travas = (navigator as Navigator & { wakeLock?: { request: (tipo: 'screen') => Promise<Trava> } }).wakeLock;
@@ -381,22 +478,33 @@ export class MotorDaDemonstracao {
     document.removeEventListener('visibilitychange', this.aoVoltar);
     try { this.dc?.close(); } catch { /* já fechado */ }
     try { this.pc?.close(); } catch { /* já fechada */ }
-    [this.microfone, this.imagem].forEach((s) => s?.getTracks().forEach((t) => { t.onended = null; t.stop(); }));
+    this.pararMidia();
     if (this.som) { this.som.pause(); this.som.srcObject = null; }
-    void this.ctx?.close().catch(() => {});
+    // O som de "a conversa parou" ainda está tocando: o áudio fecha um instante depois.
+    const ctx = this.ctx;
+    setTimeout(() => { void ctx?.close().catch(() => {}); }, 700);
     void this.trava?.release().catch(() => {});
+    this.pc = null; this.dc = null; this.envio = null; this.som = null; this.ctx = null; this.trava = null; this.fechou = null; this.desistir = null;
+  }
+
+  /** Para o microfone e a câmera, na hora. */
+  private pararMidia() {
+    [this.microfone, this.imagem].forEach((s) => s?.getTracks().forEach((t) => { t.onended = null; t.stop(); }));
+    this.microfone = null;
+    this.imagem = null;
     const video = this.p.video();
     if (video) video.srcObject = null;
-    this.pc = null; this.dc = null; this.envio = null; this.microfone = null; this.imagem = null; this.som = null; this.ctx = null; this.trava = null;
   }
 
   // --- miúdos ---
 
   private depois(ms: number, f: () => void) { this.relogios.push(setTimeout(f, ms)); }
+  /** Liga ou desliga um aviso na tela. Devolve se mudou, para o som tocar uma vez só. */
   private avisar(aviso: AvisoDaLigacao, ativo: boolean) {
-    if (this.avisos.has(aviso) === ativo) return;
+    if (this.avisos.has(aviso) === ativo) return false;
     if (ativo) this.avisos.add(aviso); else this.avisos.delete(aviso);
     this.p.aoEvento({ tipo: 'aviso', aviso, ativo });
+    return true;
   }
   /** Cada aviso leva um identificador próprio, como a OpenAI pede; o pedido de encerrar vai sem. */
   private enviar(m: Record<string, unknown>) {

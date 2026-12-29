@@ -24,6 +24,8 @@ export default async function (confere) {
   confere('instruções: as outras duas políticas, com os rótulos que o modelo conhece', tem(com, 'Backchannel policy:', 'Interruption policy:'));
   confere('instruções: antes de se despedir, confirma que a atividade toda acabou e resume', tem(com, 'a atividade toda ou só essa parte', 'duas frases') && com.indexOf('a atividade toda ou só essa parte') < com.lastIndexOf(FRASE_DE_DESPEDIDA));
   confere('instruções: a despedida combinada, igual nos dois modos', tem(com, FRASE_DE_DESPEDIDA) && tem(sem, FRASE_DE_DESPEDIDA));
+  confere('instruções: a pessoa pode pausar e voltar, e a despedida se repete se a conversa continuar', tem(com, 'tocar em "Pausar"', 'despeça-se de novo com a mesma frase') && tem(sem, 'tocar em "Pausar"'));
+  confere('câmera: a Maia avisa do bipe da foto', tem(com, 'faz um bipe') && !tem(sem, 'bipe'));
   confere('instruções: nada das entrevistas de processo', !tem(com, 'anotações') && !tem(com, 'supervisor') && !tem(com, 'Vamos concluir por aqui') && !tem(com, 'resumo final'));
 
   // A câmera.
@@ -71,6 +73,15 @@ export default async function (confere) {
     confere('sessão: religada leva o que já foi dito e pede a retomada', religada.continuando === true && pedidos[2].session.input.length === 2 && pedidos[2].session.input[1].content[0].text === 'Sou azulejista.' && pedidos[2].session.instructions.includes('a pessoa voltou'));
     await guardarConversa(semCamera.id, { turnos: [turnos[0]], ligacoes: [{ inicio: '2026-12-29T12:00:00.000Z', duracao_s: 5, camera: [], fim: 'queda' }], contagens: { fotos_tiradas: 0, fotos_da_maia: 0, fotos_que_nao_sairam: 0, consultas_recusadas: 0, demora_apos_foto_ms: [] } }, disco);
     confere('sessão: se a pessoa ainda não falou, a conversa começa de novo', (await abrirSessaoDoTeste(semCamera.id, 'v=0 oferta', disco, certo)).continuando === false && !('input' in pedidos[3].session));
+    // O telefone diz quantas ligações conhece: se o teste mudou em outro lugar, a ligação nem abre (a conversa nova seria recusada ao guardar).
+    const pedidosAntes = pedidos.length;
+    const velha = await abrirSessaoDoTeste(comCamera.id, 'v=0 oferta', disco, certo, 0).catch((e) => e);
+    confere('sessão: o telefone com o teste desatualizado não liga', velha?.status === 409 && velha.codigo === 'conversa_antiga' && pedidos.length === pedidosAntes, velha);
+    confere('sessão: com o teste em dia, liga', (await abrirSessaoDoTeste(comCamera.id, 'v=0 oferta', disco, certo, 1)).continuando === true);
+    const aoVivo = await criarTeste({ atividade: 'z', modo: 'sem_camera', aparelho: 'iPhone' }, null, disco);
+    await guardarConversa(aoVivo.id, { turnos, ligacoes: [{ inicio: '2026-12-29T12:00:00.000Z', duracao_s: 30, camera: [], fim: null }], contagens: { fotos_tiradas: 0, fotos_da_maia: 0, fotos_que_nao_sairam: 0, consultas_recusadas: 0, demora_apos_foto_ms: [] } }, disco);
+    const dupla = await abrirSessaoDoTeste(aoVivo.id, 'v=0 oferta', disco, certo, 1).catch((e) => e);
+    confere('sessão: com a conversa em andamento em outro aparelho, não abre uma segunda', dupla?.status === 409 && /em andamento/.test(dupla.message), dupla);
     const antes = pedidos.length;
     const noTeto = await criarTeste({ atividade: 'x', modo: 'com_camera', aparelho: 'Outro' }, null, disco);
     await guardarConversa(noTeto.id, { turnos, ligacoes: [{ inicio: '2026-12-29T12:00:00.000Z', duracao_s: 1200, camera: [], fim: 'teto' }], contagens: { fotos_tiradas: 0, fotos_da_maia: 0, fotos_que_nao_sairam: 0, consultas_recusadas: 0, demora_apos_foto_ms: [] } }, disco);

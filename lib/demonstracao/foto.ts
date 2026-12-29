@@ -9,6 +9,8 @@ export function tamanhoDaFoto(largura: number, altura: number, ladoMaximo = 1920
 
 /** O quadro que o vídeo mostra agora, em JPEG. `null` enquanto a câmera ainda não entregou imagem. */
 export async function quadroEmJpeg(video: HTMLVideoElement, ladoMaximo = 1920, qualidade = 0.85): Promise<{ blob: Blob; largura: number; altura: number } | null> {
+  // O tamanho já existe antes do primeiro quadro: sem imagem pronta, a foto sairia preta.
+  if (video.readyState < 2) return null;
   const tamanho = tamanhoDaFoto(video.videoWidth, video.videoHeight, ladoMaximo);
   if (!tamanho) return null;
   const tela = document.createElement('canvas');

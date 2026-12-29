@@ -20,7 +20,8 @@ export const criarTeste = (d: { atividade: string; modo: Modo }) => api<Teste>(R
 export const obterTeste = (id: string) => api<{ teste: Teste; fotos: { n: number; url: string }[] }>(`${RAIZ}/${id}`);
 export const anotarTeste = (id: string, a: Anotacoes) => api<Teste>(`${RAIZ}/${id}`, { method: 'PATCH', body: JSON.stringify(a) });
 export const excluirTeste = (id: string) => api<{ ok: true }>(`${RAIZ}/${id}`, { method: 'DELETE' });
-export const abrirSessaoDoTeste = (id: string, sdp: string) => api<{ sdp: string; openai_ms: number; continuando: boolean }>(`${RAIZ}/${id}/sessao`, { method: 'POST', body: JSON.stringify({ sdp }) });
+/** `ligacoes`: quantas ligações este telefone conhece, para o servidor recusar se o teste mudou em outro lugar. */
+export const abrirSessaoDoTeste = (id: string, sdp: string, ligacoes: number) => api<{ sdp: string; openai_ms: number; continuando: boolean }>(`${RAIZ}/${id}/sessao`, { method: 'POST', body: JSON.stringify({ sdp, ligacoes }) });
 /** Guarda a conversa. `aoSair`: a página está fechando, e o pedido precisa sobreviver a ela. */
 export const guardarConversaDoTeste = (id: string, d: Pick<Teste, 'turnos' | 'ligacoes' | 'contagens'>, aoSair = false) => {
   const corpo = JSON.stringify(d);

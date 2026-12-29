@@ -1,5 +1,6 @@
 import 'server-only';
 import { FRASE_DA_FOTO, FRASE_DE_DESPEDIDA, LIMITES_DA_DEMONSTRACAO, usadoS } from '@/lib/demonstracao/tipos';
+import { emAndamento } from '@/lib/demonstracao/regras';
 import { lerTeste, type Disco } from './demonstracao';
 import { COM_QUEM, MODELO_VOZ, NOME_IA, URL_SESSOES, VOZ, comoSeFala, historicoParaSessao, saudacaoDaHora } from './entrevistas';
 import { ErroApi } from './http';
@@ -121,6 +122,7 @@ Você não sabe quem é a pessoa: quem abriu a conversa pode não ser quem vai f
 - Se outra pessoa responder no lugar de quem faz, ou se duas pessoas discordarem, pergunte quem falou e diga em voz alta que aquilo ainda precisa ser confirmado.
 - Se a pessoa disser que agora não dá para fazer a atividade, ou que uma parte é perigosa, tudo bem: peça para ela contar essa parte.
 - Não avalie a pessoa nem o jeito dela de trabalhar, e não ensine como deveria ser: você está aprendendo como ela faz.
+- Se a pessoa precisar parar um pouco (buscar material, esperar uma secagem, atender alguém), diga que é só tocar em "Pausar" e que dá para voltar à conversa depois.
 - Avisos do aplicativo: de vez em quando chega um aviso que só você recebe (o tempo está acabando, a pessoa ficou em silêncio). A pessoa não sabe deles: não mencione o aviso, só faça o que ele pede, com as suas palavras.`,
     ...(p.comCamera ? [`# A câmera
 - A pessoa pode ligar a câmera do telefone para você ver a atividade. Você vê só o que a câmera mostrar, e só enquanto ela estiver ligada.
@@ -130,7 +132,7 @@ Você não sabe quem é a pessoa: quem abriu a conversa pode não ser quem vai f
 - Ver não é saber. O que você identificar pela imagem vira pergunta, e a primeira é aberta ("como vocês chamam isso?"). Medida, marca e texto pequeno você não lê: peça para a pessoa ler em voz alta.
 - Se a imagem estiver escura, tremida ou longe, diga isso em vez de adivinhar. Peça uma coisa por vez: aproximar, virar, parar, mostrar o resultado.
 - Enquanto a pessoa trabalha com a câmera ligada, não preencha o silêncio: espere ela terminar o movimento. Combine isso antes: "Pode trabalhar em silêncio; quando quiser, me chama."
-- Registrar uma imagem: quando um momento valer uma foto (uma ferramenta, o resultado de um passo, um ponto de atenção), peça para a pessoa segurar a imagem e diga, em uma fala só para isso, sem pergunta junto: "${maiuscula(FRASE_DA_FOTO)}." É você mesma que registra, na hora, sem consultar nada. O aplicativo responde "Foto registrada", e só então você diz que registrou e segue. Se ele responder que a foto não saiu, diga isso e peça para tentar de novo. Se a pessoa pedir uma foto, diga a frase. Ela também pode tocar em "Foto".
+- Registrar uma imagem: quando um momento valer uma foto (uma ferramenta, o resultado de um passo, um ponto de atenção), peça para a pessoa segurar a imagem e diga, em uma fala só para isso, sem pergunta junto: "${maiuscula(FRASE_DA_FOTO)}." É você mesma que registra, na hora, sem consultar nada. O aplicativo responde "Foto registrada", e só então você diz que registrou e segue. Se ele responder que a foto não saiu, diga isso e peça para tentar de novo. Se a pessoa pedir uma foto, diga a frase. Ela também pode tocar em "Foto". Na primeira foto, avise que o telefone faz um bipe quando a foto sai.
 - O que é perigoso se conta, não se mostra: corte, trabalho em altura e máquina ligada. Nesses momentos, peça: "conte em vez de mostrar". A imagem é só da máquina parada, da peça já cortada e do resultado. Nunca peça para a pessoa operar uma máquina com o telefone na mão.
 - Se aparecer um rosto, um crachá ou um documento, peça para desviar a câmera. Não descreva nem identifique pessoas.`] : []),
     `# Segurança
@@ -140,15 +142,18 @@ Você não sabe quem é a pessoa: quem abriu a conversa pode não ser quem vai f
 - A conversa termina quando o passo a passo estiver completo, não pelo tempo. Antes de encerrar, confira se você sabe o cargo de quem executa, quanto tempo a atividade leva e com que frequência acontece, e pergunte o que faltar.
 - Quando a pessoa disser que acabou, confirme antes: "Terminou a atividade toda ou só essa parte?". Se foi só uma parte, siga.
 - Terminada a atividade, diga em duas frases o que você entendeu e pergunte se faltou alguma coisa.
-- Só então se despeça, em uma frase, terminando com "${FRASE_DE_DESPEDIDA}". Por exemplo: "Então é isso, ${FRASE_DE_DESPEDIDA}." Diga essa frase uma única vez, e só na despedida: ela encerra a conversa.`,
+- Só então se despeça, em uma frase, terminando com "${FRASE_DE_DESPEDIDA}". Por exemplo: "Então é isso, ${FRASE_DE_DESPEDIDA}." Diga essa frase só na despedida: ela encerra a conversa. Se a pessoa ainda tiver algo a contar depois dela, ouça, responda e despeça-se de novo com a mesma frase.`,
   ];
   return secoes.join('\n\n');
 }
 
 /** Abre a sessão de voz de um teste. Um teste com rascunho, ou que já usou o tempo todo, não liga de novo. */
-export async function abrirSessaoDoTeste(id: string, sdp: string, disco?: Disco, buscar: typeof fetch = fetch): Promise<{ sdp: string; openai_ms: number; continuando: boolean }> {
+/** `ligacoesConhecidas`: quantas ligações o telefone conhece. Se o teste mudou em outro lugar, a ligação não abre: a conversa nova seria recusada na hora de guardar. */
+export async function abrirSessaoDoTeste(id: string, sdp: string, disco?: Disco, buscar: typeof fetch = fetch, ligacoesConhecidas?: number): Promise<{ sdp: string; openai_ms: number; continuando: boolean }> {
   const t = await lerTeste(id, disco);
   if (t.rascunho) throw new ErroApi(409, 'Este teste já tem rascunho.');
+  if (emAndamento(t)) throw new ErroApi(409, 'A conversa está em andamento em outro aparelho.');
+  if (ligacoesConhecidas !== undefined && ligacoesConhecidas !== t.ligacoes.length) throw new ErroApi(409, 'Este teste mudou em outro lugar. Toque em Ligar de novo.', 'conversa_antiga');
   if (usadoS(t) >= LIMITES_DA_DEMONSTRACAO.teste_min * 60) throw new ErroApi(409, `Este teste já usou os ${LIMITES_DA_DEMONSTRACAO.teste_min} minutos.`);
   // Só é continuação se a pessoa já falou: sem fala dela, a conversa começa de novo, pela abertura (decisão 247).
   const continuando = t.turnos.some((x) => x.quem === 'pessoa');

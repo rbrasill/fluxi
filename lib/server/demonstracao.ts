@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { FINS_DA_LIGACAO, LIMITES_DA_DEMONSTRACAO, SEM_CONTAGENS, resumoDoTeste, situacaoDe, usadoS, type Anotacoes, type Aparelho, type Modo, type Teste, type TesteNaLista } from '@/lib/demonstracao/tipos';
+import { continuaDe } from '@/lib/demonstracao/regras';
 import { armazenamento } from './armazenamento';
 import type { Motor } from './armazenamento-motores';
 import { ErroApi } from './http';
@@ -38,7 +39,7 @@ export async function criarTeste(p: { atividade: string; modo: Modo; aparelho: A
   const d = conferir(NovoTeste, p);
   const t: Teste = {
     id: crypto.randomUUID(), atividade: d.atividade, modo: d.modo, aparelho: p.aparelho, criado_em: quando.toISOString(), criado_por: pessoa?.id ?? null,
-    turnos: [], ligacoes: [], contagens: { ...SEM_CONTAGENS }, fotos: [], rascunho: null, erro: null, gerando_desde: null, custo_analise_usd: 0, modelo_analise: null, anotacoes: null,
+    turnos: [], ligacoes: [], contagens: { ...SEM_CONTAGENS }, fotos: [], rascunho: null, erro: null, gerando_desde: null, salvo_em: null, custo_analise_usd: 0, modelo_analise: null, anotacoes: null,
   };
   await gravarTeste(t, disco);
   return t;
@@ -75,9 +76,14 @@ export async function guardarConversa(id: string, p: Pick<Teste, 'turnos' | 'lig
   const t = await lerTeste(id, disco);
   const d = conferir(Conversa, p) as Pick<Teste, 'turnos' | 'ligacoes' | 'contagens'>;
   if (t.rascunho) throw new ErroApi(409, 'Este teste já tem rascunho.');
+  if (situacaoDe(t) === 'gerando') throw new ErroApi(409, 'O rascunho deste teste está sendo gerado.');
   // Um minuto de folga: o relógio do telefone e o do servidor não batem ao segundo.
   if (usadoS(d) > LIMITES_DA_DEMONSTRACAO.teste_min * 60 + 60) throw new ErroApi(409, `O teste passou dos ${LIMITES_DA_DEMONSTRACAO.teste_min} minutos.`);
-  await gravarTeste({ ...t, ...d }, disco);
+  // A conversa só cresce. Um salvamento antigo que chega atrasado, ou outra aba com uma versão velha do teste, não passa
+  // por cima do que já está guardado: as ligações guardadas têm de continuar lá, e a última não pode encolher.
+  if (!continuaDe(t.ligacoes, d.ligacoes)) throw new ErroApi(409, 'Este teste mudou em outro lugar. Recarregue a página.', 'conversa_antiga');
+  // Conversa nova: o erro de uma geração anterior deixa de valer.
+  await gravarTeste({ ...t, ...d, erro: null, salvo_em: new Date().toISOString() }, disco);
 }
 
 const contado = inteiro(999).nullable();

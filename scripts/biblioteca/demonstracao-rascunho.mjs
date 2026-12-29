@@ -1,7 +1,7 @@
 // A demonstração com a câmera (protótipo): as fotos aprovadas e o rascunho feito pelo Claude (de mentira aqui).
 import { discoDeMentira, igual, mensagemDe, statusDe } from './dubles/disco-de-mentira.mjs';
 import { situacaoDe } from '../../lib/demonstracao/tipos.ts';
-import { caminhoDaFoto, criarTeste, guardarConversa, lerTeste, pastaDoTeste } from '../../lib/server/demonstracao.ts';
+import { caminhoDaFoto, criarTeste, gravarTeste, guardarConversa, lerTeste, pastaDoTeste } from '../../lib/server/demonstracao.ts';
 import { RascunhoDaMaiaSchema, arrumarRascunho, gerarRascunho, pedidoDoRascunho, registrarFotos } from '../../lib/server/demonstracao-rascunho.ts';
 import { MODELO_ANALISE } from '../../lib/server/entrevistas.ts';
 import { regraDe } from '../../lib/server/guarda.ts';
@@ -112,5 +112,18 @@ export default async function (confere) {
   confere('gerar: tentar de novo funciona e limpa o erro', !!deNovo.rascunho && deNovo.erro === null && situacaoDe(deNovo) === 'com_rascunho');
   const vazio = await criarTeste({ atividade: 'x', modo: 'sem_camera', aparelho: 'Outro' }, null, disco);
   confere('gerar: sem conversa, não há o que gerar', await statusDe(() => gerarRascunho(vazio.id, { disco, chamar })) === 409);
+  // Dois aparelhos, ou um pedido repetido: enquanto um rascunho é gerado, nada mais mexe no teste.
+  const ocupado = await dePeDois(disco);
+  await gravarTeste({ ...(await lerTeste(ocupado.id, disco)), gerando_desde: new Date().toISOString() }, disco);
+  const antesDe = chamadas.length;
+  confere('gerando: outro pedido de rascunho é recusado, sem chamar o Claude de novo', await statusDe(() => gerarRascunho(ocupado.id, { disco, chamar })) === 409 && chamadas.length === antesDe);
+  confere('gerando: as fotos não mudam enquanto o Claude as lê', await statusDe(() => registrarFotos(ocupado.id, [foto(1)], disco)) === 409);
+  // A conversa ainda acontece em outro aparelho: gerar agora cortaria o resto dela.
+  const aoVivo = await criarTeste({ atividade: 'Ao vivo', modo: 'sem_camera', aparelho: 'iPhone' }, null, disco);
+  await guardarConversa(aoVivo.id, { ...CONVERSA, ligacoes: [{ inicio: '2026-12-29T12:00:00.000Z', duracao_s: 100, camera: [], fim: null }] }, disco);
+  confere('gerar: com a ligação aberta e guardada há pouco, recusa', await statusDe(() => gerarRascunho(aoVivo.id, { disco, chamar })) === 409 && await mensagemDe(() => gerarRascunho(aoVivo.id, { disco, chamar })) === 'A conversa ainda está em andamento em outro aparelho.' && chamadas.length === antesDe);
+  await gravarTeste({ ...(await lerTeste(aoVivo.id, disco)), salvo_em: new Date(Date.now() - 5 * 60_000).toISOString() }, disco);
+  confere('gerar: ligação que ficou aberta há minutos (a página fechou) não segura o rascunho', !!(await gerarRascunho(aoVivo.id, { disco, chamar })).rascunho);
+
   confere('rotas das fotos e do rascunho: só administradores', regraDe(`/api/laboratorio/demonstracao/${t.id}/fotos`, 'PUT').regra === 'admin' && regraDe(`/api/laboratorio/demonstracao/${t.id}/rascunho`, 'POST').regra === 'admin');
 }

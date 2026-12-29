@@ -1,5 +1,5 @@
 'use client';
-import type { RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { Icone } from '@/components/Icone';
 import type { AvisoDaLigacao } from '@/lib/demonstracao/motor';
 import { relogio, type Modo } from '@/lib/demonstracao/tipos';
@@ -8,7 +8,7 @@ import { relogio, type Modo } from '@/lib/demonstracao/tipos';
 // Quem mostra uma atividade não olha para a tela o tempo todo: o que importa também é dito pela Maia ou tem som.
 
 export type Chamada = {
-  fase: 'conectando' | 'conversa';
+  fase: 'conectando' | 'conversa' | 'encerrando';
   fala: string;
   camera: boolean;
   microfone: boolean;
@@ -24,6 +24,7 @@ export const CHAMADA_NOVA: Chamada = { fase: 'conectando', fala: '', camera: fal
 
 const TEXTO_DO_AVISO: Record<AvisoDaLigacao, string> = {
   mudo: 'A Maia não está ouvindo você. Toque em Pausar e volte à conversa.',
+  camera_parou: 'A câmera parou. Toque em Ligar câmera.',
   sinal: 'Sinal fraco. Espere um instante.',
   tela: 'A tela pode apagar. Desligue o modo de economia de energia.',
   silencio: 'Sem fala há um tempo. A conversa pausa em instantes.',
@@ -45,8 +46,12 @@ type Props = {
 export function Ligacao({ modo, chamada: c, video, aoLigarCamera, aoDesligarCamera, aoFoto, aoMicrofone, aoPausar }: Props) {
   const comCamera = modo === 'com_camera', conversando = c.fase === 'conversa';
   const faltam = Math.ceil(c.resta_s / 60);
+  // Quem usa teclado ou leitor de tela chega à ligação pelo título dela.
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { titulo.current?.focus(); }, []);
   return (
     <div className="demo-ligacao" data-camera={c.camera || undefined}>
+      <h1 ref={titulo} tabIndex={-1} className="sr-only">Conversa com a Maia</h1>
       <div className="demo-topo">
         <div className="demo-estado" role="status">
           {comCamera && <span className="demo-marca" data-ligada={c.camera || undefined}>{c.camera ? 'Câmera ligada' : 'Câmera desligada'}</span>}
@@ -54,7 +59,9 @@ export function Ligacao({ modo, chamada: c, video, aoLigarCamera, aoDesligarCame
           {c.fotos > 0 && <span>{c.fotos} {c.fotos === 1 ? 'foto' : 'fotos'}</span>}
           {c.resta_s <= 300 && <strong>{faltam <= 1 ? 'Falta 1 min' : `Faltam ${faltam} min`}</strong>}
         </div>
-        <button type="button" className="btn demo-pausar" onClick={aoPausar} disabled={!conversando}><Icone nome="pausa" /> Pausar</button>
+        {c.fase === 'conectando'
+          ? <button type="button" className="btn demo-pausar" onClick={aoPausar}>Cancelar</button>
+          : <button type="button" className="btn demo-pausar" onClick={aoPausar} disabled={!conversando}><Icone nome="pausa" /> Pausar</button>}
       </div>
 
       <div className="demo-palco">
@@ -70,11 +77,12 @@ export function Ligacao({ modo, chamada: c, video, aoLigarCamera, aoDesligarCame
         )}
       </div>
 
-      <p className="demo-fala" aria-live="polite">{conversando ? c.fala : 'Ligando para a Maia…'}</p>
+      <p className="demo-fala" aria-live="polite">{c.fase === 'conectando' ? 'Ligando para a Maia…' : c.fase === 'encerrando' ? 'Guardando a conversa…' : c.fala}</p>
 
-      {(c.avisos.length > 0 || c.fotoFalhou) && (
+      {(c.avisos.length > 0 || c.fotoFalhou || !c.microfone) && (
         <div className="demo-avisos" role="alert">
           {c.fotoFalhou && <p className="aviso erro">A foto não saiu: {c.fotoFalhou}.</p>}
+          {!c.microfone && <p className="aviso">O microfone está desligado. A Maia não ouve você.</p>}
           {c.avisos.map((a) => <p key={a} className="aviso">{TEXTO_DO_AVISO[a]}</p>)}
         </div>
       )}
@@ -82,7 +90,7 @@ export function Ligacao({ modo, chamada: c, video, aoLigarCamera, aoDesligarCame
       <div className="demo-botoes">
         <button type="button" className="btn demo-botao" aria-pressed={!c.microfone} onClick={aoMicrofone} disabled={!conversando}>
           <Icone nome={c.microfone ? 'microfone' : 'microfone-desligado'} tamanho={22} />
-          {c.microfone ? 'Silenciar' : 'Microfone desligado'}
+          {c.microfone ? 'Desligar microfone' : 'Ligar microfone'}
         </button>
         {comCamera && c.camera && (
           <button type="button" className="btn demo-botao" onClick={aoDesligarCamera} disabled={!conversando}><Icone nome="camera" tamanho={22} /> Desligar câmera</button>

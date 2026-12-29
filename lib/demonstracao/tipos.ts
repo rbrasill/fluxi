@@ -75,6 +75,8 @@ export type Teste = {
   /** As fotos aprovadas, registradas para o rascunho. */
   fotos: Foto[];
   rascunho: Rascunho | null; erro: string | null; gerando_desde: string | null;
+  /** Quando a conversa foi guardada pela última vez: diz se uma ligação aberta ainda está acontecendo. */
+  salvo_em: string | null;
   custo_analise_usd: number; modelo_analise: string | null; anotacoes: Anotacoes | null;
 };
 

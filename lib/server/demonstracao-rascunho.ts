@@ -1,7 +1,8 @@
 import 'server-only';
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { LIMITES_DA_DEMONSTRACAO, relogio, type Foto, type Item, type Rascunho, type Teste } from '@/lib/demonstracao/tipos';
+import { emAndamento } from '@/lib/demonstracao/regras';
+import { LIMITES_DA_DEMONSTRACAO, relogio, situacaoDe, type Foto, type Item, type Rascunho, type Teste } from '@/lib/demonstracao/tipos';
 import { UNIDADES_DE_FREQUENCIA, dentroDosLimites, type Frequencia } from '@/lib/pop/tempo';
 import { armazenamento } from './armazenamento';
 import { caminhoDaFoto, gravarTeste, lerTeste, pastaDoTeste, type Disco } from './demonstracao';
@@ -31,6 +32,7 @@ export async function registrarFotos(id: string, fotos: Foto[], disco: Disco = a
   const aprovadas = [...lidas.data].sort((a, b) => a.n - b.n);
   if (new Set(aprovadas.map((f) => f.n)).size !== aprovadas.length) throw new ErroApi(400, 'Há fotos com o mesmo número.');
   if (t.rascunho) throw new ErroApi(409, 'Este teste já tem rascunho.');
+  if (situacaoDe(t) === 'gerando') throw new ErroApi(409, 'O rascunho deste teste está sendo gerado.');
   if (t.modo === 'sem_camera' && aprovadas.length) throw new ErroApi(409, 'Este teste é sem câmera: não tem fotos.');
   const pasta = pastaDoTeste(id), ficam = new Set(aprovadas.map((f) => caminhoDaFoto(id, f.n)));
   const sobram = (await disco.listar(pasta)).map((i) => pasta + i.nome).filter((c) => /\/foto-\d+\.jpg$/.test(c) && !ficam.has(c));
@@ -176,6 +178,10 @@ export async function gerarRascunho(id: string, deps: { disco?: Disco; chamar?: 
   const disco = deps.disco ?? armazenamento, chamar = deps.chamar ?? (chamarEstruturado as unknown as Chamar);
   let t = await lerTeste(id, disco);
   if (t.rascunho) throw new ErroApi(409, 'Este teste já tem rascunho.');
+  // Dois aparelhos, ou o mesmo pedido repetido: um rascunho por vez, para não pagar duas vezes nem trocar as fotos no meio.
+  if (situacaoDe(t) === 'gerando') throw new ErroApi(409, 'O rascunho deste teste já está sendo gerado.');
+  // Gerar agora cortaria o resto da conversa, que não poderia mais ser guardado.
+  if (emAndamento(t)) throw new ErroApi(409, 'A conversa ainda está em andamento em outro aparelho.');
   if (!t.turnos.some((x) => x.quem === 'pessoa')) throw new ErroApi(409, 'Ainda não há conversa para virar rascunho.');
   const chegaram: Foto[] = [];
   for (const f of t.fotos) {

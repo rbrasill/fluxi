@@ -3777,6 +3777,11 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 
 /* Demonstração com a câmera (protótipo, só administradores) */
 .demo h2 { margin: 0; font-size: 18px; font-weight: 600; }
+/* Um nome de atividade ou uma fala sem espaços não alarga a página. */
+.demo h1, .demo h2, .demo p, .demo li, .demo dd, .demo-fala { overflow-wrap: anywhere; }
+.demo h1:focus { outline: none; }
+.demo-excluir { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.demo-excluir .aviso { margin: 0; }
 .demo-acoes { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .demo-acoes .btn { min-height: 48px; }
 .demo-aviso-texto { margin: 0; font-size: 15px; line-height: 1.55; }
@@ -3785,8 +3790,9 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .demo-modos { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0 20px; }
 .demo-modos legend { padding: 0; font-size: 13px; font-weight: 600; }
 .demo-ligar { min-width: 160px; }
-/* A ligação ocupa a tela do telefone, com os botões embaixo. */
-.demo-ligacao { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); max-width: 720px; width: 100%; margin: 0 auto; min-height: calc(100dvh - 60px); }
+/* A ligação ocupa a tela do telefone, com os botões embaixo. O menu do app some: um toque nele, no meio da conversa, a derrubaria. */
+.shell:has(.demo-ligacao) .side { display: none; }
+.demo-ligacao { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); max-width: 720px; width: 100%; margin: 0 auto; min-height: 100dvh; }
 .demo-topo { display: flex; align-items: center; gap: 12px; }
 .demo-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 14px; flex: 1; min-width: 0; }
 .demo-marca { font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
@@ -3794,7 +3800,8 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .demo-tempo { font-variant-numeric: tabular-nums; }
 .demo-pausar { min-height: 48px; flex: none; }
 .demo-palco { position: relative; flex: 1; min-height: 200px; border-radius: var(--canto); overflow: hidden; background: #0e1525; display: grid; place-items: center; }
-.demo-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* O quadro aparece inteiro: a foto é o quadro inteiro, e a pessoa confere nela se não há rosto nem documento. */
+.demo-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .demo-sem-imagem { color: #8b95ad; }
 .demo-clarao { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: var(--canto); background: rgba(14, 21, 37, .85); color: #fff; font-weight: 600; font-size: 14px; animation: demo-clarao .5s ease-out; }
 .demo-clarao img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
@@ -3803,9 +3810,9 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .demo-fala { margin: 0; font-size: 22px; line-height: 1.35; height: 4.05em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
 .demo-avisos { display: flex; flex-direction: column; gap: 8px; }
 .demo-avisos .aviso { margin: 0; }
-.demo-botoes { display: flex; gap: 8px; align-items: stretch; }
-.demo-botao { flex: 1; min-height: 56px; flex-direction: column; gap: 4px; font-size: 13px; justify-content: center; padding: 8px; text-align: center; height: auto; }
-.demo-principal { flex: 1.6; min-height: 72px; font-size: 16px; }
+.demo-botoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.demo-botao { flex: 1 1 88px; min-width: 0; white-space: normal; min-height: 56px; flex-direction: column; gap: 4px; font-size: 13px; justify-content: center; padding: 8px; text-align: center; height: auto; }
+.demo-principal { flex: 1.6 1 120px; min-height: 72px; font-size: 16px; }
 .demo-botao[aria-pressed='true'] { background: #fff1dc; border-color: #e7a95c; color: #8a4306; }
 /* A escolha das fotos */
 .demo-escolha { display: flex; flex-direction: column; gap: 12px; }
@@ -3815,7 +3822,7 @@ button.etapas-linha:hover strong { color: var(--indigo-700); }
 .demo-fotos li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .demo-fotos li[data-fora] .demo-foto { opacity: .35; }
 .demo-foto { padding: 0; border: 1px solid var(--line); border-radius: var(--canto); overflow: hidden; background: #0e1525; aspect-ratio: 3 / 4; cursor: zoom-in; }
-.demo-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.demo-foto img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .demo-fotos .notice { margin: 0; overflow-wrap: anywhere; }
 .demo-ampliada { max-width: 900px; padding: 12px; }
 .demo-ampliada img { width: 100%; max-height: 75dvh; object-fit: contain; }
