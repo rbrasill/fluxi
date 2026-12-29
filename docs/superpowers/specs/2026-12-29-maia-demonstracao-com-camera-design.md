@@ -1,0 +1,227 @@
+# Maia: demonstração com a câmera, desenho do protótipo
+
+Data: 29/12/2026. Situação: aguardando a aprovação do Rafael. Nada foi implementado.
+
+## Para que serve
+
+Quem trabalha num sistema grava a tela e marca "Incluir esta tela no POP". Quem trabalha com as mãos não tem nada equivalente: descreve de memória, e o que é óbvio para a pessoa fica de fora. A ideia é a pessoa mostrar a atividade pela câmera do telefone, a Maia ver e perguntar, e a conversa terminar num **rascunho de POP ilustrado**, que uma pessoa revisa e publica.
+
+Este documento desenha só o **protótipo**. Ele existe para responder a uma pergunta antes de investir na funcionalidade inteira: **ver a atividade faz a Maia entregar um POP melhor do que só ouvir?**
+
+O que sai do protótipo é descartável. Se a resposta for sim, a funcionalidade (convite, revisão, entrada no POP) ganha um desenho próprio.
+
+## Objetivos
+
+- Uma pessoa, com um iPhone ou um Android, conversa com a Maia, liga a câmera traseira e mostra uma atividade.
+- A Maia pergunta a partir do que vê e confirma por voz antes de tratar como certo.
+- Fotos são tiradas durante a conversa e escolhidas no fim.
+- No fim sai um rascunho com objetivo, materiais, ferramentas, passos com foto, cuidados e o que ficou por confirmar.
+- O Rafael consegue comparar, com números, a mesma atividade com e sem câmera.
+
+## Fora do escopo do protótipo
+
+- Convite, e-mail, conversa ligada a um processo e qualquer mudança nas entrevistas de hoje.
+- Criar ou alterar um POP de verdade. O rascunho fica só na tela do teste.
+- Gravar vídeo ou áudio.
+- Câmera frontal, uso pelo computador, pausar e continuar outro dia.
+- Medir, dizer se o trabalho está certo ou avaliar a pessoa.
+
+## O que seria um fracasso
+
+- O rascunho afirmar algo que a Maia só viu e ninguém confirmou.
+- Uma foto que a pessoa descartou ser guardada pelo INCFlow.
+- A pessoa se arriscar para mostrar alguma coisa.
+- Uma entrevista de verdade quebrar por causa do teste.
+- Terminar sem saber se a câmera ajudou, por falta de comparação.
+
+## O que já foi decidido
+
+Pelo Rafael, em 29/12/2026:
+
+- O destino é o POP, e não o mapeamento do processo.
+- O resultado é um rascunho feito pela IA. Isso muda a regra atual (decisão 31), em que o POP é escrito à mão. Publicar continua sendo sempre de uma pessoa.
+- Só telefone, só câmera traseira, sem gravar vídeo.
+- As fotos são aprovadas no fim, e não uma a uma durante a demonstração.
+- A Maia não promete entender movimentos rápidos: pede para mostrar devagar ou parar no ponto importante.
+- Primeiro um protótipo, com uma atividade de obra, em um iPhone e um Android.
+
+## Caminhos considerados
+
+1. **Página de teste separada, dentro do INCFlow (escolhido).** Usa o login, o servidor e a chave que já existem, e não encosta nas entrevistas. Custo: parte do código da ligação fica repetida até o protótipo sair.
+2. **Dentro da entrevista atual, atrás de uma chave.** Menos código repetido, mas mexe na ligação que está em produção para testar uma hipótese.
+3. **Testar só no aplicativo do ChatGPT.** Não exige código e serve para sentir a conversa com vídeo, mas não tira as fotos, não gera o rascunho e não usa as instruções da Maia. Não responde à pergunta.
+
+A escolha é do Claude, coerente com o que o Rafael aprovou ("um protótipo pequeno, fora do fluxo normal").
+
+## Primeiro, a prova nos dois telefones
+
+Antes de construir as telas, uma página mínima responde, no iPhone e no Android, ao que pode derrubar o desenho:
+
+1. A Maia **vê** a câmera e comenta, no modo de consulta que usamos hoje?
+2. O microfone **continua** quando a câmera liga e desliga no meio da conversa?
+3. A foto sai **nítida** o bastante para ler o rótulo de um produto?
+
+- Se a 2 falhar no iPhone, o microfone e a câmera passam a ser pedidos juntos, ao tocar em "Ligar", e o aviso da tela muda. Esse plano B já faz parte deste desenho.
+- Se a 1 falhar, o trabalho para e volta ao Rafael com o que foi visto e as opções.
+- Se a 3 falhar, tenta-se uma resolução maior antes de voltar ao Rafael.
+
+## Quem usa e onde
+
+- Endereço próprio, `/app/laboratorio/demonstracao`, **só para administradores**, sem item no menu.
+- A pessoa que executa a atividade não precisa de cadastro: usa o telefone do Rafael, ou um telefone em que ele entrou.
+- No computador, a página não liga: mostra "Abra esta página no telefone" e a lista dos testes feitos.
+- **A lista é a comparação:** agrupada por atividade, com uma linha por teste e, em colunas, o modo (com ou sem câmera), o aparelho, a situação, o que o app contou e o que o Rafael anotou. O toque na linha abre o rascunho e a conversa.
+- Ao começar um teste, dá para escolher uma atividade já usada, para os testes ficarem no mesmo grupo.
+
+## Como é a conversa
+
+Referência visual: `docs/design/demonstracao/telas.png`.
+
+### 1. Antes de ligar
+
+- Campo **"Qual atividade você vai mostrar?"** e a escolha **Com câmera** ou **Sem câmera** (a segunda serve para a comparação).
+- O aviso: "A Maia vai ver o que a câmera mostrar. Evite rostos, crachás e documentos. Mostre máquinas paradas. O INCFlow não grava o vídeo: guarda só o texto da conversa e as fotos que você aprovar. A voz e a imagem passam pela OpenAI durante a ligação, e as fotos aprovadas, pela Anthropic."
+- A pessoa marca a ciência e toca em "Ligar". Sem a marca, o botão fica apagado. A versão sem câmera fala só da voz e do texto.
+- O navegador pede o microfone. A câmera só é pedida quando a pessoa a liga.
+
+### 2. A ligação
+
+- A Maia pergunta o nome de quem vai mostrar, porque quem está no sistema pode ser o Rafael. O nome fica só na conversa e não entra no rascunho.
+- **Primeiro conta, depois mostra.** A Maia pede uma visão geral em poucas frases e o que será preciso separar. Só então convida: "agora me mostra?".
+- Com a câmera ligada, a imagem ocupa a tela. Embaixo: microfone, câmera, **Foto** (o maior) e Encerrar. No alto, a marca "Câmera ligada", o tempo e quantas fotos já foram tiradas.
+- **A última fala da Maia aparece escrita na tela.** Nas entrevistas de hoje o texto fica escondido, mas aqui há barulho e o telefone está longe do ouvido.
+- A câmera liga e desliga quantas vezes a pessoa quiser, sem derrubar a conversa.
+- **Quem tira a foto:** a pessoa, pelo botão, ou a Maia, que avisa antes: "segura um instante, vou registrar essa imagem". O app reconhece a fala, aceitando variações, como já faz com a conferência das anotações (decisão 244). A tela pisca, o contador sobe e a Maia é avisada de que a foto saiu. Se o app não reconhecer a fala, o botão resolve.
+- A foto é um quadro da câmera do próprio telefone, mais nítido que o vídeo que a OpenAI recebe, mas sem a qualidade do aplicativo de fotos do aparelho.
+- **Se a ligação cair, ficar em silêncio demais ou chegar ao tempo máximo,** a conversa não se perde: a tela diz o que houve e oferece "Ligar de novo" ou "Escolher as fotos". Ligar de novo segue no mesmo teste, com o texto do que já foi dito e as fotos já tiradas; a Maia não lembra das imagens anteriores e sabe disso. No tempo máximo, só resta escolher as fotos.
+- **Silêncio é normal.** Com a câmera ligada, a Maia não preenche o silêncio de quem está trabalhando.
+
+### 3. Escolher as fotos
+
+- Depois de encerrar aparecem as fotos, na ordem, todas marcadas, com o que se dizia naquele momento. A pessoa desmarca as que não quer.
+- Texto da tela: "Escolha as fotos do rascunho. As desmarcadas são apagadas."
+- Até aqui as fotos estão só no telefone. Só as aprovadas são enviadas e guardadas.
+- "Gerar rascunho" segue mesmo sem nenhuma foto.
+
+### 4. O rascunho
+
+- Título "Rascunho", com objetivo, materiais, ferramentas, passos com foto, cuidados e **"Para confirmar"**.
+- Cada passo ensina, em vez de descrever a demonstração: "Espalhe a argamassa com o lado dentado da desempenadeira", e não "o profissional demonstra a aplicação".
+- Cada item traz a marca **"Surgiu da imagem"** quando só apareceu porque a Maia viu.
+- Se a geração falhar, aparece "Tentar de novo", sem repetir a conversa.
+- A conversa em texto fica no fim da página.
+
+## O que a Maia faz diferente
+
+As instruções são próprias, curtas, e mantêm a voz, o nome e o jeito de falar de hoje. O que muda:
+
+- O assunto é **como fazer** uma atividade, e não o processo. O limite de detalhe das entrevistas de processo não vale aqui.
+- Ela procura: o que separar antes, a ordem dos passos, como saber que cada passo ficou bom, o que costuma dar errado, os cuidados e quando parar.
+- **Ver não é saber.** O que ela identifica pela imagem vira pergunta: "isso é uma desempenadeira dentada?". Medida, marca e texto pequeno ela pede para a pessoa ler em voz alta.
+- Pede uma coisa por vez: aproximar, virar, parar, mostrar o resultado.
+- **Segurança:** nunca pede para operar uma máquina com o telefone na mão, tirar um equipamento de proteção ou refazer algo perigoso. Se perceber risco, pede para parar de filmar.
+- Se aparecer um rosto ou um documento, pede para desviar a câmera. Não descreve nem identifica pessoas.
+- Se a imagem estiver escura, tremida ou longe, diz isso em vez de adivinhar.
+- **Diz que a conversa fica guardada em texto,** e não que está sendo gravada, como nas entrevistas.
+- **Não consulta nada fora da conversa.** Se o modelo pedir uma consulta, o app responde na hora que não há, para ela não ficar calada.
+
+**Na conversa sem câmera, as instruções são as mesmas,** sem a parte da imagem. Se fossem outras, a comparação mediria as instruções, e não a câmera.
+
+Não entram no protótipo o supervisor silencioso, a conferência das anotações, a pesquisa na hora, o ritmo e as perguntas extras.
+
+## Como o rascunho é feito
+
+O servidor manda ao Claude (o mesmo modelo da análise das entrevistas) a atividade, a conversa com o tempo de cada fala e as fotos aprovadas, cada uma com o momento e quem a tirou. O Claude devolve:
+
+| Campo | Conteúdo |
+|---|---|
+| Objetivo | uma ou duas frases |
+| Materiais e ferramentas | listas, só com o que foi dito ou confirmado |
+| Passos | texto que ensina e foto (se houver) |
+| Cuidados | o que a pessoa alertou |
+| Para confirmar | o que só apareceu na imagem, ou ficou em dúvida, escrito como pergunta |
+
+**De onde veio cada item** (materiais, ferramentas, passos e cuidados): **dito**, quando a pessoa contou por conta própria, ou **surgiu da imagem**, quando a Maia viu, perguntou e a pessoa confirmou ou completou. Exemplo: a Maia vê a ferramenta e pergunta se é uma desempenadeira dentada; a pessoa responde "é, de 8 milímetros". O tamanho surgiu da imagem, porque sem ela não teria aparecido.
+
+Regras: o que só foi visto, sem confirmação, nunca vira item e vai para "Para confirmar"; nada é inventado para completar; nomes de pessoas não entram; cada foto aparece em um passo, no máximo; foto que não serve a nenhum passo aparece no fim, em "Fotos sem passo". A conversa sem câmera passa pela mesma análise, sem fotos, para a comparação ser justa.
+
+Os passos usam o mesmo formato dos passos do POP de hoje (texto e imagem), para o rascunho poder virar um POP numa etapa futura. Materiais e ferramentas não têm campo próprio no POP; onde ficariam é assunto dessa etapa.
+
+## Restrições técnicas
+
+- **Voz e vídeo:** `gpt-live-1.2`, com a mesma técnica da ligação de hoje, mas com abertura de sessão própria no servidor: a atual exige uma entrevista no banco. O vídeo é negociado ao abrir a ligação, sem pedir a câmera, e depois a câmera entra e sai sem ligar de novo. A OpenAI pede H.264 ([guia](https://developers.openai.com/api/docs/guides/voice-webrtc.md?api=live)). Na conversa sem câmera, o vídeo nem é negociado.
+- **Os quadros não chegam ao nosso lado:** no modo de consulta que usamos, a OpenAI não envia as imagens ao app. Por isso a foto é tirada no telefone.
+- **A Maia precisa ser avisada** de que a câmera ligou, desligou ou tirou uma foto (`session.thinking.append`), senão pode falar de uma imagem antiga como se fosse a atual.
+- **Silêncio:** as entrevistas pausam após 2 minutos sem fala. Aqui são 5 minutos com a câmera ligada e 2 com ela desligada, com um aviso na tela antes. Teto de 20 minutos por teste, somando as religadas.
+- **Tela do telefone:** o app pede para a tela não apagar. Se a pessoa trocar de aplicativo ou bloquear o telefone, a câmera e a voz podem parar. Ao voltar, o app diz o que aconteceu e oferece ligar de novo.
+- **Se a página fechar antes da escolha,** as fotos se perdem. O texto e as contagens não: o teste existe no servidor desde o "Ligar" e é salvo a cada 15 segundos, como nas entrevistas. Um teste que parou no meio aparece na lista como "Sem rascunho", para as quedas não sumirem da conta.
+- **Sem banco e sem migração:** cada teste é uma pasta no armazenamento que já usamos (`tenants/<cliente>/laboratorio/demonstracao/<teste>/`), com um arquivo de dados e as fotos aprovadas. O administrador pode excluir um teste, com confirmação. O servidor confere que a pasta ficou vazia antes de dizer que excluiu, porque hoje uma falha ao apagar passa em silêncio.
+- **Fotos:** JPEG, até 1.920 pixels no lado maior, no máximo 30 por teste. A chamada ao Claude de hoje só aceita texto; o protótipo tem a sua, com imagens, sem mexer na que as entrevistas usam.
+- **Acesso:** toda rota nova é só de administrador, na regra do servidor e na própria rota.
+- **Entrevistas de hoje:** o motor da ligação atual não muda. O protótipo tem o seu.
+
+## Privacidade
+
+- O vídeo ao vivo vai para a OpenAI enquanto a câmera está ligada. Ela informa que não treina com dados da API e que pode reter dados por até 30 dias para monitorar abuso ([dados](https://developers.openai.com/api/docs/guides/your-data)). A página não diz nada específico sobre quadros de vídeo.
+- As fotos aprovadas vão para o Claude, da Anthropic, para o rascunho, e ficam no nosso armazenamento.
+- A pessoa que aparece no teste é avisada antes, e o teste pode ser excluído a qualquer momento.
+- Antes de a funcionalidade ir para outras pessoas, vale o jurídico confirmar o uso de imagem no trabalho. Para o piloto, com alguém avisado e que concordou, a recomendação é filmar só mãos e objetos.
+
+## O piloto
+
+**Atividade sugerida:** assentamento de porcelanato. Tem ferramenta própria, passos claros, um critério de qualidade que se vê e pouco risco. O Rafael pode trocar.
+
+**Três conversas, com a mesma atividade:**
+
+1. Sem câmera.
+2. Com câmera, no iPhone.
+3. Com câmera, no Android.
+
+O ideal é cada uma com uma pessoa diferente que faça o mesmo trabalho. Se for a mesma, a conversa sem câmera vem primeiro, e o resultado precisa ser lido com esse desconto: na segunda vez a pessoa já explica melhor.
+
+**O app conta sozinho:** aparelho, duração, tempo de câmera ligada, fotos tiradas (por quem) e aprovadas, quedas e religadas, passos com foto, itens que surgiram da imagem, tempo entre uma foto e a fala seguinte da Maia, e o custo da voz e da análise.
+
+**O Rafael anota, na página de cada teste,** com ajuda de quem conhece a atividade:
+
+- se a pessoa já tinha feito outro teste da mesma atividade;
+- quantos dos itens que surgiram da imagem estão certos e são importantes;
+- quantas coisas a Maia identificou errado na conversa, e quantas chegaram ao rascunho;
+- quantos passos estão certos, errados e faltando;
+- quantas fotos ajudam a entender o passo;
+- quantas vezes ela disse que ia registrar e a foto não saiu;
+- se o rascunho é melhor, igual ou pior que o da conversa sem câmera;
+- um campo livre para o que se percebe usando: demora, som, bateria, dados e se foi natural.
+
+**Seguir para a funcionalidade se,** nas duas conversas com câmera:
+
+- pelo menos 3 itens certos e importantes surgiram da imagem;
+- nenhum erro de identificação chegou ao rascunho;
+- pelo menos metade dos passos tem uma foto que ajuda;
+- as duas chegaram ao rascunho, mesmo que tenham religado;
+- quem conhece a atividade considera o rascunho melhor que o da conversa sem câmera.
+
+São números propostos pelo Claude, para o Rafael ajustar. Três conversas mostram se a ideia tem futuro, não provam que funciona sempre.
+
+## Custo
+
+US$ 0,07 por minuto com a câmera ligada e US$ 0,05 sem ela ([preços](https://developers.openai.com/api/docs/pricing)). No teto de 20 minutos com a câmera ligada o tempo todo, US$ 1,40 por conversa, mais a análise com as fotos, que o protótipo vai medir. O custo fica registrado no próprio teste e não entra nos Custos da Maia.
+
+## O que ainda não se sabe
+
+O protótipo existe para responder:
+
+- as três perguntas da prova nos dois telefones, antes de tudo;
+- quanto tempo a Maia leva para comentar o que viu, e se ela entende a atividade;
+- se ela separa bem a imagem de agora das anteriores;
+- como fica o som com barulho de obra e o telefone longe do rosto;
+- quanto gasta de bateria e de dados em 4G.
+
+## Fica a cargo de quem implementa
+
+- Como dividir o código, os textos menores e os estados de erro, seguindo o padrão das telas da Maia.
+- O formato do arquivo de dados de cada teste.
+- As palavras exatas das instruções da Maia, desde que cumpram as regras acima.
+
+## Depois do protótipo
+
+Se seguir, a funcionalidade precisa de desenho próprio para: a opção no convite e o aviso no e-mail; o acesso de quem não tem e-mail; pausar e continuar com as fotos na memória; a revisão do rascunho e a entrada no POP; prazo de guarda das fotos; e a orientação jurídica sobre imagem.
