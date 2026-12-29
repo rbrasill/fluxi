@@ -1,6 +1,6 @@
 # Decisões pendentes
 
-Pontos que dependem do Rafael, reunidos em 29/12/2026 a pedido dele: a Biblioteca, os ajustes de acesso e as abas novas do Controle de acesso. Nada aqui impede o uso do que está no ar.
+Pontos que dependem do Rafael, reunidos em 29/12/2026 a pedido dele: a Biblioteca, os ajustes de acesso, as abas novas do Controle de acesso e, do ponto 19 em diante, a Maia com a câmera. Nada aqui impede o uso do que está no ar.
 
 - A parte 1 são perguntas sem resposta. Até a resposta, vale o que está em "Hoje".
 - A parte 2 são escolhas que já estão funcionando e que o Rafael ainda não reviu. Se estiverem boas, basta confirmar.
@@ -110,6 +110,48 @@ Quando um ponto for decidido, ele vira uma decisão em `docs/decisoes.md` e sai 
 - Sugestão: decidir este ponto antes do 16 e do 17, porque os dois dependem dele.
 
 O texto completo do 16, do 17 e do estudo de cobrança está em "Em aberto", em `docs/decisoes.md`.
+
+### Maia com a câmera, para a funcionalidade final
+
+Levantadas em 29/12/2026 pela análise de produto do protótipo. Nenhuma trava o protótipo nem o piloto. As decisões do piloto estão no desenho: `docs/superpowers/specs/2026-12-29-maia-demonstracao-com-camera-design.md`, "Depois das três análises".
+
+**19. Quem pode convidar para uma demonstração?**
+- Hoje: só o Gestor e o administrador convidam para conversas. O Editor e o responsável pelo POP editam, mas não convidam.
+- O desenho diz "quem pode editar aquele POP", o que mudaria essa regra e abriria gasto com a Maia.
+- Sugestão: só Gestor, até a cobrança estar definida.
+
+**20. Como participa quem não tem e-mail da empresa?**
+- Hoje: o convite exige pessoa cadastrada. Quem trabalha com as mãos muitas vezes não tem e-mail da empresa.
+- Opções: quem cuida do POP abre a demonstração no próprio telefone, ao lado de quem executa; um acesso temporário; ou não participa.
+- Sugestão: a primeira, para começar. Ela muda a regra de que conversa sem convite é só do administrador (decisão 74).
+
+**21. Um POP vindo de demonstração precisa de outra pessoa antes de publicar?**
+- Hoje: a validação vem depois da publicação e é opcional (decisões 177, 180 e 183).
+- Por que importa: o texto é da Maia, e um passo manual errado pode ter risco físico.
+- Opções: sempre; só na primeira publicação; ou como hoje.
+- Sugestão: pelo menos na primeira publicação. Quem demonstrou é candidato natural a confirmar.
+
+**22. Dá para publicar com perguntas em "Para confirmar"?**
+- Sugestão: não para o que envolve segurança; com aviso para o resto.
+
+**23. Onde ficam materiais, ferramentas e cuidados no POP?**
+- Hoje: o POP não tem lugar para eles (`docs/modelo-pop.md` cita riscos só como futuro).
+- Opções: dentro das etapas e dos passos (uma primeira etapa "Separar materiais e ferramentas", e o cuidado no texto do passo), ou campos novos no POP, no PDF, na página pública e na Biblioteca.
+- Sugestão: dentro das etapas primeiro; campos novos se o piloto mostrar que fazem falta.
+
+**24. A gravação de tela também passa a gerar rascunho?**
+- Hoje: a gravação de tela não gera POP, o texto é escrito à mão (decisões 31 e 33). Com a câmera, quem trabalha com as mãos ganharia um rascunho pronto e quem trabalha no sistema não.
+- Sugestão: sim, depois de a câmera dar certo.
+
+**25. Fotos de pessoas trabalhando em página pública.**
+- Uma foto aceita num POP publicado pode abrir sem login (ponto 16). O aviso do protótipo fala em guardar a foto, não em publicar.
+- Sugestão: na funcionalidade final, o aviso precisa falar de publicação.
+
+**26. Preço da conversa com câmera.**
+- O estudo usa 1 crédito por minuto de voz, a US$ 0,062. Com a câmera ligada o tempo todo são cerca de US$ 0,082, fora a leitura das fotos.
+- Sugestão: medir no piloto e dar à câmera medida e preço próprios.
+
+Dois pontos da mesma análise que mudam regras de hoje e precisam entrar no desenho final: quem edita o POP precisa conseguir ler a conversa daquela demonstração (hoje só Gestor e Editor abrem conversas de outras pessoas), e o limite de uma conversa aberta por pessoa em cada processo passaria a ser por POP.
 
 ## Parte 2: já funciona assim, para rever
 

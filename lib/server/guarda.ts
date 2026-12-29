@@ -165,6 +165,8 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'acessos/quem': { GET: 'admin' },
   'acessos/visao': { GET: 'admin' },
   'acessos/visao/casa': { GET: 'admin' },
+  // Laboratório: a demonstração com a câmera (protótipo), só administradores
+  'laboratorio/demonstracao/prova/sessao': { POST: 'admin' },
 };
 
 // O endereço fixo vence o com parâmetro: "pessoas/convidaveis" antes de "pessoas/[id]", senão "convidaveis" vira um

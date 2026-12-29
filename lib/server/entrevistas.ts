@@ -22,22 +22,22 @@ import { TENANT_PADRAO, supabase } from './supabase';
 // a conversa transcrita, as métricas e a gravação. A condução da entrevista está nas instruções da sessão.
 // Quando a conversa termina, o Claude lê a conversa inteira e escreve a descrição, a ficha e as pendências.
 
-const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1.2'; // US$ 0,05 por minuto de sessão de áudio (decisões 170 e 285)
-const VOZ = process.env.INCFLOW_VOZ_ENTREVISTA || 'bossa'; // vozes em português do Brasil: bossa e tempo
+export const MODELO_VOZ = process.env.INCFLOW_MODELO_VOZ || 'gpt-live-1.2'; // US$ 0,05 por minuto de sessão de áudio (decisões 170 e 285)
+export const VOZ = process.env.INCFLOW_VOZ_ENTREVISTA || 'bossa'; // vozes em português do Brasil: bossa e tempo
 // O ritmo da conversa (decisões 287 e 289), escolhido no convite e antes de ligar, vai como `speech_eagerness`. Só o
 // GPT-Live 1.2 em diante aceita o campo; "medium" é o padrão da OpenAI e não é enviado.
 const MODELO_ACEITA_PRESSA = !/^gpt-live-1(\.[01])?$/.test(MODELO_VOZ);
-const MODELO_ANALISE = process.env.INCFLOW_MODELO_ANALISE || 'claude-opus-5-6'; // a análise no fim da conversa (decisões 164 e 283)
+export const MODELO_ANALISE = process.env.INCFLOW_MODELO_ANALISE || 'claude-opus-5-6'; // a análise no fim da conversa (decisões 164 e 283)
 const MODELO_SUPERVISOR = process.env.INCFLOW_MODELO_SUPERVISOR || 'claude-opus-5-6'; // a conferência antes do resumo final (decisões 168 e 283)
 const MODELO_CONSULTA = process.env.INCFLOW_MODELO_CONSULTA || 'claude-sonnet-5-6'; // as consultas no meio da conversa (decisões 59 e 283)
-const URL_SESSOES = process.env.INCFLOW_LIVE_URL || 'https://api.openai.com/v1/live/sessions';
+export const URL_SESSOES = process.env.INCFLOW_LIVE_URL || 'https://api.openai.com/v1/live/sessions';
 /** A expressão da despedida: quando a IA a diz (e termina de falar), o app encerra a entrevista sozinho. */
 export const FRASE_FINAL = 'Vamos concluir por aqui';
 /** A expressão de pausa: a IA a diz quando a pessoa precisa sair; o app desliga a sessão e a entrevista fica aberta para continuar. */
 export const FRASE_PAUSA = 'A gente continua depois';
 // Quem é a entrevistadora (fase de teste, decisões 45 e 48): nome e com quem trabalha, ditos na abertura.
-const NOME_IA = 'Maia';
-const COM_QUEM = 'com o Rafael Brasil, na área de processos da Ínqui';
+export const NOME_IA = 'Maia';
+export const COM_QUEM = 'com o Rafael Brasil, na área de processos da Ínqui';
 // A empresa se escreve INC e se fala "Ínqui". O modelo de voz fala do jeito que lê: nas instruções e no
 // histórico, o nome vai escrito como se fala (com "INC" escrito, ela soletrava ou lia em inglês).
 export const comoSeFala = (s: string) => s.replace(/\bINC\b/g, 'Ínqui');

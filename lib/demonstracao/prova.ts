@@ -1,0 +1,57 @@
+// A prova nos dois telefones (protótipo da demonstração com a câmera): o que a página confere sozinha e o texto que o
+// Rafael copia de cada aparelho.
+
+/** O que o Rafael responde depois de testar. As três primeiras são as perguntas do desenho. */
+export const PERGUNTAS_DA_PROVA = [
+  { id: 'viu', texto: 'A Maia descreveu o que a câmera mostrava?' },
+  { id: 'voz', texto: 'A voz continuou depois de ligar e desligar a câmera?' },
+  { id: 'foto', texto: 'Dá para ler o rótulo na foto?' },
+  { id: 'desligada', texto: 'Com a câmera desligada, a Maia disse que não vê?' },
+  { id: 'frase', texto: 'A foto pedida por voz saiu depois do aviso da Maia?' },
+  { id: 'volta', texto: 'Depois de uma chamada ou da tela bloqueada, a conversa continuou?' },
+] as const;
+export type IdDaPergunta = (typeof PERGUNTAS_DA_PROVA)[number]['id'];
+export type RespostaDaProva = 'sim' | 'nao';
+
+const secoes = (sdp: string) => sdp.split(/\r?\n(?=m=)/).filter((s) => s.startsWith('m='));
+
+/** A oferta do navegador pede vídeo? E com H.264, que é o que a OpenAI recebe? */
+export function videoNaOferta(sdp: string): { video: boolean; h264: boolean } {
+  const video = secoes(sdp).find((s) => s.startsWith('m=video'));
+  return { video: !!video, h264: !!video && /a=rtpmap:\d+ H264\//i.test(video) };
+}
+
+/** A resposta da OpenAI aceitou o vídeo? Recusado vem com porta 0 ou como inativo. */
+export function videoNaResposta(sdp: string): boolean {
+  const video = secoes(sdp).find((s) => s.startsWith('m=video'));
+  return !!video && !/^m=video 0 /.test(video) && !/\na=inactive/.test(video);
+}
+
+export type ResultadoDaProva = {
+  aparelho: string;
+  tela: string;
+  quando: string;
+  respostas: Partial<Record<IdDaPergunta, RespostaDaProva>>;
+  /** O que aconteceu, com o segundo da ligação em que aconteceu. */
+  registro: { s: number; texto: string }[];
+  conversa: { quem: 'pessoa' | 'ia'; texto: string }[];
+  desconhecidos: string[];
+};
+
+const relogio = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** O resultado de um aparelho, em texto, para copiar e colar. */
+export function textoDoResultado(r: ResultadoDaProva): string {
+  const linhas = [
+    'Prova da câmera', `Aparelho: ${r.aparelho}`, `Tela: ${r.tela}`, `Quando: ${r.quando}`,
+    '', 'Respostas',
+    ...PERGUNTAS_DA_PROVA.map((q) => `${q.texto} ${r.respostas[q.id] === 'sim' ? 'Sim' : r.respostas[q.id] === 'nao' ? 'Não' : 'Sem resposta'}`),
+    '', 'Registro',
+    ...(r.registro.length ? r.registro.map((x) => `${relogio(x.s)} ${x.texto}`) : ['Nada registrado']),
+    '', 'Conversa',
+    ...(r.conversa.length ? r.conversa.map((t) => `${t.quem === 'ia' ? 'Maia' : 'Pessoa'}: ${t.texto}`) : ['Nada transcrito']),
+    '', 'Eventos que o app não conhece',
+    r.desconhecidos.length ? r.desconhecidos.join(', ') : 'Nenhum',
+  ];
+  return linhas.join('\n');
+}

@@ -95,6 +95,8 @@ confere('rota da prova: só administradores', regraDe('/api/laboratorio/demonstr
 - [ ] **Step 7: Conferir a tela** a 390 px com o dublê: ligar, câmera, foto, copiar. Rodar as três conferências do plano. Expected: tudo certo, 124 rotas.
 - [ ] **Step 8: Commit e envio.**
 
+Feito em 29/12/2026. Além do que está acima, a prova confere três pontos pedidos pelas análises (câmera desligada, foto pedida por voz, volta de chamada ou tela bloqueada) e deixa trocar a resolução da câmera. `FRASE_DA_FOTO` e `disseQueVaiRegistrar` já existem, em `lib/demonstracao/frase.ts`; `abrirNaOpenAI`, em `lib/server/demonstracao-sessao.ts`, é o que a tarefa 3 usa para abrir a sessão do teste.
+
 **PARADA 1. O Rafael testa no iPhone e no Android** (na prévia ou depois de promover; a página não tem item no menu) e devolve o resultado copiado. Só então o plano segue:
 
 | Resultado | O que fazer |

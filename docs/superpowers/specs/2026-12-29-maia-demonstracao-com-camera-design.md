@@ -65,6 +65,14 @@ Antes de construir as telas, uma página mínima responde, no iPhone e no Androi
 - Se a 1 falhar, o trabalho para e volta ao Rafael com o que foi visto e as opções.
 - Se a 3 falhar, tenta-se uma resolução maior antes de voltar ao Rafael.
 
+A página da prova fica em `/app/laboratorio/demonstracao/prova`, só para administradores e sem item no menu. Ela não guarda nada: o resultado é copiado da tela. Depois das três análises (seção no fim deste documento), a prova passou a conferir também:
+
+4. Com a câmera **desligada**, a Maia diz que não vê? A OpenAI avisa que as imagens antigas continuam na conversa.
+5. A foto pedida **por voz** sai depois do aviso da Maia? A página anota quando o texto da frase chegou e até onde vai o som, para acertar a espera de 0,6 segundo.
+6. Depois de uma **chamada** ou da **tela bloqueada**, a conversa continua? A página anota quando o microfone fica mudo, quando a página some e como ela volta.
+
+A resolução da câmera pode ser trocada na própria prova (1.280, 1.920 ou 3.840 pontos de largura), para a pergunta 3 não depender de outra publicação.
+
 ## Quem usa e onde
 
 - Endereço próprio, `/app/laboratorio/demonstracao`, **só para administradores**, sem item no menu.
@@ -255,3 +263,44 @@ A pergunta dele: criar o POP antes e escolhê-lo no convite, ou o POP nascer soz
 No fim, o resultado fica como **proposta** no POP. Uma pessoa revisa e aceita, e nada que já estava escrito é trocado sem ela ver. Publicar continua manual. O convite de demonstração só aparece para quem pode editar aquele POP.
 
 O protótipo não depende disso: continua com o nome da atividade digitado e não mexe em nenhum POP.
+
+## Depois das três análises (29/12/2026)
+
+A pedido do Rafael, três agentes leram este desenho e o plano antes das telas: um para a lógica de uso, um para a lógica de produto e um para as situações de uso. Nenhum achado impede a prova nos dois telefones. O que segue é **proposta**, à espera do Rafael: nada disto muda o desenho aprovado até ele responder.
+
+### O que as três apontaram em comum
+
+- **Quem trabalha com as mãos não olha para a tela.** Quase todo aviso importante (silêncio, queda, foto que não saiu, fim do tempo) é só escrito.
+- **As fotos vivem só na memória da página.** Se o navegador recarrega ou o telefone bloqueia no meio do envio, elas se perdem e o teste fica sem saída.
+- **Encerrar não tem volta** e fica ao lado do botão Foto. Um toque errado perde uma das conversas do piloto.
+- **O silêncio e o teto cortam quem segue o que a Maia pede:** quem vai buscar o material com a câmera desligada cai em 2 minutos, e aos 20 minutos a conversa corta sem aviso, talvez sem cargo, tempo e frequência.
+- **O piloto mostra se a câmera funciona, mas não prova que ela ajudou.** "Surgiu da imagem" mede de onde veio a pergunta, não o que a câmera acrescentou.
+
+### Ajustes propostos para o protótipo
+
+| # | Ajuste | De onde veio |
+|---|---|---|
+| A | **Fim da ligação com volta.** Depois de "Encerrar", a tela oferece "Voltar à conversa" e o próximo passo. Sem câmera, o rascunho não é gerado sozinho. "Encerrar" fica longe de "Foto". Dita a despedida e passados 3 segundos de silêncio, o app encerra. Antes de se despedir, a Maia confirma se a atividade toda terminou. | uso 1 e 5, situações 16 |
+| B | **Silêncio e tempo.** 5 minutos de silêncio nos dois momentos do teste com câmera. O aviso de silêncio é falado ("Você ainda está aí?"). A Maia é avisada aos 15 e aos 19 minutos, e a tela mostra quanto falta. Botão "Pausar", que fecha a ligação sem gastar o teto. | uso 3 e 4, situações 8 e 9 |
+| C | **Câmera e foto.** A ligação com a câmera desligada tem um botão grande "Ligar câmera". Permissão negada tem mensagem com o caminho para liberar. A Maia é avisada também quando a foto **não** sai, e um som toca quando sai. A pessoa pode pedir a foto por voz. A pergunta e o registro ficam em falas separadas. | uso 6 e 7, situações 14, 15 e 21 |
+| D | **Nada se perde.** As fotos ficam guardadas no próprio navegador até a escolha e são apagadas ao gerar o rascunho ou excluir o teste. O rascunho só é gerado com a conversa inteira salva. Se faltarem fotos, dá para gerar com as que chegaram. A lista ganha a situação "Gerando". | uso 2 e 12, situações 4 e 7 |
+| E | **Instruções da Maia.** O que é perigoso se conta, não se mostra (corte, altura, máquina ligada). Ela pergunta se alguém segura o telefone, diz o que vê e o que fica guardado e pergunta se está tudo bem, diz que não está avaliando, repete medidas e quantidades, pergunta "como vocês chamam isso?" antes de sugerir um nome e usa a palavra da pessoa. Cargo na abertura; tempo, a que quantidade ele se refere, e frequência antes de pedir para mostrar. Falas neutras nos dois modos ("obrigada por me explicar"). | uso 4, 8 e 10; produto 8; situações 1, 2, 10, 12, 13, 24 a 27 |
+| F | **Perceber que a Maia não ouve.** Microfone mudo, sinal fraco, tela que pode apagar e navegador de dentro de outro aplicativo, cada um com mensagem e saída. Fala da Maia em letra maior. | situações 3, 6, 17, 19 e 20 |
+| G | **Rascunho no formato do POP.** Etapas com passos, e não uma lista única. Cada cuidado aponta o passo a que pertence. Número ou marca lidos só na foto vão para "Para confirmar". Na escolha das fotos, tocar amplia, com o lembrete de rosto, crachá e documento. | produto 6 e 7, situações 11 e 23 |
+| H | **Comparação honesta.** Leitura do rascunho sem as fotos e sem as marcas de origem. Os momentos em que a câmera ligou e desligou ficam guardados. Anotações aceitam campo vazio e ganham "minutos para deixar pronto para publicar". No computador, os dois rascunhos da mesma atividade lado a lado. | produto 1, 2, 3 e 5; uso 11 |
+
+### Decisões do Rafael antes do piloto
+
+1. **Qual atividade?** Porcelanato inteiro, um trecho dele, ou outra que tenha um jeito próprio da empresa e precise de um POP de verdade. Sugestão dos agentes: a terceira, porque o porcelanato é muito documentado e a Maia pode acertar sem ver.
+2. **Quantas conversas?** Três, como está, ou quatro com duas pessoas em ordem invertida (uma faz sem câmera e depois com; a outra, o contrário). Sugestão: quatro.
+3. **Como medir?** Hoje, "pelo menos 3 itens surgiram da imagem". Proposta: quem conhece a atividade escreve antes uma lista de 10 a 15 pontos que um bom POP precisa ter, e os dois rascunhos são conferidos contra ela. Quem escreve a lista e julga?
+4. **Três saídas em vez de uma:** seguir, ajustar e repetir uma vez, ou parar. E se só as fotos ajudarem, sem o texto melhorar: câmera ao vivo mesmo assim, ou o mais simples, voz com fotos anexadas?
+5. **Quem segura o telefone no piloto?** Sugestão: uma segunda pessoa, sempre, para as conversas com câmera serem feitas do mesmo jeito.
+6. **Quem lê o aviso e quem escolhe as fotos?** Hoje quem marca a ciência é quem está com o telefone, que pode não ser quem aparece.
+
+As decisões que só valem para a funcionalidade final (quem convida, quem não tem e-mail da empresa, validação antes de publicar, onde ficam materiais e cuidados, fotos em página pública, preço da câmera) estão em `docs/decisoes-pendentes.md`.
+
+### Cuidados para o dia do piloto
+
+Lugar na sombra, sem circulação e longe de máquina ligada, com o sinal testado antes. Peças já cortadas e uma peça em cada fase. Telefones com mais de 70% de bateria, já logados, abertos no Safari ou no Chrome, com chamadas bloqueadas, economia de energia desligada, sem fone e com o volume no máximo. Ninguém tira o equipamento de proteção para falar com a Maia. O encarregado comenta depois, não durante. Parar na hora se alguém se arriscar para mostrar algo ou pedir para não ser filmado.
+
