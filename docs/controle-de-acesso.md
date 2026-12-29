@@ -132,7 +132,7 @@ A Biblioteca (`/biblioteca`, decisões 323 e 324) é o lugar de consulta dos pro
 - Quem chega ao processo só por um POP dele não recebe os processos anteriores e posteriores.
 - Processo não publicado só responde quando há POP publicado que a pessoa consulta. Sem isso, é "não encontrado".
 - Processo e POP arquivados não aparecem.
-- O servidor guarda o catálogo das publicações por 30 segundos e filtra pelo acesso a cada pedido.
+- O servidor guarda por 30 segundos o que é comum a todos (nomes, códigos e resumos das publicações) e filtra pelo acesso de cada pessoa a cada pedido.
 - O teste guardado é `npm run testar:biblioteca`, com dados fictícios e um banco de mentira.
 
 ## Como está feito
@@ -146,7 +146,7 @@ A Biblioteca (`/biblioteca`, decisões 323 e 324) é o lugar de consulta dos pro
 | **Regra de cada rota de API**, num lugar só (o endereço fixo vence o com parâmetro) | `lib/server/guarda.ts` |
 | Chamada da regra antes de toda rota | `proxy.ts` (`conferirAcesso`) |
 | Grupos, acessos e restrição | `lib/server/gestao-de-acessos.ts` |
-| Leitura da Biblioteca (catálogo, processo, POP, PDFs e arquivos) | `lib/server/biblioteca.ts` |
+| Leitura da Biblioteca (catálogo, processo, POP, PDFs e arquivos) | `lib/server/biblioteca.ts`, sobre `lib/server/acervo.ts` |
 | Tabelas | `supabase/migrations/0039_controle_de_acesso.sql` e `0040_acesso_no_pop_e_padrao.sql` |
 
 - **Negado por padrão:** rota de API sem regra em `guarda.ts` responde 403. Rota nova precisa entrar na tabela. `node scripts/conferir-regras-de-acesso.mjs` confere se toda rota tem regra para cada método.

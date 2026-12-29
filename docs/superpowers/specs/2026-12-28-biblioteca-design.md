@@ -1,6 +1,6 @@
 # Biblioteca de processos e POPs: desenho
 
-Data: 28/12/2026. Situação: aprovado pelo Rafael em 28/12/2026. Etapa 1 implementada (decisão 324); as etapas 2, 3 e 4 ainda não têm código.
+Data: 28/12/2026. Situação: aprovado pelo Rafael em 28/12/2026. Etapa 1 implementada (decisão 324), com as sugestões da busca por nome (decisão 325); as etapas 2, 3 e 4 ainda não têm código.
 
 ## Para que serve
 
