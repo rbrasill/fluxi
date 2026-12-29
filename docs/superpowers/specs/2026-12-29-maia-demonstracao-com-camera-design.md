@@ -90,6 +90,27 @@ A resolução da câmera pode ser trocada na própria prova (1.280, 1.920 ou 3.8
 
 O roteiro ficava solto embaixo da ligação e era fácil pular passos. A página passou a mostrar o próximo passo e a marcar sozinha cada um, pelo que aconteceu na ligação; o texto copiado diz o que foi feito e o que não foi.
 
+### Resultado no iPhone (29/12/2026, iPhone, Safari, uma ligação de 2 minutos)
+
+| Pergunta | Resposta marcada | O que o registro mostra |
+|---|---|---|
+| A Maia vê a câmera? | Sim | Confirmado: descreveu certo sete coisas seguidas, entre elas a marca de um notebook e o texto de um letreiro |
+| A voz continua depois de ligar e desligar? | Não | Ao **ligar**, continuou: microfone ativo, volume de 55%, e a conversa seguiu até o fim. A câmera **não foi desligada** nenhuma vez: não foi testado |
+| A foto dá para ler? | Sim | Nove fotos de 1.080 × 1.920, de 319 a 528 KB |
+| Com a câmera desligada, ela diz que não vê? | Não | Não foi testado, pelo mesmo motivo |
+| A foto pedida por voz saiu? | Não | Saiu: quatro fotos vieram da frase da Maia. Quem testava não viu, porque a página não mostra nada junto da câmera quando a foto sai |
+| Volta de chamada ou tela bloqueada? | Não | A página não ficou escondida: não foi testado |
+
+O que a prova já ensina para as telas, nos dois aparelhos:
+
+- **A foto precisa dar sinal na hora**, junto da imagem e com som. Sem isso a pessoa pede de novo e aperta várias vezes (ajuste C).
+- **Pedir foto não pode virar consulta.** Em dois dos pedidos a Maia disse "só um instante" e abriu uma consulta antes da frase, o que custou cerca de 3 segundos. As instruções precisam dizer que ela mesma registra a imagem, sem consultar nada.
+- **Um pedido pode virar duas fotos:** ela repetiu a frase 2 segundos depois. O app deve ignorar uma segunda frase muito próxima da primeira.
+- **0,6 segundo é pouco.** O texto da frase chega até 0,3 segundo antes de o som dela acabar, então a foto sai cerca de 0,3 segundo depois de a Maia terminar de falar. Proposta: contar 1 segundo a partir do fim do som.
+- **Dados do telefone:** 25 MB em pouco menos de 2 minutos, cerca de 13 MB por minuto (no Android, 17). Em 20 minutos com a câmera ligada, de 260 a 350 MB.
+
+**Falta, nos dois aparelhos:** desligar a câmera e continuar falando, e voltar da tela bloqueada.
+
 ## Quem usa e onde
 
 - Endereço próprio, `/app/laboratorio/demonstracao`, **só para administradores**, sem item no menu.
