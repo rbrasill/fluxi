@@ -157,6 +157,8 @@
 .bib .seg label:has(:checked) { background: var(--marca); color: #fff; font-weight: 600; }
 .bib .seg label:has(:focus-visible) { outline: 3px solid var(--tinta); outline-offset: -4px; border-radius: 10px; }
 .bib .qtd { margin-bottom: 12px; font-weight: 600; }
+.bib .lst .achado { max-width: 82ch; }
+.bib .btn.mais { margin-top: 20px; }
 .bib .vazio { padding: clamp(24px, 5vw, 48px); border-radius: 14px; background: #F5F6F9; }
 .bib .vazio h1.menor { font-size: 24px; }
 .bib .vazio p { max-width: 60ch; margin-top: 10px; }

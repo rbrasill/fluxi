@@ -2,15 +2,18 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { CampoDeBusca } from '@/components/biblioteca/CampoDeBusca';
 import { useBiblioteca } from '@/components/biblioteca/Contexto';
 import { Carregando, Falha } from '@/components/biblioteca/Estados';
-import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
+import { destacado, ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
-import { buscar } from '@/lib/biblioteca/busca';
+import { buscar, realcar, trecho } from '@/lib/biblioteca/busca';
+import { chaveDoDocumento, nomeDoRotulo } from '@/lib/biblioteca/indice';
+import type { ItemDoCatalogo, ParteDoIndice } from '@/lib/biblioteca/tipos';
 
-// A busca da Biblioteca, por nome, sobre o catálogo que a tela já tem. O endereço acompanha o termo e os filtros
+// A busca da Biblioteca, sobre o catálogo que a tela já tem e o índice com os textos de dentro. O endereço acompanha o termo e os filtros
 // (?q=&tipo=&area=), trocando a entrada do histórico: o voltar leva à tela anterior. A troca é direto no histórico, que o Next acompanha,
 // para digitar não fazer pedidos ao servidor.
 
@@ -26,15 +29,35 @@ function lerEndereco(endereco: string): Filtros {
 
 const quantos = (n: number, nome: string) => `${n} ${nome}${n === 1 ? '' : 's'}`;
 
+const POR_VEZ = 50; // quantos resultados a tela desenha de cada vez
+
+/** Onde o texto de dentro casou: o rótulo da parte e um pedaço do texto. */
+function LinhaDoAchado({ parte, termo }: { parte: ParteDoIndice; termo: string }) {
+  // Só o nome é buscável: "Etapa 1:" e "Objetivo" ficam sem destaque.
+  const nome = nomeDoRotulo(parte.rotulo);
+  const fixo = parte.rotulo.slice(0, parte.rotulo.length - nome.length);
+  // Vazio quando o termo casou só no nome: a linha fica só com o rótulo.
+  const pedacos = trecho(parte.texto, termo);
+  return (
+    <>
+      {fixo}{destacado(realcar(nome, termo))}
+      {pedacos.length > 0 && <>{/[.!?…]$/.test(parte.rotulo) ? ' ' : '. '}{destacado(pedacos)}</>}
+    </>
+  );
+}
+
 function Busca() {
   const endereco = useSearchParams().toString();
-  const { catalogo, estado, recarregar } = useBiblioteca();
+  const { catalogo, estado, recarregar, indice, pedirIndice } = useBiblioteca();
   const [filtros, setFiltros] = useState(() => lerEndereco(endereco));
   const [fala, setFala] = useState('');
   // Os endereços que a própria tela pediu: quando chegam, não desfazem o que a pessoa digitou depois.
   const pedidos = useRef<string[]>([]);
 
   useEffect(() => fixarTitulo('Busca · Biblioteca INCFlow'), []);
+  // Ao abrir e a cada termo novo: não faz nada com o índice já pedido, e tenta de novo depois de um pedido que falhou.
+  const digitado = filtros.q.trim();
+  useEffect(() => { pedirIndice(); }, [digitado, pedirIndice]);
 
   useEffect(() => {
     const i = pedidos.current.indexOf(endereco);
@@ -55,13 +78,29 @@ function Busca() {
   }
 
   const pronto = estado === 'pronto' && !!catalogo;
-  const termo = filtros.q.trim();
+  const termo = digitado;
   // Uma área que não é desta organização não filtra.
   const area = catalogo?.areas.some((a) => a.id === filtros.area) ? filtros.area : '';
   // A busca só roda de novo quando muda o que entra nela, e a sem filtros só serve quando a filtrada não acha nada.
-  const achados = useMemo(() => (pronto ? buscar(catalogo, termo, { tipo: filtros.tipo, area }).map((x) => x.item) : []), [pronto, catalogo, termo, filtros.tipo, area]);
-  const tudo = useMemo(() => (pronto && !achados.length ? buscar(catalogo, termo).map((x) => x.item) : []), [pronto, catalogo, termo, achados.length]);
+  const achados = useMemo(() => (pronto ? buscar(catalogo, termo, { tipo: filtros.tipo, area }, indice) : []), [pronto, catalogo, termo, filtros.tipo, area, indice]);
+  const tudo = useMemo(() => (pronto && !achados.length ? buscar(catalogo, termo, {}, indice) : []), [pronto, catalogo, termo, achados.length, indice]);
   const anuncio = !pronto ? '' : achados.length ? quantos(achados.length, termo ? 'resultado' : 'documento') : 'Nenhum resultado';
+
+  // Outro termo ou filtro volta aos primeiros. O ajuste é já no desenho, para a lista longa não piscar.
+  const consulta = JSON.stringify([termo, filtros.tipo, area]);
+  const [mostra, setMostra] = useState({ consulta, limite: POR_VEZ });
+  if (mostra.consulta !== consulta) setMostra({ consulta, limite: POR_VEZ });
+  const limite = mostra.consulta === consulta ? mostra.limite : POR_VEZ;
+  const visiveis = useMemo(() => achados.slice(0, limite), [achados, limite]);
+  const partes = new Map(visiveis.map((x) => [chaveDoDocumento(x.item.tipo, x.item.id), x.parte]));
+  const parteDe = (i: ItemDoCatalogo) => partes.get(chaveDoDocumento(i.tipo, i.id));
+  const lista = useRef<HTMLDivElement>(null);
+
+  // O foco vai para o primeiro resultado novo: quem usa o teclado ou o leitor de tela continua de onde parou.
+  function mostrarMais() {
+    flushSync(() => setMostra({ consulta, limite: limite + POR_VEZ }));
+    lista.current?.querySelectorAll<HTMLElement>('.lst > li > a')[limite]?.focus();
+  }
 
   // O leitor de tela ouve a contagem depois de uma pausa na digitação.
   useEffect(() => {
@@ -108,7 +147,15 @@ function Busca() {
             {achados.length > 0 ? (
               <>
                 <p className="qtd">{quantos(achados.length, termo ? 'resultado' : 'documento')}{termo && ` para “${termo}”`}</p>
-                <ListaDeDocumentos itens={achados} direita={(i) => (i.tipo === 'pop' && i.identificacao) || i.codigo} />
+                <div ref={lista}>
+                  <ListaDeDocumentos
+                    itens={visiveis.map((x) => x.item)} termo={termo}
+                    direita={(i) => (i.tipo === 'pop' && i.identificacao) || i.codigo}
+                    ancora={(i) => parteDe(i)?.ancora ?? ''}
+                    complemento={(i) => { const parte = parteDe(i); return parte && <LinhaDoAchado parte={parte} termo={termo} />; }}
+                  />
+                </div>
+                {achados.length > limite && <button type="button" className="btn s mais" onClick={mostrarMais}>Mostrar mais</button>}
               </>
             ) : tudo.length > 0 ? (
               <div className="vazio">
