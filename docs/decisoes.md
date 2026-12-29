@@ -3642,6 +3642,8 @@ O Rafael aprovou o plano (`docs/superpowers/plans/2026-12-29-biblioteca-etapa-3-
 - **Revisão:** o código da etapa foi dado como certo pelos dois revisores. O de lógica comparou o controle de acesso de antes com o de agora em 90.000 situações sorteadas, chamou de verdade as 27 rotas livres com quem só consulta e fez 900 comparações na Biblioteca: sem o papel novo nada muda, e com ele a pessoa consulta e não vê nada do INCFlow. Um achado crítico, que não é de código: a ordem de aplicar a migração. Dois importantes: rodar a migração de novo desfazia uma escolha posterior, e quem já tinha conversado com a Maia cairia para sempre em "Minhas tarefas" vazia. Tudo isso e os menores entraram numa rodada única de dez itens. A conferência da rodada aprovou os dez, com cinco menores, corrigidos na revisão da decisão 329.
 - **Verificado:** os números do estado final estão na decisão 329.
 - **Não conferido:** a entrada com um login de verdade (só as funções do servidor, com teste e com os dados reais); a prévia na Vercel, que pede o login da Vercel; a largura da coluna "Papel" no Excel aberto.
+- **Ligado em 29/12/2026:** o Rafael promoveu o código, aplicou a 0050 e salvou o acesso padrão "Leitor da biblioteca" nas duas organizações. Conferido depois, só leitura, com os dados reais: nada está restrito; as 26 pessoas que não são administradoras consultam os 38 documentos publicados; ninguém passou a ver nada no INCFlow; as 10 pessoas que não veem nada lá não têm permissão nenhuma no INCFlow, e o índice da busca delas é igual ao catálogo; ao entrar, 16 pessoas vão para "Minhas tarefas" e 10 para a Biblioteca.
+- **Conversor de imagens do PDF (decisões 325 e 326), conferido na produção no mesmo dia:** em dois PDFs públicos de POP baixados de lá, os 6 prints saíram sem transparência, embora os originais a tenham. A única imagem transparente é o logo do modelo.
 
 ## 329. Revisão do que mudou nas etapas 2 e 3 da Biblioteca (29/12/2026)
 
@@ -3671,14 +3673,8 @@ O Rafael pediu, para depois do último agente, uma revisão completa de tudo o q
 - **Não conferido:** a entrada com um login de verdade; a prévia na Vercel, que pede o login da Vercel; a tecla "/" com AltGr num teclado de verdade; a largura da coluna "Papel" no Excel aberto; o conversor de imagens do PDF na Vercel (decisão 326). Hoje não há área, processo nem POP de acesso restrito nos dados reais: o comportamento do restrito com o papel novo está provado só com dados fictícios.
 
 ## Em aberto
-- Biblioteca, ligar o Leitor da biblioteca (decisão 328). Passo a passo do Rafael, nesta ordem:
-  1. promover o código da etapa 3 para a produção. No acesso nada muda; a entrada já leva à Biblioteca quem não tem nada no INCFlow;
-  2. dar o papel Leitor a quem precisa continuar vendo o INCFlow sem editar. Hoje nenhuma organização tem o acesso padrão Leitor, então este passo não muda nada;
-  3. aplicar a migração `0050_leitor_da_biblioteca.sql` no SQL editor do Supabase;
-  4. restringir o que não é para todos (hoje não há nada restrito) e escolher "Leitor da biblioteca" em Organização › Acessos › Acesso padrão, nas duas organizações;
-  5. conferir com uma pessoa sem papel: entra pela Biblioteca, acha os publicados, não vê "Ir para o INCFlow", e um endereço do INCFlow a leva de volta à Biblioteca.
-
-  Nunca aplicar a 0050 nem dar o papel novo pela prévia com a produção ainda na versão anterior: a versão anterior mostra rascunho a quem só devia consultar e dá erro a quem depende do acesso. Antes de voltar a produção para uma versão anterior à etapa 3, apagar os acessos com o papel novo (o comando está no cabeçalho da migração)
+- Biblioteca, Leitor da biblioteca (decisão 328): falta conferir com uma pessoa sem papel entrando de verdade: entra pela Biblioteca, acha os publicados, não vê "Ir para o INCFlow", e um endereço do INCFlow a leva de volta à Biblioteca
+- Antes de voltar a produção para uma versão anterior à etapa 3 da Biblioteca, tirar o acesso padrão das duas organizações (ou apagar os acessos com o papel novo; o comando está no cabeçalho da migração 0050). A versão anterior não conhece o papel: mostraria rascunho a quem só devia consultar e daria erro a quem depende do acesso
 - Biblioteca, etapa 3: decisões para o Rafael rever (decisão 328). As nove do plano:
   1. a migração só converte o padrão que já é Leitor; o bloco que dá o padrão a toda organização fica comentado, e o padrão é escolhido à mão;
   2. o papel novo pode ser dado a uma pessoa ou a um grupo, em qualquer lugar, e não só como acesso padrão;
@@ -3706,7 +3702,6 @@ O Rafael pediu, para depois do último agente, uma revisão completa de tudo o q
   - busca só com palavras vazias ("de para") não acha nada pelo texto de dentro;
   - a linha do achado diz "Quem executa" também na atividade que tem o mesmo executor da etapa, que a página do processo não repete
 - Biblioteca, busca: acabamentos anotados na revisão (decisão 327), sem pressa: a palavra vazia ainda aparece marcada no trecho; o trecho é recortado a cada desenho da página (pesa só com muitos resultados longos); em "compra x de", o "x" é tratado como palavra em digitação; um empate de nota entre etapas pode ser decidido pelo arredondamento; depois de uma publicação, o índice pode ser baixado duas vezes, com um "Buscando…" curto; o servidor mede o tamanho do índice montando o JSON duas vezes; as conferências de tela da busca estão em roteiros fora do repositório
-- Conversor de imagens do PDF na Vercel (decisões 325 e 326): conferir depois da promoção. Se ele não carregar lá, o PDF sai como antes, e uma imagem estragada volta a derrubar o documento
 - Biblioteca, etapas em texto (decisões 324 e 327): nenhum dos processos publicados tem etapas na versão publicada; elas, o PDF delas e a busca por elas (nome, texto e quem executa) só aparecem na Biblioteca depois de publicar de novo
 - PDF nas outras telas (decisão 325): na página pública, no editor do POP e na lista de POPs, o link do PDF ainda troca a página por um texto técnico se o servidor falhar. A causa das falhas foi tratada; falta usar nelas o botão da Biblioteca
 - Biblioteca, próxima etapa (decisão 324): ícone da área, com a migração 0051 (etapa 4), com o seu plano e depois do aval do Rafael. As etapas 2 e 3 estão feitas (decisões 327 e 328)

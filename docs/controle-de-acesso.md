@@ -69,7 +69,7 @@ Cada organização, área, processo e POP tem um **Acesso padrão**: o que toda 
 - Nos níveis de baixo, o campo mostra o que vem de cima ("Herdado: Leitor") e aceita uma exceção.
 - Para tirar o padrão de um lugar específico, use o acesso restrito.
 - **O acesso padrão é um piso, nunca rebaixa** (decisão 183): se a área tem padrão Leitor e a pessoa é Gestora da organização, ela continua Gestora na área. O padrão só vale para quem não herda um papel maior de cima. Um papel dado à própria pessoa naquele lugar continua vencendo.
-- **Organização nova** nasce com o padrão **Leitor da biblioteca** (decisão 328), depois da migração 0050. Antes dela, nasce sem padrão. A migração 0040 definiu Leitor nas organizações que existiam naquele dia; em 29/12/2026, nenhuma das duas organizações tinha padrão definido.
+- **Organização nova** nasce com o padrão **Leitor da biblioteca** (decisão 328), depois da migração 0050. Antes dela, nasce sem padrão. A migração 0040 definiu Leitor nas organizações que existiam naquele dia; em 29/12/2026, depois da 0050, as duas passaram a ter o padrão Leitor da biblioteca.
 - **Um padrão mais específico vale no lugar do de cima** para quem só tem o padrão: com Leitor na organização e Leitor da biblioteca numa área, aquela área fica só na Biblioteca para essas pessoas.
 - **Escolher o acesso padrão abre a toda pessoa cadastrada** o publicado de tudo o que não tem acesso restrito naquele lugar, com a página pública ligada ou não. Antes de escolher, restrinja o que não é para todos.
 
@@ -183,6 +183,8 @@ A Biblioteca (`/biblioteca`, decisões 323, 324, 327 e 328) é o lugar de consul
    2. Dar o papel Leitor a quem precisa continuar vendo o INCFlow sem editar. Só importa se alguma organização tiver o acesso padrão Leitor.
    3. Aplicar a migração `0050_leitor_da_biblioteca.sql` no SQL editor do Supabase.
    4. Restringir o que não é para todos e escolher o acesso padrão de cada organização (Organização › Acessos › Acesso padrão).
+
+   Feito na produção da INC em 29/12/2026.
 
 **A ordem do passo 6 importa.** A versão anterior à etapa 3 não conhece o papel novo. Se ela encontrar um acesso com esse papel gravado, mostra a organização, as áreas e o fluxograma de trabalho a quem só devia consultar, e responde com erro a quem depende desse acesso. Por isso:
 
