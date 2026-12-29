@@ -52,7 +52,7 @@ export default function AreaDaBiblioteca() {
   if (!dados || !area) {
     if (procura?.id !== id) return <Carregando />;
     if (!procura.catalogo) return <Falha aoTentar={() => { setProcura(null); setTentativa((t) => t + 1); }} />;
-    return <NaoEncontrado />;
+    return <NaoEncontrado area />;
   }
 
   const processos = dados.processos.filter((p) => p.area_id === id).map((p) => ({ tipo: 'processo' as const, ...p }));

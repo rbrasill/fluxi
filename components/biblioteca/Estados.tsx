@@ -9,13 +9,14 @@ export function Carregando() {
   return <div className="w sec"><p className="sem" role="status">Carregando…</p></div>;
 }
 
-export function NaoEncontrado() {
-  useEffect(() => fixarTitulo('Documento não encontrado · Biblioteca INCFlow'), []);
+export function NaoEncontrado({ area }: { area?: boolean }) {
+  const titulo = area ? 'Área não encontrada' : 'Documento não encontrado';
+  useEffect(() => fixarTitulo(`${titulo} · Biblioteca INCFlow`), [titulo]);
   return (
     <div className="w sec">
       <div className="vazio">
-        <h1 tabIndex={-1} className="menor">Documento não encontrado</h1>
-        <p>Ele pode ter saído do ar ou você não tem acesso.</p>
+        <h1 tabIndex={-1} className="menor">{titulo}</h1>
+        <p>{area ? 'Ela pode ter saído do ar ou você não tem acesso.' : 'Ele pode ter saído do ar ou você não tem acesso.'}</p>
         <Link className="btn" href="/biblioteca">Ir para o início</Link>
       </div>
     </div>

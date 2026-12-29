@@ -255,6 +255,12 @@ async function conferir(confere, pedidos) {
   confere('PDF do POP: é um PDF e leva ao fluxograma na Biblioteca', doLeitor.startsWith('%PDF') && doLeitor.includes(`https://x.test/biblioteca/processo/${P1}#fluxograma`));
   confere('PDF do POP: link da referência só para quem consulta o destino', doLeitor.includes(linkDaReferencia) && !deQuemSoTemOPop.includes(linkDaReferencia));
   confere('PDF do POP: nenhum link para as páginas públicas', !doLeitor.includes('https://x.test/p/') && !deQuemSoTemOPop.includes('https://x.test/p/'));
+  // O código impresso no documento é o de hoje, o mesmo da página e das listas, e não o do dia da publicação.
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const folhas = await getDocument({ data: new Uint8Array((await pdfDoPop(deTudo, Q1, 'https://x.test')).arquivo), useSystemFonts: true }).promise;
+  let escrito = '';
+  for (let n = 1; n <= folhas.numPages; n++) escrito += (await (await folhas.getPage(n)).getTextContent()).items.map((i) => i.str).join(' ');
+  confere('PDF do POP: o código de hoje, não o da publicação', escrito.includes('PO-EEE-FFF-444') && !escrito.includes(CODIGO_ANTIGO_Q1), escrito.slice(0, 300));
   const pdfDasEtapas = await pdfDoProcesso(P1);
   confere('PDF do processo: com o nome publicado', Buffer.from(pdfDasEtapas.arquivo).toString('latin1').startsWith('%PDF') && pdfDasEtapas.nomeArquivo === 'Etapas do processo - Compra de materiais.pdf', pdfDasEtapas.nomeArquivo);
 

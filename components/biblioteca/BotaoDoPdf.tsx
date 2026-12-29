@@ -21,7 +21,9 @@ export function BotaoDoPdf({ url }: { url: string }) {
       const a = document.createElement('a');
       a.href = endereco;
       a.download = nome;
+      document.body.appendChild(a); // fora da página, alguns navegadores ignoram o clique
       a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(endereco), 60_000); // o navegador ainda pode estar gravando
     } catch (e) {
       const status = e instanceof ErroCliente ? e.status : 0;

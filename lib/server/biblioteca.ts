@@ -129,7 +129,9 @@ export async function pdfDoPop(acesso: Acesso, id: string, origem: string) {
   const refs = referenciasDaBiblioteca(referenciasDoPop(publicacao.conteudo), c);
   const fluxograma = { id: doPop.id, tem_fluxograma: !!fluxo && acesso.consulta('processo', doPop.id) };
   const contexto = { ...linksDoPdfDoPop(origem, popId, fluxograma, arquivos), organizacao: organizacao.nome };
-  return pdfGuardado(chaveDoPdf('biblioteca-pop', popId, origem, publicacao, contexto, refs), () => gerarDocumento(publicacao, contexto, origem, refs));
+  // O código impresso é o de hoje, o mesmo da página e das listas (as publicações antigas guardam o da época).
+  const documento = { ...publicacao, codigo: c.pop(popId)?.codigo ?? publicacao.codigo };
+  return pdfGuardado(chaveDoPdf('biblioteca-pop', popId, origem, documento, contexto, refs), () => gerarDocumento(documento, contexto, origem, refs));
 }
 
 /** Abre um arquivo do POP: só os da versão publicada e que não expiraram. A rota confere o acesso antes. */
