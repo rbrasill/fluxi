@@ -3571,7 +3571,29 @@ O Rafael pediu para pesquisar e resolver as pendências pequenas da etapa 1 (dec
   - checagem de tipos, `next build`, e o conversor de imagens presente no pacote das três rotas de PDF de POP conferidas.
 - **Não conferido:** o conversor de imagens rodando na Vercel, que só dá para ver na prévia, baixando o PDF de um POP com imagens. Se ele não carregar lá, o PDF sai como antes, mais devagar.
 
+## 326. Revisão do que mudou em 28/12 (28/12/2026)
+
+O Rafael pediu uma revisão completa das alterações do dia: as janelas de etapa e de atividade (decisão 322) e a Biblioteca (decisões 323 a 325). Todo o código alterado foi relido, e o que já existia e foi tocado foi comparado com o comportamento anterior.
+
+- **Sem achado de acesso nem de conteúdo:** nenhuma rota entrega rascunho, nem documento a quem não pode consultar.
+- **Corrigido, PDF com o código antigo:** o PDF de POP baixado pela Biblioteca mostrava o código do dia da publicação, e a página, as listas e a busca mostravam o de hoje. Nos 30 POPs que trocaram de código, eram dois códigos para o mesmo documento. Agora o PDF da Biblioteca leva o código de hoje. O PDF da página pública não mudou.
+- **Corrigido, download:** o link do download entra na página antes do clique, como nos outros downloads do INCFlow. Fora dela, navegadores antigos ignoram o clique, e o PDF não baixava.
+- **Corrigido, aviso da área:** a área que não existe aparecia como "Documento não encontrado". Agora é "Área não encontrada".
+- **Mais leve:** a página de busca rodava a busca duas vezes a cada letra, e agora roda uma; as listas e as sugestões procuravam o nome da área e do processo item por item, e agora têm os nomes à mão; as rotas de documento liam a pessoa e o acesso duas vezes por pedido, e agora leem uma.
+- **Sem migração.**
+- **Fica para decidir ou acompanhar:** ver "Em aberto".
+- **Verificado:**
+  - `npm run testar:biblioteca`: 162 conferências, sem falha. A nova lê o texto do PDF e confere o código;
+  - o PDF do editor dos 91 POPs, no código de antes das mudanças do PDF e no de agora, só leitura: nenhum erro e o mesmo número de páginas nos 91;
+  - as outras rotas de PDF, só leitura: 13 de 13 PDFs públicos de POP, 12 de 12 de versões, 5 de 5 de regras e 3 de 3 de etapas;
+  - dados reais, só leitura: 8 PDFs de POPs que trocaram de código saem com o código de hoje; os 30 PDFs de POP da Biblioteca; o caminho inteiro a 1280 e 390 px (19 conferências); o título da aba (9); o botão do PDF nas duas larguras; os 13 POPs e o processo com página pública iguais na Biblioteca;
+  - telas com dados fictícios: 41 conferências a 1280 e 41 a 390 px; as janelas de etapa e de atividade (decisão 322), 54 conferências; ir do INCFlow à Biblioteca e voltar, com título, estilo e o voltar do navegador (5);
+  - o estilo da Biblioteca não tem regra fora do escopo dela; checagem de tipos, 115 rotas com regra e `next build`.
+- **Não conferido:** o conversor de imagens rodando na Vercel. A prévia pede o login da Vercel, e a produção ainda estava com o código anterior: os PDFs de lá saíam com a transparência nas imagens. Depois da promoção, dá para conferir pela produção, do mesmo jeito.
+
 ## Em aberto
+- Biblioteca, listas grandes (decisão 326): a busca sem termo desenha todos os documentos de uma vez, e o catálogo inteiro da organização vai para o navegador. Com dezenas de documentos não pesa; com milhares, pede "Mostrar mais" e um catálogo menor. Rever junto com a etapa 2 da busca
+- Conversor de imagens do PDF na Vercel (decisões 325 e 326): conferir depois da promoção. Se ele não carregar lá, o PDF sai como antes, e uma imagem estragada volta a derrubar o documento
 - Biblioteca, etapas em texto (decisão 324): nenhum dos 8 processos publicados tem etapas na versão publicada; elas e o PDF delas só aparecem na Biblioteca depois de publicar de novo
 - PDF nas outras telas (decisão 325): na página pública, no editor do POP e na lista de POPs, o link do PDF ainda troca a página por um texto técnico se o servidor falhar. A causa das falhas foi tratada; falta usar nelas o botão da Biblioteca
 - Biblioteca, próximas etapas (decisão 324): busca completa (etapa 2), papel Leitor da biblioteca e entrada depois do login, com a migração 0050 (etapa 3), ícone da área, com a migração 0051 (etapa 4). Cada uma com o seu plano, depois do aval do Rafael
