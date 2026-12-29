@@ -1,9 +1,10 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trilha } from '@/components/Trilha';
 import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { SoAdministradores } from '@/components/SoAdministradores';
+import { QuemAcessa } from '@/components/acesso/QuemAcessa';
 import { NOTA_DOS_PAPEIS, TabelaDePapeis } from '@/components/acesso/TabelaDePapeis';
 import { NOME_DO_PAPEL, NOME_DO_RECURSO } from '@/lib/acesso/papeis';
 import { acessosDaPessoa, alterarGrupo, criarGrupo, excluirGrupo, listarGrupos, resumoDasPessoas, type AcessosDaPessoa, type Grupo, type ResumoDasPessoas } from '@/lib/acessos';
@@ -11,7 +12,7 @@ import { corDoAvatar, iniciais } from '@/lib/iniciais';
 import { ROTULO_NIVEL, alterarPessoa, criarPessoa, excluirPessoa, listarPessoas, type Nivel, type PessoaResumo } from '@/lib/pessoas';
 
 // Controle de acesso (decisões 50 e 178): quem pode entrar no INCFlow, os grupos, o que cada papel pode fazer e o
-// histórico das mudanças. Só administradores: o servidor recusa os outros, e a tela nem abre para eles (decisão 64).
+// histórico das mudanças. A aba Documentos (decisão 334) mostra quem acessa cada documento. Só administradores: o servidor recusa os outros, e a tela nem abre para eles (decisão 64).
 // O papel de cada pessoa ou grupo é dado na própria organização, área ou processo, pelo botão "Acessos".
 // Antes da migração 0039 (sem papéis), a tela mostra só as pessoas, com os três níveis antigos.
 
@@ -34,8 +35,8 @@ const AJUDA: Record<Nivel, string> = {
   admin: 'Acessa tudo e gerencia pessoas, grupos e acessos.',
 };
 
-type Aba = 'pessoas' | 'grupos' | 'papeis';
-const ABAS: { id: Aba; rotulo: string; icone: string }[] = [{ id: 'pessoas', rotulo: 'Pessoas', icone: 'pessoa' }, { id: 'grupos', rotulo: 'Grupos', icone: 'pessoas' }, { id: 'papeis', rotulo: 'Papéis', icone: 'escudo' }];
+type Aba = 'pessoas' | 'documentos' | 'grupos' | 'papeis';
+const ABAS: { id: Aba; rotulo: string; icone: string }[] = [{ id: 'pessoas', rotulo: 'Pessoas', icone: 'pessoa' }, { id: 'documentos', rotulo: 'Documentos', icone: 'pop' }, { id: 'grupos', rotulo: 'Grupos', icone: 'pessoas' }, { id: 'papeis', rotulo: 'Papéis', icone: 'escudo' }];
 
 export default function PessoasPage() {
   return <SoAdministradores titulo={TITULO}><Controle /></SoAdministradores>;
@@ -43,6 +44,15 @@ export default function PessoasPage() {
 
 function Controle() {
   const [aba, setAba] = useState<Aba>('pessoas');
+  // A aba Documentos só carrega quando é aberta, e depois fica: voltar a ela mantém a consulta.
+  const [abriuDocumentos, setAbriuDocumentos] = useState(false);
+  const abas = useRef<HTMLDivElement>(null);
+  function irPara(a: Aba) {
+    setAba(a);
+    if (a === 'documentos') setAbriuDocumentos(true);
+    // No celular a fileira de abas rola: a escolhida fica à vista.
+    abas.current?.querySelector(`#aba-${a}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   const [lista, setLista] = useState<PessoaResumo[] | null>(null);
   const [erro, setErro] = useState('');
   const [grupos, setGrupos] = useState<Grupo[] | null>(null);
@@ -64,9 +74,9 @@ function Controle() {
         </div>
       </div>
       {ativo && (
-        <div className="segmented abas-acesso" role="tablist" aria-label={TITULO}>
+        <div className="segmented abas-acesso" role="tablist" aria-label={TITULO} ref={abas}>
           {ABAS.map((a) => (
-            <button key={a.id} type="button" role="tab" id={`aba-${a.id}`} aria-selected={aba === a.id} aria-controls={`painel-${a.id}`} onClick={() => setAba(a.id)}>
+            <button key={a.id} type="button" role="tab" id={`aba-${a.id}`} aria-selected={aba === a.id} aria-controls={`painel-${a.id}`} onClick={() => irPara(a.id)}>
               <Icone nome={a.icone} tamanho={17} traco={1.4} />{a.rotulo}{a.id === 'pessoas' && lista ? <span className="conta-aba">{lista.length}</span> : a.id === 'grupos' && grupos ? <span className="conta-aba">{grupos.length}</span> : null}
             </button>
           ))}
@@ -75,6 +85,7 @@ function Controle() {
       <div role="tabpanel" id="painel-pessoas" aria-labelledby={ativo ? 'aba-pessoas' : undefined} hidden={aba !== 'pessoas'}>
         <Pessoas lista={lista} erro={erro} ativo={ativo} resumo={resumo} carregar={carregarPessoas} />
       </div>
+      {ativo && abriuDocumentos && <div role="tabpanel" id="painel-documentos" aria-labelledby="aba-documentos" hidden={aba !== 'documentos'}><QuemAcessa /></div>}
       {ativo && aba === 'grupos' && <div role="tabpanel" id="painel-grupos" aria-labelledby="aba-grupos"><Grupos grupos={grupos} pessoas={lista ?? []} recarregar={carregarGrupos} /></div>}
       {ativo && aba === 'papeis' && <div role="tabpanel" id="painel-papeis" aria-labelledby="aba-papeis"><Papeis /></div>}
     </div>

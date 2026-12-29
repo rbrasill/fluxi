@@ -3077,6 +3077,48 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 }
 .abas-acesso { align-self: flex-start; }
 .abas-acesso button { flex: none; padding: 0 16px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* Quem acessa cada documento (decisão 334): o chip do papel, do mais forte ao mais leve, a busca e a lista. */
+.chip-papel { display: inline-flex; align-items: center; justify-content: center; padding: 4px 10px; border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.chip-papel-admin { background: var(--neutro-texto); color: #fff; }
+.chip-papel-gestor { background: var(--indigo-700); color: #fff; }
+.chip-papel-editor { background: var(--indigo-100); color: var(--indigo-700); }
+.chip-papel-colaborador { background: #fff; color: var(--indigo-700); border-color: var(--indigo-300); }
+.chip-papel-leitor { background: var(--neutro-fundo); color: var(--neutro-texto); }
+.chip-papel-leitor_biblioteca { background: #fff; color: var(--neutro-texto-2); border-color: var(--line-strong); }
+.chip-papel-parte { background: #fff; color: var(--neutro-texto-2); border: 1px dashed var(--line-strong); }
+.quem { display: flex; flex-direction: column; gap: 20px; padding: 24px; }
+.quem > .notice, .quem > .form-erro { margin: 0; }
+.quem-busca { position: relative; }
+.quem-limpar { width: 32px; height: 32px; margin-right: -6px; }
+.quem-sugestoes { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; border: 1px solid var(--neutro-borda); border-radius: var(--canto-g); background: #fff; box-shadow: 0 14px 34px -14px rgba(14, 21, 37, .35); overflow: hidden; }
+.quem-sugestoes ul { list-style: none; margin: 0; padding: 0; }
+.quem-sugestoes li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; }
+.quem-sugestoes li + li { border-top: 1px solid var(--neutro-borda); }
+.quem-sugestoes li[aria-selected='true'] { background: var(--indigo-100); }
+.quem-sugestao { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.quem-sugestao strong { font-size: 14px; font-weight: 600; color: var(--neutro-texto); overflow-wrap: anywhere; }
+.quem-sugestao small, .quem-tipo { font-size: 12.5px; color: var(--neutro-texto-2); }
+.quem-tipo { flex: none; }
+.quem-nenhum, .quem-mais { margin: 0; padding: 12px 14px; font-size: 14px; color: var(--neutro-texto-2); }
+.quem-mais { border-top: 1px solid var(--neutro-borda); font-size: 13px; }
+.quem-doc { display: flex; align-items: center; gap: 14px; }
+.quem-doc h2 { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 19px; font-weight: 700; overflow-wrap: anywhere; }
+.quem-doc p { margin: 2px 0 0; font-size: 13px; color: var(--neutro-texto-2); overflow-wrap: anywhere; }
+.quem-filtros { align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.quem-filtros button { flex: none; padding: 0 14px; white-space: nowrap; }
+.quem-linhas { list-style: none; margin: -8px 0 0; padding: 0; }
+.quem-linhas li { display: grid; grid-template-columns: 46px minmax(0, 1.2fr) 170px minmax(0, 1.3fr); align-items: center; gap: 14px; padding: 12px 0; }
+.quem-linhas li + li { border-top: 1px solid var(--neutro-borda); }
+.quem-nome, .quem-motivo { min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.quem-nome strong { font-size: 15px; font-weight: 600; color: var(--neutro-texto); }
+.quem-motivo { font-size: 14px; color: var(--neutro-texto); }
+.quem-nome small, .quem-motivo small { font-size: 13px; color: var(--neutro-texto-2); }
+@media (max-width: 700px) {
+  .quem { padding: 16px; }
+  .quem-linhas li { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 4px 12px; }
+  .quem-linhas .quem-motivo { grid-column: 2 / 4; }
+  .quem-doc h2 { font-size: 17px; }
+}
 .chip-sem-acesso { padding: 2px 8px; border-radius: 999px; background: #FEF3E2; color: #92400E; font-size: 11px; font-weight: 600; }
 .dialogo-grupo { max-width: 560px; }
 .grupo-pessoas { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -3102,7 +3144,10 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .papel-parcial { font-size: 12px; font-weight: 600; color: var(--indigo-700); white-space: nowrap; }
 .chip-leitura { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: var(--neutro-texto-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .abas-acesso { max-width: 100%; }
-@media (max-width: 560px) { .abas-acesso { align-self: stretch; } .abas-acesso button { flex: 1; padding: 0 6px; } }
+/* Com cinco abas, a fileira rola para o lado no celular em vez de apertar os nomes. */
+.abas-acesso { overflow-x: auto; scrollbar-width: none; }
+.abas-acesso::-webkit-scrollbar { display: none; }
+@media (max-width: 560px) { .abas-acesso { align-self: stretch; } .abas-acesso button { flex: 1 0 auto; padding: 0 12px; } }
 .fontes-de-acesso { max-height: 420px; overflow-y: auto; }
 .fonte-tipo { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; background: var(--indigo-100); color: var(--indigo-700); font-size: 11px; font-weight: 600; vertical-align: 2px; }
 .fontes-de-acesso .chip-voce { margin-left: 8px; }
