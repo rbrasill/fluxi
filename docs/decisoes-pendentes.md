@@ -151,6 +151,13 @@ Levantadas em 29/12/2026 pela análise de produto do protótipo. Nenhuma trava o
 - O estudo usa 1 crédito por minuto de voz, a US$ 0,062. Com a câmera ligada o tempo todo são cerca de US$ 0,082, fora a leitura das fotos.
 - Sugestão: medir no piloto e dar à câmera medida e preço próprios.
 
+**27. Teste que falta da câmera, nos dois telefones** (adiado pelo Rafael em 29/12/2026)
+- Já confirmado no iPhone e no Android: a Maia vê a câmera, a foto é legível e o microfone continua quando a câmera **liga**.
+- Falta ver: a conversa continua quando a câmera **desliga**? A Maia diz que não vê? A conversa volta depois da tela bloqueada? O iPhone pede a permissão de novo ao ligar a câmera?
+- Como fazer: 1 minuto em cada aparelho, em `/app/laboratorio/demonstracao/prova`, seguindo os passos da tela, e colar o resultado copiado.
+- Enquanto não for feito: o protótipo é construído contando que o microfone pode parar. A tela avisa e oferece "Ligar de novo", sem perder a conversa nem as fotos.
+- Prazo: antes do piloto.
+
 Dois pontos da mesma análise que mudam regras de hoje e precisam entrar no desenho final: quem edita o POP precisa conseguir ler a conversa daquela demonstração (hoje só Gestor e Editor abrem conversas de outras pessoas), e o limite de uma conversa aberta por pessoa em cada processo passaria a ser por POP.
 
 ## Parte 2: já funciona assim, para rever

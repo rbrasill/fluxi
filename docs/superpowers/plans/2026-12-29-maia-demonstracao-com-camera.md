@@ -106,6 +106,8 @@ Feito em 29/12/2026. Além do que está acima, a prova confere três pontos pedi
 | A foto não dá para ler | Tentar resolução maior na prova; se não resolver, voltar ao Rafael |
 | Os três certos | Seguir |
 
+**Resultado (29/12/2026):** 1 e 3 certos nos dois aparelhos; 2 certo ao ligar a câmera e não testado ao desligar. O Rafael adiou o que falta (`docs/decisoes-pendentes.md`, ponto 27). As tarefas 2 a 6 seguem quando ele responder quais ajustes A a H entram, e a tarefa 4 trata o microfone que para como caso esperado.
+
 ### Task 2: O teste guardado
 
 **Files:**

@@ -110,7 +110,7 @@ O que a prova já ensina para as telas, nos dois aparelhos:
 - **0,6 segundo é pouco.** O texto da frase chega até 0,3 segundo antes de o som dela acabar, então a foto sai cerca de 0,3 segundo depois de a Maia terminar de falar. Proposta: contar 1 segundo a partir do fim do som.
 - **Dados do telefone:** 25 MB em pouco menos de 2 minutos, cerca de 13 MB por minuto (no Android, 17). Em 20 minutos com a câmera ligada, de 260 a 350 MB.
 
-**Falta, nos dois aparelhos:** desligar a câmera e continuar falando, e voltar da tela bloqueada.
+**Falta, nos dois aparelhos:** desligar a câmera e continuar falando, e voltar da tela bloqueada. O Rafael adiou este teste em 29/12/2026: está em `docs/decisoes-pendentes.md`, ponto 27, para fazer antes do piloto. Até lá, as telas contam que o microfone pode parar.
 
 ## Quem usa e onde
 
