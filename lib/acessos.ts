@@ -98,3 +98,12 @@ export type AcessosDaPessoa = {
   fontes: { tipo: TipoDeRecurso; id: string; nome: string; caminho: string; papel: Papel | null; origem: 'individual' | 'grupo' | 'padrao' | 'atribuicao'; detalhe: string; restrito: boolean }[];
 };
 export const acessosDaPessoa = (id: string) => api<AcessosDaPessoa>(`/api/acessos/pessoa/${id}`);
+
+// --- Quem acessa cada documento (decisão 334) -----------------------------------------------------------------------
+
+export type DocumentoParaBusca = { tipo: TipoDeRecurso; id: string; nome: string; caminho: string; codigo: string | null; identificacao: string | null };
+/** `parte`: sem papel no recurso, só em algo de dentro dele. `detalhe` e `onde` já vêm escritos ("Grupo Compras", "na área Compras"). */
+export type LinhaDeQuemAcessa = { id: string; nome: string; email: string; papel: Papel | null; alcance: 'admin' | 'total' | 'parte'; edita: boolean; detalhe: string; onde: string };
+export type QuemAcessaORecurso = { recurso: { tipo: TipoDeRecurso; id: string; nome: string; caminho: string; restrito: boolean }; pessoas: LinhaDeQuemAcessa[] };
+export const listarDocumentos = () => api<DocumentoParaBusca[]>('/api/acessos/documentos');
+export const quemAcessa = (recurso: TipoDeRecurso, id: string) => api<QuemAcessaORecurso>(`/api/acessos/quem?recurso=${recurso}&id=${id}`);

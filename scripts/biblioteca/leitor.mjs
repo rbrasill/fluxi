@@ -144,9 +144,10 @@ export default async function (confere) {
   confere('as rotas livres que filtram ou exigem fazem isso no próprio método', semChamada.length === 0, semChamada);
 
   // Ter papel não é ver no INCFlow: quem só consulta também tem papel. Fora do controle de acesso, o certo é perguntar por
-  // `visivel` ou `pode`. Cada uso entra na lista, então um segundo uso no mesmo arquivo também aparece.
+  // `visivel` ou `pode`. Cada uso entra na lista, então um segundo uso no mesmo arquivo também aparece. O segundo uso
+  // permitido é o da tela que mostra quem tem papel em cada documento (decisão 334): ela não libera nada.
   const usosDePapel = ['lib', 'app'].flatMap(codigoDe).filter((f) => f !== 'lib/server/acesso.ts').flatMap((f) => [...ler(f).matchAll(/\.papel\(/g)].map(() => f));
-  confere('papel() fora do controle de acesso: só o uso da Biblioteca', usosDePapel.join() === 'lib/server/biblioteca.ts', usosDePapel);
+  confere('papel() fora do controle de acesso: só a Biblioteca e a consulta de quem acessa', usosDePapel.join() === 'lib/server/biblioteca.ts,lib/server/quem-acessa.ts', usosDePapel);
   // Quem consulta não vê o INCFlow: fora da Biblioteca, `consulta` deixaria passar quem só tem o papel novo.
   const PODEM_CONSULTAR = ['lib/server/acesso.ts', 'lib/server/biblioteca.ts'];
   const usosDeConsulta = ['lib', 'app'].flatMap(codigoDe).filter((f) => /\.consulta\(/.test(ler(f)) && !PODEM_CONSULTAR.includes(f));
