@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChipDoPapel } from '@/components/acesso/ChipDoPapel';
 import { Icone } from '@/components/Icone';
 import { NOME_DO_RECURSO, type TipoDeRecurso } from '@/lib/acesso/papeis';
@@ -9,6 +9,11 @@ import { corDoAvatar, iniciais } from '@/lib/iniciais';
 // Aba "Documentos" do Controle de acesso (decisão 334): o administrador busca um POP, processo, área ou organização e vê
 // quem tem acesso, com o papel que vale e de onde ele vem. Só consulta: nada aqui muda um acesso.
 //
+// O papel no lugar não conta tudo: quem é Leitor da biblioteca na organização pode ser Editor de uma área dela. A linha diz
+// isso em "Também", e essas pessoas têm um filtro próprio, para não parecerem só leitoras.
+//
+// Os acessos mudam nas outras abas: a cada volta a esta, a lista de documentos e a consulta aberta são pedidas de novo.
+//
 // Teclado da busca, como no seletor de pessoa: setas percorrem, Enter escolhe, Esc fecha.
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Tente de novo em instantes.');
@@ -17,12 +22,13 @@ const ICONE: Record<TipoDeRecurso, string> = { organizacao: 'empresa', area: 'ar
 const ORDEM: TipoDeRecurso[] = ['pop', 'processo', 'area', 'organizacao'];
 const MAXIMO = 8; // sugestões à vista
 
-type Filtro = 'todas' | 'editam' | 'leem' | 'biblioteca' | 'parte';
-const FILTROS: { id: Filtro; rotulo: string }[] = [{ id: 'todas', rotulo: 'Todas' }, { id: 'editam', rotulo: 'Editam' }, { id: 'leem', rotulo: 'Só leem' }, { id: 'biblioteca', rotulo: 'Só Biblioteca' }, { id: 'parte', rotulo: 'Só parte' }];
-/** Em que filtro a pessoa cai: cada uma em um só. */
-const filtroDe = (l: LinhaDeQuemAcessa): Filtro => (l.edita ? 'editam' : l.alcance === 'parte' ? 'parte' : l.papel === 'leitor_biblioteca' ? 'biblioteca' : 'leem');
+type Filtro = 'todas' | 'editam' | 'leem' | 'biblioteca' | 'mais' | 'parte';
+const FILTROS: { id: Filtro; rotulo: string }[] = [{ id: 'todas', rotulo: 'Todas' }, { id: 'editam', rotulo: 'Editam' }, { id: 'leem', rotulo: 'Só leem' }, { id: 'biblioteca', rotulo: 'Só Biblioteca' }, { id: 'mais', rotulo: 'Com mais acesso' }, { id: 'parte', rotulo: 'Só parte' }];
+/** Em que filtro a pessoa cai: cada uma em um só. Quem não edita o documento, mas tem algo além do papel, fica em "Com mais acesso". */
+const filtroDe = (l: LinhaDeQuemAcessa): Filtro => (l.edita ? 'editam' : l.alcance === 'parte' ? 'parte' : l.mais ? 'mais' : l.papel === 'leitor_biblioteca' ? 'biblioteca' : 'leem');
 
-export function QuemAcessa() {
+/** `ativa`: a aba está à vista. */
+export function QuemAcessa({ ativa = true }: { ativa?: boolean }) {
   const id = useId();
   const [docs, setDocs] = useState<DocumentoParaBusca[] | null>(null);
   const [busca, setBusca] = useState('');
@@ -31,10 +37,28 @@ export function QuemAcessa() {
   const [escolhido, setEscolhido] = useState<DocumentoParaBusca | null>(null);
   const [dados, setDados] = useState<QuemAcessaORecurso | null>(null);
   const [erro, setErro] = useState('');
+  const [erroDaLista, setErroDaLista] = useState(''); // a lista de documentos não veio: a busca não pode dizer "nenhum"
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const pedido = useRef(0); // a resposta de um documento anterior não toma o lugar da do atual
+  const pedindoALista = useRef(false);
+  const aberta = useRef<DocumentoParaBusca | null>(null); // a consulta à vista, para pedir de novo na volta à aba
 
-  useEffect(() => { listarDocumentos().then(setDocs).catch((e) => { setErro(msg(e)); setDocs([]); }); }, []);
+  const carregarLista = useCallback(() => {
+    if (pedindoALista.current) return;
+    pedindoALista.current = true;
+    // Se uma atualização falha, a lista que já veio continua valendo.
+    listarDocumentos().then((d) => { setDocs(d); setErroDaLista(''); }).catch((e) => setErroDaLista(msg(e))).finally(() => { pedindoALista.current = false; });
+  }, []);
+  /** Pede quem acessa o documento. A lista anterior, se houver, fica até a resposta chegar. */
+  const consultar = useCallback((d: DocumentoParaBusca) => {
+    const meu = ++pedido.current;
+    quemAcessa(d.tipo, d.id).then((r) => { if (pedido.current === meu) { setDados(r); setErro(''); } }).catch((e) => { if (pedido.current === meu) { setDados(null); setErro(msg(e)); } });
+  }, []);
+  useEffect(() => {
+    if (!ativa) return;
+    carregarLista();
+    if (aberta.current) consultar(aberta.current);
+  }, [ativa, carregarLista, consultar]);
 
   const termo = semAcento(busca.trim());
   const achados = useMemo(() => {
@@ -43,15 +67,16 @@ export function QuemAcessa() {
       .sort((a, b) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo) || a.nome.localeCompare(b.nome, 'pt-BR'));
   }, [docs, termo]);
   const sugestoes = achados.slice(0, MAXIMO);
-  const mostrando = aberto && !!termo && docs !== null;
+  // Sem a lista: enquanto ela chega, "Carregando…"; se não veio, nada, e o aviso de erro fica.
+  const mostrando = aberto && !!termo && (docs !== null || !erroDaLista);
 
   function escolher(d: DocumentoParaBusca) {
-    const meu = ++pedido.current;
+    aberta.current = d;
     setEscolhido(d); setBusca(d.nome); setAberto(false); setDados(null); setErro(''); setFiltro('todas');
-    quemAcessa(d.tipo, d.id).then((r) => { if (pedido.current === meu) setDados(r); }).catch((e) => { if (pedido.current === meu) setErro(msg(e)); });
+    consultar(d);
   }
   function limpar() {
-    pedido.current++;
+    pedido.current++; aberta.current = null;
     setBusca(''); setEscolhido(null); setDados(null); setErro(''); setAberto(false);
   }
   function tecla(e: React.KeyboardEvent) {
@@ -64,7 +89,7 @@ export function QuemAcessa() {
   }
 
   const contagem = useMemo(() => {
-    const c: Record<Filtro, number> = { todas: dados?.pessoas.length ?? 0, editam: 0, leem: 0, biblioteca: 0, parte: 0 };
+    const c: Record<Filtro, number> = { todas: dados?.pessoas.length ?? 0, editam: 0, leem: 0, biblioteca: 0, mais: 0, parte: 0 };
     for (const l of dados?.pessoas ?? []) c[filtroDe(l)]++;
     return c;
   }, [dados]);
@@ -78,7 +103,7 @@ export function QuemAcessa() {
           <input role="combobox" aria-label="Buscar POP, processo, área ou organização" aria-expanded={mostrando} aria-controls={`${id}-lista`} aria-autocomplete="list"
             aria-activedescendant={mostrando && sugestoes.length ? `${id}-${Math.min(ativo, sugestoes.length - 1)}` : undefined}
             value={busca} placeholder="Buscar POP, processo, área ou organização" autoComplete="off"
-            onChange={(e) => { setBusca(e.target.value); setAtivo(0); setAberto(true); }} onFocus={() => setAberto(true)} onBlur={() => setAberto(false)} onKeyDown={tecla} />
+            onChange={(e) => { setBusca(e.target.value); setAtivo(0); setAberto(true); }} onFocus={() => { setAberto(true); if (!docs) carregarLista(); }} onBlur={() => setAberto(false)} onKeyDown={tecla} />
           {busca && <button type="button" className="btn btn-ghost btn-icon quem-limpar" onClick={limpar} aria-label="Limpar" title="Limpar"><Icone nome="fechar" tamanho={16} /></button>}
         </label>
         {mostrando && (
@@ -92,12 +117,13 @@ export function QuemAcessa() {
                 </li>
               ))}
             </ul>
-            {achados.length === 0 && <p className="quem-nenhum">Nenhum documento com “{busca.trim()}”.</p>}
+            {docs === null ? <p className="quem-nenhum">Carregando…</p> : achados.length === 0 && <p className="quem-nenhum">Nenhum documento com “{busca.trim()}”.</p>}
             {achados.length > MAXIMO && <p className="quem-mais">Mais {achados.length - MAXIMO}. Continue digitando.</p>}
           </div>
         )}
       </div>
 
+      {erroDaLista && !docs && <p className="form-erro" role="alert">{erroDaLista}</p>}
       {erro && <p className="form-erro" role="alert">{erro}</p>}
       {escolhido && !dados && !erro && <p className="notice">Carregando…</p>}
       {dados && (
@@ -123,7 +149,7 @@ export function QuemAcessa() {
                     <span className={`avatar avatar-grande avatar-${corDoAvatar(l.email)}`} aria-hidden="true">{iniciais(l.nome)}</span>
                     <span className="quem-nome"><strong>{l.nome}</strong><small>{l.email}</small></span>
                     <span className="quem-papel"><ChipDoPapel papel={l.alcance === 'total' ? l.papel! : l.alcance} /></span>
-                    <span className="quem-motivo">{l.detalhe}{l.onde && <small>{l.onde}</small>}</span>
+                    <span className="quem-motivo">{l.detalhe}{l.onde && <small>{l.onde}</small>}{l.mais && <small>Também: {l.mais}</small>}</span>
                   </li>
                 ))}
               </ul>

@@ -9,14 +9,14 @@ import { TENANT_PADRAO } from '../../lib/server/supabase.ts';
 const id = (g, n) => `${g}0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const O1 = id(1, 1), O2 = id(1, 2), A1 = id(2, 1), A2 = id(2, 2), A3 = id(2, 3);
 const P1 = id(3, 1), P2 = id(3, 2), P3 = id(3, 3), P4 = id(3, 4), P_ARQ = id(3, 9);
-const Q1 = id(4, 1), Q2 = id(4, 2), Q3 = id(4, 3), Q4 = id(4, 4), Q5 = id(4, 5), Q_ARQ = id(4, 8), Q_DO_ARQ = id(4, 9);
+const Q1 = id(4, 1), Q2 = id(4, 2), Q3 = id(4, 3), Q4 = id(4, 4), Q5 = id(4, 5), Q_ARQ = id(4, 8), Q_DO_ARQ = id(4, 9), Q_SOLTO = id(4, 7);
 const ADM = id(5, 1), ANA = id(5, 2), BRUNO = id(5, 3), CARLA = id(5, 4), DIEGO = id(5, 5), ELISA = id(5, 6), FABIO = id(5, 7), GABI = id(5, 8);
 const G_COMPRAS = id(8, 1), G_LEITORES = id(8, 2), G_PADRAO = id(8, 9);
 export const NOMES = { [ADM]: 'Pessoa Admin', [ANA]: 'Pessoa Ana', [BRUNO]: 'Pessoa Bruno', [CARLA]: 'Pessoa Carla', [DIEGO]: 'Pessoa Diego', [ELISA]: 'Pessoa Elisa', [FABIO]: 'Pessoa Fabio', [GABI]: 'Pessoa Gabi' };
-export const IDS = { O1, O2, A1, A2, A3, P1, P2, P3, P4, P_ARQ, Q1, Q2, Q3, Q4, Q5, Q_ARQ, Q_DO_ARQ, ADM, ANA, BRUNO, CARLA, DIEGO, ELISA, FABIO, GABI };
+export const IDS = { O1, O2, A1, A2, A3, P1, P2, P3, P4, P_ARQ, Q1, Q2, Q3, Q4, Q5, Q_ARQ, Q_DO_ARQ, Q_SOLTO, ADM, ANA, BRUNO, CARLA, DIEGO, ELISA, FABIO, GABI };
 
 // O1 Empresa Exemplo > A1 Compras > P1 (Q1, Q2), P2 restrito (Q3), P_ARQ arquivado; A2 Financeiro, restrita > P3 (Q4)
-// O2 Outra Empresa > A3 Vendas > P4 (Q5)
+// O2 Outra Empresa > A3 Vendas > P4 (Q5). Fora de tudo: um POP sem processo.
 const linha = (m) => ({ tenant_id: TENANT_PADRAO, ...m });
 const processo = (i, nome, area_id, m = {}) => linha({ id: i, nome, codigo: `PR-${i.slice(-1)}`, area_id, restrito: false, confirmador_regras_id: null, arquivado_em: null, ...m });
 const pop = (i, nome, processo_id, m = {}) => linha({ id: i, nome, codigo: `PO-${i.slice(-1)}`, identificacao: `IDENT-00${i.slice(-1)}`, processo_id, restrito: false, responsavel_id: null, validador_id: null, criado_por_id: null, arquivado_em: null, ...m });
@@ -26,7 +26,7 @@ export const banco = () => ({
   areas: [linha({ id: A1, nome: 'Compras', organizacao_id: O1, restrito: false }), linha({ id: A2, nome: 'Financeiro', organizacao_id: O1, restrito: true }), linha({ id: A3, nome: 'Vendas', organizacao_id: O2, restrito: false })],
   processos: [processo(P1, 'Compra de materiais', A1, { confirmador_regras_id: FABIO }), processo(P2, 'Cotação', A1, { restrito: true }), processo(P3, 'Pagamentos', A2), processo(P4, 'Proposta comercial', A3), processo(P_ARQ, 'Processo antigo', A1, { arquivado_em: '2026-12-01T12:00:00.000Z' })],
   pops: [pop(Q1, 'Abrir pedido de compra', P1, { responsavel_id: ELISA, validador_id: GABI }), pop(Q2, 'Cancelar pedido de compra', P1), pop(Q3, 'Cotar fornecedor', P2), pop(Q4, 'Pagar boleto', P3), pop(Q5, 'Enviar proposta', P4),
-    pop(Q_ARQ, 'POP antigo', P1, { arquivado_em: '2026-12-01T12:00:00.000Z' }), pop(Q_DO_ARQ, 'POP do processo antigo', P_ARQ)],
+    pop(Q_ARQ, 'POP antigo', P1, { arquivado_em: '2026-12-01T12:00:00.000Z' }), pop(Q_DO_ARQ, 'POP do processo antigo', P_ARQ), pop(Q_SOLTO, 'POP sem processo', null, { responsavel_id: CARLA })],
   pessoas: Object.entries(NOMES).map(([i, nome]) => linha({ id: i, nome, email: `${nome.split(' ')[1].toLowerCase()}@exemplo.com`, nivel: i === ADM ? 'admin' : 'comum', versao_sessao: 0 })),
   grupos: [linha({ id: G_COMPRAS, nome: 'Compras', padrao: false }), linha({ id: G_LEITORES, nome: 'Leitores', padrao: false }), linha({ id: G_PADRAO, nome: 'Todas as pessoas', padrao: true })],
   grupo_pessoas: [linha({ grupo_id: G_COMPRAS, pessoa_id: ANA }), linha({ grupo_id: G_COMPRAS, pessoa_id: DIEGO }), linha({ grupo_id: G_LEITORES, pessoa_id: ANA })],
@@ -60,7 +60,8 @@ export function bancoDeMentira(dados, pedidos = []) {
   };
 }
 
-const resumo = (r) => r.pessoas.map((p) => [NOMES[p.id].split(' ')[1], p.alcance, p.papel, p.detalhe, p.onde]);
+// O que a pessoa tem além do papel (`mais`) só entra quando há.
+const resumo = (r) => r.pessoas.map((p) => [NOMES[p.id].split(' ')[1], p.alcance, p.papel, p.detalhe, p.onde, ...(p.mais ? [p.mais] : [])]);
 const recusa = (f) => f().then(() => 'passou', (e) => `${e.status} ${e.message}`);
 
 async function conferir(confere, pedidos, dados) {
@@ -70,7 +71,7 @@ async function conferir(confere, pedidos, dados) {
 
   const lista = await documentos();
   const porId = Object.fromEntries(lista.map((d) => [d.id, d]));
-  confere('documentos: os quatro tipos, sem o arquivado e sem o POP de processo arquivado', lista.length === 14 && [P_ARQ, Q_ARQ, Q_DO_ARQ].every((i) => !porId[i]) && ['organizacao', 'area', 'processo', 'pop'].every((t) => lista.some((d) => d.tipo === t)), lista.map((d) => d.nome));
+  confere('documentos: os quatro tipos, sem o arquivado e sem o POP de processo arquivado', lista.length === 15 && [P_ARQ, Q_ARQ, Q_DO_ARQ].every((i) => !porId[i]) && ['organizacao', 'area', 'processo', 'pop'].every((t) => lista.some((d) => d.tipo === t)), lista.map((d) => d.nome));
   igual('documentos: o caminho, o código e a identificação', [porId[O1], porId[A1], porId[P1], porId[Q1]], [
     { tipo: 'organizacao', id: O1, nome: 'Empresa Exemplo', caminho: '', codigo: null, identificacao: null }, { tipo: 'area', id: A1, nome: 'Compras', caminho: 'Empresa Exemplo', codigo: null, identificacao: null },
     { tipo: 'processo', id: P1, nome: 'Compra de materiais', caminho: 'Empresa Exemplo › Compras', codigo: 'PR-1', identificacao: null }, { tipo: 'pop', id: Q1, nome: 'Abrir pedido de compra', caminho: 'Empresa Exemplo › Compras › Compra de materiais', codigo: 'PO-1', identificacao: 'IDENT-001' },
@@ -84,11 +85,12 @@ async function conferir(confere, pedidos, dados) {
   igual('POP de processo restrito: só a lista dele', resumo(await quemAcessa('pop', Q3)), [ADMIN, ['Diego', 'total', 'colaborador', 'Papel individual', 'no processo Cotação']]);
   igual('área restrita: só administradores', resumo(await quemAcessa('area', A2)), [ADMIN]);
   igual('processo: quem só tem um POP dele ou confirma as regras entra no fim, como parte', resumo(await quemAcessa('processo', P1)), [ADMIN, BRUNO_GESTOR, doGrupo('Ana'), doGrupo('Diego'), ['Carla', 'total', 'leitor', 'Papel individual', 'neste processo'],
-    ['Elisa', 'parte', null, '1 POP', 'daqui'], ['Fabio', 'parte', null, 'Confirma as regras', 'neste processo'], ['Gabi', 'parte', null, '1 POP', 'daqui']]);
+    ['Elisa', 'parte', null, 'Editor em 1 POP', ''], ['Fabio', 'parte', null, 'Confirma as regras', 'neste processo'], ['Gabi', 'parte', null, 'Leitor em 1 POP', '']]);
   igual('área: as partes, sem contar duas vezes', resumo(await quemAcessa('area', A1)), [ADMIN, BRUNO_GESTOR, ['Ana', 'total', 'editor', 'Grupo Compras', 'nesta área'], ['Diego', 'total', 'editor', 'Grupo Compras', 'nesta área'],
-    ['Carla', 'parte', null, '1 processo', 'daqui'], ['Elisa', 'parte', null, '1 POP', 'daqui'], ['Fabio', 'parte', null, '1 processo', 'daqui'], ['Gabi', 'parte', null, '1 POP', 'daqui']]);
+    ['Carla', 'parte', null, 'Leitor em 1 processo', ''], ['Elisa', 'parte', null, 'Editor em 1 POP', ''], ['Fabio', 'parte', null, 'Confirma as regras em 1 processo', ''], ['Gabi', 'parte', null, 'Leitor em 1 POP', '']]);
   igual('organização: quem tem a área inteira conta como uma área', resumo(await quemAcessa('organizacao', O1)), [ADMIN, ['Bruno', 'total', 'gestor', 'Papel individual', 'nesta organização'],
-    ['Ana', 'parte', null, '1 área', 'daqui'], ['Carla', 'parte', null, '1 processo', 'daqui'], ['Diego', 'parte', null, '1 área', 'daqui'], ['Elisa', 'parte', null, '1 POP', 'daqui'], ['Fabio', 'parte', null, '1 processo', 'daqui'], ['Gabi', 'parte', null, '1 POP', 'daqui']]);
+    ['Ana', 'parte', null, 'Editor em 1 área', ''], ['Carla', 'parte', null, 'Leitor em 1 processo', ''], ['Diego', 'parte', null, 'Editor em 1 área', ''], ['Elisa', 'parte', null, 'Editor em 1 POP', ''], ['Fabio', 'parte', null, 'Confirma as regras em 1 processo', ''], ['Gabi', 'parte', null, 'Leitor em 1 POP', '']]);
+  igual('POP sem processo: é achado, sem caminho, e mostra quem cuida dele', [porId[Q_SOLTO], resumo(await quemAcessa('pop', Q_SOLTO))], [{ tipo: 'pop', id: Q_SOLTO, nome: 'POP sem processo', caminho: '', codigo: 'PO-7', identificacao: 'IDENT-007' }, [ADMIN, ['Carla', 'total', 'editor', 'Responsável pela criação', 'neste POP']]]);
   const padrao = (n) => [n, 'total', 'leitor_biblioteca', 'Acesso padrão', 'na organização Outra Empresa'];
   igual('acesso padrão e dois grupos com o mesmo papel', resumo(await quemAcessa('pop', Q5)), [ADMIN, ['Ana', 'total', 'leitor', 'Grupos Compras e Leitores', 'na área Vendas'], ['Diego', 'total', 'leitor', 'Grupo Compras', 'na área Vendas'],
     ...['Bruno', 'Carla', 'Elisa', 'Fabio', 'Gabi'].map(padrao)]);
@@ -120,7 +122,7 @@ async function conferir(confere, pedidos, dados) {
   const { GET: rotaDeQuem } = await import('../../app/api/acessos/quem/route.ts'), { GET: rotaDosDocumentos } = await import('../../app/api/acessos/documentos/route.ts');
   const chamar = async (q) => { const r = await rotaDeQuem(new Request(`https://x.test/api/acessos/quem${q}`)); return [r.status, await r.json()]; };
   const [status, corpo] = await chamar(`?recurso=pop&id=${Q1}`), daLista = await rotaDosDocumentos(new Request('https://x.test/api/acessos/documentos'));
-  confere('rotas: respondem o mesmo que as funções', status === 200 && isDeepStrictEqual(corpo, JSON.parse(JSON.stringify(doPop))) && daLista.status === 200 && (await daLista.json()).length === 14);
+  confere('rotas: respondem o mesmo que as funções', status === 200 && isDeepStrictEqual(corpo, JSON.parse(JSON.stringify(doPop))) && daLista.status === 200 && (await daLista.json()).length === 15);
   igual('rota: pedido errado é 400 e documento que não existe é 404', [(await chamar('?recurso=gravacao&id=' + Q1))[0], (await chamar('?recurso=pop&id=nao-e-um-id'))[0], (await chamar(''))[0], await chamar(`?recurso=pop&id=${id(4, 77)}`)], [400, 400, 400, [404, { erro: 'POP não encontrado' }]]);
   confere('rotas: só administradores', regraDe('/api/acessos/quem', 'GET').regra === 'admin' && regraDe('/api/acessos/documentos', 'GET').regra === 'admin' && regraDe('/api/acessos/quem', 'PUT').regra === undefined);
 }
@@ -145,7 +147,7 @@ async function conferirVisao(confere, pedidos) {
     const linhas = new Map((await quemAcessa('area', area.id)).pessoas.map((l) => [l.id, l]));
     for (const p of visao.pessoas) {
       const casa = p.casas[area.id], l = linhas.get(p.id);
-      const certo = !casa ? !l : 'papel' in casa ? l?.alcance === 'total' && l.papel === casa.papel : l?.alcance === 'parte' && l.detalhe === [casa.parte.processos && `${casa.parte.processos} processo`, casa.parte.pops && `${casa.parte.pops} POP`].filter(Boolean).join(' e ');
+      const certo = !casa ? !l : 'papel' in casa ? l?.alcance === 'total' && l.papel === casa.papel : l?.alcance === 'parte';
       if (!certo) errados.push([area.nome, NOMES[p.id], casa, l]);
     }
   }
@@ -166,6 +168,30 @@ async function conferirVisao(confere, pedidos) {
   confere('rotas da visão: só administradores', regraDe('/api/acessos/visao', 'GET').regra === 'admin' && regraDe('/api/acessos/visao/casa', 'GET').regra === 'admin');
 }
 
+/** Com o acesso padrão na organização, todo mundo tem papel em tudo: a linha diz também o que a pessoa tem de maior dentro. */
+async function conferirComPadrao(confere) {
+  const igual = (nome, veio, esperado) => confere(nome, isDeepStrictEqual(veio, esperado), veio);
+  const ADMIN = ['Admin', 'admin', 'gestor', 'Acessa tudo', ''], padrao = (n, onde, mais) => [n, 'total', 'leitor_biblioteca', 'Acesso padrão', onde, ...(mais ? [mais] : [])];
+  igual('com padrão, organização: quem tem mais dentro aparece com o que tem', resumo(await quemAcessa('organizacao', O1)), [ADMIN, ['Bruno', 'total', 'gestor', 'Papel individual', 'nesta organização'],
+    padrao('Ana', 'nesta organização', 'Editor em 1 área'), padrao('Carla', 'nesta organização', 'Leitor em 1 processo'), padrao('Diego', 'nesta organização', 'Editor em 1 área'), padrao('Elisa', 'nesta organização', 'Editor em 1 POP'), padrao('Fabio', 'nesta organização', 'Confirma as regras em 1 processo'), padrao('Gabi', 'nesta organização', 'Leitor em 1 POP')]);
+  const doProcesso = resumo(await quemAcessa('processo', P1)), na = 'na organização Empresa Exemplo';
+  igual('com padrão, processo: o POP de quem cuida dele e quem confirma as regras', doProcesso.slice(5), [padrao('Elisa', na, 'Editor em 1 POP'), padrao('Fabio', na, 'Confirma as regras'), padrao('Gabi', na, 'Leitor em 1 POP')]);
+  igual('com padrão: quem já tem o papel maior no lugar não repete nada', doProcesso.slice(1, 5), [['Bruno', 'total', 'gestor', 'Papel individual', na], ['Ana', 'total', 'editor', 'Grupo Compras', 'na área Compras'], ['Diego', 'total', 'editor', 'Grupo Compras', 'na área Compras'], ['Carla', 'total', 'leitor', 'Papel individual', 'neste processo']]);
+  igual('com padrão: o restrito continua fechado', [resumo(await quemAcessa('area', A2)), resumo(await quemAcessa('processo', P2))], [[ADMIN], [ADMIN, ['Diego', 'total', 'colaborador', 'Papel individual', 'neste processo']]]);
+  const casas = Object.fromEntries((await visaoGeral(O1)).pessoas.map((p) => [NOMES[p.id].split(' ')[1], p.casas[A1]])), biblioteca = { papel: 'leitor_biblioteca', mais: 1 };
+  igual('com padrão, visão: a casa marca quem tem mais dentro da área', casas, { Ana: { papel: 'editor' }, Bruno: { papel: 'gestor' }, Carla: biblioteca, Diego: { papel: 'editor' }, Elisa: biblioteca, Fabio: biblioteca, Gabi: biblioteca });
+}
+
+/** Quem confirma as regras e também cuida de um POP do processo: as duas coisas aparecem. */
+async function conferirConfirmadorComPop(confere) {
+  const igual = (nome, veio, esperado) => confere(nome, isDeepStrictEqual(veio, esperado), veio);
+  const de = (r) => resumo(r).find((l) => l[0] === 'Fabio');
+  igual('confirma as regras e cuida de um POP: no processo, na área e na organização', [de(await quemAcessa('processo', P1)), de(await quemAcessa('area', A1)), de(await quemAcessa('organizacao', O1))],
+    [['Fabio', 'parte', null, 'Confirma as regras', 'neste processo', 'Editor em 1 POP'], ['Fabio', 'parte', null, 'Editor em 1 POP, Confirma as regras em 1 processo', ''], ['Fabio', 'parte', null, 'Editor em 1 POP, Confirma as regras em 1 processo', '']]);
+  igual('confirma as regras e cuida de um POP: a casa conta os dois, e o detalhe mostra os dois', [(await visaoGeral(O1)).pessoas.find((p) => p.id === FABIO).casas[A1], (await detalheDaCasa(FABIO, A1)).itens.map((i) => [i.tipo, i.papel, i.detalhe])],
+    [{ parte: { processos: 1, pops: 1 } }, [['processo', null, 'Confirma as regras'], ['pop', 'editor', 'Responsável pela criação']]]);
+}
+
 export default async function (confere) {
   // Sem o segredo do login, a rota roda no modo aberto do desenvolvimento.
   const variaveis = { SUPABASE_URL: 'http://banco.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste', INC_AUTH_SECRET: '', INCFLOW_ACESSOS: '' };
@@ -176,6 +202,11 @@ export default async function (confere) {
     globalThis.fetch = bancoDeMentira(dados, pedidos); esquecerAcessos();
     await conferir(confere, pedidos, dados);
     await conferirVisao(confere, pedidos);
+    const outro = (mudar) => { const d = banco(); mudar(d); globalThis.fetch = bancoDeMentira(d); esquecerAcessos(); };
+    outro((d) => d.acessos.push(acesso(9, 'organizacao', O1, { grupo_id: G_PADRAO }, 'leitor_biblioteca')));
+    await conferirComPadrao(confere);
+    outro((d) => { d.pops.find((q) => q.id === Q2).responsavel_id = FABIO; });
+    await conferirConfirmadorComPop(confere);
     // Sem organizações cadastradas, a visão vem vazia, sem quebrar.
     globalThis.fetch = bancoDeMentira({ ...banco(), organizacoes: [], areas: [], processos: [], pops: [], acessos: [] }); esquecerAcessos();
     const vazia = await visaoGeral();

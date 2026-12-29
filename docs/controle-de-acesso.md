@@ -110,7 +110,7 @@ Não há lista de acessos por aba. O que é sensível é uma capacidade do papel
 
 - **Controle de acesso** (antiga "Pessoas e acessos", só administradores): abas Pessoas, Documentos, Grupos e Papéis. O Histórico saiu por enquanto (decisão 185).
   - Pessoas: o nível passa a ser Usuário ou Administrador. Quem ainda não recebeu acesso aparece com a marca "Sem acesso". Com um acesso padrão definido em alguma organização, mesmo Leitor da biblioteca, ninguém aparece com a marca.
-  - Documentos (decisão 334): busca um POP, processo, área ou organização e mostra quem tem acesso, com o papel que vale e de onde ele vem. Só consulta.
+  - Documentos (decisão 334): busca um POP, processo, área ou organização e mostra quem tem acesso, com o papel que vale e de onde ele vem. Só consulta. Quem tem um papel maior em algo de dentro (Editor de uma área, responsável por um POP) aparece com "Também", e fica no filtro "Com mais acesso".
   - **Por que esta pessoa tem acesso:** o botão de escudo em cada pessoa lista tudo o que dá acesso a ela, com a origem (acesso padrão, grupo, papel individual ou atribuição).
 - **Botão "Acessos"** na página da Organização, da Área, do Processo e do POP (para quem é Gestor ali): define o acesso padrão, inclui pessoas e grupos com um papel, muda ou tira, liga o acesso restrito e mostra o que vem herdado e o que nasce de atribuição. A escolha é por busca, em duas abas (Pessoas e Grupos), e o link "Ver o que cada papel pode" abre a tabela de papéis ali mesmo.
 - Quem restringe uma área ou processo sem estar na lista dele entra como Gestor, para não se trancar do lado de fora.

@@ -1,5 +1,5 @@
 import 'server-only';
-import { NOME_DO_RECURSO, PAPEIS, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
+import { NOME_DO_PAPEL, NOME_DO_RECURSO, PAPEIS, type Papel, type TipoDeRecurso } from '@/lib/acesso/papeis';
 import { acessosAtivos, acessosDeTodos, popComoNivel, type Acesso, type Explicacao } from './acesso';
 import { ErroApi } from './http';
 import type { Pessoa } from './login';
@@ -10,13 +10,16 @@ import { TENANT_PADRAO, supabase } from './supabase';
 //
 // O papel e o motivo vêm de `Acesso.explicar`, a mesma conta que o servidor usa para liberar ou negar: a tela nunca diz
 // algo diferente do que vale. Arquivado não entra. O convite para uma conversa com a Maia não é acesso ao documento.
+//
+// O papel no lugar não conta tudo: com o acesso padrão, todo mundo tem um papel na organização, e alguns têm mais numa
+// área ou num POP de dentro. Por isso cada linha diz também o que a pessoa tem de maior dentro do lugar (`subidasDe`).
 
 type Ref = { id: string; nome: string };
 type Mapa = {
   organizacoes: Map<string, Ref>;
   areas: Map<string, Ref & { organizacao_id: string; restrito: boolean }>;
   processos: Map<string, Ref & { codigo: string; area_id: string; restrito: boolean }>;
-  pops: Map<string, Ref & { codigo: string; identificacao: string; processo_id: string; restrito: boolean }>;
+  pops: Map<string, Ref & { codigo: string; identificacao: string; processo_id: string | null; restrito: boolean }>;
   areasDaOrganizacao: Map<string, string[]>;
   processosDaArea: Map<string, string[]>;
   popsDoProcesso: Map<string, string[]>;
@@ -38,7 +41,7 @@ const agrupar = <T extends { id: string }>(itens: Iterable<T>, pai: (x: T) => st
   return m;
 };
 
-/** Tudo o que não está arquivado, com os nomes e quem está dentro de quem. O POP de processo arquivado fica de fora. */
+/** Tudo o que não está arquivado, com os nomes e quem está dentro de quem. O POP de processo arquivado fica de fora; o POP sem processo entra, sem caminho. */
 async function mapa(): Promise<Mapa> {
   const popRestringe = await popComoNivel();
   const [o, a, p, q] = await Promise.all([
@@ -50,10 +53,10 @@ async function mapa(): Promise<Mapa> {
   const organizacoes = new Map(o.map((x) => [x.id, { id: x.id, nome: x.nome }]));
   const areas = new Map(a.filter((x) => x.organizacao_id && organizacoes.has(x.organizacao_id)).map((x) => [x.id, { id: x.id, nome: x.nome, organizacao_id: x.organizacao_id!, restrito: !!x.restrito }]));
   const processos = new Map(p.filter((x) => !x.arquivado_em && x.area_id && areas.has(x.area_id)).map((x) => [x.id, { id: x.id, nome: x.nome, codigo: x.codigo, area_id: x.area_id!, restrito: !!x.restrito }]));
-  const pops = new Map(q.filter((x) => !x.arquivado_em && x.processo_id && processos.has(x.processo_id)).map((x) => [x.id, { id: x.id, nome: x.nome, codigo: x.codigo, identificacao: x.identificacao ?? '', processo_id: x.processo_id!, restrito: !!x.restrito }]));
+  const pops = new Map(q.filter((x) => !x.arquivado_em && (!x.processo_id || processos.has(x.processo_id))).map((x) => [x.id, { id: x.id, nome: x.nome, codigo: x.codigo, identificacao: x.identificacao ?? '', processo_id: x.processo_id, restrito: !!x.restrito }]));
   return {
     organizacoes, areas, processos, pops,
-    areasDaOrganizacao: agrupar(areas.values(), (x) => x.organizacao_id), processosDaArea: agrupar(processos.values(), (x) => x.area_id), popsDoProcesso: agrupar(pops.values(), (x) => x.processo_id),
+    areasDaOrganizacao: agrupar(areas.values(), (x) => x.organizacao_id), processosDaArea: agrupar(processos.values(), (x) => x.area_id), popsDoProcesso: agrupar([...pops.values()].filter((x) => x.processo_id), (x) => x.processo_id!),
   };
 }
 
@@ -90,6 +93,9 @@ export async function documentos(): Promise<DocumentoParaBusca[]> {
 
 // --- Quem acessa um recurso ---
 
+/** O papel que vale para a pessoa no lugar. O único uso de `papel` aqui: a tela informa, não libera. */
+const papelEm = (a: Acesso, tipo: TipoDeRecurso, id: string) => a.papel(tipo, id);
+
 /** O que a pessoa alcança dentro de um lugar em que não tem papel. Cada coisa é contada uma vez, pelo nível mais alto. */
 export type Parte = { areas: number; processos: number; pops: number };
 
@@ -97,11 +103,12 @@ export type Parte = { areas: number; processos: number; pops: number };
 export function parteDe(a: Acesso, m: Mapa, tipo: TipoDeRecurso, id: string): Parte | null {
   const parte: Parte = { areas: 0, processos: 0, pops: 0 };
   // Qualquer papel conta, até o de quem só consulta na Biblioteca: a tela diz quem alcança o documento, não quem o vê no INCFlow.
-  const tem = (t: TipoDeRecurso, i: string) => !!a.papel(t, i);
+  const tem = (t: TipoDeRecurso, i: string) => !!papelEm(a, t, i);
   const doProcesso = (p: string, coberto: boolean) => {
-    const meu = coberto || tem('processo', p) || a.confirma(p);
-    if (meu && !coberto) parte.processos++;
-    if (!meu) for (const q of m.popsDoProcesso.get(p) ?? []) if (tem('pop', q)) parte.pops++;
+    // Só o papel no processo cobre os POPs dele: quem apenas confirma as regras não tem papel neles.
+    const comPapel = coberto || tem('processo', p);
+    if (!coberto && (comPapel || a.confirma(p))) parte.processos++;
+    if (!comPapel) for (const q of m.popsDoProcesso.get(p) ?? []) if (tem('pop', q)) parte.pops++;
   };
   const daArea = (x: string, contar: boolean) => {
     const minha = contar && tem('area', x);
@@ -119,9 +126,49 @@ const lista = (partes: string[]) => (partes.length < 2 ? partes.join('') : `${pa
 /** "1 área", "2 processos e 1 POP". */
 export const textoDaParte = (p: Parte) => lista([p.areas && plural(p.areas, 'área', 'áreas'), p.processos && plural(p.processos, 'processo', 'processos'), p.pops && plural(p.pops, 'POP', 'POPs')].filter((x): x is string => !!x));
 
+/** Do menor para o maior; sem papel, zero. */
+const peso = (p: Papel | null) => (p ? PAPEIS.length - PAPEIS.findIndex((x) => x.id === p) : 0);
+/** Onde, dentro de um lugar, o papel da pessoa sobe, por papel; e de quantos processos dali ela confirma as regras. */
+type Subidas = { porPapel: Map<Papel, Parte>; confirma: number };
+
+/**
+ * O que a pessoa tem dentro do lugar acima do papel que tem nele. Cada ponto em que o papel sobe conta uma vez, pelo papel
+ * de lá: Editor de uma área dentro da organização é "1 área", e os processos dela não contam de novo.
+ */
+function subidasDe(a: Acesso, m: Mapa, tipo: TipoDeRecurso, id: string): Subidas {
+  const s: Subidas = { porPapel: new Map(), confirma: 0 };
+  /** Conta o lugar se o papel nele passa do que a pessoa já tinha acima; devolve o novo teto. */
+  const sobe = (t: 'area' | 'processo' | 'pop', i: string, teto: number) => {
+    const papel = papelEm(a, t, i);
+    if (!papel || peso(papel) <= teto) return teto;
+    const conta = s.porPapel.get(papel) ?? { areas: 0, processos: 0, pops: 0 };
+    conta[t === 'area' ? 'areas' : t === 'processo' ? 'processos' : 'pops']++;
+    s.porPapel.set(papel, conta);
+    return peso(papel);
+  };
+  const doProcesso = (p: string, teto: number) => {
+    if (a.confirma(p)) s.confirma++;
+    const novo = sobe('processo', p, teto);
+    for (const q of m.popsDoProcesso.get(p) ?? []) sobe('pop', q, novo);
+  };
+  const daArea = (x: string, teto: number) => { for (const p of m.processosDaArea.get(x) ?? []) doProcesso(p, teto); };
+  const aqui = peso(papelEm(a, tipo, id));
+  if (tipo === 'organizacao') for (const x of m.areasDaOrganizacao.get(id) ?? []) daArea(x, sobe('area', x, aqui));
+  else if (tipo === 'area') daArea(id, aqui);
+  else if (tipo === 'processo') for (const q of m.popsDoProcesso.get(id) ?? []) sobe('pop', q, aqui);
+  return s;
+}
+const quantasSubidas = (s: Subidas) => s.confirma + [...s.porPapel.values()].reduce((n, c) => n + c.areas + c.processos + c.pops, 0);
+/** "Editor em 1 área, Leitor em 2 POPs, Confirma as regras em 1 processo". */
+const textoDasSubidas = (s: Subidas) => [
+  ...PAPEIS.flatMap((p) => { const c = s.porPapel.get(p.id); return c ? [`${NOME_DO_PAPEL[p.id]} em ${textoDaParte(c)}`] : []; }),
+  ...(s.confirma ? [`${CONFIRMA} em ${plural(s.confirma, 'processo', 'processos')}`] : []),
+].join(', ');
+
+const CONFIRMA = 'Confirma as regras';
 const AQUI: Record<TipoDeRecurso, string> = { organizacao: 'nesta organização', area: 'nesta área', processo: 'neste processo', pop: 'neste POP' };
 const LA: Record<TipoDeRecurso, string> = { organizacao: 'na organização', area: 'na área', processo: 'no processo', pop: 'no POP' };
-const DA_TAREFA: Record<NonNullable<Explicacao['motivo']>, string> = { responsavel: 'Responsável pela criação', criador: 'Criou o POP', validador: 'Valida o POP', confirmador: 'Confirma as regras' };
+const DA_TAREFA: Record<NonNullable<Explicacao['motivo']>, string> = { responsavel: 'Responsável pela criação', criador: 'Criou o POP', validador: 'Valida o POP', confirmador: CONFIRMA };
 
 /** O motivo em palavras: de onde vem o papel ("Grupo Compras") e em que lugar foi dado ("na área Compras"). */
 export function textoDaExplicacao(x: Explicacao, m: Mapa, grupos: Map<string, string>, tipo: TipoDeRecurso, id: string): { detalhe: string; onde: string } {
@@ -142,6 +189,8 @@ export type LinhaDeQuemAcessa = {
   edita: boolean;
   detalhe: string;
   onde: string;
+  /** O que a pessoa tem além disso: um papel maior em algo de dentro, ou a confirmação das regras. Vazio: nada. */
+  mais: string;
 };
 
 type PessoaDaLista = Pessoa & { nome: string; email: string };
@@ -159,9 +208,13 @@ const ordem = (l: LinhaDeQuemAcessa) => (l.alcance === 'admin' ? 0 : l.alcance =
 function linhaDe(p: PessoaDaLista, a: Acesso, m: Mapa, grupos: Map<string, string>, tipo: TipoDeRecurso, id: string): LinhaDeQuemAcessa | null {
   const base = { id: p.id, nome: p.nome, email: p.email, edita: a.pode(tipo, id, 'editar') };
   const x = a.explicar(tipo, id);
-  if (x) return { ...base, papel: x.papel, alcance: x.origem === 'admin' ? 'admin' : x.papel ? 'total' : 'parte', ...textoDaExplicacao(x, m, grupos, tipo, id) };
-  const parte = parteDe(a, m, tipo, id);
-  return parte && { ...base, papel: null, alcance: 'parte', detalhe: textoDaParte(parte), onde: 'daqui' };
+  if (x?.origem === 'admin') return { ...base, papel: x.papel, alcance: 'admin', ...textoDaExplicacao(x, m, grupos, tipo, id), mais: '' };
+  const dentro = textoDasSubidas(subidasDe(a, m, tipo, id));
+  // Sem papel no lugar: só entra quem tem algo dentro, e a linha diz o quê.
+  if (!x) return dentro ? { ...base, papel: null, alcance: 'parte', detalhe: dentro, onde: '', mais: '' } : null;
+  // Com papel no processo, a explicação não diz que a pessoa também confirma as regras dele.
+  const confirma = tipo === 'processo' && x.papel && a.confirma(id) ? CONFIRMA : '';
+  return { ...base, papel: x.papel, alcance: x.papel ? 'total' : 'parte', ...textoDaExplicacao(x, m, grupos, tipo, id), mais: [confirma, dentro].filter(Boolean).join(', ') };
 }
 
 /** Quem tem acesso ao recurso, com o papel que vale e de onde ele vem. */
@@ -180,8 +233,8 @@ export async function quemAcessa(tipo: TipoDeRecurso, id: string): Promise<{ rec
 
 // --- Visão geral: pessoas por áreas ---
 
-/** O que a pessoa tem numa área: o papel que vale nela ou, sem papel, a parte de dentro que ela alcança. */
-export type Casa = { papel: Papel } | { parte: { processos: number; pops: number } };
+/** O que a pessoa tem numa área: o papel que vale nela (`mais`: em quantos itens de dentro tem um papel maior ou confirma as regras) ou, sem papel, a parte de dentro que ela alcança. */
+export type Casa = { papel: Papel; mais?: number } | { parte: { processos: number; pops: number } };
 
 /** As pessoas que não são administradoras e o que cada uma tem em cada área da organização. Sem acesso, a área não vem em `casas`. */
 export async function visaoGeral(org?: string | null): Promise<{
@@ -199,7 +252,7 @@ export async function visaoGeral(org?: string | null): Promise<{
   if (!organizacao) return { organizacoes, organizacao, areas, pessoas: [], administradores };
   const casaDe = (a: Acesso, area: string): Casa | null => {
     const papel = a.explicar('area', area)?.papel;
-    if (papel) return { papel };
+    if (papel) { const mais = quantasSubidas(subidasDe(a, m, 'area', area)); return mais ? { papel, mais } : { papel }; }
     const parte = parteDe(a, m, 'area', area);
     return parte && { parte: { processos: parte.processos, pops: parte.pops } };
   };

@@ -103,12 +103,12 @@ export const acessosDaPessoa = (id: string) => api<AcessosDaPessoa>(`/api/acesso
 
 export type DocumentoParaBusca = { tipo: TipoDeRecurso; id: string; nome: string; caminho: string; codigo: string | null; identificacao: string | null };
 /** `parte`: sem papel no recurso, só em algo de dentro dele. `detalhe` e `onde` já vêm escritos ("Grupo Compras", "na área Compras"). */
-export type LinhaDeQuemAcessa = { id: string; nome: string; email: string; papel: Papel | null; alcance: 'admin' | 'total' | 'parte'; edita: boolean; detalhe: string; onde: string };
+export type LinhaDeQuemAcessa = { id: string; nome: string; email: string; papel: Papel | null; alcance: 'admin' | 'total' | 'parte'; edita: boolean; detalhe: string; onde: string; mais: string };
 export type QuemAcessaORecurso = { recurso: { tipo: TipoDeRecurso; id: string; nome: string; caminho: string; restrito: boolean }; pessoas: LinhaDeQuemAcessa[] };
 export const listarDocumentos = () => api<DocumentoParaBusca[]>('/api/acessos/documentos');
 type Ref = { id: string; nome: string };
 /** O que a pessoa tem numa área: o papel que vale nela ou, sem papel, os itens de dentro que ela alcança. */
-export type Casa = { papel: Papel } | { parte: { processos: number; pops: number } };
+export type Casa = { papel: Papel; mais?: number } | { parte: { processos: number; pops: number } };
 export type VisaoGeral = { organizacoes: Ref[]; organizacao: Ref | null; areas: Ref[]; pessoas: { id: string; nome: string; email: string; casas: Record<string, Casa> }[]; administradores: number };
 export type DetalheDaCasa = { pessoa: Ref; area: Ref; naArea: { papel: Papel; detalhe: string; onde: string } | null; itens: { tipo: 'processo' | 'pop'; id: string; nome: string; papel: Papel | null; detalhe: string }[] };
 export const visaoGeral = (org?: string | null) => api<VisaoGeral>(`/api/acessos/visao${org ? `?org=${org}` : ''}`);

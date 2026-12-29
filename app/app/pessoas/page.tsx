@@ -44,7 +44,7 @@ export default function PessoasPage() {
 
 function Controle() {
   const [aba, setAba] = useState<Aba>('pessoas');
-  // A aba Documentos só carrega quando é aberta, e depois fica: voltar a ela mantém a consulta.
+  // A aba Documentos só carrega quando é aberta, e depois fica: voltar a ela mantém o documento escolhido e atualiza a lista.
   const [abriuDocumentos, setAbriuDocumentos] = useState(false);
   const abas = useRef<HTMLDivElement>(null);
   function irPara(a: Aba) {
@@ -85,7 +85,7 @@ function Controle() {
       <div role="tabpanel" id="painel-pessoas" aria-labelledby={ativo ? 'aba-pessoas' : undefined} hidden={aba !== 'pessoas'}>
         <Pessoas lista={lista} erro={erro} ativo={ativo} resumo={resumo} carregar={carregarPessoas} />
       </div>
-      {ativo && abriuDocumentos && <div role="tabpanel" id="painel-documentos" aria-labelledby="aba-documentos" hidden={aba !== 'documentos'}><QuemAcessa /></div>}
+      {ativo && abriuDocumentos && <div role="tabpanel" id="painel-documentos" aria-labelledby="aba-documentos" hidden={aba !== 'documentos'}><QuemAcessa ativa={aba === 'documentos'} /></div>}
       {ativo && aba === 'grupos' && <div role="tabpanel" id="painel-grupos" aria-labelledby="aba-grupos"><Grupos grupos={grupos} pessoas={lista ?? []} recarregar={carregarGrupos} /></div>}
       {ativo && aba === 'papeis' && <div role="tabpanel" id="painel-papeis" aria-labelledby="aba-papeis"><Papeis /></div>}
     </div>

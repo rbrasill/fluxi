@@ -37,6 +37,11 @@ function conferirCasos(confere) {
   igual('o padrão mais específico não rebaixa: a origem é a do papel que venceu', piso.explicar('pop', Q1), { papel: 'gestor', origem: 'individual', onde: em('organizacao', O1), grupos: [] });
   const padraoMaior = com([[`organizacao:${O1}`, c({ grupo: 'leitor', grupos: [[G1, 'leitor']] })], [`area:${A1}`, c({ padrao: 'editor' })]]);
   igual('padrão maior que o papel herdado: vale o padrão, com a origem dele', padraoMaior.explicar('pop', Q1), { papel: 'editor', origem: 'padrao', onde: em('area', A1), grupos: [] });
+  // No mesmo lugar: o papel individual vence o padrão, até sendo menor; o do grupo só vence se não for menor.
+  const noMesmoLugar = (m) => com([[`area:${A1}`, c({ padrao: 'editor', ...m })]]);
+  igual('individual menor que o padrão no mesmo lugar: vale o individual', [noMesmoLugar({ individual: 'leitor' }).explicar('pop', Q1), noMesmoLugar({ individual: 'leitor' }).papel('pop', Q1)], [{ papel: 'leitor', origem: 'individual', onde: em('area', A1), grupos: [] }, 'leitor']);
+  igual('grupo menor que o padrão no mesmo lugar: vale o padrão', [noMesmoLugar({ grupo: 'leitor', grupos: [[G1, 'leitor']] }).explicar('pop', Q1), noMesmoLugar({ grupo: 'leitor', grupos: [[G1, 'leitor']] }).papel('pop', Q1)], [{ papel: 'editor', origem: 'padrao', onde: em('area', A1), grupos: [] }, 'editor']);
+  igual('grupo igual ao padrão no mesmo lugar: mostra o grupo', noMesmoLugar({ grupo: 'editor', grupos: [[G1, 'editor']] }).explicar('pop', Q1), { papel: 'editor', origem: 'grupo', onde: em('area', A1), grupos: [G1] });
   const daArea = com([[`area:${A1}`, c({ individual: 'editor' })], [`organizacao:${O1}`, c({ individual: 'gestor' })]]);
   confere('processo restrito e área restrita cortam a herança', daArea.explicar('processo', P2) === null && daArea.explicar('pop', Q2) === null && daArea.explicar('area', A2) === null && daArea.explicar('pop', Q3) === null && daArea.explicar('pop', Q1)?.papel === 'editor');
   igual('na lista do restrito: vale o papel dali', com([[`processo:${P2}`, c({ individual: 'leitor' })]]).explicar('pop', Q2), { papel: 'leitor', origem: 'individual', onde: em('processo', P2), grupos: [] });
