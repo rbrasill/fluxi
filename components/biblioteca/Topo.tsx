@@ -11,7 +11,31 @@ import { useBiblioteca } from './Contexto';
 import { useVoltarComSecao } from './useVoltarComSecao';
 
 // O topo da Biblioteca: o logo, a busca (menos no início e na própria busca), o seletor de organização (só com mais de
-// uma) e o menu da conta.
+// uma) e o menu da conta. Aqui também fica o atalho "/", que leva o foco à busca da tela.
+
+/** Os campos de busca, na ordem de preferência: o do início, o da página de busca e o do topo. */
+const CAMPOS_DE_BUSCA = ['q-inicio', 'q-busca', 'q-topo'];
+
+function useAtalhoDaBusca() {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const alvo = e.target as HTMLElement;
+      if (alvo.isContentEditable || alvo.matches?.('input, textarea, select')) return;
+      // Com uma janela aberta (imagem ampliada, arquivo), o foco é dela. Procura na página toda, caso saia de `.bib`.
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      for (const id of CAMPOS_DE_BUSCA) {
+        const campo = document.getElementById(id);
+        if (!campo?.getClientRects().length) continue; // escondido não recebe foco
+        e.preventDefault(); // a barra não é escrita no campo
+        campo.focus();
+        return;
+      }
+    };
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, []);
+}
 
 function MenuDaConta() {
   const eu = useEu();
@@ -63,6 +87,7 @@ export function Topo() {
   const { catalogo, organizacaoEscolhida, escolherOrganizacao } = useBiblioteca();
   useEffect(() => { vigiarSessao(); }, []);
   useVoltarComSecao();
+  useAtalhoDaBusca();
   const semBusca = caminho === '/biblioteca' || caminho === '/biblioteca/busca';
 
   function trocar(id: string) {
