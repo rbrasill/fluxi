@@ -8,7 +8,8 @@ import type { PedidoDePublicacao, TipoDeVersao, VersaoPublicada } from './versao
 
 export type ProcessoResumo = {
   id: string; codigo: string; nome: string; descricao: string; area_id: string; area: { id: string; nome: string; organizacao: { id: string; nome: string } | null } | null;
-  arquivado_em: string | null; criado_em: string; atualizado_em: string; link_publico_ativo: boolean; // página pública no ar (decisão 35)
+  arquivado_em: string | null; criado_em: string; atualizado_em: string; publicado_em: string | null; link_publico_ativo: boolean; // página pública no ar (decisão 35)
+  fora_da_biblioteca_em?: string | null; // publicado e removido da Biblioteca (decisão 332); ausente: o banco sem a migração 0052
   icone: IconeDoProcesso | null; // ícone escolhido para o processo (decisão 133)
   total: { fluxogramas: number; gravacoes: number; pops: number };
   /** Só na lista: a pessoa logada pode criar POPs neste processo (decisão 230). */
@@ -29,7 +30,7 @@ export type Processo = Omit<ProcessoResumo, 'total'> & {
   fluxograma: { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string; tipo?: 'as_is' | 'to_be'; biblioteca?: 'inc' | 'nenhuma' } | null; // o As Is: é o do processo publicado
   fluxograma_to_be?: { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string; tipo?: 'as_is' | 'to_be'; biblioteca?: 'inc' | 'nenhuma' } | null; // o processo desejado (decisão 207)
   gravacoes: { id: string; nome: string; status: string; duracao_ms: number | null; processamento: string; criado_em: string; pop_nome: string | null; total_marcacoes: number }[];
-  pops: { id: string; nome: string; codigo: string; identificacao: string; versao: string; status: string; link_publico_ativo: boolean; arquivado_em: string | null; atualizado_em: string }[];
+  pops: { id: string; nome: string; codigo: string; identificacao: string; versao: string; status: string; link_publico_ativo: boolean; fora_da_biblioteca_em?: string | null; arquivado_em: string | null; atualizado_em: string }[];
 };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -85,6 +86,9 @@ export const urlSvgDaVersaoDoProcesso = (id: string, versao: string) => `/api/pr
 /** Liga (online) ou desliga (offline) a página pública do processo (só depois de publicado). */
 export const definirLinkPublicoProcesso = (id: string, ativo: boolean) =>
   api<{ link_publico_ativo: boolean }>(`/api/processos/${id}/link-publico`, { method: 'PUT', body: JSON.stringify({ ativo }) });
+/** Remove da Biblioteca ou põe de volta (decisão 332); a versão publicada e a página pública não mudam. */
+export const definirProcessoNaBiblioteca = (id: string, dentro: boolean) =>
+  api<{ fora_da_biblioteca_em: string | null }>(`/api/processos/${id}/biblioteca`, { method: 'PUT', body: JSON.stringify({ dentro }) });
 /** Vincula processos como anteriores ou posteriores (decisão 160); devolve as conexões como ficaram. */
 export const vincularProcessos = (id: string, relacao: RelacaoEntreProcessos, processos: string[]) =>
   api<ConexoesDoProcesso>(`/api/processos/${id}/conexoes`, { method: 'POST', body: JSON.stringify({ relacao, processos }) });

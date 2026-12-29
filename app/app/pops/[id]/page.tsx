@@ -26,6 +26,7 @@ import { MelhorarComIa } from '@/components/pop/MelhorarComIa';
 import { OrdemDaEtapaComIa } from '@/components/pop/OrdemDaEtapaComIa';
 import { BarraDeSelecao, type Movidos } from '@/components/pop/BarraDeSelecao';
 import { MoverCopiar } from '@/components/MoverCopiar';
+import { CartaoDaBiblioteca } from '@/components/CartaoDaBiblioteca';
 import { PaginaPublica } from '@/components/pop/PaginaPublica';
 import { ReferenciasContext } from '@/components/pop/Referencia';
 import { ReferenciadoEm } from '@/components/publico/Referencias';
@@ -41,7 +42,7 @@ import { moverPassosParaEtapa } from '@/lib/pop/mover-passos';
 import { imagemColada, imagemParaPng, type Print } from '@/lib/gravacao/captura';
 import { salvarMarcacaoDesenhada, type DonoTela } from '@/lib/gravacoes';
 import { SeloStatus } from '@/components/SeloStatus';
-import { adicionarTelasDaGravacao, anexarPrint, arquivarPop, definirLinkPublico, excluirPop, excluirTelaDoPop, listarTelasDasGravacoes, obterPop, popArquivado, publicarPop, restaurarPop, salvarPop, urlPdfDaVersao, urlPdf, urlPublica, type Pop, type TelaDoPop } from '@/lib/pops';
+import { adicionarTelasDaGravacao, anexarPrint, arquivarPop, definirLinkPublico, excluirPop, excluirTelaDoPop, listarTelasDasGravacoes, obterPop, popArquivado, popForaDaBiblioteca, publicarPop, restaurarPop, salvarPop, urlPdfDaVersao, urlPdf, urlPublica, type Pop, type TelaDoPop } from '@/lib/pops';
 import { ROTULO_STATUS, formatarTempo, type StatusGravacao, type TelaDaGravacao } from '@/lib/gravacoes';
 import { listarProcessos, type ProcessoResumo } from '@/lib/processos';
 import type { ResultadoBusca } from '@/lib/referencias';
@@ -512,7 +513,7 @@ function EditorPop() {
     const pr = processos?.find((x) => x.id === processoId);
     if (!pr) return;
     alterar({ processo_id: pr.id });
-    setPop((p) => p && { ...p, processo: { id: pr.id, nome: pr.nome, arquivado_em: null, area: pr.area } });
+    setPop((p) => p && { ...p, processo: { id: pr.id, nome: pr.nome, arquivado_em: null, fora_da_biblioteca_em: pr.fora_da_biblioteca_em, area: pr.area } });
   }
 
   const onde = pop.processo;
@@ -537,6 +538,7 @@ function EditorPop() {
   const publicado = pop.status === 'publicado';
   const naoPublicadas = publicado && (pop.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = pop.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão
+  const publicada = publicado ? { versao: versaoAtual, publicadoEm: pop.publicado_em } : null; // o que os cartões da Biblioteca e da página pública mostram
   const faltaId = tentouPublicar && !pop.identificacao.trim();
   const faltaExecutor = tentouPublicar && !c.executor.trim();
   const precisamDeAtencao = pop.arquivos.filter((a) => a.situacao !== 'vigente').length;
@@ -583,7 +585,7 @@ function EditorPop() {
           <div className="cab-linha">
           <p className="status-linha">
             <SeloDocumento tipo="pop" />
-            <SeloStatus status={pop.status} offline={!pop.link_publico_ativo} />
+            <SeloStatus status={pop.status} fora={popForaDaBiblioteca(pop)} />
             {versaoAtual && <button type="button" className="chip-versao" onClick={() => irParaAba('versoes')} title="Versão publicada. Clique para ver todas as versões">v{versaoAtual}</button>}
             {naoPublicadas && !arquivado && <span className="chip-nao-publicado" title="A página pública mostra a versão publicada; publique de novo para atualizá-la">Alterações não publicadas</span>}
             {semEdicao && !arquivado && acesso.carregado && <span className="chip-leitura"><Icone nome="cadeado" tamanho={14} />Somente leitura</span>}
@@ -805,19 +807,14 @@ function EditorPop() {
 
       </div>
 
-      <LateralQueAcompanha className="proc-coluna pop-lateral" rotulo="Responsável, página pública e índice">
+      <LateralQueAcompanha className="proc-coluna pop-lateral" rotulo="Responsável, Biblioteca, página pública e índice">
         <ResponsavelDoPop popId={pop.id} publicadoEm={pop.publicado_em} arquivado={arquivado} />
-        <PaginaPublica
-          variante="cartao"
-          estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : pop.link_publico_ativo ? 'online' : 'offline'}
-          publicadoEm={pop.publicado_em}
-          alteracoesNaoPublicadas={naoPublicadas}
-          url={`/p/${pop.link_publico}`}
-          alterando={alterandoLink || !acesso.pode('publicar')}
-          copiado={copiado}
-          aoAlternar={alternarLink}
-          aoCopiar={copiarLink}
-        />
+        {pop.fora_da_biblioteca_em !== undefined && pop.processo && (
+          <CartaoDaBiblioteca tipo="pop" id={pop.id} estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : pop.processo.fora_da_biblioteca_em ? 'fora-pelo-processo' : pop.fora_da_biblioteca_em ? 'fora' : 'dentro'}
+            publicada={publicada} podeMudar={acesso.pode('publicar')} aoMudar={(dentro) => setPop((p) => p && { ...p, fora_da_biblioteca_em: dentro ? null : new Date().toISOString() })} />
+        )}
+        <PaginaPublica tipo="pop" estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : pop.link_publico_ativo ? 'online' : 'offline'} url={`/p/${pop.link_publico}`} publicada={publicada}
+          alterando={alterandoLink || !acesso.pode('publicar')} copiado={copiado} aoAlternar={alternarLink} aoCopiar={copiarLink} />
 
         <nav className="cartao cartao-lateral" aria-labelledby="titulo-nesta-pagina">
           <h3 id="titulo-nesta-pagina">Nesta página</h3>

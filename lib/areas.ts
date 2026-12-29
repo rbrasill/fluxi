@@ -11,7 +11,7 @@ export type AreaResumo = {
   pode_organizar?: boolean;
 };
 export type Area = Omit<AreaResumo, 'total_processos'> & {
-  processos: { id: string; codigo: string; nome: string; descricao: string; icone: IconeDoProcesso | null; arquivado_em: string | null; atualizado_em: string; link_publico_ativo: boolean; total: { fluxogramas: number; gravacoes: number; pops: number } }[];
+  processos: { id: string; codigo: string; nome: string; descricao: string; icone: IconeDoProcesso | null; arquivado_em: string | null; atualizado_em: string; publicado_em: string | null; link_publico_ativo: boolean; fora_da_biblioteca_em?: string | null; total: { fluxogramas: number; gravacoes: number; pops: number } }[];
 };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {

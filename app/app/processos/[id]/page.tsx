@@ -30,6 +30,7 @@ import { RegrasDoProcesso } from '@/components/regra/RegrasDoProcesso';
 import type { Finalidade } from '@/lib/entrevista/topicos';
 import { SeloStatus } from '@/components/SeloStatus';
 import { MelhorarComIa } from '@/components/pop/MelhorarComIa';
+import { CartaoDaBiblioteca } from '@/components/CartaoDaBiblioteca';
 import { PaginaPublica } from '@/components/pop/PaginaPublica';
 import { ReferenciasContext } from '@/components/pop/Referencia';
 import { TextoRico } from '@/components/pop/TextoRico';
@@ -326,6 +327,7 @@ function ProcessoPage() {
   const publicado = !!p.publicado_em;
   const naoPublicadas = publicado && (p.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = p.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão
+  const publicada = publicado ? { versao: versaoAtual, publicadoEm: p.publicado_em } : null; // o que os cartões da Biblioteca e da página pública mostram
   const pops = p.pops.filter((o) => !o.arquivado_em);
   const popsArquivados = p.pops.filter((o) => o.arquivado_em);
   const fluxo = p.fluxograma;
@@ -371,7 +373,7 @@ function ProcessoPage() {
           <div className="cab-linha">
           <div className="processo-meta">
             <SeloDocumento tipo="processo" />
-            {!arquivado && <SeloStatus status={publicado ? 'publicado' : 'rascunho'} offline={publicado && !p.link_publico_ativo} />}
+            {!arquivado && <SeloStatus status={publicado ? 'publicado' : 'rascunho'} fora={!!p.fora_da_biblioteca_em} />}
             {semEdicao && !arquivado && acesso.carregado && <span className="chip-leitura"><Icone nome="cadeado" tamanho={14} />Somente leitura</span>}
             {versaoAtual && <button type="button" className="chip-versao" onClick={() => irPara('versoes')} title="Versão publicada do processo. Clique para ver todas as versões">v{versaoAtual}</button>}
             {naoPublicadas && !arquivado && <span className="chip-nao-publicado" title="A página pública mostra a versão publicada; publique de novo para atualizá-la">Alterações não publicadas</span>}
@@ -534,8 +536,11 @@ function ProcessoPage() {
             </dl>
           </section>
 
-          <PaginaPublica tipo="processo" variante="cartao" estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : p.link_publico_ativo ? 'online' : 'offline'} url={`/pr/${p.link_publico}`}
-            publicadoEm={p.publicado_em} alteracoesNaoPublicadas={naoPublicadas}
+          {p.fora_da_biblioteca_em !== undefined && (
+            <CartaoDaBiblioteca tipo="processo" id={p.id} estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : p.fora_da_biblioteca_em ? 'fora' : 'dentro'} publicada={publicada} podeMudar={acesso.pode('publicar')}
+              aoMudar={(dentro) => setP((x) => x && { ...x, fora_da_biblioteca_em: dentro ? null : new Date().toISOString() })} />
+          )}
+          <PaginaPublica tipo="processo" estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : p.link_publico_ativo ? 'online' : 'offline'} url={`/pr/${p.link_publico}`} publicada={publicada}
             alterando={alterandoLink || !acesso.pode('publicar')} copiado={copiado} aoAlternar={alternarLink} aoCopiar={copiarLink} />
 
         </aside>
@@ -586,7 +591,7 @@ function ProcessoPage() {
                   <div className="pop-linha-info">
                     <div className="pop-linha-nome">
                       <Link href={`/app/pops/${o.id}`}>{o.nome}</Link>
-                      {arq ? <span className="selo-status selo-arquivada">Arquivado</span> : <SeloStatus status={o.status as StatusPop} offline={!o.link_publico_ativo} />}
+                      {arq ? <span className="selo-status selo-arquivada">Arquivado</span> : <SeloStatus status={o.status as StatusPop} fora={!!o.fora_da_biblioteca_em || !!p.fora_da_biblioteca_em} />}
                     </div>
                     <p className="pop-linha-meta">
                       {o.identificacao

@@ -8,7 +8,7 @@ import type { ConteudoPop } from './pop/schema';
 import type { TipoDeAlteracao, TipoDeVersao, VersaoDoPop } from './pop/versao';
 import type { PopPublico } from './publico';
 
-export type OndePop = { id: string; nome: string; arquivado_em?: string | null; area: { id: string; nome: string; organizacao: { id: string; nome: string } | null } | null } | null;
+export type OndePop = { id: string; nome: string; arquivado_em?: string | null; fora_da_biblioteca_em?: string | null; area: { id: string; nome: string; organizacao: { id: string; nome: string } | null } | null } | null;
 export type StatusPop = 'rascunho' | 'publicado';
 export type PopResumo = {
   id: string; nome: string; codigo: string; identificacao: string; status: StatusPop; autor: string;
@@ -17,6 +17,7 @@ export type PopResumo = {
   processo_id: string | null; arquivado_em: string | null; criado_em: string; atualizado_em: string;
   link_publico: string; publicado_em: string | null; // página pública: /p/<link_publico>
   link_publico_ativo: boolean; // chave online/offline da página pública (decisão 34)
+  fora_da_biblioteca_em?: string | null; // publicado e removido da Biblioteca (decisão 332); ausente: o banco sem a migração 0052
   /** Só na lista: o que a pessoa logada pode fazer neste POP (decisão 230). */
   pode?: { editar: boolean; mover: boolean; organizar: boolean };
 };
@@ -68,6 +69,9 @@ export const urlPdfDaVersao = (id: string, versao: string) => `/api/pops/${id}/v
 /** Liga (online) ou desliga (offline) a página pública do POP. */
 export const definirLinkPublico = (id: string, ativo: boolean) =>
   api<{ link_publico_ativo: boolean }>(`/api/pops/${id}/link-publico`, { method: 'PUT', body: JSON.stringify({ ativo }) });
+/** Remove da Biblioteca ou põe de volta (decisão 332); a versão publicada e a página pública não mudam. */
+export const definirPopNaBiblioteca = (id: string, dentro: boolean) =>
+  api<{ fora_da_biblioteca_em: string | null }>(`/api/pops/${id}/biblioteca`, { method: 'PUT', body: JSON.stringify({ dentro }) });
 /** Endereço da página pública do POP. */
 export const urlPublica = (link: string) => `${location.origin}/p/${link}`;
 /** Arquiva (some das listas, sem apagar) e restaura. */
@@ -76,6 +80,8 @@ export const restaurarPop = (id: string) => api(`/api/pops/${id}/restaurar`, { m
 /** Só POP arquivado: apaga com as gravações dele. */
 export const excluirPop = (id: string) => api(`/api/pops/${id}`, { method: 'DELETE' });
 /** Arquivado por si ou pelo processo: não aparece nas listas nem pode ser editado. */
+/** Removido da Biblioteca por si ou pelo processo (decisão 332). */
+export const popForaDaBiblioteca = (p: { fora_da_biblioteca_em?: string | null; processo: OndePop }) => !!p.fora_da_biblioteca_em || !!p.processo?.fora_da_biblioteca_em;
 export const popArquivado = (p: { arquivado_em: string | null; processo: OndePop }) => !!p.arquivado_em || !!p.processo?.arquivado_em;
 /** Move o POP para outro processo (decisão 36): campo "Área" e gravações acompanham; o código do POP não muda (decisão 271). */
 export const moverPop = (id: string, processo_id: string) =>

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Icone } from '@/components/Icone';
 import { QuadroDoProcesso } from '@/components/IconeDoProcesso';
 import { PastaProcesso, type ProcessoDaPasta } from '@/components/PastaProcesso';
+import { SeloStatus } from '@/components/SeloStatus';
 
 // Os processos da área com busca, ordem e a opção de ver em pastas ou em lista (decisão 127): os mesmos controles
 // da lista de áreas (decisão 82), para as duas telas funcionarem igual. A busca e a ordem valem para a aba aberta
@@ -71,16 +72,14 @@ export function ListaDeProcessos({ processos, titulo, entre, vazio, aoRestaurar 
         )
         : (
           <ul className="cartao processos-lista">
-            {visiveis.map((p) => {
-              const online = !!p.link_publico_ativo;
-              return (
+            {visiveis.map((p) => (
                 <li key={p.id} className={p.arquivado_em ? 'arquivada' : undefined}>
                   <Link href={`/app/processos/${p.id}`}>
                     <QuadroDoProcesso id={p.id} icone={p.icone} />
                     <strong>{p.nome}</strong>
                     <span className="processos-lista-meta">
                       <span className="processos-lista-data">{p.arquivado_em ? `Arquivado em ${data(p.arquivado_em)}` : `Atualizado em ${data(p.atualizado_em)}`}</span>
-                      {!p.arquivado_em && <span className={`pasta-pub ${online ? 'pasta-pub-online' : 'pasta-pub-offline'}`} title={online ? 'A página pública do processo está no ar' : 'A página pública do processo está fora do ar'}>{online ? 'Online' : 'Offline'}</span>}
+                      {!p.arquivado_em && <SeloStatus status={p.publicado_em ? 'publicado' : 'rascunho'} fora={!!p.fora_da_biblioteca_em} />}
                     </span>
                     <Icone nome="avancar" tamanho={16} />
                   </Link>
@@ -88,8 +87,7 @@ export function ListaDeProcessos({ processos, titulo, entre, vazio, aoRestaurar 
                     <button type="button" className="btn btn-ghost processos-lista-restaurar" onClick={() => aoRestaurar(p.id)}><Icone nome="desfazer" tamanho={14} />Restaurar</button>
                   )}
                 </li>
-              );
-            })}
+            ))}
           </ul>
         ))}
     </>

@@ -2,20 +2,19 @@
 import Link from 'next/link';
 import { Icone } from '@/components/Icone';
 import { QuadroDoProcesso } from '@/components/IconeDoProcesso';
+import { SeloStatus } from '@/components/SeloStatus';
 import type { IconeDoProcesso } from '@/lib/icones';
 
 // Um processo como pasta (decisão 61), na página da área e em "Todos os processos": o ícone escolhido para o processo
-// (decisão 133) ou, sem ícone, o quadradinho colorido, o nome, a data da última atualização e se a página pública do
-// processo está no ar. A pasta inteira abre o processo; a
-// arquivada mostra quando foi arquivada e o botão de restaurar.
+// (decisão 133) ou, sem ícone, o quadradinho colorido, o nome, a data da última atualização e o selo do estado
+// (decisão 332). A pasta inteira abre o processo; a arquivada mostra quando foi arquivada e o botão de restaurar.
 
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-export type ProcessoDaPasta = { id: string; nome: string; atualizado_em: string; arquivado_em: string | null; link_publico_ativo?: boolean; icone?: IconeDoProcesso | null };
+export type ProcessoDaPasta = { id: string; nome: string; atualizado_em: string; arquivado_em: string | null; publicado_em: string | null; fora_da_biblioteca_em?: string | null; icone?: IconeDoProcesso | null };
 
 export function PastaProcesso({ processo, aoRestaurar }: { processo: ProcessoDaPasta; aoRestaurar?: () => void }) {
   const arquivado = !!processo.arquivado_em;
-  const online = !!processo.link_publico_ativo;
   return (
     <article className={`pasta-processo${arquivado ? ' arquivada' : ''}`} title={processo.nome}>
       <span className="pasta-aba" aria-hidden="true" />
@@ -33,7 +32,7 @@ export function PastaProcesso({ processo, aoRestaurar }: { processo: ProcessoDaP
           ) : (
             <>
               <span className="pasta-data">Atualizado em {data(processo.atualizado_em)}</span>
-              <span className={`pasta-pub ${online ? 'pasta-pub-online' : 'pasta-pub-offline'}`} title={online ? 'A página pública do processo está no ar' : 'A página pública do processo está fora do ar'}>{online ? 'Online' : 'Offline'}</span>
+              <SeloStatus status={processo.publicado_em ? 'publicado' : 'rascunho'} fora={!!processo.fora_da_biblioteca_em} />
             </>
           )}
         </div>

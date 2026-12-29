@@ -8,7 +8,7 @@ import { confirmar } from '@/components/Dialogos';
 import { NovoProcesso } from '@/components/NovoProcesso';
 import { MoverCopiar } from '@/components/MoverCopiar';
 import { SeloStatus } from '@/components/SeloStatus';
-import { arquivarPop, criarPop, dataCurta, excluirPop, listarPops, ondeEsta, restaurarPop, type PopResumo } from '@/lib/pops';
+import { arquivarPop, criarPop, dataCurta, excluirPop, listarPops, ondeEsta, popForaDaBiblioteca, restaurarPop, type PopResumo } from '@/lib/pops';
 import { listarProcessos, type ProcessoResumo } from '@/lib/processos';
 
 type Filtro = 'todos' | 'rascunho' | 'publicado' | 'arquivados';
@@ -138,7 +138,7 @@ function ListaPops() {
                 {filtro === 'arquivados' && (p.arquivado_em ? ` · arquivado em ${new Date(p.arquivado_em).toLocaleDateString('pt-BR')}` : ' · o processo está arquivado')}
               </span>
             </Link>
-            <SeloStatus status={p.status} offline={!p.link_publico_ativo} />
+            <SeloStatus status={p.status} fora={popForaDaBiblioteca(p)} />
             <a className="btn btn-ghost" href={`/api/pops/${p.id}/pdf`} title="Baixar PDF"><Icone nome="baixar" tamanho={16} />PDF</a>
             {filtro === 'arquivados' ? (
               <>
