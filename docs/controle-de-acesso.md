@@ -106,6 +106,35 @@ Não há lista de acessos por aba. O que é sensível é uma capacidade do papel
 - **Botão "Acessos"** na página da Organização, da Área, do Processo e do POP (para quem é Gestor ali): define o acesso padrão, inclui pessoas e grupos com um papel, muda ou tira, liga o acesso restrito e mostra o que vem herdado e o que nasce de atribuição. A escolha é por busca, em duas abas (Pessoas e Grupos), e o link "Ver o que cada papel pode" abre a tabela de papéis ali mesmo.
 - Quem restringe uma área ou processo sem estar na lista dele entra como Gestor, para não se trancar do lado de fora.
 
+## Biblioteca
+
+A Biblioteca (`/biblioteca`, decisões 323 e 324) é o lugar de consulta dos processos e POPs publicados. Só entra quem tem login, e cada pessoa vê o que o acesso dela permite.
+
+- **Exigência `consultar`:** ler o documento publicado na Biblioteca.
+  - No POP, é ter um papel nele, de qualquer origem (individual, grupo, herdado, acesso padrão ou atribuição).
+  - No processo, é ver o processo: ter um papel nele ou em algum POP dele.
+  - Administrador consulta tudo. Sem acesso, a resposta é sempre "não encontrado" (404), nunca 403.
+- **Só o publicado:** as rotas leem a versão publicada. O rascunho nunca sai por elas.
+- **Hoje, `consultar` é o mesmo que ter o documento à vista no INCFlow.** O nome próprio existe para a etapa 3 da Biblioteca acrescentar o papel Leitor da biblioteca, que consulta sem entrar no INCFlow.
+
+| Rota | O que entrega | Regra |
+|---|---|---|
+| `GET /api/biblioteca` | As organizações que a pessoa vê e, da escolhida (`?org=`), as áreas, os processos e os POPs que ela pode consultar | livre; a rota filtra pelo acesso |
+| `GET /api/biblioteca/processos/[id]` | O processo publicado ou, se ainda não foi publicado, só o nome, a área e os POPs publicados | processo, `consultar` |
+| `GET /api/biblioteca/processos/[id]/svg` | O fluxograma da versão publicada | processo, `consultar` |
+| `GET /api/biblioteca/processos/[id]/pdf` | O PDF das etapas da versão publicada | processo, `consultar` |
+| `GET /api/biblioteca/pops/[id]` | O POP publicado, com os endereços temporários das imagens | pop, `consultar` |
+| `GET /api/biblioteca/pops/[id]/pdf` | O PDF da versão publicada, com os links apontando para a Biblioteca | pop, `consultar` |
+| `GET /api/biblioteca/pops/[id]/arquivos/[arquivoId]` | Um arquivo da versão publicada | pop, `consultar` |
+
+- A página do processo lista só os POPs que a pessoa pode consultar.
+- Uma referência ou um processo ligado vira link só quando a pessoa pode consultar o destino, mesmo em outra organização. O resto aparece como texto.
+- Quem chega ao processo só por um POP dele não recebe os processos anteriores e posteriores.
+- Processo não publicado só responde quando há POP publicado que a pessoa consulta. Sem isso, é "não encontrado".
+- Processo e POP arquivados não aparecem.
+- O servidor guarda o catálogo das publicações por 30 segundos e filtra pelo acesso a cada pedido.
+- O teste guardado é `npm run testar:biblioteca`, com dados fictícios e um banco de mentira.
+
 ## Como está feito
 
 | Peça | Arquivo |
@@ -117,6 +146,7 @@ Não há lista de acessos por aba. O que é sensível é uma capacidade do papel
 | **Regra de cada rota de API**, num lugar só (o endereço fixo vence o com parâmetro) | `lib/server/guarda.ts` |
 | Chamada da regra antes de toda rota | `proxy.ts` (`conferirAcesso`) |
 | Grupos, acessos e restrição | `lib/server/gestao-de-acessos.ts` |
+| Leitura da Biblioteca (catálogo, processo, POP, PDFs e arquivos) | `lib/server/biblioteca.ts` |
 | Tabelas | `supabase/migrations/0039_controle_de_acesso.sql` e `0040_acesso_no_pop_e_padrao.sql` |
 
 - **Negado por padrão:** rota de API sem regra em `guarda.ts` responde 403. Rota nova precisa entrar na tabela. `node scripts/conferir-regras-de-acesso.mjs` confere se toda rota tem regra para cada método.
