@@ -3727,6 +3727,18 @@ O Rafael publicou um processo e percebeu que não havia como tirá-lo da Bibliot
 - **Verificado, no estado final:** 575 conferências automáticas (eram 513), checagem de tipos, 119 rotas com regra e `next build`. Telas com dados fictícios, a 1280 e a 390 px: 133 conferências em cada largura, e as antigas da Biblioteca, 41 em cada. A migração, num PostgreSQL local criado e apagado para isso: as linhas ficam como estavam, e rodar de novo não apaga a marca. Com dados reais, só leitura, antes e depois da migração: processos, POPs, áreas e Biblioteca iguais no código de antes e no de agora, fora o processo removido.
 - **Não conferido:** as telas em produção com login de verdade.
 
+## 333. Quem só tem a Biblioteca não vê mais a tela do INCFlow (29/12/2026)
+
+Pedido do Rafael: quem só tem a Biblioteca e digitava um endereço do INCFlow, como `/app/tarefas`, via a tela dele por um instante antes de a Biblioteca abrir.
+
+- **Causa:** o desvio (decisões 328 e 329) era feito no navegador. O servidor mandava a moldura do INCFlow, com o menu e sem nenhum dado, e só depois a página perguntava quem era a pessoa.
+- **Agora o servidor decide antes** (`proxy.ts`), para qualquer endereço de `/app` aberto no navegador: responde com o endereço da Biblioteca, no mesmo processo, POP ou área quando há um, e a tela do INCFlow nem é enviada. A regra de quem pode ficar é a mesma (`usaOIncflow`).
+- **O desvio no navegador continua** como reserva, para a troca de tela dentro do app e para quando a conferência no servidor falha. Nesse caso a página abre, sem dados.
+- **Permissões, conferidas no servidor:** com uma pessoa que só tem a Biblioteca, foram chamadas as rotas de dados do INCFlow. Nenhuma devolveu dado dele: as de documento respondem "não encontrado" ou "sem acesso", e as listas vêm vazias.
+- **Custo:** uma leitura do cadastro a cada endereço do INCFlow aberto no navegador. A troca de tela dentro do app não muda.
+- **Verificado:** 587 conferências automáticas (eram 575), checagem de tipos, 119 rotas com regra e `next build`. Com o sistema montado para produção, login ligado e um banco fictício: as 23 páginas do INCFlow, 158 chamadas às rotas de dados e o navegador a 1280 e 390 px, em que a moldura do INCFlow não aparece em nenhum momento; quem tem papel de Leitor continua entrando.
+- **Sem migração. Não conferido:** em produção, com login de verdade.
+
 ## Em aberto
 - Biblioteca, Leitor da biblioteca (decisão 328): falta conferir com uma pessoa sem papel entrando de verdade: entra pela Biblioteca, acha os publicados, não vê "Ir para o INCFlow", e um endereço do INCFlow a leva de volta à Biblioteca
 - Antes de voltar a produção para uma versão anterior à etapa 3 da Biblioteca, tirar o acesso padrão das duas organizações (ou apagar os acessos com o papel novo; o comando está no cabeçalho da migração 0050). A versão anterior não conhece o papel: mostraria rascunho a quem só devia consultar e daria erro a quem depende do acesso

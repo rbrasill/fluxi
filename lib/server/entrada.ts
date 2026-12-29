@@ -5,7 +5,7 @@ import type { Pessoa } from './login';
 import { TENANT_PADRAO, supabase } from './supabase';
 
 // A entrada depois do login: quem não tem nada no INCFlow e só consulta vai para a Biblioteca. São duas perguntas, e só
-// aqui elas são respondidas: onde a pessoa entra (app/page.tsx) e se ela pode ficar no INCFlow (/api/auth/eu).
+// aqui elas são respondidas: onde a pessoa entra (app/page.tsx) e se ela pode ficar no INCFlow (proxy.ts e /api/auth/eu).
 //
 // Basta ler a conversa com a Maia: toda outra tarefa de "Minhas tarefas" nasce de algo que `Acesso.usaOIncflow()` já vê
 // (ser responsável por um POP, validar, confirmar regras ou ter um papel que vê o INCFlow). Uma tarefa nova que não nasça

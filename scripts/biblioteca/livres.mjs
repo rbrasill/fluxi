@@ -8,10 +8,12 @@
 //   também passaria.
 //
 // Rota livre nova: ponha em CHAMADAS e diga o que cada pessoa recebe. As da Biblioteca ficam em servidor.mjs.
+import { NextRequest } from 'next/server';
 import { COOKIE_SESSAO, assinarSessao } from '../../lib/auth/sessao.ts';
 import { esquecerAcessos } from '../../lib/server/acesso.ts';
 import { REGRAS } from '../../lib/server/guarda.ts';
 import { TENANT_PADRAO } from '../../lib/server/supabase.ts';
+import { proxy } from '../../proxy.ts';
 
 const SEGREDO_DO_LOGIN = 'segredo-de-teste';
 const O1 = '10000000-0000-4000-8000-000000000001', O2 = '10000000-0000-4000-8000-000000000002', A1 = '20000000-0000-4000-8000-000000000001', A2 = '20000000-0000-4000-8000-000000000002';
@@ -83,13 +85,14 @@ function passa(linha, nome, filtro) {
 }
 
 /** Toda escrita é recusada e fica em `escritas`; a leitura de uma tabela em `quebradas` falha. */
-function bancoDeMentira(escritas, quebradas) {
+function bancoDeMentira(escritas, quebradas, lidas = []) {
   const json = (corpo, status = 200, cabecalhos = {}) => new Response(corpo === null ? null : JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json', ...cabecalhos } });
   return async (alvo, opcoes = {}) => {
     const url = new URL(typeof alvo === 'string' ? alvo : alvo.url ?? alvo);
     if (url.host !== 'banco.test') throw new Error(`pedido fora do banco de mentira: ${url.host}`);
     const tabela = url.pathname.split('/').pop(), metodo = opcoes.method ?? 'GET';
     if (metodo !== 'GET' && metodo !== 'HEAD') { escritas.push(`${metodo} ${tabela}`); return json({ code: 'XX000', message: 'o banco de mentira não grava' }, 400); }
+    lidas.push(tabela);
     if (quebradas.has(tabela)) return json({ code: 'XX000', message: 'falha de teste' }, 400);
     const filtros = [...url.searchParams].filter(([nome]) => !['select', 'order', 'offset', 'limit'].includes(nome));
     const achadas = (BANCO[tabela] ?? []).filter((linha) => filtros.every(([nome, filtro]) => passa(linha, nome, filtro)));
@@ -163,8 +166,8 @@ const CHAMADAS = [
 const rotaDe = (endereco) => endereco.split('?')[0].replace(P1, '[id]');
 
 async function conferir(confere) {
-  const escritas = [], quebradas = new Set(), registrados = [];
-  globalThis.fetch = bancoDeMentira(escritas, quebradas);
+  const escritas = [], quebradas = new Set(), registrados = [], lidas = [];
+  globalThis.fetch = bancoDeMentira(escritas, quebradas, lidas);
   console.error = (...partes) => registrados.push(partes);
   const relogio = Date.now;
   let salto = 0;
@@ -207,6 +210,23 @@ async function conferir(confere) {
   const livres = Object.entries(REGRAS).flatMap(([rota, metodos]) => Object.entries(metodos).filter(([, regra]) => regra === 'livre').map(([metodo]) => `${rota} ${metodo}`));
   const semChamada = livres.filter((r) => !/^biblioteca[/ ]/.test(r) && !chamadas.has(r));
   confere('toda rota livre do INCFlow é chamada aqui', semChamada.length === 0, semChamada);
+
+  // As páginas do INCFlow, no porteiro: quem só consulta é mandado para a Biblioteca antes de a tela sair do servidor.
+  const pagina = async (caminho, cabecalhos = { 'sec-fetch-mode': 'navigate' }) => {
+    const r = await proxy(new NextRequest(`https://x.test${caminho}`, { headers: { cookie: `${COOKIE_SESSAO}=${globalThis.__cookies[COOKIE_SESSAO]}`, ...cabecalhos } }));
+    return r.headers.get('x-middleware-next') === '1' ? 'abre' : `${r.status} ${r.headers.get('location')?.replace('https://x.test', '')} ${r.headers.get('cache-control')}`;
+  };
+  const DOCUMENTOS = { '/app/tarefas': '/biblioteca', '/app': '/biblioteca', '/app/inicio': '/biblioteca', '/app/perfil?x=1': '/biblioteca', [`/app/pops/${Q1}/previa`]: `/biblioteca/pop/${Q1}`, [`/app/processos/${P1}`]: `/biblioteca/processo/${P1}`, [`/app/areas/${A1}`]: `/biblioteca/area/${A1}` };
+  await entrar('consulta@exemplo.com');
+  for (const [de, para] of Object.entries(DOCUMENTOS)) { const veio = await pagina(de); confere(`página ${de}: quem só consulta vai para ${para}, pelo servidor`, veio === `307 ${para} no-store`, veio); }
+  confere('página: navegador que não diz o tipo do pedido também é desviado', await pagina('/app/tarefas', { accept: 'text/html,*/*' }) === '307 /biblioteca no-store');
+  lidas.length = 0;
+  confere('página: a Biblioteca e o pedido feito pela própria tela passam, sem ler o banco', await pagina('/biblioteca') === 'abre' && await pagina('/app/tarefas', { 'sec-fetch-mode': 'cors', accept: '*/*' }) === 'abre' && await pagina('/apps') === 'abre' && !lidas.length, lidas);
+  for (const email of ['tarefa@exemplo.com', 'leitor@exemplo.com']) { await entrar(email); const veio = [await pagina('/app/tarefas'), await pagina(`/app/pops/${Q1}`)]; confere(`página: ${email} abre o INCFlow`, veio.join() === 'abre,abre', veio); }
+  await entrar('consulta@exemplo.com'); registrados.length = 0; quebradas.add('entrevistas');
+  const semSaber = await pagina('/app/tarefas');
+  confere('página: a conferência que falha não prende a pessoa, e o erro vai para o registro', semSaber === 'abre' && registrados.length === 1, { semSaber, registrados });
+  quebradas.clear();
 
   // Quem está logado, para o desvio e o menu da Biblioteca.
   const euDe = async (email) => { await entrar(email); return chamar('GET', 'auth/eu'); };

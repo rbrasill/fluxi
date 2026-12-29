@@ -125,7 +125,7 @@ A Biblioteca (`/biblioteca`, decisões 323, 324, 327 e 328) é o lugar de consul
 - **Só o publicado:** as rotas leem a versão publicada. O rascunho nunca sai por elas.
 - **Consultar não é ver no INCFlow** (decisão 328). Toda pessoa com papel consulta o publicado. Ter o recurso à vista no INCFlow pede a capacidade de ver. Quem só tem Leitor da biblioteca recebe lista vazia nas listas do INCFlow e "não encontrado" nas rotas de recurso. A exigência `consultar` só existe nas rotas da Biblioteca, e o teste guardado trava isso.
 - **Entrada depois do login** (`/`, decidida no servidor): vai para "Minhas tarefas" quem vê algo no INCFlow, tem um POP para criar ou validar, confirma regras ou tem conversa com a Maia convidada ou em andamento. Os demais entram pela Biblioteca. Se a conferência falha, a entrada segue para "Minhas tarefas".
-- **Endereço do INCFlow aberto por quem não tem nada lá:** o navegador leva à Biblioteca, no mesmo POP, processo ou área quando o endereço é de um deles. Quem tem conversa própria com a Maia não arquivada, em qualquer estado, não é desviado. `/api/auth/eu` diz isso no campo `incflow`, e o desvio pede a resposta de novo antes de tirar a pessoa.
+- **Endereço do INCFlow aberto por quem não tem nada lá:** o servidor leva à Biblioteca antes de mandar a tela (decisão 333), no mesmo POP, processo ou área quando o endereço é de um deles. Quem tem conversa própria com a Maia não arquivada, em qualquer estado, não é desviado. `/api/auth/eu` diz isso no campo `incflow`, e o desvio do navegador, que fica de reserva, pede a resposta de novo antes de tirar a pessoa.
 - **"Ir para o INCFlow"**, no menu da conta da Biblioteca, só aparece para quem não seria desviado.
 - **Sem nenhum documento para consultar,** quem não entra no INCFlow lê "Você ainda não tem documentos para consultar. Peça acesso a quem administra o INCFlow.". Os demais leem "Nenhum documento publicado.".
 
@@ -162,7 +162,7 @@ A Biblioteca (`/biblioteca`, decisões 323, 324, 327 e 328) é o lugar de consul
 | Chamada da regra antes de toda rota | `proxy.ts` (`conferirAcesso`) |
 | Grupos, acessos e restrição | `lib/server/gestao-de-acessos.ts` |
 | Leitura da Biblioteca (catálogo, índice da busca, processo, POP, PDFs e arquivos) | `lib/server/biblioteca.ts`, sobre `lib/server/acervo.ts` e `lib/server/textos-da-busca.ts` |
-| Entrada depois do login e desvio para a Biblioteca | `lib/server/entrada.ts`, `app/page.tsx`, `components/DesvioParaABiblioteca.tsx` e `lib/auth/incflow.ts` |
+| Entrada depois do login e desvio para a Biblioteca | `lib/server/entrada.ts`, `app/page.tsx`, `proxy.ts` (`paraABiblioteca`), `components/DesvioParaABiblioteca.tsx` e `lib/auth/incflow.ts` |
 | Tabelas | `supabase/migrations/0039_controle_de_acesso.sql`, `0040_acesso_no_pop_e_padrao.sql` e `0050_leitor_da_biblioteca.sql` |
 
 - **Negado por padrão:** rota de API sem regra em `guarda.ts` responde 403. Rota nova precisa entrar na tabela. `node scripts/conferir-regras-de-acesso.mjs` confere se toda rota tem regra para cada método.

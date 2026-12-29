@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { COOKIE_SESSAO, lerSessao } from '@/lib/auth/sessao';
-import { acessosAtivos } from '@/lib/server/acesso';
+import { naBibliotecaEmVezDe } from '@/lib/biblioteca/enderecos';
+import { acessoDe, acessosAtivos } from '@/lib/server/acesso';
+import { usaOIncflow } from '@/lib/server/entrada';
 import { guardar } from '@/lib/server/guarda';
 import { ErroApi } from '@/lib/server/http';
 import { pessoaDaSessao } from '@/lib/server/login';
@@ -16,6 +18,12 @@ const PUBLICAS = [/^\/login\/?$/, /^\/api\/auth\//, /^\/p\//, /^\/f\//, /^\/pr\/
 const ESTATICO = /^\/(?!api\/)[^?]*\.(svg|png|jpg|jpeg|webp|gif|ico|woff2|txt|xml|webmanifest|mp3)$/i;
 const ESCRITA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+/** Endereço aberto no navegador (digitado, favorito, link, volta do login), e não um pedido feito pela tela. */
+function abreNoNavegador(req: NextRequest) {
+  const modo = req.headers.get('sec-fetch-mode');
+  return req.method === 'GET' && (modo ? modo === 'navigate' : (req.headers.get('accept') ?? '').includes('text/html'));
+}
+
 /**
  * Download aberto direto no navegador (decisão 272): sem login, em vez da mensagem técnica em JSON, a pessoa vai para a
  * tela de login e, depois de entrar, volta para a tela de onde o arquivo se baixa. Pedidos feitos pelo app (fetch)
@@ -27,9 +35,7 @@ const DOWNLOADS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^\/api\/biblioteca\/pops\/([0-9a-f-]{36})\/pdf\/?$/i, (m) => `/biblioteca/pop/${m[1]}`],
 ];
 function paraOLogin(req: NextRequest) {
-  if (req.method !== 'GET') return null;
-  const navegacao = req.headers.get('sec-fetch-mode') === 'navigate' || (!req.headers.get('sec-fetch-mode') && (req.headers.get('accept') ?? '').includes('text/html'));
-  if (!navegacao) return null;
+  if (!abreNoNavegador(req)) return null;
   for (const [rota, tela] of DOWNLOADS) {
     const m = req.nextUrl.pathname.match(rota);
     if (!m) continue;
@@ -65,11 +71,31 @@ export async function proxy(req: NextRequest) {
   if (api && ESCRITA.has(req.method) && !mesmaOrigem(req)) return json(403, 'Pedido de outra origem recusado.');
   if (PUBLICAS.some((r) => r.test(pathname)) || ESTATICO.test(pathname)) return NextResponse.next();
   const token = req.cookies.get(COOKIE_SESSAO)?.value;
-  if (await lerSessao(token, segredo)) return api ? (await conferirAcesso(req, pathname, token)) ?? NextResponse.next() : NextResponse.next();
+  if (await lerSessao(token, segredo)) return (api ? await conferirAcesso(req, pathname, token) : await paraABiblioteca(req, pathname, token)) ?? NextResponse.next();
   if (api) return paraOLogin(req) ?? json(401, 'Faça login para continuar.');
   const login = new URL('/login', req.url);
   login.searchParams.set('next', pathname + search);
   return NextResponse.redirect(login);
+}
+
+/**
+ * Quem não tem nada no INCFlow e abre uma página dele vai para a Biblioteca, no mesmo documento quando há um (decisões 328
+ * e 333), antes de a tela sair do servidor. Só na abertura pelo navegador: a troca de tela dentro do app não passa por aqui,
+ * para não custar uma leitura a cada link, e fica com components/DesvioParaABiblioteca.tsx. As páginas não levam dados, que
+ * vêm das rotas de API e são conferidos lá: por isso a conferência que falha deixa a página abrir. `null`: segue.
+ */
+async function paraABiblioteca(req: NextRequest, caminho: string, token: string | undefined) {
+  if (!/^\/app(\/|$)/.test(caminho) || !abreNoNavegador(req)) return null;
+  try {
+    const pessoa = await pessoaDaSessao(token);
+    if (!pessoa || await usaOIncflow(pessoa, await acessoDe(pessoa))) return null;
+    const desvio = NextResponse.redirect(new URL(naBibliotecaEmVezDe(caminho), req.url));
+    desvio.headers.set('Cache-Control', 'no-store'); // quem ganhar acesso depois não fica preso na resposta de hoje
+    return desvio;
+  } catch (e) {
+    console.error('Não foi possível conferir se a pessoa usa o INCFlow:', e instanceof Error ? e.message : (e as { message?: string })?.message);
+    return null;
+  }
 }
 
 /**
