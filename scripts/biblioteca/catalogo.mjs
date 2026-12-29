@@ -1,6 +1,6 @@
 // Conferências do catálogo da Biblioteca (lib/biblioteca/catalogo.ts): o que aparece para cada pessoa.
 import { isDeepStrictEqual } from 'node:util';
-import { consultados, exemplosDeBusca, indexar, montarCatalogo, ondeEsta, processosDaArea, recentes, resumir } from '../../lib/biblioteca/catalogo.ts';
+import { consultados, exemplosDeBusca, indexar, localizador, montarCatalogo, processosDaArea, recentes, resumir } from '../../lib/biblioteca/catalogo.ts';
 import {
   A1, A_DA_O2, A_VAZIA, CODIGO_ANTIGO_P1, O1, O2, P1, P2, P_ARQUIVADO, Q2, Q_ARQUIVADO, Q_RASCUNHO, catalogoDeExemplo, linhas, linhasComSeis,
 } from './dados.mjs';
@@ -31,6 +31,6 @@ export default async function (confere) {
   confere('recentes e exemplos', recentes(c).length <= 5 && recentes(c)[0].publicado_em >= recentes(c)[1].publicado_em && exemplosDeBusca(c).every((n) => c.processos.some((p) => p.publicado && p.nome === n)));
   const cComSeis = montarCatalogo(indexar(linhasComSeis), () => true, {});
   confere('processos da área, com o resto contado', (() => { const r = processosDaArea(cComSeis, A1); return r.nomes.length === 4 && r.mais === 2; })());
-  confere('onde está: área, processo do POP e a marca do não publicado', ondeEsta({ tipo: 'pop', ...c.pops[0] }, c) === 'Compras · Compra de materiais' && ondeEsta({ tipo: 'processo', ...c.processos.find((p) => p.id === P2) }, c) === 'Almoxarifado · Processo não publicado');
+  confere('onde está: área, processo do POP e a marca do não publicado', localizador(c)({ tipo: 'pop', ...c.pops[0] }) === 'Compras · Compra de materiais' && localizador(c)({ tipo: 'processo', ...c.processos.find((p) => p.id === P2) }) === 'Almoxarifado · Processo não publicado' && localizador(null)({ tipo: 'pop', ...c.pops[0] }) === '');
   confere('resumir corta em 240 com reticências', resumir('a'.repeat(300)).length === 241 && resumir('curto') === 'curto');
 }

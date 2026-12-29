@@ -123,12 +123,19 @@ export function consultados(a: Acervo, consulta: Consulta): Consultados {
   };
 }
 
-/** Onde o documento está: a área e, no POP, o processo; o processo ainda não publicado é marcado. */
-export const ondeEsta = (i: ItemDoCatalogo, c: Catalogo | null) => [
-  c?.areas.find((a) => a.id === i.area_id)?.nome,
-  i.tipo === 'pop' && c?.processos.find((p) => p.id === i.processo_id)?.nome,
-  i.tipo === 'processo' && !i.publicado && 'Processo não publicado',
-].filter(Boolean).join(' · ');
+/**
+ * Onde cada documento está: a área e, no POP, o processo; o processo ainda não publicado é marcado. Os nomes ficam à mão,
+ * para uma lista longa não procurar a área e o processo de cada item no catálogo inteiro.
+ */
+export function localizador(c: Catalogo | null): (i: ItemDoCatalogo) => string {
+  const areas = new Map(c?.areas.map((a) => [a.id, a.nome]));
+  const processos = new Map(c?.processos.map((p) => [p.id, p.nome]));
+  return (i) => [
+    areas.get(i.area_id),
+    i.tipo === 'pop' && processos.get(i.processo_id),
+    i.tipo === 'processo' && !i.publicado && 'Processo não publicado',
+  ].filter(Boolean).join(' · ');
+}
 
 /** Processos e POPs publicados, a publicação mais recente primeiro. */
 export function recentes(c: Catalogo, n = 5): ItemDoCatalogo[] {

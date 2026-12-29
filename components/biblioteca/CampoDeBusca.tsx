@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Icone } from '@/components/Icone';
 import { buscarNoCatalogo, codigoAchado, realcar } from '@/lib/biblioteca/busca';
-import { ondeEsta } from '@/lib/biblioteca/catalogo';
+import { localizador } from '@/lib/biblioteca/catalogo';
 import { enderecoNaBiblioteca } from '@/lib/biblioteca/enderecos';
 import { useBiblioteca } from './Contexto';
 
@@ -43,6 +43,7 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
       ...(achados.length > SUGESTOES ? [{ item: null, codigo: null, href: enderecoDaBusca(q), todos: achados.length }] : []),
     ];
   }, [visivel, catalogo, q]);
+  const onde = useMemo(() => localizador(catalogo), [catalogo]);
   const lista = `${id}-sugestoes`, idDaOpcao = (i: number) => `${lista}-${i}`;
 
   const fechar = () => { setAberta(false); setMarcada(-1); };
@@ -112,7 +113,7 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
                     <>
                       <span className={item.tipo === 'pop' ? 'tag po' : 'tag'}>{item.tipo === 'pop' ? 'POP' : 'Processo'}</span>
                       <b>{codigo ? item.nome : realcar(item.nome, q).map((p, k) => (p.marcado ? <mark key={k}>{p.texto}</mark> : p.texto))}</b>
-                      <small>{codigo && <><mark>{codigo}</mark> · </>}{ondeEsta(item, catalogo)}</small>
+                      <small>{codigo && <><mark>{codigo}</mark> · </>}{onde(item)}</small>
                     </>
                   ) : `Ver os ${todos} resultados`}
                 </div>

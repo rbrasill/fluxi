@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { CampoDeBusca } from '@/components/biblioteca/CampoDeBusca';
 import { useBiblioteca } from '@/components/biblioteca/Contexto';
 import { Carregando, Falha } from '@/components/biblioteca/Estados';
@@ -58,8 +58,9 @@ function Busca() {
   const termo = filtros.q.trim();
   // Uma área que não é desta organização não filtra.
   const area = catalogo?.areas.some((a) => a.id === filtros.area) ? filtros.area : '';
-  const tudo = pronto ? buscarNoCatalogo(catalogo, termo) : [];
-  const achados = pronto ? buscarNoCatalogo(catalogo, termo, { tipo: filtros.tipo, area }) : [];
+  // A busca só roda de novo quando muda o que entra nela, e a sem filtros só serve quando a filtrada não acha nada.
+  const achados = useMemo(() => (pronto ? buscarNoCatalogo(catalogo, termo, { tipo: filtros.tipo, area }) : []), [pronto, catalogo, termo, filtros.tipo, area]);
+  const tudo = useMemo(() => (pronto && !achados.length ? buscarNoCatalogo(catalogo, termo) : []), [pronto, catalogo, termo, achados.length]);
   const anuncio = !pronto ? '' : achados.length ? quantos(achados.length, termo ? 'resultado' : 'documento') : 'Nenhum resultado';
 
   // O leitor de tela ouve a contagem depois de uma pausa na digitação.
