@@ -42,6 +42,14 @@ export default async function (confere) {
   confere('filtro de tipo vale para o achado no texto', achar('informe', { tipo: 'processo' }).length === 0 && achar('informe', { tipo: 'pop' }).length === 1);
   confere('uma letra só não procura no texto', achar('q').every((x) => x.parte === null));
 
+  // Do rótulo, só o nome: a parte fixa ("Etapa 2", "Objetivo") está em quase todo documento.
+  confere('rótulo: a parte fixa não é buscável', ['etapa', 'atividade', 'objetivo', 'executa'].every((q) => achar(q).length === 0), ['etapa', 'atividade', 'objetivo', 'executa'].filter((q) => achar(q).length));
+  // "valor" só existe no nome de uma atividade, que não tem texto.
+  confere('rótulo: o nome da etapa ou atividade é buscável', achar('valor')[0]?.item.id === P1 && achar('valor')[0].parte.rotulo === 'Atividade 2.2: Aprovar o valor');
+  const semNome = partesDoPop({ ...popDeExemplo.conteudo, procedimentos: [popDeExemplo.conteudo.procedimentos[0], { nome: '', passos: [{ texto: 'Arquive o comprovante.' }] }] });
+  const comSemNome = (q) => buscar(c, q, {}, { organizacao: O1, documentos: { [chaveDoDocumento('pop', Q1)]: semNome } });
+  confere('rótulo: etapa de POP sem nome só é achada pelo texto', comSemNome('comprovante')[0]?.parte.rotulo === 'Etapa 2' && comSemNome('etapa').length === 0);
+
   const longo = 'Escolhe o fornecedor e registra a compra. '.repeat(8);
   const inteiro = (pedacos) => pedacos.map((p) => p.texto).join('');
   const doComeco = trecho(longo, 'registra');

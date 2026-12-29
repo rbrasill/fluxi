@@ -7,6 +7,9 @@ import type { ParteDoIndice } from './tipos';
 
 export const chaveDoDocumento = (tipo: 'processo' | 'pop', id: string) => `${tipo}:${id}`;
 
+/** O nome num rótulo montado aqui ("Etapa 1: Nome"): o que vem depois do primeiro ": "; vazio em "Objetivo" ou "Etapa 2". */
+export const nomeDoRotulo = (rotulo: string) => (rotulo.includes(': ') ? rotulo.slice(rotulo.indexOf(': ') + 2) : '');
+
 const limpo = (valor: string) => textoPuro(valor).trim();
 const comTexto = (partes: ParteDoIndice[]) => partes.filter((p) => p.texto);
 /** O texto de uma etapa ou atividade, seguido de quem executa. */

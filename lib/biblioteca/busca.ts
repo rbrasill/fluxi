@@ -1,6 +1,6 @@
 // A busca da Biblioteca (decisão 323): nome, código, identificação, processo do POP, área e, com o índice, o texto de
 // dentro. Aceita sem acento e com um erro de digitação. Regras puras, sobre o que a página já tem.
-import { chaveDoDocumento } from './indice';
+import { chaveDoDocumento, nomeDoRotulo } from './indice';
 import type { Catalogo, Indice, ItemDoCatalogo, ParteDoIndice } from './tipos';
 
 /** Minúsculas, sem acento. */
@@ -62,7 +62,7 @@ function palavrasDe(indice: Indice, chave: string): Palavras {
   let doIndice = separadas.get(indice);
   if (!doIndice) separadas.set(indice, (doIndice = new Map()));
   let palavras = doIndice.get(chave);
-  if (!palavras) doIndice.set(chave, (palavras = (indice.documentos[chave] ?? []).map((p) => ({ rotulo: unicas(p.rotulo), texto: unicas(p.texto) }))));
+  if (!palavras) doIndice.set(chave, (palavras = (indice.documentos[chave] ?? []).map((p) => ({ rotulo: unicas(nomeDoRotulo(p.rotulo)), texto: unicas(p.texto) }))));
   return palavras;
 }
 
