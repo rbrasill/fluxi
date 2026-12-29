@@ -1,6 +1,6 @@
 # Biblioteca de processos e POPs: desenho
 
-Data: 28/12/2026. Situação: aprovado pelo Rafael em 28/12/2026. Etapas 1 e 2 implementadas (decisões 324, 325 e 327); as etapas 3 e 4 ainda não têm código.
+Data: 28/12/2026. Situação: aprovado pelo Rafael em 28/12/2026. Etapas 1, 2 e 3 implementadas (decisões 324, 325, 327, 328 e 329); a etapa 4 ainda não tem código.
 
 ## Para que serve
 
@@ -117,6 +117,7 @@ Hoje o menor papel é o Leitor, que entra no INCFlow e vê rascunhos, regras de 
 - Um papel Leitor dado à mão, a uma pessoa ou a um grupo, fica como está.
 - **Efeito no dia:** quem só tinha o acesso padrão deixa de ver o INCFlow e passa a ver só a biblioteca. Quem é Colaborador, Editor, Gestor ou administrador não muda. Antes de aplicar, o Rafael dá Leitor a quem precisa continuar vendo o INCFlow sem editar.
 - **Antes da migração:** nada muda. O padrão continua Leitor, que também consulta a biblioteca.
+- **Como ficou na implementação (decisões 328 e 329):** a migração só pode ser aplicada com o código da etapa 3 já em produção, porque a versão anterior não conhece o papel novo (o passo a passo está em `docs/controle-de-acesso.md`, "Como ligar"). A troca do acesso padrão só acontece na primeira vez que a migração roda: rodar de novo não desfaz o Leitor escolhido depois. O papel novo pode ser dado também a uma pessoa ou a um grupo, em qualquer lugar. Um papel que o código não conhece fecha o lugar, em vez de dar erro.
 
 ### Topo
 
@@ -187,6 +188,7 @@ Como no protótipo: campo, filtros de tipo e de área, quantidade de resultados,
 - **Entrada:** hoje todo mundo cai em "Minhas tarefas". Passa a cair na biblioteca quem não tem nada no INCFlow: não é administrador, não tem nenhuma capacidade além de consultar a biblioteca e está com "Minhas tarefas" vazia. Os demais continuam em "Minhas tarefas". Um endereço da biblioteca pedido antes do login continua valendo.
 - **Endereço do INCFlow aberto por quem não tem nada lá:** a pessoa é levada para a biblioteca. Os dados já estão protegidos no servidor; isto só evita uma tela vazia.
 - **"Ir para o INCFlow" no menu da conta:** aparece para quem não se encaixa na regra acima.
+- **Como ficou na implementação (decisões 328 e 329):** são duas regras, e não uma. Entra por "Minhas tarefas" quem vê algo no INCFlow, tem um POP para criar ou validar, confirma regras ou tem conversa com a Maia convidada ou em andamento. Quem só tem conversa terminada entra pela biblioteca, mas não é desviado do INCFlow e vê "Ir para o INCFlow", porque ainda abre a própria conversa. O desvio leva ao mesmo POP, processo ou área na biblioteca quando o endereço é de um deles. Na biblioteca sem nenhum documento, quem não entra no INCFlow lê que ainda não tem documentos para consultar e que deve pedir acesso a quem administra.
 
 ### Ícone da área
 
