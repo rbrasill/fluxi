@@ -10,6 +10,7 @@ import type { EtapaPublica } from '@/lib/processo/etapas';
 import * as conexoes from './conexoes';
 import * as fluxogramas from './fluxogramas';
 import { ErroApi } from './http';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
 import { chaveDoPdf, pdfGuardado } from './pdf-guardado';
 import * as pops from './pops';
 import * as processos from './processos';
@@ -151,35 +152,37 @@ export const paraPublico = (r: Record<string, ReferenciaResolvida>) =>
 /** "Referenciado em" da página pública: só documentos que também estão no ar. */
 const referenciadoPublico = async (doc: referencias.Doc) => (await referencias.referenciadoEm(doc)).filter((x) => x.publico).map(({ url_app: _u, ...x }) => x);
 
-type ProcessoDoPop = Omit<NonNullable<Onde>, 'area'> & { publicado_em?: string | null; publicacao?: PublicacaoProcesso | null; area: { id: string; nome: string; organizacao: { id: string; nome: string } | null } | null };
+type ProcessoDoPop = Omit<NonNullable<Onde>, 'area'> & ForaDaBiblioteca & { publicado_em?: string | null; publicacao?: PublicacaoProcesso | null; area: { id: string; nome: string; organizacao: { id: string; nome: string } | null } | null };
 
 /** A versão publicada do POP pelo link público (só POP publicado, com a página online e não arquivado). */
 const versaoPublicada = (link: string) => lerVersaoPublicada({ link }, NAO_DISPONIVEL);
 
-/** O mesmo pelo id, para a Biblioteca (decisão 323): vale com a página pública desligada. Quem chama confere o acesso. */
+/** O mesmo pelo id, para a Biblioteca (decisão 323): vale com a página pública desligada, e não vale para o que foi removido dela (decisão 332). Quem chama confere o acesso. */
 export const popPublicadoPorId = (id: string) => lerVersaoPublicada({ id }, 'POP não encontrado');
 
 async function lerVersaoPublicada(alvo: { link: string } | { id: string }, recusa: string) {
-  const consulta = supabase().from('pops')
-    .select('id, status, link_publico_ativo, arquivado_em, publicacao, processo:processos(id, nome, arquivado_em, link_publico, link_publico_ativo, publicado_em, publicacao, area:areas(id, nome, organizacao:organizacoes(id, nome)))');
+  const ler = async (fora: string) => {
+    const consulta = supabase().from('pops')
+      .select(`id, status, link_publico_ativo, arquivado_em${fora}, publicacao, processo:processos(id, nome, arquivado_em${fora}, link_publico, link_publico_ativo, publicado_em, publicacao, area:areas(id, nome, organizacao:organizacoes(id, nome)))`);
+    const { data, error } = await ('link' in alvo ? consulta.eq('link_publico', alvo.link) : consulta.eq('tenant_id', TENANT_PADRAO).eq('id', alvo.id)).maybeSingle();
+    if (error) throw error;
+    return data as unknown as (ForaDaBiblioteca & { id: string; status: string; link_publico_ativo: boolean; arquivado_em: string | null; publicacao: Publicacao | null; processo: ProcessoDoPop | null }) | null;
+  };
   // Com o id, as versões são lidas junto; com o link, só depois de saber de que POP ele é.
-  const [{ data, error }, lidas] = 'link' in alvo
-    ? [await consulta.eq('link_publico', alvo.link).maybeSingle(), null]
-    : await Promise.all([consulta.eq('tenant_id', TENANT_PADRAO).eq('id', alvo.id).maybeSingle(), versoes.doPop.listar(alvo.id)]);
-  if (error) throw error;
-  const processo = (data?.processo ?? null) as unknown as ProcessoDoPop | null;
+  const [data, lidas] = 'link' in alvo ? [await ler(''), null] : await Promise.all([comForaDaBiblioteca(ler), versoes.doPop.listar(alvo.id)]);
+  const processo = data?.processo ?? null;
   // Sem versão guardada não há o que mostrar: nada é publicado sozinho (decisão 129). Antes, o POP publicado antes
   // da decisão 32 ganhava a versão guardada na primeira visita à página pública.
-  const guardada = data?.publicacao as Publicacao | null | undefined;
-  if (!data || data.status !== 'publicado' || !guardada || ('link' in alvo && !data.link_publico_ativo) || data.arquivado_em || processo?.arquivado_em) throw new ErroApi(404, recusa);
+  const guardada = data?.publicacao;
+  if (!data || data.status !== 'publicado' || !guardada || ('link' in alvo && !data.link_publico_ativo) || data.arquivado_em || processo?.arquivado_em || data.fora_da_biblioteca_em || processo?.fora_da_biblioteca_em) throw new ErroApi(404, recusa);
   // A versão e o histórico do documento vêm das versões publicadas (decisão 138): valem também para o que foi
   // publicado antes do versionamento, que virou a 1.0.0.
-  const lista = lidas ?? await versoes.doPop.listar(data.id as string);
+  const lista = lidas ?? await versoes.doPop.listar(data.id);
   const publicacao: Publicacao = { ...guardada, versao: lista[0]?.versao ?? guardada.versao, historico: lista.length ? historicoDasVersoes(lista) : guardada.historico };
   // O fluxograma que aparece no POP é o publicado com o processo; sem processo publicado, não aparece.
   const f = processo?.publicacao?.fluxograma;
   const fluxo = f ? { link_publico: f.link_publico, nome: f.nome, tem_svg: true } : null;
-  return { id: data.id as string, publicacao, processo, fluxo };
+  return { id: data.id, publicacao, processo, fluxo };
 }
 
 /** O que a página pública do POP mostra, com links temporários para os prints. */

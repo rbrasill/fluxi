@@ -16,7 +16,7 @@ export default async function (confere) {
   const variaveis = { SUPABASE_URL: 'http://banco.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste' };
   const antes = Object.fromEntries(Object.keys(variaveis).map((nome) => [nome, process.env[nome]]));
   const rede = globalThis.fetch, relogio = Date.now;
-  let agora = relogio(), pedidos = [], caido = false, semIcone = false;
+  let agora = relogio(), pedidos = [], caido = false, semIcone = false, semRemovido = false;
   const banco = tabelas();
   try {
     Object.assign(process.env, variaveis);
@@ -27,6 +27,7 @@ export default async function (confere) {
       pedidos.push({ tabela, campos, ids });
       if (caido) return new Response(JSON.stringify({ message: 'fora do ar' }), { status: 400, headers: { 'content-type': 'application/json' } });
       if (semIcone && tabela === 'areas' && /\bicone\b/.test(campos)) return new Response(JSON.stringify({ code: '42703', message: 'column areas.icone does not exist' }), { status: 400, headers: { 'content-type': 'application/json' } });
+      if (semRemovido && /\bfora_da_biblioteca_em\b/.test(campos)) return new Response(JSON.stringify({ code: '42703', message: `column ${tabela}.fora_da_biblioteca_em does not exist` }), { status: 400, headers: { 'content-type': 'application/json' } });
       const achadas = banco[tabela].filter((l) => q.get('tenant_id') === `eq.${l.tenant_id}` && (!ids || ids.includes(l.id)));
       // Só saem os campos pedidos: um campo que o servidor esqueceu de pedir faz falta aqui também.
       const pedido = campos.split(',').map((c) => c.trim());
@@ -58,6 +59,20 @@ export default async function (confere) {
     confere('acervo: sem a coluna do ícone, a Biblioteca abre igual', antesDaMigracao.a.areas.size === linhas.areas.length && antesDaMigracao.a.processos.has(P1) && !antesDaMigracao.a.areas.get(A1).icone && antesDaMigracao.pedidos.length === 5, antesDaMigracao.pedidos);
     semIcone = false; agora += 31_000;
     confere('acervo: aplicada a migração, a leitura seguinte já traz o ícone', (await lido(acervo)).a.areas.get(A1).icone?.nome === 'shopping-cart');
+
+    // Remover da Biblioteca também é de uma migração (decisão 332). Sair e voltar aparecem na leitura seguinte, sem abrir
+    // de novo a publicação, que não mudou.
+    const oProcesso = banco.processos.find((p) => p.id === P1), oPop = banco.pops.find((o) => o.id === Q2);
+    oProcesso.fora_da_biblioteca_em = oPop.fora_da_biblioteca_em = '2026-12-15T10:00:00.000Z'; agora += 31_000;
+    const removidos = await lido(acervo);
+    confere('acervo: o que foi removido some na leitura seguinte, e o processo leva os POPs', !removidos.a.processos.has(P1) && !removidos.a.pops.has(Q1) && !removidos.a.pops.has(Q2) && removidos.a.processos.has(P2) && removidos.pedidos.length === 4, removidos.pedidos);
+    oProcesso.fora_da_biblioteca_em = oPop.fora_da_biblioteca_em = null; agora += 31_000;
+    const devolvidos = await lido(acervo);
+    confere('acervo: posto de volta, reaparece sem abrir de novo a publicação', devolvidos.a.processos.get(P1)?.publicacao?.nome === 'Compra de materiais' && devolvidos.a.pops.has(Q1) && devolvidos.a.pops.has(Q2) && !devolvidos.pedidos.some((p) => DA_PUBLICACAO.test(p.campos)), devolvidos.pedidos);
+    semRemovido = true; agora += 31_000;
+    const semAColuna = await lido(acervo), doZero = await lido(criarAcervo());
+    confere('acervo: sem a coluna, a Biblioteca abre igual, na primeira leitura e nas outras', [semAColuna, doZero].every(({ a }) => a.processos.get(P1)?.publicacao?.nome === 'Compra de materiais' && a.pops.has(Q1) && a.pops.has(Q2)), [semAColuna.pedidos, doZero.pedidos]);
+    semRemovido = false;
 
     // Publicou de novo, publicou pela primeira vez, arquivou e trocou o código: aparece na leitura seguinte.
     Object.assign(banco.processos.find((p) => p.id === P1), { publicado_em: '2026-12-20T10:00:00.000Z', publicacao: { nome: 'Compra de materiais e serviços', codigo: null, descricao: 'Texto novo.', versao: '2.0.0', publicado_em: '2026-12-20T10:00:00.000Z' } });

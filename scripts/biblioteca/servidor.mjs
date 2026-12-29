@@ -3,6 +3,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { GET as rotaDoSvg } from '../../app/api/biblioteca/processos/[id]/svg/route.ts';
 import { Acesso } from '../../lib/server/acesso.ts';
+import { popPublico } from '../../lib/server/publicacao.ts';
 import { abrirArquivo, catalogo, indice, pdfDoPop, pdfDoProcesso, pop, processo, svgDoProcesso } from '../../lib/server/biblioteca.ts';
 import { TENANT_PADRAO } from '../../lib/server/supabase.ts';
 import {
@@ -90,6 +91,8 @@ function tabelas() {
 
 // --- O banco de mentira ---
 
+const REMOVIDO = 'fora_da_biblioteca_em';
+
 /** Confere um filtro do endereço ("eq.x", "in.(x,y)" ou "is.null"). Outro tipo de filtro é erro: o teste não o conhece. */
 function passa(valor, filtro) {
   if (filtro === 'is.null') return valor == null;
@@ -104,11 +107,14 @@ function comApelidos(linha, campos) {
   for (const [, apelido, caminho] of campos.matchAll(/(\w+):publicacao((?:->>?\w+)+)/g)) {
     saida[apelido] = caminho.match(/\w+/g).reduce((v, chave) => v?.[chave] ?? null, linha.publicacao);
   }
+  // A marca de removido só vem se foi pedida, na linha e no processo de dentro dela: esquecer de pedir faz falta aqui também.
+  const deDentro = campos.match(/processo:processos\((.*)\)/)?.[1] ?? '';
+  if (!campos.replace(deDentro, '').includes(REMOVIDO)) delete saida[REMOVIDO];
+  if (saida.processo && !deDentro.includes(REMOVIDO)) { saida.processo = { ...saida.processo }; delete saida.processo[REMOVIDO]; }
   return saida;
 }
 
-function bancoDeMentira(pedidos) {
-  const dados = tabelas();
+function bancoDeMentira(pedidos, dados = tabelas(), estado = {}) {
   return async (alvo) => {
     const url = new URL(typeof alvo === 'string' ? alvo : alvo.url ?? alvo);
     if (url.host !== 'banco.test') throw new Error(`pedido fora do banco de mentira: ${url.host}`);
@@ -116,6 +122,8 @@ function bancoDeMentira(pedidos) {
     const campos = url.searchParams.get('select') ?? '';
     const filtros = [...url.searchParams].filter(([nome]) => !['select', 'order', 'offset', 'limit'].includes(nome));
     pedidos.push({ tabela, campos, filtros: Object.fromEntries(filtros) });
+    if (estado.semColuna && campos.includes(REMOVIDO)) return new Response(JSON.stringify({ code: '42703', message: `column ${tabela}.${REMOVIDO} does not exist` }), { status: 400, headers: { 'content-type': 'application/json' } });
+    if (estado.caido && ['processos', 'pops'].includes(tabela)) return new Response(JSON.stringify({ code: 'XX000', message: 'falha de teste' }), { status: 400, headers: { 'content-type': 'application/json' } });
     const achadas = (dados[tabela] ?? []).filter((linha) => filtros.every(([nome, filtro]) => passa(linha[nome], filtro)));
     return new Response(JSON.stringify(achadas.map((linha) => comApelidos(linha, campos))), { status: 200, headers: { 'content-type': 'application/json' } });
   };
@@ -307,6 +315,55 @@ async function conferirPapelNovo(confere) {
   confere('leitor da biblioteca: nada à vista no INCFlow', aVista.length === 0, aVista);
 }
 
+// Removido da Biblioteca (decisão 332): some das listas e não abre, nem para o administrador e nem com o acervo ainda na memória.
+async function conferirRemovidos(confere) {
+  const admin = new Acesso({ ...pessoa, nivel: 'admin' }, true, null, null), relogio = Date.now, dados = tabelas(), estado = {}, pedidos = [];
+  const mudar = (tabela, id, m) => Object.assign(dados[tabela].find((l) => l.id === id), m);
+  const doProcesso = () => ({ página: resposta(() => processo(admin, P1)), imagem: resposta(() => svgDoProcesso(P1)), pdf: resposta(() => pdfDoProcesso(P1)) });
+  const doPop = (id) => ({ página: resposta(() => pop(admin, id)), pdf: resposta(() => pdfDoPop(admin, id, 'https://x.test')), arquivo: resposta(() => abrirArquivo(id, ARQUIVO)) });
+  const veio = async (rotas) => Object.fromEntries(await Promise.all(Object.entries(rotas).map(async ([k, v]) => [k, await v])));
+  const todas = (r, texto) => Object.values(r).every((v) => v === texto);
+  let agora = relogio() + 10 * 60_000; // depois do que as outras partes deixaram na memória, e antes de textos.mjs (1 hora)
+  try {
+    Date.now = () => agora;
+    globalThis.fetch = bancoDeMentira(pedidos, dados, estado);
+    const antes = await catalogo(admin, {});
+    const abertos = [await veio(doProcesso()), await veio(doPop(Q1))];
+    confere('removidos: antes, tudo abre', todas(abertos[0], 'passou') && abertos[1].página === 'passou' && abertos[1].pdf === 'passou' && abertos[1].arquivo === SEM_ARQUIVO, abertos);
+
+    // O POP sai sozinho. O acervo ainda é o de antes: a página não espera por ele.
+    mudar('pops', Q2, { [REMOVIDO]: '2026-12-20T13:00:00.000Z' });
+    confere('POP removido: página, PDF e arquivo, 404 na hora', todas(await veio(doPop(Q2)), SEM_POP), await veio(doPop(Q2)));
+    agora += 31_000;
+    const semQ2 = await catalogo(admin, {}), indiceSemQ2 = await indice(admin, {});
+    confere('POP removido: fora do catálogo, do índice e da contagem', !semQ2.pops.some((o) => o.id === Q2) && semQ2.pops.length === antes.pops.length - 1 && !(`pop:${Q2}` in indiceSemQ2.documentos) && `pop:${Q1}` in indiceSemQ2.documentos, Object.keys(indiceSemQ2.documentos));
+    const citando = await processo(admin, P1), popCitando = await pop(admin, Q1);
+    confere('POP removido: citado em outro documento, sem link e sem o nome atual', !citando.referencias[`pop:${Q2}`] && !popCitando.referencias[`pop:${Q2}`] && !JSON.stringify([citando, popCitando]).includes('Conferir entrega'), [citando.referencias, popCitando.referencias]);
+    confere('POP removido: fora da página do processo e dos outros POPs', !(await processo(admin, P2)).pops.some((o) => o.id === Q2) && !(await pop(admin, Q_RESTRITO)).outros.some((o) => o.id === Q2));
+
+    // O processo leva os POPs dele. O link público não depende da Biblioteca.
+    mudar('processos', P1, { [REMOVIDO]: '2026-12-20T13:00:00.000Z' });
+    mudar('pops', Q1, { link_publico: 'link-do-q1', link_publico_ativo: true });
+    confere('processo removido: página, imagem e PDF, 404 na hora', todas(await veio(doProcesso()), SEM_PROCESSO), await veio(doProcesso()));
+    confere('processo removido: os POPs dele também não abrem', todas(await veio(doPop(Q1)), SEM_POP), await veio(doPop(Q1)));
+    agora += 31_000;
+    const semP1 = await catalogo(admin, {});
+    confere('processo removido: fora do catálogo, com os POPs e a área dele', !semP1.processos.some((p) => p.id === P1) && !semP1.pops.some((o) => o.id === Q1) && !semP1.areas.some((a) => a.id === A1), semP1);
+    confere('processo removido: o link público do POP continua no ar', (await popPublico('link-do-q1').catch((e) => e)).nome === 'Abrir pedido de compra no sistema');
+
+    // De volta, com a publicação de antes.
+    mudar('processos', P1, { [REMOVIDO]: null }); mudar('pops', Q2, { [REMOVIDO]: null }); agora += 31_000;
+    confere('de volta: o mesmo catálogo de antes, e tudo abre', isDeepStrictEqual(await catalogo(admin, {}), antes) && todas(await veio(doProcesso()), 'passou') && (await veio(doPop(Q1))).página === 'passou');
+
+    // Sem a migração 0052, a Biblioteca é a de hoje; outra falha do banco não vira "não encontrado".
+    estado.semColuna = true; agora += 31_000;
+    confere('sem a coluna: o mesmo catálogo, e tudo abre', isDeepStrictEqual(await catalogo(admin, {}), antes) && todas(await veio(doProcesso()), 'passou') && (await veio(doPop(Q1))).página === 'passou');
+    estado.semColuna = false; estado.caido = true;
+    const falhas = await Promise.all([() => svgDoProcesso(P1), () => abrirArquivo(Q1, ARQUIVO)].map((f) => f().then(() => null, (e) => e.code)));
+    confere('outra falha do banco continua sendo falha', falhas.every((c) => c === 'XX000'), falhas);
+  } finally { Date.now = relogio; }
+}
+
 export default async function (confere) {
   // Sem o segredo do login, a rota roda no modo aberto do desenvolvimento.
   const variaveis = { SUPABASE_URL: 'http://banco.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste', INC_AUTH_SECRET: '' };
@@ -318,6 +375,7 @@ export default async function (confere) {
     globalThis.fetch = bancoDeMentira(pedidos);
     await conferir(confere, pedidos);
     await conferirPapelNovo(confere);
+    await conferirRemovidos(confere);
   } finally {
     globalThis.fetch = redeDeVerdade;
     for (const [nome, valor] of Object.entries(antes)) {

@@ -2,6 +2,7 @@ import 'server-only';
 import { indexar, type Acervo, type LinhasDoCatalogo } from '@/lib/biblioteca/catalogo';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { comIconeDaArea } from './icone-da-area';
+import { comForaDaBiblioteca } from './na-biblioteca';
 import { TENANT_PADRAO, supabase } from './supabase';
 
 // O acervo da Biblioteca (decisões 323 e 325): as organizações, as áreas e o que cada processo e POP publicado mostra
@@ -36,14 +37,16 @@ async function ler<T>(tabela: string, campos: string, ids?: string[]): Promise<T
 function leitor<Linha extends Datada, Crua, Publicacao>(tabela: string, colunas: string, daPublicacao: string, montar: (l: Crua) => Publicacao | null) {
   const conhecidas = new Map<string, { em: string | null; publicacao: Publicacao | null }>();
   const aprender = (linhas: (Linha & Crua)[]) => { for (const l of linhas) conhecidas.set(l.id, { em: l.publicado_em, publicacao: montar(l) }); };
+  // `fora_da_biblioteca_em` é da migração 0052: no banco sem ela, a linha vem sem o campo, e nada está fora.
+  const lerTudo = <T>(mais = '') => comForaDaBiblioteca((fora) => ler<T>(tabela, `${colunas}${fora}${mais}`));
   return async () => {
     let linhas: Linha[];
     if (!conhecidas.size) {
-      const completas = await ler<Linha & Crua>(tabela, `${colunas}, ${daPublicacao}`);
+      const completas = await lerTudo<Linha & Crua>(`, ${daPublicacao}`);
       aprender(completas);
       linhas = completas;
     } else {
-      linhas = await ler<Linha>(tabela, colunas);
+      linhas = await lerTudo<Linha>();
       const novas = linhas.filter((l) => (conhecidas.get(l.id)?.em ?? null) !== l.publicado_em).map((l) => l.id);
       const lotes = Array.from({ length: Math.ceil(novas.length / LOTE) }, (_, i) => novas.slice(i * LOTE, (i + 1) * LOTE));
       for (const lote of lotes) aprender(await ler<Linha & Crua>(tabela, `id, publicado_em, ${daPublicacao}`, lote));

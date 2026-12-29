@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { assinaturaDoCatalogo, consultados, exemplosDeBusca, indexar, localizador, montarCatalogo, processosDaArea, recentes, resumir } from '../../lib/biblioteca/catalogo.ts';
 import {
-  A1, A_DA_O2, A_VAZIA, CODIGO_ANTIGO_P1, O1, O2, P1, P2, P_ARQUIVADO, Q2, Q_ARQUIVADO, Q_RASCUNHO, catalogoDeExemplo, linhas, linhasComSeis,
+  A1, A_DA_O2, A_VAZIA, CODIGO_ANTIGO_P1, O1, O2, P1, P2, P_ARQUIVADO, Q1, Q2, Q_ARQUIVADO, Q_RASCUNHO, catalogoDeExemplo, linhas, linhasComSeis,
 } from './dados.mjs';
 
 export default async function (confere) {
@@ -13,6 +13,13 @@ export default async function (confere) {
   confere('nome e resumo vêm da publicação, não do cadastro', c.processos.find((p) => p.id === P1).nome === 'Compra de materiais' && !JSON.stringify(c).includes('RASCUNHO'));
   confere('processo sem publicação entra pelo POP publicado, como não publicado e sem resumo', (() => { const p = c.processos.find((x) => x.id === P2); return p && !p.publicado && p.resumo === '' && p.nome === 'Recebimento' && p.pops === 1; })());
   confere('arquivado e rascunho ficam de fora', !c.processos.some((p) => p.id === P_ARQUIVADO) && !c.pops.some((o) => o.id === Q_ARQUIVADO || o.id === Q_RASCUNHO));
+  // Removido da Biblioteca (decisão 332): some como o arquivado, e o processo leva os POPs dele.
+  const semDocumento = (tabela, id) => montarCatalogo(indexar({ ...linhas, [tabela]: linhas[tabela].map((l) => (l.id === id ? { ...l, fora_da_biblioteca_em: '2026-12-20T13:00:00.000Z' } : l)) }), () => true, {});
+  const semP1 = semDocumento('processos', P1), semQ1 = semDocumento('pops', Q1);
+  confere('processo removido: some com os POPs dele, e a área que ficou vazia também', !semP1.processos.some((p) => p.id === P1) && !semP1.pops.some((o) => o.processo_id === P1) && !semP1.areas.some((a) => a.id === A1) && semP1.processos.some((p) => p.id === P2), semP1);
+  confere('POP removido: some sozinho, e a contagem do processo acompanha', !semQ1.pops.some((o) => o.id === Q1) && semQ1.pops.length === c.pops.length - 1 && semQ1.processos.find((p) => p.id === P1).pops === c.processos.find((p) => p.id === P1).pops - 1, semQ1);
+  confere('removido: a assinatura muda, e a busca relê o índice', assinaturaDoCatalogo(semP1) !== assinaturaDoCatalogo(c) && assinaturaDoCatalogo(semQ1) !== assinaturaDoCatalogo(c));
+  confere('campo nulo ou ausente: o mesmo catálogo', isDeepStrictEqual(montarCatalogo(indexar({ ...linhas, processos: linhas.processos.map((l) => ({ ...l, fora_da_biblioteca_em: null })), pops: linhas.pops.map((l) => ({ ...l, fora_da_biblioteca_em: null })) }), () => true, {}), c));
   confere('área sem documento não aparece', !c.areas.some((a) => a.id === A_VAZIA));
   const soPop = montarCatalogo(acervo, (t, id) => t === 'pop' ? id === Q2 : id === P2, {});
   confere('quem só consulta um POP vê só ele, o processo e a área dele', soPop.pops.length === 1 && soPop.processos.length === 1 && soPop.areas.length === 1);

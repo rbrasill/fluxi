@@ -9,6 +9,7 @@ import { acervo } from './acervo';
 import type { Acesso } from './acesso';
 import * as anexos from './anexos';
 import { ErroApi } from './http';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
 import { chaveDoPdf, pdfGuardado } from './pdf-guardado';
 import { arquivosDoDocumento, gerarDocumento } from './pops';
 import { paraPublico, popPublicadoPorId, type PublicacaoProcesso } from './publicacao';
@@ -53,13 +54,16 @@ const popNaoEncontrado = () => new ErroApi(404, 'POP não encontrado');
 
 type AreaComOrganizacao = Ref & { organizacao: Ref | null };
 
-/** O processo não arquivado, só com os campos pedidos. */
+/** O processo não arquivado nem removido da Biblioteca, só com os campos pedidos. */
 async function lerProcesso<T>(id: string, campos: string): Promise<T> {
   if (!UUID.test(id)) throw processoNaoEncontrado();
-  const { data, error } = await supabase().from('processos').select(campos).eq('tenant_id', TENANT_PADRAO).eq('id', id).is('arquivado_em', null).maybeSingle();
-  if (error) throw error;
-  if (!data) throw processoNaoEncontrado();
-  return data as unknown as T;
+  const p = await comForaDaBiblioteca(async (fora) => {
+    const { data, error } = await supabase().from('processos').select(`${campos}${fora}`).eq('tenant_id', TENANT_PADRAO).eq('id', id).is('arquivado_em', null).maybeSingle();
+    if (error) throw error;
+    return data as unknown as (T & ForaDaBiblioteca) | null;
+  });
+  if (!p || p.fora_da_biblioteca_em) throw processoNaoEncontrado();
+  return p;
 }
 
 /** A página do processo: a versão publicada ou, sem ela, só o nome, a área e os POPs publicados que a pessoa consulta. */

@@ -7,8 +7,8 @@ export type Consulta = (tipo: 'processo' | 'pop', id: string) => boolean;
 export type LinhasDoCatalogo = {
   organizacoes: Ref[];
   areas: { id: string; nome: string; descricao: string; organizacao_id: string; icone?: IconeDoProcesso | null }[];
-  processos: { id: string; codigo: string; nome: string; area_id: string; arquivado_em: string | null; publicacao: { nome: string; codigo: string | null; descricao: string; versao?: string; publicado_em: string } | null }[];
-  pops: { id: string; codigo: string; processo_id: string; status: string; arquivado_em: string | null; versao: string; publicacao: { nome: string; codigo: string | null; identificacao: string; publicado_em: string; objetivo: string } | null }[];
+  processos: { id: string; codigo: string; nome: string; area_id: string; arquivado_em: string | null; fora_da_biblioteca_em?: string | null; publicacao: { nome: string; codigo: string | null; descricao: string; versao?: string; publicado_em: string } | null }[];
+  pops: { id: string; codigo: string; processo_id: string; status: string; arquivado_em: string | null; fora_da_biblioteca_em?: string | null; versao: string; publicacao: { nome: string; codigo: string | null; identificacao: string; publicado_em: string; objetivo: string } | null }[];
 };
 
 /** O começo de um texto puro, numa linha só; com "…" quando corta. */
@@ -30,18 +30,21 @@ type LinhaDoPop = LinhasDoCatalogo['pops'][number];
 export type Acervo = {
   organizacoes: Ref[];
   areas: Map<string, LinhasDoCatalogo['areas'][number]>;
-  /** Os processos não arquivados, publicados ou não. */
+  /** Os processos não arquivados nem removidos da Biblioteca, publicados ou não. */
   processos: Map<string, LinhaDoProcesso>;
-  /** Os POPs publicados e não arquivados desses processos. */
+  /** Os POPs publicados, não arquivados nem removidos, desses processos. */
   pops: Map<string, LinhaDoPop>;
   popsDoProcesso: Map<string, LinhaDoPop[]>;
 };
 
-/** Monta os índices, uma vez por leitura do banco. Arquivado, rascunho e POP sem versão publicada ficam de fora aqui. */
+/** Nem arquivado, nem removido da Biblioteca (decisão 332). */
+const disponivel = (l: { arquivado_em: string | null; fora_da_biblioteca_em?: string | null }) => !l.arquivado_em && !l.fora_da_biblioteca_em;
+
+/** Monta os índices, uma vez por leitura do banco. Arquivado, removido, rascunho e POP sem versão publicada ficam de fora aqui. */
 export function indexar(l: LinhasDoCatalogo): Acervo {
   const areas = new Map(l.areas.map((a) => [a.id, a]));
-  const processos = new Map(l.processos.filter((p) => !p.arquivado_em && areas.has(p.area_id)).map((p) => [p.id, p]));
-  const pops = new Map(l.pops.filter((o) => o.status === 'publicado' && o.publicacao && !o.arquivado_em && processos.has(o.processo_id)).map((o) => [o.id, o]));
+  const processos = new Map(l.processos.filter((p) => disponivel(p) && areas.has(p.area_id)).map((p) => [p.id, p]));
+  const pops = new Map(l.pops.filter((o) => o.status === 'publicado' && o.publicacao && disponivel(o) && processos.has(o.processo_id)).map((o) => [o.id, o]));
   const popsDoProcesso = new Map<string, LinhaDoPop[]>();
   for (const o of pops.values()) popsDoProcesso.set(o.processo_id, [...(popsDoProcesso.get(o.processo_id) ?? []), o]);
   return { organizacoes: l.organizacoes, areas, processos, pops, popsDoProcesso };

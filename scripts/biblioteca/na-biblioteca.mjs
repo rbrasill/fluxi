@@ -54,8 +54,8 @@ async function conferir(confere) {
     const dentro = await definirNaBiblioteca(tipo, c.publicado, true);
     confere(`${tipo}: pôr de volta grava nulo`, dentro[COLUNA] === null && pedidos.at(-1).metodo === 'PATCH' && isDeepStrictEqual(pedidos.at(-1).corpo, { [COLUNA]: null }));
     pedidos.length = 0;
-    const recusas = [await recusa(() => definirNaBiblioteca(tipo, c.rascunho, true)), await recusa(() => definirNaBiblioteca(tipo, c.arquivado, true)), await recusa(() => definirNaBiblioteca(tipo, P_FORA, false))];
-    confere(`${tipo}: não publicado, arquivado e inexistente são recusados sem gravar`, isDeepStrictEqual(recusas, [[409, c.naoPublicado, undefined], [409, c.oArquivado, undefined], [404, c.naoAchado, undefined]]) && !pedidos.some((p) => p.metodo !== 'GET'), recusas);
+    const recusas = [await recusa(() => definirNaBiblioteca(tipo, c.rascunho, true)), await recusa(() => definirNaBiblioteca(tipo, c.rascunho, false)), await recusa(() => definirNaBiblioteca(tipo, c.arquivado, true)), await recusa(() => definirNaBiblioteca(tipo, P_FORA, false))];
+    confere(`${tipo}: não publicado, arquivado e inexistente são recusados sem gravar`, isDeepStrictEqual(recusas, [[409, c.naoPublicado, undefined], [409, c.naoPublicado, undefined], [409, c.oArquivado, undefined], [404, c.naoAchado, undefined]]) && !pedidos.some((p) => p.metodo !== 'GET'), recusas);
     coluna = false;
     const semMigracao = await recusa(() => definirNaBiblioteca(tipo, c.publicado, false));
     coluna = true;
