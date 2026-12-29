@@ -1,6 +1,7 @@
 // O que a Biblioteca (decisão 323) recebe do servidor: só o que está publicado e a pessoa pode consultar.
 // Só tipos: este arquivo não importa nada em tempo de execução.
 import type { ArquivoPublico } from '@/lib/anexos';
+import type { IconeDoProcesso } from '@/lib/icones';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import type { EtapaPublica } from '@/lib/processo/etapas';
 import type { ReferenciaPublica } from '@/lib/publico';
@@ -8,7 +9,7 @@ import type { ReferenciaPublica } from '@/lib/publico';
 // --- Catálogo ---
 
 export type Ref = { id: string; nome: string };
-export type AreaDaBiblioteca = { id: string; nome: string; descricao: string };
+export type AreaDaBiblioteca = { id: string; nome: string; descricao: string; icone: IconeDoProcesso | null };
 // `codigo` é o de hoje; `codigo_publicado`, o que ficou na versão publicada, só quando é outro (a busca aceita os dois).
 export type ProcessoNoCatalogo = { id: string; codigo: string; codigo_publicado?: string | null; nome: string; area_id: string; publicado: boolean; resumo: string; versao: string | null; publicado_em: string | null; pops: number };
 export type PopNoCatalogo = { id: string; codigo: string; codigo_publicado?: string | null; identificacao: string; nome: string; processo_id: string; area_id: string; resumo: string; versao: string; publicado_em: string };

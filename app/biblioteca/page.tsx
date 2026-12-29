@@ -7,6 +7,7 @@ import { Carregando, Falha, SemDocumentos } from '@/components/biblioteca/Estado
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { Icone } from '@/components/Icone';
+import { IconeDaArea } from '@/components/IconeDaArea';
 import { exemplosDeBusca, processosDaArea, recentes } from '@/lib/biblioteca/catalogo';
 import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 import { dataBr } from '@/lib/publico';
@@ -67,7 +68,7 @@ export default function InicioDaBiblioteca() {
                   return (
                     <li key={a.id}>
                       <Link href={`/biblioteca/area/${a.id}`}>
-                        <Icone nome="areas" tamanho={26} />
+                        <IconeDaArea icone={a.icone} tamanho={26} />
                         <b>{a.nome}</b>
                         <span>{nomes.join(', ')}{mais > 0 && `, e mais ${mais}`}</span>
                       </Link>

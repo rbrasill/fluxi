@@ -1,7 +1,7 @@
 // A leitura do acervo da Biblioteca (lib/server/acervo.ts) com um banco de mentira: quanto tempo ela vale e o que é relido.
 import { criarAcervo } from '../../lib/server/acervo.ts';
 import { TENANT_PADRAO } from '../../lib/server/supabase.ts';
-import { P1, P2, Q1, Q2, linhas } from './dados.mjs';
+import { A1, A2, P1, P2, Q1, Q2, linhas } from './dados.mjs';
 
 const DA_PUBLICACAO = /publicacao->/;
 
@@ -16,7 +16,7 @@ export default async function (confere) {
   const variaveis = { SUPABASE_URL: 'http://banco.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste' };
   const antes = Object.fromEntries(Object.keys(variaveis).map((nome) => [nome, process.env[nome]]));
   const rede = globalThis.fetch, relogio = Date.now;
-  let agora = relogio(), pedidos = [], caido = false;
+  let agora = relogio(), pedidos = [], caido = false, semIcone = false;
   const banco = tabelas();
   try {
     Object.assign(process.env, variaveis);
@@ -26,6 +26,7 @@ export default async function (confere) {
       const ids = q.get('id')?.match(/^in\.\((.*)\)$/)?.[1].replaceAll('"', '').split(',');
       pedidos.push({ tabela, campos, ids });
       if (caido) return new Response(JSON.stringify({ message: 'fora do ar' }), { status: 400, headers: { 'content-type': 'application/json' } });
+      if (semIcone && tabela === 'areas' && /\bicone\b/.test(campos)) return new Response(JSON.stringify({ code: '42703', message: 'column areas.icone does not exist' }), { status: 400, headers: { 'content-type': 'application/json' } });
       const achadas = banco[tabela].filter((l) => q.get('tenant_id') === `eq.${l.tenant_id}` && (!ids || ids.includes(l.id)));
       // Só saem os campos pedidos: um campo que o servidor esqueceu de pedir faz falta aqui também.
       const pedido = campos.split(',').map((c) => c.trim());
@@ -39,6 +40,7 @@ export default async function (confere) {
 
     const primeira = await lido(acervo);
     confere('acervo: a primeira leitura traz o publicado', primeira.a.processos.get(P1)?.publicacao?.nome === 'Compra de materiais' && primeira.a.pops.get(Q1)?.publicacao?.objetivo.startsWith('Registrar o pedido') && primeira.pedidos.length === 4, primeira.pedidos);
+    confere('acervo: a área vem com o ícone', primeira.a.areas.get(A1).icone?.nome === 'shopping-cart' && primeira.a.areas.get(A2).icone === null);
     agora += 29_000;
     confere('acervo: dentro dos 30 segundos, nenhuma ida ao banco', (await lido(acervo)).pedidos.length === 0);
     const juntas = criarAcervo(); pedidos = [];
@@ -49,6 +51,13 @@ export default async function (confere) {
     const semNovidade = await lido(acervo);
     confere('acervo: depois dos 30 segundos lê de novo, sem abrir publicação que já conhece', semNovidade.pedidos.length === 4 && !semNovidade.pedidos.some((p) => DA_PUBLICACAO.test(p.campos)), semNovidade.pedidos);
     confere('acervo: e o publicado continua lá', semNovidade.a.processos.get(P1)?.publicacao?.descricao === 'Atende os pedidos de material.' && semNovidade.a.pops.get(Q2)?.publicacao?.identificacao === 'ALMX-001');
+
+    // O ícone da área é de uma migração: a Biblioteca abre sem ela, e depois dela o ícone aparece sem reiniciar nada.
+    semIcone = true; agora += 31_000;
+    const antesDaMigracao = await lido(acervo);
+    confere('acervo: sem a coluna do ícone, a Biblioteca abre igual', antesDaMigracao.a.areas.size === linhas.areas.length && antesDaMigracao.a.processos.has(P1) && !antesDaMigracao.a.areas.get(A1).icone && antesDaMigracao.pedidos.length === 5, antesDaMigracao.pedidos);
+    semIcone = false; agora += 31_000;
+    confere('acervo: aplicada a migração, a leitura seguinte já traz o ícone', (await lido(acervo)).a.areas.get(A1).icone?.nome === 'shopping-cart');
 
     // Publicou de novo, publicou pela primeira vez, arquivou e trocou o código: aparece na leitura seguinte.
     Object.assign(banco.processos.find((p) => p.id === P1), { publicado_em: '2026-12-20T10:00:00.000Z', publicacao: { nome: 'Compra de materiais e serviços', codigo: null, descricao: 'Texto novo.', versao: '2.0.0', publicado_em: '2026-12-20T10:00:00.000Z' } });

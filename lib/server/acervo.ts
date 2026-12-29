@@ -1,6 +1,7 @@
 import 'server-only';
 import { indexar, type Acervo, type LinhasDoCatalogo } from '@/lib/biblioteca/catalogo';
 import { textoPuro } from '@/lib/pop/texto-rico';
+import { comIconeDaArea } from './icone-da-area';
 import { TENANT_PADRAO, supabase } from './supabase';
 
 // O acervo da Biblioteca (decisões 323 e 325): as organizações, as áreas e o que cada processo e POP publicado mostra
@@ -72,7 +73,7 @@ export function criarAcervo(): () => Promise<Acervo> {
   const buscar = async () => {
     const [organizacoes, areas, dosProcessos, dosPops] = await Promise.all([
       ler<LinhasDoCatalogo['organizacoes'][number]>('organizacoes', 'id, nome'),
-      ler<Omit<LinhasDoCatalogo['areas'][number], 'descricao'> & { descricao: string | null }>('areas', 'id, nome, descricao, organizacao_id'),
+      comIconeDaArea((icone) => ler<Omit<LinhasDoCatalogo['areas'][number], 'descricao'> & { descricao: string | null }>('areas', `id, nome, descricao, organizacao_id${icone}`)),
       processos(), pops(),
     ]);
     return indexar({ organizacoes, areas: areas.map((a) => ({ ...a, descricao: a.descricao ?? '' })), processos: dosProcessos, pops: dosPops });

@@ -18,11 +18,14 @@ export const CODIGO_ANTIGO_P1 = 'AB12-CD34', CODIGO_ANTIGO_Q1 = 'EF56-GH78';
 
 // --- Catálogo ---
 
+/** O ícone escolhido para `A1`, como fica guardado (o desenho é inventado). As outras áreas estão sem ícone. */
+export const ICONE_DE_COMPRAS = { nome: 'shopping-cart', cor: null, nos: [['path', { d: 'M3 3h2' }]] };
+
 /** As linhas do banco (`LinhasDoCatalogo`), fora da ordem alfabética, para a ordenação ser conferida. */
 export const linhas = {
   organizacoes: [{ id: O2, nome: 'Outra Empresa' }, { id: O1, nome: 'Empresa Exemplo' }],
   areas: [
-    { id: A1, nome: 'Compras', descricao: 'Compra de materiais e serviços.', organizacao_id: O1 },
+    { id: A1, nome: 'Compras', descricao: 'Compra de materiais e serviços.', organizacao_id: O1, icone: ICONE_DE_COMPRAS },
     { id: A2, nome: 'Almoxarifado', descricao: 'Recebimento e guarda de materiais.', organizacao_id: O1 },
     { id: A_VAZIA, nome: 'Jurídico', descricao: 'Contratos e pareceres.', organizacao_id: O1 },
     { id: A_DA_O2, nome: 'Vendas', descricao: 'Atendimento e propostas.', organizacao_id: O2 },
@@ -90,8 +93,8 @@ export const catalogoDeExemplo = {
   organizacoes: [{ id: O1, nome: 'Empresa Exemplo' }, { id: O2, nome: 'Outra Empresa' }],
   organizacao: { id: O1, nome: 'Empresa Exemplo' },
   areas: [
-    { id: A2, nome: 'Almoxarifado', descricao: 'Recebimento e guarda de materiais.' },
-    { id: A1, nome: 'Compras', descricao: 'Compra de materiais e serviços.' },
+    { id: A2, nome: 'Almoxarifado', descricao: 'Recebimento e guarda de materiais.', icone: null },
+    { id: A1, nome: 'Compras', descricao: 'Compra de materiais e serviços.', icone: ICONE_DE_COMPRAS },
   ],
   processos: [
     { id: P1, codigo: 'PR-AAA-BBB-222', codigo_publicado: CODIGO_ANTIGO_P1, nome: 'Compra de materiais', area_id: A1, publicado: true, resumo: 'Atende os pedidos de material.', versao: '1.2.0', publicado_em: '2026-12-10T13:00:00.000Z', pops: 1 },

@@ -1,11 +1,12 @@
 // Regras do catálogo da Biblioteca (decisão 323): o que cada pessoa vê, só com o que está publicado.
 // Sem banco e sem React: o servidor entrega as linhas e a pergunta `consulta`; as telas usam as listas do fim.
+import type { IconeDoProcesso } from '@/lib/icones';
 import type { Catalogo, ItemDoCatalogo, PopNoCatalogo, ProcessoNoCatalogo, Ref } from './tipos';
 
 export type Consulta = (tipo: 'processo' | 'pop', id: string) => boolean;
 export type LinhasDoCatalogo = {
   organizacoes: Ref[];
-  areas: { id: string; nome: string; descricao: string; organizacao_id: string }[];
+  areas: { id: string; nome: string; descricao: string; organizacao_id: string; icone?: IconeDoProcesso | null }[];
   processos: { id: string; codigo: string; nome: string; area_id: string; arquivado_em: string | null; publicacao: { nome: string; codigo: string | null; descricao: string; versao?: string; publicado_em: string } | null }[];
   pops: { id: string; codigo: string; processo_id: string; status: string; arquivado_em: string | null; versao: string; publicacao: { nome: string; codigo: string | null; identificacao: string; publicado_em: string; objetivo: string } | null }[];
 };
@@ -90,7 +91,7 @@ export function montarCatalogo(a: Acervo, consulta: Consulta, pedido: { org?: st
   return {
     organizacoes,
     organizacao,
-    areas: escolhidas.map(({ id, nome, descricao }) => ({ id, nome, descricao })),
+    areas: escolhidas.map(({ id, nome, descricao, icone }) => ({ id, nome, descricao, icone: icone ?? null })),
     processos: daOrganizacao.flatMap((p) => itemDoProcesso(p, consulta('processo', p.id), popsVisiveis.get(p.id)?.length ?? 0) ?? []).sort(porNome),
     pops: daOrganizacao.flatMap((p) => (popsVisiveis.get(p.id) ?? []).map((o) => itemDoPop(o, p.area_id))).sort(porNome),
   };
