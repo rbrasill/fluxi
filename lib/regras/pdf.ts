@@ -36,7 +36,7 @@ function preparar() {
     pdfmake.setUrlAccessPolicy(() => false);
     const logo = await readFile(path.join(pasta, 'imagens', 'logo.png'));
     return { logo: `data:image/png;base64,${logo.toString('base64')}` };
-  })();
+  })().catch((e) => { pronto = null; throw e; }); // uma leitura que falhou não fica guardada
   return pronto;
 }
 

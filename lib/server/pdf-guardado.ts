@@ -6,7 +6,8 @@ import { createHash } from 'node:crypto';
 // só. A chave leva tudo o que entra no documento, então o que mudou (publicou de novo, um arquivo venceu, uma referência
 // saiu do ar) nunca sai da memória antiga. Quem confere se a página está no ar é a rota, a cada pedido, antes de vir aqui.
 
-type Documento = { arquivo: Uint8Array | Buffer; nomeArquivo: string };
+/** `provisorio`: faltou alguma coisa por uma falha passageira. Sai para quem pediu, mas não fica guardado. */
+type Documento = { arquivo: Uint8Array | Buffer; nomeArquivo: string; provisorio?: boolean };
 const VALIDADE_MS = 10 * 60_000, MAXIMO = 12, TAMANHO_MAXIMO = 12 * 1024 * 1024, TOTAL_MAXIMO = 48 * 1024 * 1024;
 const guardados = new Map<string, { em: number; bytes: number; pdf: Promise<Documento> }>();
 
@@ -27,7 +28,7 @@ export function pdfGuardado(chave: string, gerar: () => Promise<Documento>): Pro
   const esquecer = () => { if (guardados.get(chave) === item) guardados.delete(chave); };
   pdf.then((d) => {
     item.bytes = d.arquivo.length;
-    if (item.bytes > TAMANHO_MAXIMO) return esquecer(); // grande demais para a memória
+    if (d.provisorio || item.bytes > TAMANHO_MAXIMO) return esquecer(); // incompleto, ou grande demais para a memória
     // Os mais antigos saem até caber: na quantidade e no total de bytes.
     let total = 0;
     for (const g of guardados.values()) total += g.bytes;

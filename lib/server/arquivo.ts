@@ -18,7 +18,7 @@ export async function baixar(tipo: keyof typeof TIPOS, gerar: () => Promise<{ ar
       headers: {
         'content-type': TIPOS[tipo],
         ...(tipo === 'xlsx' ? { 'cache-control': 'no-store' } : {}), // o relatório é o retrato da hora: nunca vem de cache
-        'content-disposition': `attachment; filename="documento.${tipo}"; filename*=UTF-8''${encodeURIComponent(nomeArquivo)}`,
+        'content-disposition': `attachment; filename="documento.${tipo}"; filename*=UTF-8''${encodeURIComponent(nomeArquivo.replace(/\p{Surrogate}/gu, ''))}`,
       },
     });
   } catch (e) {

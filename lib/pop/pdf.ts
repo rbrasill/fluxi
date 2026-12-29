@@ -51,6 +51,7 @@ const BORDA = 0.75; // borda do cartão
 const RAIO = 6; // cantos do cartão
 const LARGURA_BARRA = 7;
 const ALTURA_MAX_PRINT = 330;
+const ALTURA_DO_AVISO = 32; // "Imagem não disponível neste PDF."
 const ESPACO_PASSOS = 14;
 const ALTURA_DA_LINHA = 1.1719; // altura natural da linha da Roboto, em múltiplos do tamanho da fonte
 const TEXTO_DO_PASSO = { fontSize: 10, lineHeight: 1.3 };
@@ -101,7 +102,7 @@ function preparar() {
     pdfmake.setUrlAccessPolicy(() => false);
     const pares = await Promise.all(['logo.png', 'padrao.jpg'].map(async (a) => [a.split('.')[0], dataUrl(await readFile(path.join(PASTA(), 'imagens', a)))] as const));
     return Object.fromEntries(pares);
-  })();
+  })().catch((e) => { pronto = null; throw e; }); // uma leitura que falhou não fica guardada
   return pronto;
 }
 
@@ -277,14 +278,17 @@ function cartao(passo: PassoDoDocumento, print: Print | null, referencias: Dados
   const tabela = (linha: Bloco[]): Bloco => ({ table: { widths: [BORDA, LARGURA_BARRA, LARGURA_CARTAO - 2 * BORDA - LARGURA_BARRA, BORDA], body: [linha] }, layout: semBordas() });
   const cantosDeCima = (x: number, y: number) => [canto('se', { x, y }), canto('sd', { x: x + LARGURA_CARTAO - RAIO, y })];
   const cantosDeBaixo = () => [canto('ie', { x: 0, y: -RAIO }), canto('id', { x: LARGURA_CARTAO - RAIO, y: -RAIO })];
-  const imagem = print && tabela([lado(), {
+  // A imagem do passo que não pôde entrar (sumiu, está estragada ou o armazenamento falhou) deixa o aviso no lugar dela.
+  const imagem = passo.imagem && tabela([lado(), {
     colSpan: 2, fillColor: SUPERFICIE,
-    stack: [{ image: print.chave, width: print.largura, height: print.altura, alignment: 'center' }, ...cantosDeCima(-BORDA, -print.altura - BORDA)],
+    stack: print
+      ? [{ image: print.chave, width: print.largura, height: print.altura, alignment: 'center' }, ...cantosDeCima(-BORDA, -print.altura - BORDA)]
+      : [...cantosDeCima(-BORDA, -BORDA), { text: 'Imagem não disponível neste PDF.', fontSize: 9, color: TINTA_2, alignment: 'center', margin: [10, 9, 10, 9] }],
   }, {}, lado()]);
   const texto = passo.texto && tabela([lado(), { text: '', fillColor: BARRA }, {
     fillColor: CREME,
     stack: [
-      ...(print ? [] : cantosDeCima(-BORDA - LARGURA_BARRA, -BORDA)),
+      ...(imagem ? [] : cantosDeCima(-BORDA - LARGURA_BARRA, -BORDA)),
       { stack: textoRicoPdf(passo.texto, referencias), ...TEXTO_DO_PASSO, color: TEXTO_PASSO, margin: MARGEM_DO_TEXTO },
     ],
   }, lado()]);
@@ -320,7 +324,7 @@ function passoPdf(passo: PassoDoDocumento, print: Print | null, temProximo: bool
     ? linhasDoTexto(lerTextoParaDocumento(passo.texto, referencias)) * TEXTO_DO_PASSO.fontSize * ALTURA_DA_LINHA * TEXTO_DO_PASSO.lineHeight + MARGEM_DO_TEXTO[1] + MARGEM_DO_TEXTO[3]
     : 0;
   const { topo, resto } = cartao(passo, print, referencias);
-  if ((print?.altura ?? 0) + alturaDoTexto > LIMITE_INTEIRO) {
+  if ((print?.altura ?? (passo.imagem ? ALTURA_DO_AVISO : 0)) + alturaDoTexto > LIMITE_INTEIRO) {
     // Texto longo: sem a linha que liga os passos, que não acompanha a quebra de página.
     const lado = (esquerda: Bloco, direita: Bloco[], baixo: number): Bloco => ({ table: { widths: [CALHA, LARGURA_CARTAO], body: [[esquerda, { stack: direita }]] }, layout: semBordas({ baixo }) });
     return resto.length
@@ -419,7 +423,7 @@ export async function gerarPdf(dados: DadosPop, imagens: Map<string, Uint8Array>
   // Procedimentos: a faixa da etapa fica na mesma página do primeiro passo dela, e a faixa da seção, na da primeira etapa.
   // A etapa com arquivos (decisão 141) mostra a lista deles logo abaixo da faixa; os passos vêm depois, cada um inteiro.
   const arquivos = new Map((dados.arquivos ?? []).map((a) => [a.id, a]));
-  const etapas = etapasDoDocumento(dados.procedimentos, (caminho) => caminho in prints, (id) => arquivos.has(id));
+  const etapas = etapasDoDocumento(dados.procedimentos, () => true, (id) => arquivos.has(id));
   const gerais = arquivosGerais(dados.arquivos ?? [], etapas);
   const procedimentos: Bloco[] = [];
   etapas.forEach((etapa, e) => {
@@ -435,7 +439,7 @@ export async function gerarPdf(dados: DadosPop, imagens: Map<string, Uint8Array>
       abertura.length = 0; // a faixa já saiu, com a lista de arquivos
     }
     etapa.passos.forEach((passo, i) => {
-      const print = passo.imagem
+      const print = passo.imagem && passo.imagem in prints
         ? { chave: passo.imagem, ...tamanhoImagemPt(passo.passo.imagem_largura ?? 1600, passo.passo.imagem_altura ?? 900, LARGURA_CARTAO - 2 * BORDA, ALTURA_MAX_PRINT) }
         : null;
       const { junto, depois } = passoPdf(passo, print, i < etapa.passos.length - 1, dados.referencias);

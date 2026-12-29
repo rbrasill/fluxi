@@ -4,6 +4,7 @@ import { limitar } from '@/lib/server/login';
 import { documentoPublico } from '@/lib/server/publicacao';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 120; // o POP com muitas imagens
 
 const LIMITE: [number, number] = [30, 300]; // PDFs por endereço a cada 5 minutos
 
