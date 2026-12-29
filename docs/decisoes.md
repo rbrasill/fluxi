@@ -3690,6 +3690,19 @@ O Rafael pediu, para depois do último agente, uma revisão completa de tudo o q
 - **Não conferido:** as telas em produção com login de verdade.
 - **Corrigido depois, a busca de ícones (29/12/2026):** 699 dos 2.119 ícones não eram achados nem pelo próprio nome, porque o índice descartava as palavras com menos de três letras ("de", "em", "x", "wi fi") e a busca exigia todas as digitadas. Agora o índice guarda todas, e as palavras de ligação não contam quando há outras ("carrinho de loja"). Vale no processo e na área. Conferido: todos os ícones são achados pelo nome, 504 conferências, checagem de tipos, `next build` e a janela a 1280 e 390 px.
 
+## 331. Ícones do Lucide na versão 1.96.0 (29/12/2026)
+
+Pedido do Rafael, depois de conferir se a biblioteca de ícones tinha novidade. Atualiza as decisões 133 e 134: de 1.80.0 para 1.96.0, de 2.119 para 2.212 ícones.
+
+- **Novos:** 105 nomes, dos quais 95 são ícones novos (esportes, pessoas em várias posições, elevador, escada, volante, colher de pedreiro, guarda-roupa, profissional de saúde e outros). Traduzidos olhando o desenho, com nome, palavras de busca e categoria.
+- **Mudaram de nome:** 10, que mantêm o nome em português de antes (Bicicleta, Acessibilidade, Pessoa em pé, os de link e de navegação e o de vídeo horizontal). **Saíram:** 2, "Dividir na horizontal" e "Dividir na vertical".
+- **Redesenhados pelo Lucide:** 492. Processo ou área que já tem um deles continua com o desenho antigo, que fica guardado junto, até alguém escolher o ícone de novo. Nenhum ícone gravado usa um dos nomes que mudaram ou saíram.
+- **Nome ajustado:** `user-round-clock` passou de "Pessoa com relógio" a "Pessoa redonda com relógio", porque o Lucide agora tem os dois.
+- **A troca vale na hora:** o navegador guarda o catálogo por um dia. O endereço passou a levar a versão (`/api/icones?v=1.96.0`), e ninguém fica com a lista antiga.
+- **Para a próxima atualização:** trocar a versão no `package.json` e em `VERSAO_DO_LUCIDE` (`lib/icones/index.ts`) e rodar `npm run testar:biblioteca -- icones`, que aponta tradução que falta ou sobra, nome repetido, categoria errada e desenho cortado pelo filtro de segurança.
+- **Sem migração.** A licença continua a ISC.
+- **Verificado:** 513 conferências, checagem de tipos, `next build`, e as janelas da área e do processo a 1280 e 390 px (42 em cada largura).
+
 ## Em aberto
 - Biblioteca, Leitor da biblioteca (decisão 328): falta conferir com uma pessoa sem papel entrando de verdade: entra pela Biblioteca, acha os publicados, não vê "Ir para o INCFlow", e um endereço do INCFlow a leva de volta à Biblioteca
 - Antes de voltar a produção para uma versão anterior à etapa 3 da Biblioteca, tirar o acesso padrão das duas organizações (ou apagar os acessos com o papel novo; o comando está no cabeçalho da migração 0050). A versão anterior não conhece o papel: mostraria rascunho a quem só devia consultar e daria erro a quem depende do acesso

@@ -1,13 +1,12 @@
 import 'server-only';
 import nosDoLucide from 'lucide-static/icon-nodes.json';
 import traducoes from '@/lib/icones/pt.json';
-import { CATEGORIAS_DE_ICONES, type CatalogoDeIcones, type IconeDoProcesso, type ItemDoCatalogo, type NoDoIcone, CORES_DO_PROCESSO } from '@/lib/icones';
+import { CATEGORIAS_DE_ICONES, type CatalogoDeIcones, type IconeDoProcesso, type ItemDoCatalogo, type NoDoIcone, CORES_DO_PROCESSO, VERSAO_DO_LUCIDE } from '@/lib/icones';
 import { ErroApi } from './http';
 
 // Catálogo de ícones (decisão 133): os desenhos vêm do pacote `lucide-static` (versão fixada no package.json, licença
 // ISC); o nome em português, as palavras de busca e a categoria de cada um ficam em `lib/icones/pt.json`. Um ícone novo
 // do Lucide sem tradução aparece com o nome em inglês, na última categoria, até ganhar a dele.
-export const VERSAO_DO_LUCIDE = '1.80.0';
 const NOS = nosDoLucide as unknown as Record<string, NoDoIcone[]>;
 const PT = traducoes as unknown as Record<string, [string, string, string]>;
 

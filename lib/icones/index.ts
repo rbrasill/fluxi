@@ -42,6 +42,10 @@ export const coresDoProcesso = (id: string, icone?: IconeDoProcesso | null) => C
 
 // O catálogo que o seletor carrega ao abrir (GET /api/icones): todos os ícones do Lucide, com o nome e as palavras de
 // busca em português e a categoria (lib/icones/pt.json).
+/** A mesma do package.json. Ao trocar, traduzir os ícones novos em pt.json (`npm run testar:biblioteca -- icones` diz quais). */
+export const VERSAO_DO_LUCIDE = '1.96.0';
+/** Com a versão: o navegador guarda a resposta por um dia, e a troca de versão precisa valer na hora. */
+export const ENDERECO_DO_CATALOGO = `/api/icones?v=${VERSAO_DO_LUCIDE}`;
 export const CATEGORIAS_DE_ICONES = [
   'Pessoas e RH', 'Saúde e segurança', 'Financeiro', 'Documentos e arquivos', 'Jurídico e proteção', 'Compras e estoque',
   'Logística e transporte', 'Obras e manutenção', 'Imóveis e lugares', 'Comercial e atendimento', 'Comunicação', 'Tecnologia',

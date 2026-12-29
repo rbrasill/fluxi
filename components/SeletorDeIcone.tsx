@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Icone } from '@/components/Icone';
 import { DesenhoDoIcone } from '@/components/IconeDoProcesso';
 import { definirIconeDaArea } from '@/lib/areas';
-import { buscarIcones, corPadrao, CORES_DO_PROCESSO, indexar, type CatalogoDeIcones, type IconeDoProcesso, type IndiceDeIcones, type ItemDoCatalogo } from '@/lib/icones';
+import { buscarIcones, corPadrao, CORES_DO_PROCESSO, ENDERECO_DO_CATALOGO, indexar, type CatalogoDeIcones, type IconeDoProcesso, type IndiceDeIcones, type ItemDoCatalogo } from '@/lib/icones';
 import { corDoAvatar } from '@/lib/iniciais';
 import { definirIconeDoProcesso } from '@/lib/processos';
 
@@ -14,7 +14,7 @@ import { definirIconeDoProcesso } from '@/lib/processos';
 
 type Dados = { catalogo: CatalogoDeIcones; indice: IndiceDeIcones };
 let pedido: Promise<Dados> | null = null;
-const pedirCatalogo = () => (pedido ??= fetch('/api/icones')
+const pedirCatalogo = () => (pedido ??= fetch(ENDERECO_DO_CATALOGO)
   .then(async (r) => { if (!r.ok) throw new Error('catálogo'); const catalogo = (await r.json()) as CatalogoDeIcones; return { catalogo, indice: indexar(catalogo) }; })
   .catch((e) => { pedido = null; throw e; }));
 
