@@ -34,6 +34,7 @@ Toda conferência é feita no servidor, antes de qualquer rota de API rodar. A t
 - **POP próprio:** o que a pessoa criou (sendo pelo menos Colaborador ali) ou de que é responsável pela criação (decisão 175), com as gravações dele.
 - **POP atribuído:** o POP de que a pessoa é responsável pela criação. Vale para qualquer papel, e até para quem não tem papel nenhum (ver "O acesso que nasce da atribuição").
 - Escolher o ícone da área ("Personalizar", decisão 330) entra em "organizar".
+- Remover um processo ou POP da Biblioteca e pôr de volta (decisão 332) entra em "publicar".
 - Arquivar e restaurar um POP entra em "editar". Excluir um POP e mover para outro processo entram em "organizar".
 - Só administradores criam e excluem organizações, cadastram pessoas e gerenciam grupos.
 
@@ -72,7 +73,7 @@ Cada organização, área, processo e POP tem um **Acesso padrão**: o que toda 
 - **O acesso padrão é um piso, nunca rebaixa** (decisão 183): se a área tem padrão Leitor e a pessoa é Gestora da organização, ela continua Gestora na área. O padrão só vale para quem não herda um papel maior de cima. Um papel dado à própria pessoa naquele lugar continua vencendo.
 - **Organização nova** nasce com o padrão **Leitor da biblioteca** (decisão 328), depois da migração 0050. Antes dela, nasce sem padrão. A migração 0040 definiu Leitor nas organizações que existiam naquele dia; em 29/12/2026, depois da 0050, as duas passaram a ter o padrão Leitor da biblioteca.
 - **Um padrão mais específico vale no lugar do de cima** para quem só tem o padrão: com Leitor na organização e Leitor da biblioteca numa área, aquela área fica só na Biblioteca para essas pessoas.
-- **Escolher o acesso padrão abre a toda pessoa cadastrada** o publicado de tudo o que não tem acesso restrito naquele lugar, com a página pública ligada ou não. Antes de escolher, restrinja o que não é para todos.
+- **Escolher o acesso padrão abre a toda pessoa cadastrada** o publicado de tudo o que não tem acesso restrito naquele lugar, com a página pública ligada ou não, menos o que foi removido da Biblioteca. Antes de escolher, restrinja o que não é para todos.
 
 ## O acesso que nasce da atribuição
 

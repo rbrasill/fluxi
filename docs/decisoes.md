@@ -1067,6 +1067,8 @@ Pedido do Rafael: tirar do ar todos os processos e POPs, e as mudanças só irem
 
 ## 130. Selo "Offline" no lugar de "Publicado · offline"
 
+> Mudou na decisão 332: o selo deixou de falar da página pública e diz "Rascunho", "Publicado" ou "Fora da Biblioteca".
+
 Pedido do Rafael: "Publicado · offline" confundia. O selo de quem está publicado com a página pública desligada passa a dizer só **"Offline"** (mesma cor vermelha clara), no topo do POP e do processo e nas listas de POPs. Passando o mouse, o título explica: publicado, com a página pública desligada; a versão publicada está guardada, fora do ar. Rascunho continua "Rascunho" e no ar continua "Publicado".
 
 ## 131. Textos mais diretos no diálogo "Anexar print"
@@ -3702,6 +3704,20 @@ Pedido do Rafael, depois de conferir se a biblioteca de ícones tinha novidade. 
 - **Para a próxima atualização:** trocar a versão no `package.json` e em `VERSAO_DO_LUCIDE` (`lib/icones/index.ts`) e rodar `npm run testar:biblioteca -- icones`, que aponta tradução que falta ou sobra, nome repetido, categoria errada e desenho cortado pelo filtro de segurança.
 - **Sem migração.** A licença continua a ISC.
 - **Verificado:** 513 conferências, checagem de tipos, `next build`, e as janelas da área e do processo a 1280 e 390 px (42 em cada largura).
+
+## 332. Remover da Biblioteca (29/12/2026)
+
+O Rafael publicou um processo e percebeu que não havia como tirá-lo da Biblioteca sem arquivar: a chave da página pública cuida só do link público. O plano (`docs/superpowers/plans/2026-12-29-tirar-da-biblioteca.md`) foi aprovado sobre uma proposta em imagem, com os textos dele.
+
+- **Onde fica:** num cartão "Biblioteca" com liga e desliga, em cima do "Página pública", na página do processo e na do POP, para quem pode publicar. Nada no menu "…".
+- **Ao desligar**, a janela "Remover da Biblioteca" pergunta "Deseja realmente remover este processo da biblioteca? Ele não ficará disponível para consultas." (ou "este POP"). Ao ligar, nada é perguntado.
+- **Os dois cartões mostram só a versão e a data da publicação.** Os textos que explicavam a página pública saíram; no lugar, "Acesso sem login. Link público.". O cartão da Biblioteca tem o botão "Abrir na Biblioteca" enquanto o documento está nela.
+- **O que está fora some da Biblioteca inteira:** listas, busca, sugestões, página, PDF, imagem do fluxograma e arquivos. Pelo endereço, responde "não encontrado" na hora; nas listas, em até 30 segundos. Citado no texto de outro documento, aparece sem link.
+- **Processo e POPs:** o processo leva os POPs dele e os traz de volta. Um POP também sai sozinho. Com o processo fora, a chave do POP fica apagada, com a dica "O processo deste POP está fora da Biblioteca".
+- **Cada chave cuida do seu lugar:** remover da Biblioteca não desliga o link público, e publicar uma versão nova não põe de volta. A versão publicada, o histórico e a data de atualização não mudam.
+- **O selo (muda a decisão 130):** no alto da página e nas listas, "Offline" deixa de existir. O selo diz "Rascunho", "Publicado" ou "Fora da Biblioteca". A página pública tem a situação dela no próprio cartão.
+- **No banco:** `fora_da_biblioteca_em` em `processos` e `pops`. Nula, o publicado aparece na Biblioteca; com data, está fora desde então. **Migração 0052, aplicada pelo Rafael**, antes ou depois do código. Antes dela, o cartão "Biblioteca" não aparece e nada está fora.
+- **Rascunho e arquivado:** a chave fica apagada. Copiar um processo ou um POP não copia a marca.
 
 ## Em aberto
 - Biblioteca, Leitor da biblioteca (decisão 328): falta conferir com uma pessoa sem papel entrando de verdade: entra pela Biblioteca, acha os publicados, não vê "Ir para o INCFlow", e um endereço do INCFlow a leva de volta à Biblioteca

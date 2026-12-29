@@ -82,13 +82,13 @@ Tudo em `/biblioteca` pede login pelo mesmo caminho do resto do site: sem sessã
 
 ### Quem vê o quê
 
-- **Processo publicado:** aparece para quem pode consultar o processo ou um POP dele, se o processo tem versão publicada e não está arquivado.
+- **Processo publicado:** aparece para quem pode consultar o processo ou um POP dele, se o processo tem versão publicada, não está arquivado e não foi removido da Biblioteca (decisão 332).
 - **Quem não tem papel no processo, só num POP dele:** vê a descrição, as etapas e o fluxograma publicados, para ter contexto, e só os POPs que pode ver. Não vê os processos anteriores e posteriores. É a regra que a decisão 179 já aplica no INCFlow.
-- **POP publicado:** aparece para quem pode consultar o POP, se ele está publicado e nem ele nem o processo estão arquivados.
+- **POP publicado:** aparece para quem pode consultar o POP, se ele está publicado e nem ele nem o processo estão arquivados ou foram removidos da Biblioteca.
 - **Área:** aparece quando tem pelo menos um processo ou POP que a pessoa vê na biblioteca.
 - **Organização:** aparece quando tem pelo menos uma área assim.
 - Área, processo e POP de acesso restrito seguem a regra de hoje: só quem está na lista.
-- A chave que põe a página pública no ar não muda nada aqui. Publicado aparece na biblioteca, com a página pública ligada ou desligada.
+- A chave que põe a página pública no ar não muda nada aqui. Publicado aparece na biblioteca, com a página pública ligada ou desligada, até alguém removê-lo pela chave "Biblioteca" da página do documento (decisão 332).
 
 O conteúdo vem sempre da cópia guardada na publicação (`processos.publicacao`, `processos.publicacao_svg`, `pops.publicacao`): descrição, etapas, fluxograma, objetivo, passos, imagens e arquivos. Só os nomes que a cópia não guarda vêm do cadastro atual, como as páginas públicas já fazem: organização, área, o processo ainda não publicado e os documentos citados numa referência.
 
