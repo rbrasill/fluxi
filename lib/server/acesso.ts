@@ -74,10 +74,10 @@ let estruturaAtual: { em: number; e: Estrutura } | null = null;
 
 type Linha = Record<string, string | boolean | null>;
 /** Todas as linhas de uma tabela do cliente, em páginas (o banco devolve no máximo 1.000 por vez). */
-async function todas(tabela: string, campos: string): Promise<{ linhas: Linha[]; erro: ErroDoBanco }> {
+async function todas(tabela: string, campos: string, ordem = 'id'): Promise<{ linhas: Linha[]; erro: ErroDoBanco }> {
   const PAGINA = 1000, linhas: Linha[] = [];
   for (let de = 0; ; de += PAGINA) {
-    const { data, error } = await supabase().from(tabela).select(campos).eq('tenant_id', TENANT_PADRAO).order('id').range(de, de + PAGINA - 1);
+    const { data, error } = await supabase().from(tabela).select(campos).eq('tenant_id', TENANT_PADRAO).order(ordem).range(de, de + PAGINA - 1);
     if (error) return { linhas: [], erro: error };
     linhas.push(...((data ?? []) as unknown as Linha[]));
     if ((data ?? []).length < PAGINA) return { linhas, erro: null };
@@ -126,8 +126,31 @@ type Origem = 'individual' | 'grupo' | 'padrao';
  * `organizacao:<id>` → o papel individual da pessoa, o maior entre os grupos dela e o do acesso padrão. `barrado`: ali há
  * um acesso com um papel que este código não conhece (ver `concessoesDe`).
  */
-type Concessoes = Map<string, { individual: Papel | null; grupo: Papel | null; padrao: Papel | null; barrado?: Partial<Record<Origem, true>> }>;
+type Concessoes = Map<string, { individual: Papel | null; grupo: Papel | null; padrao: Papel | null; barrado?: Partial<Record<Origem, true>>; grupos?: [string, Papel][] }>;
+type LinhaDeAcesso = { recurso_tipo: unknown; recurso_id: unknown; papel: unknown; grupo_id?: unknown };
 const concessoesEmCache = new Map<string, { em: number; c: Concessoes }>();
+
+/**
+ * As concessões de uma pessoa, a partir das linhas dela e das dos grupos dela (o padrão entre eles). `grupos` guarda de
+ * que grupo veio cada papel, para `explicar`.
+ */
+function montarConcessoes(individuais: LinhaDeAcesso[], dosGrupos: LinhaDeAcesso[], doPadrao: Set<string>, desconhecidos: string[]): Concessoes {
+  const c: Concessoes = new Map();
+  // Um papel que este código não conhece (de uma migração mais nova) não é ignorado: ele fecha o lugar. Ali a pessoa fica
+  // sem papel e não herda o de cima, porque o papel novo pode ter vindo justamente para tirar acesso. Não derruba nada.
+  const receber = (l: LinhaDeAcesso, origem: Origem) => {
+    const chave = `${l.recurso_tipo}:${l.recurso_id}`;
+    let x = c.get(chave);
+    if (!x) c.set(chave, (x = { individual: null, grupo: null, padrao: null }));
+    if (!ehPapel(l.papel)) { (x.barrado ??= {})[origem] = true; desconhecidos.push(String(l.papel)); return; }
+    x[origem] = maiorPapel(x[origem], l.papel);
+    if (origem === 'grupo') (x.grupos ??= []).push([l.grupo_id as string, l.papel]);
+  };
+  for (const l of individuais) receber(l, 'individual');
+  for (const l of dosGrupos) receber(l, doPadrao.has(l.grupo_id as string) ? 'padrao' : 'grupo');
+  return c;
+}
+const avisarDesconhecidos = (d: string[]) => { if (d.length) console.warn(`Acessos com papel desconhecido, tratados como sem acesso: ${d.length} (${[...new Set(d)].join(', ')})`); };
 
 async function concessoesDe(pessoaId: string): Promise<Concessoes> {
   const guardado = concessoesEmCache.get(pessoaId);
@@ -150,20 +173,9 @@ async function concessoesDe(pessoaId: string): Promise<Concessoes> {
     dosGrupos.push(...(r.data ?? []));
     if ((r.data ?? []).length < 1000) break;
   }
-  const c: Concessoes = new Map();
   const desconhecidos: string[] = [];
-  // Um papel que este código não conhece (de uma migração mais nova) não é ignorado: ele fecha o lugar. Ali a pessoa fica
-  // sem papel e não herda o de cima, porque o papel novo pode ter vindo justamente para tirar acesso. Não derruba nada.
-  const receber = (l: { recurso_tipo: unknown; recurso_id: unknown; papel: unknown }, origem: Origem) => {
-    const chave = `${l.recurso_tipo}:${l.recurso_id}`;
-    let x = c.get(chave);
-    if (!x) c.set(chave, (x = { individual: null, grupo: null, padrao: null }));
-    if (ehPapel(l.papel)) x[origem] = maiorPapel(x[origem], l.papel);
-    else { (x.barrado ??= {})[origem] = true; desconhecidos.push(String(l.papel)); }
-  };
-  for (const l of ind.data ?? []) receber(l, 'individual');
-  for (const l of dosGrupos) receber(l, doPadrao.has(l.grupo_id as string) ? 'padrao' : 'grupo');
-  if (desconhecidos.length) console.warn(`Acessos com papel desconhecido, tratados como sem acesso: ${desconhecidos.length} (${[...new Set(desconhecidos)].join(', ')})`);
+  const c = montarConcessoes(ind.data ?? [], dosGrupos, doPadrao, desconhecidos);
+  avisarDesconhecidos(desconhecidos);
   if (concessoesEmCache.size > 500) concessoesEmCache.clear();
   concessoesEmCache.set(pessoaId, { em: Date.now(), c });
   return c;
@@ -182,6 +194,22 @@ const LEGADO_COMUM: Capacidade[] = ['consultar', 'ver', 'criar', 'editar', 'publ
 const LEGADO_GESTOR: Capacidade[] = [...LEGADO_COMUM, 'entrevistas', 'atribuir'];
 
 let ultimaReleitura = 0;
+
+/** Um nível da subida: o papel achado ali, se é o individual, se é o acesso padrão e em que lugar. `nivel`: 0 na organização, 3 no POP. */
+type Subida = { papel: Papel | null; individual: boolean; nivel: number; padrao: boolean; onde: { tipo: TipoDeRecurso; id: string } };
+
+/** De onde vem o acesso de uma pessoa a um recurso (`Acesso.explicar`). */
+export type Explicacao = {
+  /** Nulo: sem papel, só confirma as regras do processo. */
+  papel: Papel | null;
+  origem: 'admin' | 'individual' | 'grupo' | 'padrao' | 'atribuicao';
+  /** O lugar em que o papel foi dado (o próprio recurso ou um de cima); nulo para administrador. */
+  onde: { tipo: TipoDeRecurso; id: string } | null;
+  /** Os grupos que dão o papel que venceu, quando a origem é um grupo. */
+  grupos: string[];
+  /** A tarefa, quando a origem é uma atribuição. */
+  motivo?: 'responsavel' | 'criador' | 'validador' | 'confirmador';
+};
 
 export class Acesso {
   constructor(readonly pessoa: Pessoa | null, readonly ativo: boolean, private e: Estrutura | null, private c: Concessoes | null) {}
@@ -206,9 +234,9 @@ export class Acesso {
    * Sobe do recurso até achar o primeiro nível com papel (o mais específico vence); o acesso restrito corta a subida.
    * `nivel`: 0 na organização, 3 no POP.
    */
-  private subir(tipo: TipoDeRecurso, id: string | null, padrao: boolean): { papel: Papel | null; individual: boolean; nivel: number } | null {
+  private subir(tipo: TipoDeRecurso, id: string | null, padrao: boolean): Subida | null {
     if (!id || !this.e) return null;
-    const aqui = (nivel: number) => { const x = this.noNivel(tipo, id, padrao); return x ? { ...x, nivel } : null; };
+    const aqui = (nivel: number) => { const x = this.noNivel(tipo, id, padrao); return x ? { ...x, nivel, padrao, onde: { tipo, id } } : null; };
     if (tipo === 'organizacao') return aqui(0);
     if (tipo === 'area') {
       const a = this.e.areas.get(id);
@@ -231,11 +259,43 @@ export class Acesso {
    * um papel maior de cima; senão, mudar o padrão de uma área tiraria o Gestor de quem cuida dela.
    */
   private concedido(tipo: TipoDeRecurso, id: string): Papel | null {
+    return this.concessaoQueVale(tipo, id)?.papel ?? null;
+  }
+
+  /** O mesmo, dizendo de que lugar veio o papel que vale. `papel` nulo: um papel desconhecido fechou o lugar. */
+  private concessaoQueVale(tipo: TipoDeRecurso, id: string): Subida | null {
     const proprio = this.subir(tipo, id, false);
     const padrao = this.subir(tipo, id, true);
-    if (!proprio || !padrao) return proprio?.papel ?? padrao?.papel ?? null;
-    if (proprio.nivel > padrao.nivel || (proprio.nivel === padrao.nivel && proprio.individual)) return proprio.papel;
-    return maiorPapel(proprio.papel, padrao.papel);
+    if (!proprio || !padrao) return proprio ?? padrao;
+    if (proprio.nivel > padrao.nivel || (proprio.nivel === padrao.nivel && proprio.individual)) return proprio;
+    // O maior dos dois; no empate, o da própria pessoa.
+    return maiorPapel(proprio.papel, padrao.papel) === padrao.papel && proprio.papel !== padrao.papel ? padrao : proprio;
+  }
+
+  /**
+   * Por que a pessoa tem acesso ao recurso: o papel que vale, de onde ele vem e em que lugar foi dado. Sai da mesma conta
+   * de `papel`, e diz sempre o mesmo papel. `null`: sem acesso. Com papel dado e tarefa empatados, mostra o papel dado.
+   */
+  explicar(tipo: TipoDeRecurso, id: string | null | undefined): Explicacao | null {
+    if (!id) return null;
+    if (this.total) return { papel: 'gestor', origem: 'admin', onde: null, grupos: [] };
+    if (!this.ativo || !this.e) return null;
+    const dada = this.concessaoQueVale(tipo, id);
+    const daConcessao = (): Explicacao | null => {
+      if (!dada?.papel) return null;
+      const origem = dada.padrao ? 'padrao' : dada.individual ? 'individual' : 'grupo';
+      const la = this.c?.get(`${dada.onde.tipo}:${dada.onde.id}`);
+      return { papel: dada.papel, origem, onde: dada.onde, grupos: origem === 'grupo' ? (la?.grupos ?? []).filter(([, p]) => p === dada.papel).map(([g]) => g) : [] };
+    };
+    const daTarefa = (papel: Papel | null, motivo: NonNullable<Explicacao['motivo']>): Explicacao => ({ papel, origem: 'atribuicao', onde: { tipo, id }, grupos: [], motivo });
+    if (tipo === 'processo') return daConcessao() ?? (this.confirma(id) ? daTarefa(null, 'confirmador') : null);
+    if (tipo !== 'pop') return daConcessao();
+    const o = this.e.pops.get(id);
+    if (!o) return null;
+    const eu = this.pessoa!.id;
+    const tarefa = this.donoDoPop(id) ? daTarefa('editor', o.responsavel === eu ? 'responsavel' : 'criador') : o.validador === eu ? daTarefa('leitor', 'validador') : null;
+    const herdado = dada?.papel ?? null;
+    return tarefa && maiorPapel(herdado, tarefa.papel) !== herdado ? tarefa : daConcessao();
   }
 
   /** O papel da pessoa no recurso, já com a herança e com o que nasce da atribuição. `null`: sem acesso. */
@@ -467,6 +527,34 @@ export async function acessoDe(pessoa: Pessoa | null): Promise<Acesso> {
   if (!ativo || !pessoa || pessoa.nivel === 'admin') return new Acesso(pessoa, ativo, null, null);
   const [e, c] = await Promise.all([estrutura(), concessoesDe(pessoa.id)]);
   return new Acesso(pessoa, true, e, c);
+}
+
+/**
+ * O acesso de cada pessoa da lista, para as telas que conferem todo mundo de uma vez (quem-acessa.ts): a estrutura e as
+ * tabelas de acesso são lidas uma vez, e não uma vez por pessoa. Nada fica guardado entre um pedido e outro.
+ */
+export async function acessosDeTodos(pessoas: Pessoa[]): Promise<Map<string, Acesso>> {
+  if (!(await acessosAtivos())) return new Map(pessoas.map((p) => [p.id, new Acesso(p, false, null, null)]));
+  const [e, a, gp, g] = await Promise.all([estrutura(), todas('acessos', 'recurso_tipo, recurso_id, papel, pessoa_id, grupo_id'), todas('grupo_pessoas', 'grupo_id, pessoa_id', 'grupo_id,pessoa_id'), todas('grupos', 'id, padrao')]);
+  for (const r of [a, gp, g]) if (r.erro) throw r.erro;
+  const doPadrao = new Set(g.linhas.filter((x) => x.padrao).map((x) => x.id as string));
+  // As linhas de acesso de cada pessoa e de cada grupo.
+  const daPessoa = new Map<string, LinhaDeAcesso[]>(), doGrupo = new Map<string, LinhaDeAcesso[]>();
+  for (const l of a.linhas as unknown as (LinhaDeAcesso & { pessoa_id: string | null; grupo_id: string | null })[]) {
+    const [mapa, dono] = l.pessoa_id ? [daPessoa, l.pessoa_id] : [doGrupo, l.grupo_id];
+    if (dono) mapa.set(dono, [...(mapa.get(dono) ?? []), l]);
+  }
+  const gruposDe = agrupar(gp.linhas.map((l) => [l.pessoa_id as string, l.grupo_id as string]));
+  const desconhecidos: string[] = [];
+  const todos = new Map<string, Acesso>();
+  for (const p of pessoas) {
+    if (p.nivel === 'admin') { todos.set(p.id, new Acesso(p, true, null, null)); continue; }
+    const grupos = new Set([...(gruposDe.get(p.id) ?? []), ...doPadrao]);
+    const c = montarConcessoes(daPessoa.get(p.id) ?? [], [...grupos].flatMap((id) => doGrupo.get(id) ?? []), doPadrao, desconhecidos);
+    todos.set(p.id, new Acesso(p, true, e, c));
+  }
+  avisarDesconhecidos(desconhecidos);
+  return todos;
 }
 
 /** A migração 0040 foi aplicada: o POP recebe papéis e pode ter acesso restrito. */
