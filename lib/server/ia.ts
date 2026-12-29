@@ -118,7 +118,7 @@ function erroDaIa(e: unknown) {
 }
 
 /** Chama o Claude pedindo a resposta no formato do schema (Structured Outputs). */
-export async function chamarEstruturado<T extends z.ZodTypeAny>(schema: T, sistema: string, conteudo: string, opcoes: OpcoesIa = {}): Promise<z.infer<T>> {
+export async function chamarEstruturado<T extends z.ZodTypeAny>(schema: T, sistema: string, conteudo: string | Anthropic.Beta.BetaContentBlockParam[], opcoes: OpcoesIa = {}): Promise<z.infer<T>> {
   if (!process.env.ANTHROPIC_API_KEY) throw new ErroApi(503, 'A geração pela Maia ainda não está configurada (falta ANTHROPIC_API_KEY). Crie manualmente por enquanto.');
   try {
     const modelo = opcoes.modelo ?? MODELO;
