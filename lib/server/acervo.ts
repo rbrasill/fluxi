@@ -2,7 +2,7 @@ import 'server-only';
 import { indexar, type Acervo, type LinhasDoCatalogo } from '@/lib/biblioteca/catalogo';
 import { textoPuro } from '@/lib/pop/texto-rico';
 import { comIconeDaArea } from './icone-da-area';
-import { comForaDaBiblioteca } from './na-biblioteca';
+import { comForaDaBiblioteca } from './fora-da-biblioteca';
 import { TENANT_PADRAO, supabase } from './supabase';
 
 // O acervo da Biblioteca (decisões 323 e 325): as organizações, as áreas e o que cada processo e POP publicado mostra
@@ -60,8 +60,8 @@ function leitor<Linha extends Datada, Crua, Publicacao>(tabela: string, colunas:
 type ProcessoCru = { pub_nome: string | null; pub_codigo: string | null; pub_descricao: string | null; pub_versao: string | null; pub_em: string | null };
 type PopCru = { pub_nome: string | null; pub_codigo: string | null; pub_identificacao: string | null; pub_em: string | null; pub_objetivo: string | null };
 
-/** Um acervo com a memória dele. O servidor usa um só (`acervo`); os testes criam os seus. */
-export function criarAcervo(): () => Promise<Acervo> {
+/** Um acervo com a memória dele: `esquecer` faz a próxima leitura ir ao banco. O servidor usa um só (`acervo`); os testes criam os seus. */
+export function criarAcervo(): (() => Promise<Acervo>) & { esquecer(): void } {
   // Do que está em trabalho, só o que identifica o documento: o nome da organização, da área e do processo ainda não
   // publicado, e o código (as publicações antigas guardam o da época); nunca o conteúdo.
   const processos = leitor<Omit<Processo, 'publicacao'> & Datada, ProcessoCru, NonNullable<Processo['publicacao']>>('processos',
@@ -83,13 +83,13 @@ export function criarAcervo(): () => Promise<Acervo> {
   };
 
   let guardado: { em: number; acervo: Promise<Acervo> } | null = null;
-  return () => {
+  return Object.assign(() => {
     if (guardado && Date.now() - guardado.em < VALIDADE_MS) return guardado.acervo;
     const novo = { em: Date.now(), acervo: buscar() };
     guardado = novo;
     novo.acervo.catch(() => { if (guardado === novo) guardado = null; }); // leitura que falha não fica guardada
     return novo.acervo;
-  };
+  }, { esquecer: () => { guardado = null; } });
 }
 
 export const acervo = criarAcervo();

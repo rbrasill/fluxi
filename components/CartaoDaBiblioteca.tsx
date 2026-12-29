@@ -44,7 +44,7 @@ export function CartaoDaBiblioteca({ tipo, id, estado, publicada, podeMudar, aoM
   }[estado];
   return (
     <CartaoComChave rotulo="Biblioteca" icone="livro" titulo="Biblioteca" situacao={dentro ? 'Disponível' : estado === 'rascunho' ? 'Não publicado' : 'Fora da Biblioteca'}
-      ligada={dentro} apagada={!podeMudar || (estado !== 'dentro' && estado !== 'fora')} nomeDaChave="Disponível na Biblioteca" dica={dica} publicada={publicada} aoAlternar={() => void alternar()}>
+      ligada={dentro} apagada={!podeMudar || (estado !== 'dentro' && estado !== 'fora')} nomeDaChave="Disponível na Biblioteca" dica={podeMudar || (estado !== 'dentro' && estado !== 'fora') ? dica : undefined} publicada={publicada} aoAlternar={() => void alternar()}>
       {dentro && <a className="btn" href={enderecoNaBiblioteca(tipo, id)} target="_blank" rel="noopener"><Icone nome="externo" tamanho={16} />Abrir na Biblioteca</a>}
     </CartaoComChave>
   );

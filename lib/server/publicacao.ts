@@ -10,7 +10,7 @@ import type { EtapaPublica } from '@/lib/processo/etapas';
 import * as conexoes from './conexoes';
 import * as fluxogramas from './fluxogramas';
 import { ErroApi } from './http';
-import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './fora-da-biblioteca';
 import { chaveDoPdf, pdfGuardado } from './pdf-guardado';
 import * as pops from './pops';
 import * as processos from './processos';

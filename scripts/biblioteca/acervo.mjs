@@ -74,6 +74,9 @@ export default async function (confere) {
     confere('acervo: sem a coluna, a Biblioteca abre igual, na primeira leitura e nas outras', [semAColuna, doZero].every(({ a }) => a.processos.get(P1)?.publicacao?.nome === 'Compra de materiais' && a.pops.has(Q1) && a.pops.has(Q2)), [semAColuna.pedidos, doZero.pedidos]);
     semRemovido = false;
 
+    agora += 31_000; await acervo(); acervo.esquecer();
+    confere('acervo: mandado esquecer, lê de novo na hora, sem abrir publicação que já conhece', await lido(acervo).then(({ pedidos }) => pedidos.length === 4 && !pedidos.some((p) => DA_PUBLICACAO.test(p.campos))));
+
     // Publicou de novo, publicou pela primeira vez, arquivou e trocou o código: aparece na leitura seguinte.
     Object.assign(banco.processos.find((p) => p.id === P1), { publicado_em: '2026-12-20T10:00:00.000Z', publicacao: { nome: 'Compra de materiais e serviços', codigo: null, descricao: 'Texto novo.', versao: '2.0.0', publicado_em: '2026-12-20T10:00:00.000Z' } });
     Object.assign(banco.processos.find((p) => p.id === P2), { publicado_em: '2026-12-20T11:00:00.000Z', publicacao: { nome: 'Recebimento de materiais', codigo: null, descricao: '', versao: '1.0.0', publicado_em: '2026-12-20T11:00:00.000Z' } });

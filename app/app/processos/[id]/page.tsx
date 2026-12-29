@@ -522,7 +522,7 @@ function ProcessoPage() {
           )}
         </div>
 
-        <aside className="proc-coluna" aria-label="Resumo e página pública">
+        <aside className="proc-coluna" aria-label={p.fora_da_biblioteca_em !== undefined ? 'Resumo, Biblioteca e página pública' : 'Resumo e página pública'}>
           <section className="cartao cartao-lateral" aria-labelledby="titulo-resumo">
             <h3 id="titulo-resumo">Resumo</h3>
             <dl className="resumo-processo">

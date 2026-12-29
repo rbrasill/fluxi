@@ -12,7 +12,7 @@ import type { ConteudoPop } from '@/lib/pop/schema';
 import { garantir as garantirArea } from './areas';
 import { ErroApi } from './http';
 import { montarIcone } from './icones';
-import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './fora-da-biblioteca';
 import type { IconeDoProcesso } from '@/lib/icones';
 import * as referencias from './referencias';
 import { TENANT_PADRAO, supabase } from './supabase';

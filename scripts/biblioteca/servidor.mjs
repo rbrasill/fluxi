@@ -351,8 +351,15 @@ async function conferirRemovidos(confere) {
     confere('processo removido: fora do catálogo, com os POPs e a área dele', !semP1.processos.some((p) => p.id === P1) && !semP1.pops.some((o) => o.id === Q1) && !semP1.areas.some((a) => a.id === A1), semP1);
     confere('processo removido: o link público do POP continua no ar', (await popPublico('link-do-q1').catch((e) => e)).nome === 'Abrir pedido de compra no sistema');
 
-    // De volta, com a publicação de antes.
-    mudar('processos', P1, { [REMOVIDO]: null }); mudar('pops', Q2, { [REMOVIDO]: null }); agora += 31_000;
+    // De volta: quem abre na hora já vê o documento completo, sem esperar o acervo da memória, que ainda é o de antes. É o que
+    // acontece noutra instância do servidor, que não soube da mudança.
+    mudar('processos', P1, { [REMOVIDO]: null });
+    confere('processo de volta: abre na hora com os POPs dele', (await processo(admin, P1)).pops.map((o) => o.id).join() === Q1);
+    mudar('pops', Q2, { [REMOVIDO]: null });
+    const deVolta = await pop(admin, Q2);
+    confere('POP de volta: abre na hora com os outros POPs e no processo', deVolta.id === Q2 && deVolta.outros.length === 2 && (await processo(admin, P2)).pops.some((o) => o.id === Q2), deVolta.outros);
+    const lidos = pedidos.length; await processo(admin, P1); await pop(admin, Q2);
+    confere('de volta: com o acervo novo na memória, ele não é lido outra vez', !pedidos.slice(lidos).some((p) => p.tabela === 'organizacoes'));
     confere('de volta: o mesmo catálogo de antes, e tudo abre', isDeepStrictEqual(await catalogo(admin, {}), antes) && todas(await veio(doProcesso()), 'passou') && (await veio(doPop(Q1))).página === 'passou');
 
     // Sem a migração 0052, a Biblioteca é a de hoje; outra falha do banco não vira "não encontrado".

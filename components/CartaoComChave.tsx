@@ -14,7 +14,7 @@ export function CartaoComChave({ rotulo, icone, titulo, situacao, ligada, apagad
   ligada: boolean;
   apagada: boolean;
   nomeDaChave: string;
-  dica: string;
+  dica?: string;
   /** Uma linha antes da versão. */
   aviso?: string;
   /** Nula: o documento ainda não foi publicado. */

@@ -19,7 +19,7 @@ import { semColunaDoCriador } from './criador';
 import { doProcesso as fluxogramaDoProcesso } from './fluxogramas';
 import { excluir as excluirGravacao } from './gravacoes';
 import * as referencias from './referencias';
-import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './fora-da-biblioteca';
 import { areaDoDocumento, garantir as garantirProcesso, tocar } from './processos';
 import { TENANT_PADRAO, supabase } from './supabase';
 import * as telas from './telas';

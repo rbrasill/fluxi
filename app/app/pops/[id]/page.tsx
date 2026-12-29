@@ -539,6 +539,7 @@ function EditorPop() {
   const naoPublicadas = publicado && (pop.alteracoes_nao_publicadas || mudouDesdePublicar);
   const versaoAtual = pop.versoes[0]?.versao ?? null; // a versão publicada hoje; nula: nunca publicado com versão
   const publicada = publicado ? { versao: versaoAtual, publicadoEm: pop.publicado_em } : null; // o que os cartões da Biblioteca e da página pública mostram
+  const temCartaoDaBiblioteca = pop.fora_da_biblioteca_em !== undefined && !!pop.processo; // sem a migração 0052, ou sem processo, não há o que ligar
   const faltaId = tentouPublicar && !pop.identificacao.trim();
   const faltaExecutor = tentouPublicar && !c.executor.trim();
   const precisamDeAtencao = pop.arquivos.filter((a) => a.situacao !== 'vigente').length;
@@ -807,11 +808,12 @@ function EditorPop() {
 
       </div>
 
-      <LateralQueAcompanha className="proc-coluna pop-lateral" rotulo="Responsável, Biblioteca, página pública e índice">
+      <LateralQueAcompanha className="proc-coluna pop-lateral" rotulo={`Responsável, ${temCartaoDaBiblioteca ? 'Biblioteca, ' : ''}página pública e índice`}>
         <ResponsavelDoPop popId={pop.id} publicadoEm={pop.publicado_em} arquivado={arquivado} />
-        {pop.fora_da_biblioteca_em !== undefined && pop.processo && (
-          <CartaoDaBiblioteca tipo="pop" id={pop.id} estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : pop.processo.fora_da_biblioteca_em ? 'fora-pelo-processo' : pop.fora_da_biblioteca_em ? 'fora' : 'dentro'}
-            publicada={publicada} podeMudar={acesso.pode('publicar')} aoMudar={(dentro) => setPop((p) => p && { ...p, fora_da_biblioteca_em: dentro ? null : new Date().toISOString() })} />
+        {/* Sem versão guardada, mesmo marcado como publicado (de antes da decisão 32), o POP não está na Biblioteca. */}
+        {temCartaoDaBiblioteca && pop.processo && (
+          <CartaoDaBiblioteca tipo="pop" id={pop.id} estado={arquivado ? 'arquivado' : !versaoAtual ? 'rascunho' : pop.processo.fora_da_biblioteca_em ? 'fora-pelo-processo' : pop.fora_da_biblioteca_em ? 'fora' : 'dentro'}
+            publicada={versaoAtual ? publicada : null} podeMudar={acesso.pode('publicar')} aoMudar={(dentro) => setPop((p) => p && { ...p, fora_da_biblioteca_em: dentro ? null : new Date().toISOString() })} />
         )}
         <PaginaPublica tipo="pop" estado={arquivado ? 'arquivado' : !publicado ? 'rascunho' : pop.link_publico_ativo ? 'online' : 'offline'} url={`/p/${pop.link_publico}`} publicada={publicada}
           alterando={alterandoLink || !acesso.pode('publicar')} copiado={copiado} aoAlternar={alternarLink} aoCopiar={copiarLink} />

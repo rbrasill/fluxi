@@ -79,9 +79,9 @@ export const arquivarPop = (id: string) => api(`/api/pops/${id}/arquivar`, { met
 export const restaurarPop = (id: string) => api(`/api/pops/${id}/restaurar`, { method: 'POST' });
 /** Só POP arquivado: apaga com as gravações dele. */
 export const excluirPop = (id: string) => api(`/api/pops/${id}`, { method: 'DELETE' });
-/** Arquivado por si ou pelo processo: não aparece nas listas nem pode ser editado. */
 /** Removido da Biblioteca por si ou pelo processo (decisão 332). */
 export const popForaDaBiblioteca = (p: { fora_da_biblioteca_em?: string | null; processo: OndePop }) => !!p.fora_da_biblioteca_em || !!p.processo?.fora_da_biblioteca_em;
+/** Arquivado por si ou pelo processo: não aparece nas listas nem pode ser editado. */
 export const popArquivado = (p: { arquivado_em: string | null; processo: OndePop }) => !!p.arquivado_em || !!p.processo?.arquivado_em;
 /** Move o POP para outro processo (decisão 36): campo "Área" e gravações acompanham; o código do POP não muda (decisão 271). */
 export const moverPop = (id: string, processo_id: string) =>

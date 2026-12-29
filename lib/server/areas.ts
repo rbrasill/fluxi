@@ -4,7 +4,7 @@ import { ErroApi } from './http';
 import { comIconeDaArea, semIconeDaArea } from './icone-da-area';
 import { montarIcone } from './icones';
 import { garantir as garantirOrganizacao } from './organizacoes';
-import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './fora-da-biblioteca';
 import { ativos } from './processos';
 import { TENANT_PADRAO, supabase } from './supabase';
 import type { IconeDoProcesso } from '@/lib/icones';

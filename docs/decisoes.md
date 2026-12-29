@@ -3718,6 +3718,14 @@ O Rafael publicou um processo e percebeu que não havia como tirá-lo da Bibliot
 - **O selo (muda a decisão 130):** no alto da página e nas listas, "Offline" deixa de existir. O selo diz "Rascunho", "Publicado" ou "Fora da Biblioteca". A página pública tem a situação dela no próprio cartão.
 - **No banco:** `fora_da_biblioteca_em` em `processos` e `pops`. Nula, o publicado aparece na Biblioteca; com data, está fora desde então. **Migração 0052, aplicada pelo Rafael**, antes ou depois do código. Antes dela, o cartão "Biblioteca" não aparece e nada está fora.
 - **Rascunho e arquivado:** a chave fica apagada. Copiar um processo ou um POP não copia a marca.
+- **Ligado em 29/12/2026:** a 0052 aplicada (51 processos e 92 POPs, com a coluna vazia) e o código promovido. Pouco depois, o primeiro processo foi removido. Conferido só com leitura: ele saiu do catálogo, e a página, o PDF e a imagem do fluxograma respondem "não encontrado".
+- **Revisão:** um agente revisou a mudança inteira. Nada crítico. Corrigido depois da primeira promoção:
+  - quem religava a chave e clicava em "Abrir na Biblioteca" podia ver o processo sem os POPs por até 30 segundos, com a frase "Nenhum POP publicado.". Agora a página relê as listas quando o documento acabou de voltar;
+  - POP marcado como publicado, mas sem versão guardada (de antes da decisão 32), aparecia como "Disponível", com um botão que levava a "não encontrado". Há 2 assim nos dados reais. Agora o cartão diz "Não publicado", com a chave apagada, até alguém publicar;
+  - acabamentos: a chave de quem não pode publicar não mostra mais a dica da ação, e o nome da coluna lateral para leitor de tela cita a Biblioteca;
+  - testes novos: publicar de novo, arquivar, restaurar e copiar não gravam a marca de removido.
+- **Verificado, no estado final:** 575 conferências automáticas (eram 513), checagem de tipos, 119 rotas com regra e `next build`. Telas com dados fictícios, a 1280 e a 390 px: 133 conferências em cada largura, e as antigas da Biblioteca, 41 em cada. A migração, num PostgreSQL local criado e apagado para isso: as linhas ficam como estavam, e rodar de novo não apaga a marca. Com dados reais, só leitura, antes e depois da migração: processos, POPs, áreas e Biblioteca iguais no código de antes e no de agora, fora o processo removido.
+- **Não conferido:** as telas em produção com login de verdade.
 
 ## Em aberto
 - Biblioteca, Leitor da biblioteca (decisão 328): falta conferir com uma pessoa sem papel entrando de verdade: entra pela Biblioteca, acha os publicados, não vê "Ir para o INCFlow", e um endereço do INCFlow a leva de volta à Biblioteca

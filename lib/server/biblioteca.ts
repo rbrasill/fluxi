@@ -9,7 +9,7 @@ import { acervo } from './acervo';
 import type { Acesso } from './acesso';
 import * as anexos from './anexos';
 import { ErroApi } from './http';
-import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './fora-da-biblioteca';
 import { chaveDoPdf, pdfGuardado } from './pdf-guardado';
 import { arquivosDoDocumento, gerarDocumento } from './pops';
 import { paraPublico, popPublicadoPorId, type PublicacaoProcesso } from './publicacao';
@@ -21,8 +21,16 @@ import * as telas from './telas';
 // A Biblioteca (decisão 323) no servidor: lê só o que foi publicado. Do cadastro atual vêm os nomes de organização,
 // área e do processo ainda não publicado, e o código (as publicações antigas guardam o da época); nunca o conteúdo de trabalho.
 
-/** O que esta pessoa consulta, um documento por vez. */
-const daPessoa = async (acesso: Acesso) => consultados(await acervo(), (t, id) => acesso.consulta(t, id));
+/**
+ * O que esta pessoa consulta, um documento por vez, para a página do documento `id`, que quem chama já leu do banco. O que
+ * acabou de ser publicado ou posto de volta (decisão 332) pode faltar no acervo da memória: aí ele é lido de novo, para a
+ * página não abrir sem os POPs do processo.
+ */
+async function daPessoa(acesso: Acesso, tipo: 'processos' | 'pops', id: string) {
+  let a = await acervo();
+  if (!a[tipo].has(id)) { acervo.esquecer(); a = await acervo(); }
+  return consultados(a, (t, i) => acesso.consulta(t, i));
+}
 
 /** O catálogo da pessoa: o que ela pode consultar, na organização pedida. */
 export async function catalogo(acesso: Acesso, pedido: { org?: string | null; area?: string | null }) {
@@ -69,10 +77,11 @@ async function lerProcesso<T>(id: string, campos: string): Promise<T> {
 /** A página do processo: a versão publicada ou, sem ela, só o nome, a área e os POPs publicados que a pessoa consulta. */
 export async function processo(acesso: Acesso, id: string): Promise<ProcessoDaBiblioteca> {
   if (!acesso.consulta('processo', id)) throw processoNaoEncontrado();
-  const [p, c] = await Promise.all([
+  const [p] = await Promise.all([
     lerProcesso<{ id: string; nome: string; codigo: string; publicacao: PublicacaoProcesso | null; area: AreaComOrganizacao | null }>(id, 'id, nome, codigo, publicacao, area:areas(id, nome, organizacao:organizacoes(id, nome))'),
-    daPessoa(acesso),
+    acervo(),
   ]);
+  const c = await daPessoa(acesso, 'processos', p.id);
   const { publicacao: pub, area } = p;
   const pops = c.popsDoProcesso(p.id);
   if (!area?.organizacao || (!pub && !pops.length)) throw processoNaoEncontrado();
@@ -123,11 +132,12 @@ async function lerPop(id: string) {
 /** A página do POP: a versão publicada, com endereços temporários para as imagens. */
 export async function pop(acesso: Acesso, id: string): Promise<PopDaBiblioteca> {
   if (!acesso.consulta('pop', id)) throw popNaoEncontrado();
-  const [{ id: popId, publicacao: p, processo: doPop, area, organizacao }, c] = await Promise.all([lerPop(id), daPessoa(acesso)]);
+  const [{ id: popId, publicacao: p, processo: doPop, area, organizacao }] = await Promise.all([lerPop(id), acervo()]);
+  const c = await daPessoa(acesso, 'pops', popId);
   const caminhos = p.conteudo.procedimentos.flatMap((x) => x.passos.map((s) => s.imagem_caminho)).filter(Boolean) as string[];
   const [imagens, arquivos] = await Promise.all([telas.assinar(caminhos), anexos.paraLeitura(popId, p.arquivos)]);
-  // O nome do processo é o publicado; o do cadastro só vale para o que ainda não foi publicado. O acervo vale por
-  // alguns segundos: o POP que acabou de ser publicado pode ainda não ter o processo nele.
+  // O nome do processo é o publicado; o do cadastro só vale para o que ainda não foi publicado. Se o
+  // acervo não tiver o processo, vale o que veio do banco com o POP.
   const noCatalogo = c.processo(doPop.id);
   const publicado = noCatalogo?.publicado ?? (!!doPop.publicacao && acesso.consulta('processo', doPop.id));
   return {
@@ -145,7 +155,8 @@ export async function pop(acesso: Acesso, id: string): Promise<PopDaBiblioteca> 
 /** O PDF da versão publicada, com os links para as páginas da Biblioteca e só as referências que a pessoa consulta. */
 export async function pdfDoPop(acesso: Acesso, id: string, origem: string) {
   if (!acesso.consulta('pop', id)) throw popNaoEncontrado();
-  const [{ id: popId, publicacao, processo: doPop, fluxo, organizacao }, c] = await Promise.all([lerPop(id), daPessoa(acesso)]);
+  const [{ id: popId, publicacao, processo: doPop, fluxo, organizacao }] = await Promise.all([lerPop(id), acervo()]);
+  const c = await daPessoa(acesso, 'pops', popId);
   const arquivos = await arquivosDoDocumento(popId, publicacao.arquivos ?? [], origem);
   // O que a pessoa não consulta sai aqui: o documento mostra o rótulo salvo no texto, sem o nome atual do destino.
   const refs = referenciasDaBiblioteca(referenciasDoPop(publicacao.conteudo), c);
