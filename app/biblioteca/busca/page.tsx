@@ -6,6 +6,7 @@ import { CampoDeBusca } from '@/components/biblioteca/CampoDeBusca';
 import { useBiblioteca } from '@/components/biblioteca/Contexto';
 import { Carregando, Falha } from '@/components/biblioteca/Estados';
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
+import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { buscarNoCatalogo } from '@/lib/biblioteca/busca';
 
@@ -33,8 +34,9 @@ function Busca() {
   // Os endereços que a própria tela pediu: quando chegam, não desfazem o que a pessoa digitou depois.
   const pedidos = useRef<string[]>([]);
 
+  useEffect(() => fixarTitulo('Busca · Biblioteca INCFlow'), []);
+
   useEffect(() => {
-    document.title = 'Busca · Biblioteca INCFlow';
     const i = pedidos.current.indexOf(endereco);
     if (i >= 0) { pedidos.current.splice(0, i + 1); return; }
     pedidos.current = [];

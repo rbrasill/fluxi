@@ -47,7 +47,7 @@ export function CabecalhoDoDocumento({ tipo, caminho, nome, texto, fatos, pdf, e
         )}
         {(pdf || editar) && (
           <div className="acoes">
-            {pdf && <a className="btn" href={pdf} download><Icone nome="baixar" tamanho={20} />Baixar em PDF</a>}
+            {pdf && <a className="btn" href={pdf}><Icone nome="baixar" tamanho={20} />Baixar em PDF</a>}
             {editar && <Link className="btn s" href={editar}><Icone nome="editar" tamanho={20} />Abrir no INCFlow</Link>}
           </div>
         )}

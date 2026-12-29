@@ -7,6 +7,7 @@ import { Carregando, Falha, NaoEncontrado } from '@/components/biblioteca/Estado
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { obterCatalogo } from '@/lib/biblioteca/cliente';
+import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 import type { Catalogo } from '@/lib/biblioteca/tipos';
 
 // A página de uma área: o nome, a descrição e os processos dela. O endereço pode ser de uma área de outra organização:
@@ -40,7 +41,7 @@ export default function AreaDaBiblioteca() {
   }, [estado, catalogo, id, garantirOrganizacao, tentativa]);
 
   const nome = estado === 'pronto' ? area?.nome : undefined;
-  useEffect(() => { if (nome) document.title = `${nome} · Biblioteca INCFlow`; }, [nome]);
+  useEffect(() => (nome ? fixarTitulo(`${nome} · Biblioteca INCFlow`) : undefined), [nome]);
 
   const chegou = estado === 'pronto' && (!!area || (procura?.id === id && !!procura.catalogo));
   useFocoNoTitulo(chegou ? id : '');

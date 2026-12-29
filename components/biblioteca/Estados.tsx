@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 
 // Os três estados de uma tela da Biblioteca antes do conteúdo: carregando, não encontrado e falha.
 
@@ -9,7 +10,7 @@ export function Carregando() {
 }
 
 export function NaoEncontrado() {
-  useEffect(() => { document.title = 'Documento não encontrado · Biblioteca INCFlow'; }, []);
+  useEffect(() => fixarTitulo('Documento não encontrado · Biblioteca INCFlow'), []);
   return (
     <div className="w sec">
       <div className="vazio">

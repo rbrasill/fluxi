@@ -9,6 +9,7 @@ import { Carregando, Falha, NaoEncontrado } from '@/components/biblioteca/Estado
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { NestaPagina } from '@/components/biblioteca/NestaPagina';
 import { PassosDoPop } from '@/components/biblioteca/PassosDoPop';
+import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { RicoPublico } from '@/components/publico/Referencias';
 import { VisualizadorImagens, type ImagemAmpliavel } from '@/components/publico/VisualizadorImagens';
@@ -46,13 +47,15 @@ function Pop({ id }: { id: string }) {
       if (!vivo) return;
       setPop(p);
       setVendo(p.arquivos.some((a) => a.id === arquivoPedido) ? arquivoPedido : null);
-      document.title = `${p.nome} · Biblioteca INCFlow`;
       garantirOrganizacao(p.organizacao.id);
     }).catch((e) => { if (vivo) setFalha(e instanceof ErroCliente && e.status === 404 ? 'nao-encontrado' : 'erro'); });
     return () => { vivo = false; };
     // O arquivo do endereço vale só na chegada.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, tentativa, garantirOrganizacao]);
+
+  const nomeNaAba = falha ? '' : pop?.nome ?? '';
+  useEffect(() => (nomeNaAba ? fixarTitulo(`${nomeNaAba} · Biblioteca INCFlow`) : undefined), [nomeNaAba]);
 
   // Os endereços das imagens vencem com a página aberta há muito tempo: pede o POP de novo. O intervalo mínimo evita que
   // uma imagem que falha sempre vire um pedido atrás do outro.

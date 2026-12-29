@@ -7,6 +7,7 @@ import { useBiblioteca } from '@/components/biblioteca/Contexto';
 import { Carregando, Falha, NaoEncontrado } from '@/components/biblioteca/Estados';
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { NestaPagina } from '@/components/biblioteca/NestaPagina';
+import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { EtapasPublicas } from '@/components/publico/EtapasPublicas';
 import { RicoPublico } from '@/components/publico/Referencias';
@@ -159,10 +160,12 @@ function Processo({ id }: { id: string }) {
       if (!viva) return;
       setProcesso(p);
       garantirOrganizacao(p.organizacao.id);
-      document.title = `${p.nome} · Biblioteca INCFlow`;
     }).catch((e) => { if (viva) setFalha(e instanceof ErroCliente && e.status === 404 ? 'nao-encontrado' : 'erro'); });
     return () => { viva = false; };
   }, [id, tentativa, garantirOrganizacao]);
+
+  const nomeNaAba = falha ? '' : processo?.nome ?? '';
+  useEffect(() => (nomeNaAba ? fixarTitulo(`${nomeNaAba} · Biblioteca INCFlow`) : undefined), [nomeNaAba]);
 
   useFocoNoTitulo(processo || falha === 'nao-encontrado' ? id : '');
 

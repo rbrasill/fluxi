@@ -8,13 +8,14 @@ import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { Icone } from '@/components/Icone';
 import { exemplosDeBusca, processosDaArea, recentes } from '@/lib/biblioteca/catalogo';
+import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 import { dataBr } from '@/lib/publico';
 
 // O início da Biblioteca: a busca, os dois tipos de documento, as áreas e o que foi publicado por último.
 
 export default function InicioDaBiblioteca() {
   const { catalogo, estado, recarregar } = useBiblioteca();
-  useEffect(() => { document.title = 'Biblioteca INCFlow'; }, []);
+  useEffect(() => fixarTitulo('Biblioteca INCFlow'), []);
   useFocoNoTitulo(estado === 'pronto' && catalogo ? 'inicio' : '');
   if (estado === 'erro') return <Falha aoTentar={recarregar} />;
   if (estado !== 'pronto' || !catalogo) return <Carregando />;
