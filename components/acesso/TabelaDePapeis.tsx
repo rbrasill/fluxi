@@ -17,8 +17,8 @@ export function TabelaDePapeis() {
               <th scope="row">{c.nome}</th>
               {PAPEIS.map((p) => {
                 const sim = PACOTE[p.id].includes(c.id);
-                // O POP próprio: o Colaborador edita e publica os POPs que criou ou recebeu; o Leitor, só o que recebeu.
-                const proprio = c.id === 'editar' || c.id === 'publicar' ? (p.id === 'colaborador' ? 'Só os próprios POPs' : p.id === 'leitor' ? 'Só o POP atribuído' : '') : '';
+                // O POP próprio: o Colaborador edita e publica os POPs que criou ou recebeu; os dois Leitores, só o que receberam.
+                const proprio = c.id === 'editar' || c.id === 'publicar' ? (p.id === 'colaborador' ? 'Só os próprios POPs' : p.id === 'leitor' || p.id === 'leitor_biblioteca' ? 'Só o POP atribuído' : '') : '';
                 return <td key={p.id}>{sim ? <span className="papel-sim"><Icone nome="check" tamanho={16} /><span className="sr-only">Sim</span></span> : proprio ? <span className="papel-parcial">{proprio}</span> : <span className="papel-nao" aria-label="Não">–</span>}</td>;
               })}
             </tr>

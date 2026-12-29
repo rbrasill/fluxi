@@ -3069,9 +3069,9 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .acessos-restrito-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .acessos-restrito-texto strong { font-size: 15px; font-weight: 600; }
 .acessos-restrito-texto small { font-size: 13px; line-height: 1.45; color: var(--neutro-texto-2); }
-.acessos-adicionar { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; align-items: end; gap: 10px 12px; }
+.acessos-adicionar { display: grid; grid-template-columns: minmax(0, 1fr) 190px auto; align-items: end; gap: 10px 12px; }
 .acessos-adicionar .field { margin: 0; min-width: 0; }
-.acessos-padrao { flex: none; width: 190px; }
+.acessos-padrao { flex: none; width: 250px; }
 .acessos-adicionar select, .acessos-lista select, .acessos-padrao { height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--canto); background: #fff; color: var(--neutro-texto); font: inherit; font-size: 14px; }
 .acessos-adicionar .btn { height: 44px; }
 .acessos-papel-resumo { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--neutro-texto-2); }
@@ -3080,7 +3080,7 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .acessos-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--neutro-borda); border-radius: var(--canto); }
 .acessos-lista li { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; }
 .acessos-lista li + li { border-top: 1px solid var(--neutro-borda); }
-.acessos-lista select { width: 150px; flex: none; font-weight: 600; }
+.acessos-lista select { width: 190px; flex: none; font-weight: 600; }
 .acessos-lista.herdados { background: var(--neutro-fundo); }
 .acesso-quem { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .acesso-quem strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
@@ -3112,7 +3112,7 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .cartao-papeis h2 { margin: 0; font-size: 19px; font-weight: 700; }
 .papeis-onde { margin: 0; max-width: 760px; font-size: 14px; line-height: 1.55; color: var(--neutro-texto-2); }
 .papeis-rolagem { overflow-x: auto; }
-.tabela-papeis { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 14px; }
+.tabela-papeis { width: 100%; min-width: 740px; border-collapse: collapse; font-size: 14px; }
 .tabela-papeis th, .tabela-papeis td { padding: 12px 10px; border-bottom: 1px solid var(--neutro-borda); text-align: center; }
 .tabela-papeis thead th { font-size: 13px; font-weight: 600; color: var(--neutro-texto-2); }
 .tabela-papeis th[scope='row'], .tabela-papeis thead th:first-child { text-align: left; font-weight: 500; }
@@ -3128,7 +3128,7 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 .fontes-de-acesso .chip-voce { margin-left: 8px; }
 .dialogo-acessos .acessos-rodape { align-items: flex-start; line-height: 1.45; }
 .dialogo-acessos .acessos-rodape svg { flex: none; margin-top: 2px; }
-.dialogo-acessos .acessos-padrao { flex: none; width: 190px; }
+.dialogo-acessos .acessos-padrao { flex: none; width: 250px; }
 @media (max-width: 620px) { .acessos-restrito:has(.acessos-padrao) { flex-wrap: wrap; } .dialogo-acessos .acessos-padrao { width: 100%; } }
 .chip-regra.chip-proposta { background: var(--indigo-100); color: var(--indigo-700); }
 
