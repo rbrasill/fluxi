@@ -8,7 +8,7 @@ import { Carregando, Falha } from '@/components/biblioteca/Estados';
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
-import { buscarNoCatalogo } from '@/lib/biblioteca/busca';
+import { buscar } from '@/lib/biblioteca/busca';
 
 // A busca da Biblioteca, por nome, sobre o catálogo que a tela já tem. O endereço acompanha o termo e os filtros
 // (?q=&tipo=&area=), trocando a entrada do histórico: o voltar leva à tela anterior. A troca é direto no histórico, que o Next acompanha,
@@ -59,8 +59,8 @@ function Busca() {
   // Uma área que não é desta organização não filtra.
   const area = catalogo?.areas.some((a) => a.id === filtros.area) ? filtros.area : '';
   // A busca só roda de novo quando muda o que entra nela, e a sem filtros só serve quando a filtrada não acha nada.
-  const achados = useMemo(() => (pronto ? buscarNoCatalogo(catalogo, termo, { tipo: filtros.tipo, area }) : []), [pronto, catalogo, termo, filtros.tipo, area]);
-  const tudo = useMemo(() => (pronto && !achados.length ? buscarNoCatalogo(catalogo, termo) : []), [pronto, catalogo, termo, achados.length]);
+  const achados = useMemo(() => (pronto ? buscar(catalogo, termo, { tipo: filtros.tipo, area }).map((x) => x.item) : []), [pronto, catalogo, termo, filtros.tipo, area]);
+  const tudo = useMemo(() => (pronto && !achados.length ? buscar(catalogo, termo).map((x) => x.item) : []), [pronto, catalogo, termo, achados.length]);
   const anuncio = !pronto ? '' : achados.length ? quantos(achados.length, termo ? 'resultado' : 'documento') : 'Nenhum resultado';
 
   // O leitor de tela ouve a contagem depois de uma pausa na digitação.

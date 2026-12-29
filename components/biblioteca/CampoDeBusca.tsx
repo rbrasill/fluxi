@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Icone } from '@/components/Icone';
-import { buscarNoCatalogo, codigoAchado, realcar } from '@/lib/biblioteca/busca';
+import { buscar, codigoAchado, realcar } from '@/lib/biblioteca/busca';
 import { localizador } from '@/lib/biblioteca/catalogo';
 import { enderecoNaBiblioteca } from '@/lib/biblioteca/enderecos';
 import { useBiblioteca } from './Contexto';
@@ -37,7 +37,7 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
   const visivel = sugere && aberta && q.length >= 2 && estado === 'pronto' && !!catalogo;
   const opcoes = useMemo(() => {
     if (!visivel || !catalogo) return [];
-    const achados = buscarNoCatalogo(catalogo, q);
+    const achados = buscar(catalogo, q).map((x) => x.item);
     return [
       ...achados.slice(0, SUGESTOES).map((item) => ({ item, codigo: codigoAchado(item, q), href: enderecoNaBiblioteca(item.tipo, item.id), todos: 0 })),
       ...(achados.length > SUGESTOES ? [{ item: null, codigo: null, href: enderecoDaBusca(q), todos: achados.length }] : []),
