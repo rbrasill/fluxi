@@ -3739,6 +3739,25 @@ Pedido do Rafael: quem só tem a Biblioteca e digitava um endereço do INCFlow, 
 - **Verificado:** 587 conferências automáticas (eram 575), checagem de tipos, 119 rotas com regra e `next build`. Com o sistema montado para produção, login ligado e um banco fictício: as 23 páginas do INCFlow, 158 chamadas às rotas de dados e o navegador a 1280 e 390 px, em que a moldura do INCFlow não aparece em nenhum momento; quem tem papel de Leitor continua entrando.
 - **Sem migração. Não conferido:** em produção, com login de verdade.
 
+## 334. Quem acessa cada documento (29/12/2026)
+
+Pedido do Rafael: com muitos processos e POPs, achar quem tem acesso a um POP específico dava trabalho. A tela respondia bem "onde esta pessoa tem acesso" e não respondia "quem acessa este documento, e por quê". O plano (`docs/superpowers/plans/2026-12-29-quem-acessa-cada-documento.md`) saiu de duas propostas em imagem, e tem duas entregas.
+
+**Entrega 1: aba "Documentos"**, em Controle de acesso, só para administradores e só de consulta.
+
+- **Como se usa:** o administrador digita o nome, o código ou a identificação de um POP, processo, área ou organização, e vê as pessoas com acesso, uma por linha, com o papel que vale ali e de onde ele vem ("Grupo Compras, na área Compras"). Os grupos já vêm abertos em pessoas.
+- **Filtros:** "Todas", "Editam", "Só leem", "Só Biblioteca" e, quando há, "Só parte".
+- **"Só parte":** quem não tem papel no documento, mas alcança algo de dentro dele (um POP do processo, um processo da área) ou confirma as regras do processo. Aparece no fim, com a contagem.
+- **Não entram:** documentos arquivados e o convite para uma conversa com a Maia, que não é acesso ao documento.
+- **Administradores** aparecem, com "Acessa tudo".
+- **Uma conta só:** a explicação sai da mesma regra que o servidor usa para liberar ou negar (`Acesso.explicar`, em `lib/server/acesso.ts`). Antes, a tela "Acessos de fulano" fazia a conta por outro caminho, que podia divergir. Essa tela não mudou nesta entrega.
+- **Sem migração.** Duas rotas novas, só para administradores: `GET /api/acessos/documentos` e `GET /api/acessos/quem`.
+- **Fica de fora, por decisão minha:** a mesma lista dentro do botão "Acessos" de cada documento, exportar para Excel e guardar na URL o documento consultado.
+- **Verificado:** 631 conferências automáticas (eram 587), checagem de tipos, 121 rotas com regra e `next build`. O acesso de cada pessoa saiu idêntico no código de antes e no de agora em 90 mil situações sorteadas. Telas com dados fictícios: 42 conferências a 1280 px e 45 a 390 px. Com dados reais, só leitura: em 4.185 pares de pessoa e documento, a explicação diz sempre o papel que vale; nos 155 documentos, a lista bate com o acesso de cada pessoa lido sozinho, em cerca de 9 idas ao banco por consulta.
+- **Não conferido:** a tela em produção com login de verdade.
+
+**Entrega 2: aba "Visão geral"** (pessoas por áreas): ainda por fazer.
+
 ## Em aberto
 - Biblioteca, Leitor da biblioteca (decisão 328): falta conferir com uma pessoa sem papel entrando de verdade: entra pela Biblioteca, acha os publicados, não vê "Ir para o INCFlow", e um endereço do INCFlow a leva de volta à Biblioteca
 - Antes de voltar a produção para uma versão anterior à etapa 3 da Biblioteca, tirar o acesso padrão das duas organizações (ou apagar os acessos com o papel novo; o comando está no cabeçalho da migração 0050). A versão anterior não conhece o papel: mostraria rascunho a quem só devia consultar e daria erro a quem depende do acesso
