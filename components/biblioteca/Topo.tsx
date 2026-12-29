@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Icone } from '@/components/Icone';
-import { useEu } from '@/lib/auth/eu';
+import { entraNoIncflow, useEu } from '@/lib/auth/eu';
 import { vigiarSessao } from '@/lib/auth/vigiar-sessao';
 import { iniciais } from '@/lib/iniciais';
 import { CampoDeBusca } from './CampoDeBusca';
@@ -75,7 +75,7 @@ function MenuDaConta() {
       {aberto && (
         <ul id="bib-conta-itens" className="bib-conta-itens">
           <li className="bib-conta-quem" aria-hidden="true">{eu.name}</li>
-          <li><Link href="/app/tarefas">Ir para o INCFlow</Link></li>
+          {entraNoIncflow(eu) && <li><Link href="/app/tarefas">Ir para o INCFlow</Link></li>}
           <li><button type="button" onClick={() => void sair()}>Sair</button></li>
         </ul>
       )}

@@ -1,3 +1,4 @@
+import { usaOIncflow } from '@/lib/server/entrada';
 import { responderPublico } from '@/lib/server/http';
 import { segredo } from '@/lib/server/login';
 import { meuAcesso, pessoaLogada } from '@/lib/server/sessao';
@@ -12,5 +13,12 @@ export const GET = () =>
     let nivel = p!.nivel;
     const a = await meuAcesso();
     if (a.ativo && nivel !== 'admin') nivel = a.temAlgum('entrevistas', 'atribuir', 'acessos') ? 'gestor' : 'comum';
-    return { enabled: true, email: p!.email, personId: p!.id, name: p!.nome, nivel, papeis: a.ativo };
+    // Sem como conferir, `true`: ninguém é desviado por engano, e a rota não cai por causa disso.
+    let incflow = true;
+    try {
+      incflow = await usaOIncflow(p, a);
+    } catch (e) {
+      console.error('Não foi possível conferir se a pessoa usa o INCFlow:', e instanceof Error ? e.message : (e as { message?: string })?.message);
+    }
+    return { enabled: true, email: p!.email, personId: p!.id, name: p!.nome, nivel, papeis: a.ativo, incflow };
   }, { semCache: true });

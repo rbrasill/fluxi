@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ContaMenu } from '@/components/ContaMenu';
+import { DesvioParaABiblioteca } from '@/components/DesvioParaABiblioteca';
 import { Icone } from '@/components/Icone';
 import { NavLink } from '@/components/NavLink';
 import { RecolherMenu } from '@/components/RecolherMenu';
@@ -39,6 +40,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="main">{children}</div>
       <VoltarAoTopo />
       <AvisoDeRegras />
+      <DesvioParaABiblioteca />
     </div>
   );
 }

@@ -6,9 +6,14 @@ import { useEffect, useState } from 'react';
 // o que é só de administrador.
 
 export type Nivel = 'comum' | 'gestor' | 'admin';
-/** `papeis`: o controle de acesso por papéis está ligado (decisão 178); aí `gestor` quer dizer "gerencia algo em algum lugar". */
-export type Eu = { enabled: false } | { enabled: true; name: string; email: string; personId: string; nivel: Nivel; papeis?: boolean };
+/**
+ * `papeis`: o controle de acesso por papéis está ligado (decisão 178); aí `gestor` quer dizer "gerencia algo em algum lugar".
+ * `incflow`: a pessoa tem algo no INCFlow; sem isso, só consulta a Biblioteca.
+ */
+export type Eu = { enabled: false } | { enabled: true; name: string; email: string; personId: string; nivel: Nivel; papeis?: boolean; incflow?: boolean };
 
+/** Só é falso com a resposta na mão dizendo que não: sem ela, ou sem o campo, ninguém é desviado. */
+export const entraNoIncflow = (eu: Eu | null | undefined) => !(eu?.enabled && eu.incflow === false);
 /** Administrador de verdade, ou o modo aberto de desenvolvimento. Enquanto não carregou (null), não. */
 export const ehAdmin = (eu: Eu | null | undefined) => !!eu && (!eu.enabled || eu.nivel === 'admin');
 /** Gestor ou administrador (ou o modo aberto de desenvolvimento). */
