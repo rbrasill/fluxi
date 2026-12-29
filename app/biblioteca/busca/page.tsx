@@ -5,7 +5,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { CampoDeBusca } from '@/components/biblioteca/CampoDeBusca';
 import { useBiblioteca } from '@/components/biblioteca/Contexto';
-import { Carregando, Falha } from '@/components/biblioteca/Estados';
+import { Carregando, Falha, SemDocumentos } from '@/components/biblioteca/Estados';
 import { destacado, ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { fixarTitulo } from '@/components/biblioteca/tituloDaAba';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
@@ -178,7 +178,7 @@ function Busca() {
                 <button type="button" className="btn" onClick={() => { mudar({ tipo: '', area: '' }); document.getElementById('q-busca')?.focus(); }}>Limpar filtros</button>
               </div>
             ) : !termo ? (
-              <div className="vazio"><p>Nenhum documento publicado.</p></div>
+              <SemDocumentos />
             ) : (
               <div className="vazio">
                 <h2>Nada encontrado para “{termo}”</h2>

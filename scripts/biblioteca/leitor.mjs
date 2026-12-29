@@ -148,7 +148,7 @@ export default async function (confere) {
   const usosDePapel = ['lib', 'app'].flatMap(codigoDe).filter((f) => f !== 'lib/server/acesso.ts').flatMap((f) => [...ler(f).matchAll(/\.papel\(/g)].map(() => f));
   confere('papel() fora do controle de acesso: só o uso da Biblioteca', usosDePapel.join() === 'lib/server/biblioteca.ts', usosDePapel);
   // Quem consulta não vê o INCFlow: fora da Biblioteca, `consulta` deixaria passar quem só tem o papel novo.
-  const PODEM_CONSULTAR = ['lib/server/acesso.ts', 'lib/server/guarda.ts', 'lib/server/biblioteca.ts'];
+  const PODEM_CONSULTAR = ['lib/server/acesso.ts', 'lib/server/biblioteca.ts'];
   const usosDeConsulta = ['lib', 'app'].flatMap(codigoDe).filter((f) => /\.consulta\(/.test(ler(f)) && !PODEM_CONSULTAR.includes(f));
   confere('consulta() só no controle de acesso e na Biblioteca', usosDeConsulta.length === 0, usosDeConsulta);
 }

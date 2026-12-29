@@ -155,7 +155,9 @@ const CHAMADAS = [
   // Quem tem um POP próprio edita em algum lugar, e a rota chamaria a IA: aqui, só as recusas.
   ['POST ia/ordem-da-etapa', { passos: [{ texto: 'a', print: false }, { texto: 'b', print: false }] }, SEM_ACESSO, null, SEM_ACESSO],
   ['POST ia/melhorar-texto', { campo: 'passo', texto: 'abc' }, SEM_ACESSO, null, SEM_ACESSO],
-  ['POST ia/melhorar-texto', { campo: 'atividades', texto: 'abc', pop_id: Q2 }, SEM_POP, SEM_POP, null],
+  // O texto do perfil é de quem alcança o perfil: quem só consulta não alcança, e não chama a IA por fora da tela.
+  ['POST ia/melhorar-texto', { campo: 'atividades', texto: 'abc' }, SEM_ACESSO, null, null],
+  ['POST ia/melhorar-texto', { campo: 'atividades', texto: 'abc', pop_id: Q2 }, SEM_ACESSO, SEM_POP, null],
 ];
 /** A rota de um endereço: "processos/<id>/conexoes?x=1" vira "processos/[id]/conexoes". */
 const rotaDe = (endereco) => endereco.split('?')[0].replace(P1, '[id]');
@@ -200,7 +202,8 @@ async function conferir(confere) {
   const icones = await chamar('GET', 'icones');
   confere('ícones: só o catálogo, sem nada do banco', icones.status === 200 && !/DADOSECRETO/i.test(JSON.stringify(icones.corpo)));
 
-  const chamadas = new Set([...CHAMADAS.map(([chamada]) => { const [metodo, endereco] = chamada.split(' '); return `${rotaDe(endereco)} ${metodo}`; }), 'icones GET']);
+  // Só conta a chamada que diz o que quem só consulta recebe.
+  const chamadas = new Set([...CHAMADAS.filter(([, , soConsulta]) => soConsulta).map(([chamada]) => { const [metodo, endereco] = chamada.split(' '); return `${rotaDe(endereco)} ${metodo}`; }), 'icones GET']);
   const livres = Object.entries(REGRAS).flatMap(([rota, metodos]) => Object.entries(metodos).filter(([, regra]) => regra === 'livre').map(([metodo]) => `${rota} ${metodo}`));
   const semChamada = livres.filter((r) => !/^biblioteca[/ ]/.test(r) && !chamadas.has(r));
   confere('toda rota livre do INCFlow é chamada aqui', semChamada.length === 0, semChamada);

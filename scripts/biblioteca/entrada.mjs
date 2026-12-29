@@ -89,7 +89,7 @@ function conferirDesvio(confere) {
     [`/app/processos/${ID}`]: `/biblioteca/processo/${ID}`, [`/app/processos/${ID}/versoes/2`]: `/biblioteca/processo/${ID}`, [`/app/areas/${ID}`]: `/biblioteca/area/${ID}`,
     // O id em maiúsculas chega em minúsculas, como a Biblioteca compara.
     [`/app/pops/${ID.toUpperCase()}`]: `/biblioteca/pop/${ID}`, [`/app/areas/${ID.toUpperCase()}`]: `/biblioteca/area/${ID}`,
-    ...Object.fromEntries(['', '/', '/app', '/app/tarefas', '/app/pops', '/app/pops/', '/app/pops/novo', `/app/popsX/${ID}`, `/app/pops/${ID}x`, `/app/processos/${ID}x/previa`, `/app/areas/${ID}x`, `/app/fluxogramas/${ID}`, `/x/app/pops/${ID}`].map((c) => [c, '/biblioteca'])),
+    ...Object.fromEntries(['', '/', '/app', '/app/tarefas', '/app/pops', '/app/pops/', '/app/pops/novo', `/app/popsX/${ID}`, `/app/pops/${ID}x`, `/app/processos/${ID}x/previa`, `/app/areas/${ID}x`, `/app/areas/${ID}/x`, `/app/fluxogramas/${ID}`, `/x/app/pops/${ID}`].map((c) => [c, '/biblioteca'])),
   };
   const errados = Object.entries(esperado).filter(([de, para]) => naBibliotecaEmVezDe(de) !== para).map(([de]) => `${de}: ${naBibliotecaEmVezDe(de)}`);
   confere('desvio: leva ao mesmo documento ou área e, sem um, ao início', errados.length === 0, errados);

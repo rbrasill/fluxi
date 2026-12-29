@@ -1,5 +1,6 @@
 // A busca da Biblioteca (decisão 323): nome, código, identificação, processo do POP, área e, com o índice, o texto de
 // dentro. Aceita sem acento e com um erro de digitação. Regras puras, sobre o que a página já tem.
+import { NAO_PUBLICADO, SEPARADOR_DE_ONDE } from './catalogo';
 import { chaveDoDocumento, nomeDoRotulo } from './indice';
 import type { Catalogo, Indice, ItemDoCatalogo, ParteDoIndice } from './tipos';
 
@@ -150,6 +151,17 @@ export function buscar(c: Catalogo, q: string, filtros: { tipo?: 'processo' | 'p
 export function realcar(nome: string, q: string): { texto: string; marcado: boolean }[] {
   const ts = termos(q);
   return nome.split(/([\p{L}\p{N}\p{M}]+)/u).filter(Boolean).map((texto) => ({ texto, marcado: pal(texto).some((p) => ts.some((t) => casa(t, p) > 0)) }));
+}
+
+/**
+ * A linha de onde o documento está (`localizador`, em catalogo.ts) em pedaços, com destaque só na área e no processo,
+ * que a busca olha: a marca fixa "Processo não publicado" não é buscável e fica sem destaque.
+ */
+export function realcarOnde(linha: string, q: string): { texto: string; marcado: boolean }[] {
+  return linha.split(SEPARADOR_DE_ONDE).flatMap((parte, i) => [
+    ...(i ? [{ texto: SEPARADOR_DE_ONDE, marcado: false }] : []),
+    ...(parte === NAO_PUBLICADO ? [{ texto: parte, marcado: false }] : realcar(parte, q)),
+  ]);
 }
 
 /**

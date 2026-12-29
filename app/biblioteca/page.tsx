@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, type CSSProperties } from 'react';
 import { CampoDeBusca } from '@/components/biblioteca/CampoDeBusca';
 import { useBiblioteca } from '@/components/biblioteca/Contexto';
-import { Carregando, Falha } from '@/components/biblioteca/Estados';
+import { Carregando, Falha, SemDocumentos } from '@/components/biblioteca/Estados';
 import { ListaDeDocumentos } from '@/components/biblioteca/ListaDeDocumentos';
 import { useFocoNoTitulo } from '@/components/biblioteca/useFocoNoTitulo';
 import { Icone } from '@/components/Icone';
@@ -55,7 +55,7 @@ export default function InicioDaBiblioteca() {
         </section>
         {vazio ? (
           <section className="sec">
-            <div className="vazio"><p>Nenhum documento publicado.</p></div>
+            <SemDocumentos />
           </section>
         ) : (
           <>

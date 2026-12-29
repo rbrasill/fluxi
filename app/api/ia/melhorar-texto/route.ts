@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ErroApi, responder } from '@/lib/server/http';
 import { registrarUso } from '@/lib/server/custos';
 import { protegerNoPop } from '@/lib/server/dados-de-acesso';
+import { usaOIncflow } from '@/lib/server/entrada';
 import { melhorarTexto } from '@/lib/server/melhorar-texto';
 import { exigirEm, meuAcesso, pessoaLogada } from '@/lib/server/sessao';
 
@@ -31,11 +32,14 @@ export const maxDuration = 90;
 export const POST = (req: Request) =>
   responder(async () => {
     const p = Pedido.parse(await req.json());
-    // "Atividades" é o texto do perfil da própria pessoa; os outros campos são de POP e de processo.
-    if (p.campo !== 'atividades' && !(await meuAcesso()).temAlgum('editar')) throw new ErroApi(403, 'Você não tem acesso.');
+    // "Atividades" é o texto do perfil da própria pessoa: vale para quem alcança o perfil, e quem não tem nada no
+    // INCFlow não alcança (decisão 328). Os outros campos são de POP e de processo, e pedem "editar" em algum lugar.
+    const acesso = await meuAcesso(), doPerfil = p.campo === 'atividades';
+    if (doPerfil ? !(await usaOIncflow(acesso.pessoa, acesso)) : !acesso.temAlgum('editar')) throw new ErroApi(403, 'Você não tem acesso.');
     const { processo_id, pop_id, etapa, ...pedido } = p;
     if (pop_id) await exigirEm('pop', pop_id, 'editar');
-    const r = await melhorarTexto(pedido, (g) => registrarUso({ recurso: 'texto', processo_id, ...g }));
+    // O texto do perfil não é de processo nenhum: o custo não entra na conta de um.
+    const r = await melhorarTexto(pedido, (g) => registrarUso({ recurso: 'texto', processo_id: doPerfil ? undefined : processo_id, ...g }));
     // Login e senha no texto (decisão 270): a troca fica gravada no POP já agora, antes da resposta, e não depende
     // da janela continuar aberta nem de a tela salvar.
     let gravado = false;

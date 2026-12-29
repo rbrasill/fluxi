@@ -32,7 +32,8 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
   const campo = useRef<HTMLInputElement>(null);
   const [valor, setValor] = useState(valorInicial ?? '');
   const [aberta, setAberta] = useState(false);
-  const [marcada, setMarcada] = useState(-1);
+  // A opção marcada com as setas, pelo endereço dela: a lista pode mudar de ordem com a pessoa no meio (o índice chega).
+  const [hrefMarcado, setHrefMarcado] = useState<string | null>(null);
   // O que a própria pessoa digitou e a tela devolve em `valorInicial` (pelo endereço) não pode apagar o que veio depois.
   const emitidos = useRef<string[]>([]);
   useEffect(() => {
@@ -54,14 +55,14 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
       ...(achados.length > SUGESTOES ? [{ item: null, parte: null, codigo: null, href: enderecoDaBusca(q), todos: achados.length }] : []),
     ];
   }, [visivel, catalogo, q, indice]);
-  // O índice que chega reordena a lista: a opção marcada com as setas já não seria a mesma.
-  useEffect(() => { setMarcada(-1); }, [indice]);
+  // O índice que chega reordena a lista: a marca segue a mesma opção, e sai quando ela não está mais na lista.
+  const marcada = hrefMarcado === null ? -1 : opcoes.findIndex((o) => o.href === hrefMarcado);
   const onde = useMemo(() => localizador(catalogo), [catalogo]);
   const semOpcoes = indiceACaminho ? 'Buscando…' : 'Nada encontrado.';
   const lista = `${id}-sugestoes`, idDaOpcao = (i: number) => `${lista}-${i}`;
 
-  const fechar = () => { setAberta(false); setMarcada(-1); };
-  const abrir = () => { setAberta(true); setMarcada(-1); };
+  const fechar = () => { setAberta(false); setHrefMarcado(null); };
+  const abrir = () => { setAberta(true); setHrefMarcado(null); };
 
   function mudar(v: string) {
     setValor(v);
@@ -75,6 +76,9 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
   function ir(href: string) {
     fechar();
     campo.current?.blur();
+    // Outra etapa do documento aberto: a página é a mesma e o campo não é montado de novo. Recomeça vazio, como ao abrir
+    // outro documento, para a busca seguinte não se juntar a esta.
+    if (href.split('#')[0] === location.pathname) setValor('');
     // A etapa que já está no endereço: o Next não rola de novo. O aviso faz o "Nesta página" levar até ela.
     if (href.includes('#') && href === location.pathname + location.hash) { dispatchEvent(new HashChangeEvent('hashchange')); return; }
     router.push(href);
@@ -96,7 +100,7 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
     if (!opcoes.length) return;
     e.preventDefault();
     const n = opcoes.length;
-    setMarcada((m) => (e.key === 'ArrowDown' ? (m + 1) % n : m <= 0 ? n - 1 : m - 1));
+    setHrefMarcado(opcoes[e.key === 'ArrowDown' ? (marcada + 1) % n : marcada <= 0 ? n - 1 : marcada - 1].href);
   }
 
   return (

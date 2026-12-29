@@ -1,5 +1,5 @@
 // A busca da Biblioteca (lib/biblioteca/busca.ts): nome, código, identificação, processo do POP, área e o texto de dentro.
-import { buscar, casa, norm, realcar, codigoAchado, trecho } from '../../lib/biblioteca/busca.ts';
+import { buscar, casa, norm, realcar, realcarOnde, codigoAchado, trecho } from '../../lib/biblioteca/busca.ts';
 import { partesDoPop, partesDoProcesso, chaveDoDocumento } from '../../lib/biblioteca/indice.ts';
 import { A1, A2, CODIGO_ANTIGO_P1, CODIGO_ANTIGO_Q1, O1, O2, P1, Q1, Q2, catalogoDeExemplo as c, popDeExemplo, processoDeExemplo } from './dados.mjs';
 
@@ -11,6 +11,10 @@ export default async function (confere) {
   const marcas = (nome, q) => realcar(nome, q).filter((p) => p.marcado).map((p) => p.texto).join('|');
   confere('realcar: a palavra inteira, sem acento e com erro de digitação', marcas('Renegociação de dívidas', 'renegociacao divdas') === 'Renegociação|dívidas' && marcas('Compra de materiais', 'com') === 'Compra', marcas('Renegociação de dívidas', 'renegociacao divdas'));
   confere('realcar: o nome não muda, e o que não casa fica sem marca', realcar('Compra (urgente), v2', 'compra').map((p) => p.texto).join('') === 'Compra (urgente), v2' && marcas('Compra de materiais', 'de xyz') === '');
+  // A linha de onde o documento está: a área e o processo são buscáveis; a marca fixa do processo não publicado, não.
+  const onde = (linha, q) => realcarOnde(linha, q).map((p) => (p.marcado ? `[${p.texto}]` : p.texto)).join('');
+  confere('realcarOnde: destaca a área e o processo, e nunca a marca "Processo não publicado"', onde('Compras · Compra de materiais', 'compra') === '[Compras] · [Compra] de materiais'
+    && onde('Processos internos · Processo não publicado', 'pro') === '[Processos] internos · Processo não publicado' && onde('Compras · Processo não publicado', 'publicado') === 'Compras · Processo não publicado' && onde('', 'x') === '');
   const q1 = { tipo: 'pop', ...c.pops[0] };
   confere('código achado: o que a pessoa procurou, quando não foi o nome', codigoAchado(q1, 'comp001') === 'COMP-001' && codigoAchado(q1, CODIGO_ANTIGO_Q1) === CODIGO_ANTIGO_Q1 && codigoAchado(q1, 'compra') === null && codigoAchado(q1, 'compras') === null, [codigoAchado(q1, 'comp001'), codigoAchado(q1, 'compra')]);
   const nomes = (q, f) => buscar(c, q, f).map((x) => x.item.nome);

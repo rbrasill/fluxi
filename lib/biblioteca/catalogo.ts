@@ -123,6 +123,9 @@ export function consultados(a: Acervo, consulta: Consulta): Consultados {
   };
 }
 
+/** O que separa as partes da linha de `localizador`, e a marca fixa do processo ainda não publicado. */
+export const SEPARADOR_DE_ONDE = ' · ', NAO_PUBLICADO = 'Processo não publicado';
+
 /**
  * Onde cada documento está: a área e, no POP, o processo; o processo ainda não publicado é marcado. Os nomes ficam à mão,
  * para uma lista longa não procurar a área e o processo de cada item no catálogo inteiro.
@@ -133,8 +136,8 @@ export function localizador(c: Catalogo | null): (i: ItemDoCatalogo) => string {
   return (i) => [
     areas.get(i.area_id),
     i.tipo === 'pop' && processos.get(i.processo_id),
-    i.tipo === 'processo' && !i.publicado && 'Processo não publicado',
-  ].filter(Boolean).join(' · ');
+    i.tipo === 'processo' && !i.publicado && NAO_PUBLICADO,
+  ].filter(Boolean).join(SEPARADOR_DE_ONDE);
 }
 
 /** Um resumo curto de um texto (cyrb53, 53 bits), igual no servidor e no navegador. Não serve para segredo. */

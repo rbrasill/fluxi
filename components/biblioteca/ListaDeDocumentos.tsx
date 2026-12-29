@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useMemo, type ReactNode } from 'react';
 import { Icone } from '@/components/Icone';
-import { codigoAchado, realcar } from '@/lib/biblioteca/busca';
+import { codigoAchado, realcar, realcarOnde } from '@/lib/biblioteca/busca';
 import { localizador } from '@/lib/biblioteca/catalogo';
 import { enderecoNaBiblioteca } from '@/lib/biblioteca/enderecos';
 import type { ItemDoCatalogo } from '@/lib/biblioteca/tipos';
@@ -48,7 +48,7 @@ export function ListaDeDocumentos({ itens, mostrarTipo = true, descricao, direit
                 {(codigoNaLinha || linha) && (
                   <p className="duas">
                     {codigoNaLinha && <><mark>{codigoNaLinha}</mark>{linha && ' · '}</>}
-                    {termo && !codigo && !descricao ? destacado(realcar(linha, termo)) : linha}
+                    {termo && !codigo && !descricao ? destacado(realcarOnde(linha, termo)) : linha}
                   </p>
                 )}
                 {extra && <p className="achado">{extra}</p>}

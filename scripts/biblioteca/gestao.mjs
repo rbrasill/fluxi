@@ -10,7 +10,7 @@ const O1 = '10000000-0000-4000-8000-000000000001';
 const A1 = '20000000-0000-4000-8000-000000000001', P1 = '30000000-0000-4000-8000-000000000001', P2 = '30000000-0000-4000-8000-000000000002';
 const Q1 = '40000000-0000-4000-8000-000000000001';
 const EU = '50000000-0000-4000-8000-000000000001';
-const G_PADRAO = '80000000-0000-4000-8000-000000000001', G_DELA = '80000000-0000-4000-8000-000000000002';
+const G_PADRAO = '80000000-0000-4000-8000-000000000001', G_DELA = '80000000-0000-4000-8000-000000000002', G_OUTRO = '80000000-0000-4000-8000-000000000003';
 
 const RECUSA_DO_PAPEL = { code: '23514', message: 'new row for relation "acessos" violates check constraint "acessos_papel_check"' };
 const SEM_A_TABELA = { code: 'PGRST205', message: "Could not find the table 'public.grupos' in the schema cache" };
@@ -96,6 +96,9 @@ async function conferir(confere) {
   confere('organização nova, antes da migração 0050: criada sem acesso padrão, sem erro', await criada('Outra Empresa') && !!noAcesso('leitor_biblioteca') && !banco.acessos.length && !registrados.length, registrados);
   preparar({ 'GET grupos': SEM_A_TABELA });
   confere('organização nova, sem as tabelas de acesso: criada, sem tentar o acesso', await criada('Empresa sem Tabelas') && !noAcesso('leitor_biblioteca') && !registrados.length, registrados);
+  // O mesmo aviso, como o banco dá quando o pedido chega a ele (42P01): também em silêncio.
+  preparar({ 'GET grupos': { code: '42P01', message: 'relation "public.grupos" does not exist' } });
+  confere('organização nova, sem as tabelas de acesso (42P01): criada, sem tentar o acesso', await criada('Empresa sem Tabelas no Banco') && !noAcesso('leitor_biblioteca') && !registrados.length, registrados);
   preparar();
   const grupos = banco.grupos;
   banco.grupos = [];
@@ -152,9 +155,9 @@ async function conferirPapelDesconhecido(confere) {
     areas: [doCliente({ id: A1, organizacao_id: O1, restrito: false })],
     processos: [P1, P2].map((id) => doCliente({ id, area_id: A1, restrito: false, confirmador_regras_id: null })),
     pops: [doCliente({ id: Q1, processo_id: P1, restrito: false, responsavel_id: null, validador_id: null, criado_por_id: null })],
-    grupo_pessoas: [{ grupo_id: G_DELA, pessoa_id: EU }],
+    grupo_pessoas: [{ grupo_id: G_DELA, pessoa_id: EU }, { grupo_id: G_OUTRO, pessoa_id: EU }],
   };
-  banco.grupos.push(doCliente({ id: G_DELA, nome: 'Grupo de teste', padrao: false }));
+  banco.grupos.push(doCliente({ id: G_DELA, nome: 'Grupo de teste', padrao: false }), doCliente({ id: G_OUTRO, nome: 'Outro grupo de teste', padrao: false }));
   const avisos = [];
   console.warn = (...partes) => avisos.push(partes.join(' '));
   globalThis.fetch = bancoDeMentira(banco, {}, []);
@@ -172,6 +175,18 @@ async function conferirPapelDesconhecido(confere) {
     const comLeitor = await respostas([acesso(dono, 'organizacao', O1, papel), acesso(dono, 'processo', P1, 'leitor')], (a) => [a.papel('processo', P1), a.visivel('processo', P1), a.pode('pop', Q1, 'ver'), a.temAlgum('ver'), a.visivel('processo', P2)].join());
     confere(`papel desconhecido (${papel}) ${onde}: o Leitor do processo continua valendo`, comLeitor === 'leitor,true,true,true,false', comLeitor);
   }
+  // O papel desconhecido fecha o lugar: num lugar mais específico, a pessoa não volta a herdar o que vem de cima (o papel
+  // novo pode ter vindo para tirar acesso dali, como o Leitor da biblioteca).
+  const aPessoa = { pessoa_id: EU }, oGrupo = { grupo_id: G_DELA }, outroGrupo = { grupo_id: G_OUTRO }, oPadrao = { grupo_id: G_PADRAO };
+  const noP1 = (a) => [a.papel('processo', P1), a.visivel('processo', P1), a.visivel('pop', Q1), a.pode('pop', Q1, 'editar'), a.papel('processo', P2), a.visivel('organizacao', O1)].join();
+  const fechado = ',false,false,false,leitor,true';
+  confere('papel desconhecido dado à pessoa no processo, com padrão Leitor na organização: o processo fecha, e o resto segue', await respostas([acesso(oPadrao, 'organizacao', O1, 'leitor'), acesso(aPessoa, 'processo', P1, 'inventado')], noP1) === fechado);
+  confere('papel desconhecido de um grupo no processo, com padrão Leitor na organização: o processo fecha', await respostas([acesso(oPadrao, 'organizacao', O1, 'leitor'), acesso(oGrupo, 'processo', P1, 'inventado')], noP1) === fechado);
+  confere('papel desconhecido dado à pessoa vence o Editor do grupo no mesmo processo: não edita', await respostas([acesso(oPadrao, 'organizacao', O1, 'leitor'), acesso(oGrupo, 'processo', P1, 'editor'), acesso(aPessoa, 'processo', P1, 'inventado')], noP1) === fechado);
+  confere('entre grupos no mesmo lugar, o papel conhecido vale', await respostas([acesso(oGrupo, 'processo', P1, 'inventado'), acesso(outroGrupo, 'processo', P1, 'leitor')], noP1) === 'leitor,true,true,false,,true');
+  confere('acesso padrão desconhecido numa área fecha o padrão dali para quem só tem o padrão', await respostas([acesso(oPadrao, 'organizacao', O1, 'leitor'), acesso(oPadrao, 'area', A1, 'inventado')], (a) => [a.papel('organizacao', O1), a.papel('area', A1), a.papel('processo', P1), a.visivel('pop', Q1)].join()) === 'leitor,,,false');
+  confere('acesso padrão desconhecido numa área não rebaixa o papel que a pessoa herda de cima', await respostas([acesso(aPessoa, 'organizacao', O1, 'leitor'), acesso(oPadrao, 'area', A1, 'inventado')], noP1) === 'leitor,true,true,false,leitor,true');
+  confere('papel desconhecido dado à pessoa na organização vence o Leitor do grupo dali: nada à vista, em lugar nenhum', await respostas([acesso(aPessoa, 'organizacao', O1, 'inventado'), acesso(oGrupo, 'organizacao', O1, 'leitor')], (a) => [a.papel('organizacao', O1), a.visivel('organizacao', O1), a.visivel('processo', P1), a.temAlgum('ver'), a.usaOIncflow(), a.consulta('processo', P1)].join()) === ',false,false,false,false,false');
   await respostas([acesso({ pessoa_id: EU }, 'organizacao', O1, 'leitor')], (a) => a);
   confere('só papéis conhecidos: nenhum aviso', !avisos.length, avisos);
 }

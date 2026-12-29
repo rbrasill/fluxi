@@ -135,8 +135,9 @@ const estrutura = () => ({
   popComoNivel: true,
 });
 const pessoa = { id: EU, nome: 'Pessoa de teste', email: 'teste@exemplo.com', nivel: 'comum' };
-/** Uma pessoa com o papel Leitor em cada lugar dado. */
+/** Uma pessoa com o papel dado em cada lugar, recebido de uma das formas (individual, grupo ou padrão). */
 const comPapelEm = (papel, forma, lugares) => new Acesso(pessoa, true, estrutura(), new Map(lugares.map((l) => [l, { individual: null, grupo: null, padrao: null, [forma]: papel }])));
+/** Uma pessoa com o papel Leitor em cada lugar dado. */
 const leitorEm = (...lugares) => comPapelEm('leitor', 'individual', lugares);
 
 /** "404 POP não encontrado" quando recusa; "passou" quando não. */

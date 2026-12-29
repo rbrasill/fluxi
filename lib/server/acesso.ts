@@ -19,6 +19,8 @@ import { TENANT_PADRAO, supabase } from './supabase';
 //    descrição e o fluxograma dele, para ter contexto.
 // 6. O papel Leitor da biblioteca só vale para consultar o publicado na Biblioteca (`consulta`). Para o resto do INCFlow,
 //    quem só tem esse papel é tratado como quem não tem acesso: nada fica à vista (`visivel`), fora o que a tarefa dá.
+// 7. Um acesso gravado com um papel que este código não conhece fecha o lugar: ali a pessoa fica sem papel e não herda
+//    o de cima. Papel novo só entra no banco com o código que o conhece já em produção.
 //
 // Toda conferência é feita aqui, no servidor. O porteiro (proxy.ts) chama `guardar` antes de qualquer rota de API.
 
@@ -119,8 +121,12 @@ async function estrutura(forcar = false): Promise<Estrutura> {
   return e;
 }
 
-/** `organizacao:<id>` → o papel individual da pessoa, o maior entre os grupos dela e o do acesso padrão. */
-type Concessoes = Map<string, { individual: Papel | null; grupo: Papel | null; padrao: Papel | null }>;
+type Origem = 'individual' | 'grupo' | 'padrao';
+/**
+ * `organizacao:<id>` → o papel individual da pessoa, o maior entre os grupos dela e o do acesso padrão. `barrado`: ali há
+ * um acesso com um papel que este código não conhece (ver `concessoesDe`).
+ */
+type Concessoes = Map<string, { individual: Papel | null; grupo: Papel | null; padrao: Papel | null; barrado?: Partial<Record<Origem, true>> }>;
 const concessoesEmCache = new Map<string, { em: number; c: Concessoes }>();
 
 async function concessoesDe(pessoaId: string): Promise<Concessoes> {
@@ -144,23 +150,20 @@ async function concessoesDe(pessoaId: string): Promise<Concessoes> {
     dosGrupos.push(...(r.data ?? []));
     if ((r.data ?? []).length < 1000) break;
   }
-  // Um papel que este código não conhece (de uma migração mais nova) é como se não existisse: não abre nem derruba nada.
-  const conhecida = (l: { papel: unknown }) => ehPapel(l.papel);
-  const ignorados = [...(ind.data ?? []), ...dosGrupos].filter((l) => !conhecida(l)).map((l) => String(l.papel));
-  if (ignorados.length) console.warn(`Acessos ignorados por terem um papel desconhecido: ${ignorados.length} (${[...new Set(ignorados)].join(', ')})`);
   const c: Concessoes = new Map();
-  const em = (l: { recurso_tipo: unknown; recurso_id: unknown }) => {
+  const desconhecidos: string[] = [];
+  // Um papel que este código não conhece (de uma migração mais nova) não é ignorado: ele fecha o lugar. Ali a pessoa fica
+  // sem papel e não herda o de cima, porque o papel novo pode ter vindo justamente para tirar acesso. Não derruba nada.
+  const receber = (l: { recurso_tipo: unknown; recurso_id: unknown; papel: unknown }, origem: Origem) => {
     const chave = `${l.recurso_tipo}:${l.recurso_id}`;
     let x = c.get(chave);
     if (!x) c.set(chave, (x = { individual: null, grupo: null, padrao: null }));
-    return x;
+    if (ehPapel(l.papel)) x[origem] = maiorPapel(x[origem], l.papel);
+    else { (x.barrado ??= {})[origem] = true; desconhecidos.push(String(l.papel)); }
   };
-  for (const l of (ind.data ?? []).filter(conhecida)) em(l).individual = l.papel as Papel;
-  for (const l of dosGrupos.filter(conhecida)) {
-    const x = em(l);
-    if (doPadrao.has(l.grupo_id as string)) x.padrao = maiorPapel(x.padrao, l.papel as Papel);
-    else x.grupo = maiorPapel(x.grupo, l.papel as Papel);
-  }
+  for (const l of ind.data ?? []) receber(l, 'individual');
+  for (const l of dosGrupos) receber(l, doPadrao.has(l.grupo_id as string) ? 'padrao' : 'grupo');
+  if (desconhecidos.length) console.warn(`Acessos com papel desconhecido, tratados como sem acesso: ${desconhecidos.length} (${[...new Set(desconhecidos)].join(', ')})`);
   if (concessoesEmCache.size > 500) concessoesEmCache.clear();
   concessoesEmCache.set(pessoaId, { em: Date.now(), c });
   return c;
@@ -186,19 +189,24 @@ export class Acesso {
   /** Administrador, ou sem login no desenvolvimento: tudo. */
   get total() { return !this.pessoa || this.pessoa.nivel === 'admin'; }
 
-  /** O que a pessoa recebeu neste nível: o papel individual vence o do grupo. `padrao`: só o acesso padrão. */
-  private noNivel(tipo: TipoDeRecurso, id: string, padrao: boolean): { papel: Papel; individual: boolean } | null {
+  /**
+   * O que a pessoa recebeu neste nível: o papel individual vence o do grupo. `padrao`: só o acesso padrão. `papel` nulo:
+   * o acesso dali tem um papel desconhecido, que fecha o lugar (sem papel, e sem herdar de cima). Entre grupos, o papel
+   * conhecido vale: é o mínimo que a pessoa tem ali.
+   */
+  private noNivel(tipo: TipoDeRecurso, id: string, padrao: boolean): { papel: Papel | null; individual: boolean } | null {
     const x = this.c?.get(`${tipo}:${id}`);
     if (!x) return null;
-    if (padrao) return x.padrao ? { papel: x.padrao, individual: false } : null;
-    return x.individual ? { papel: x.individual, individual: true } : x.grupo ? { papel: x.grupo, individual: false } : null;
+    if (padrao) return x.padrao || x.barrado?.padrao ? { papel: x.padrao, individual: false } : null;
+    if (x.individual || x.barrado?.individual) return { papel: x.individual, individual: true };
+    return x.grupo || x.barrado?.grupo ? { papel: x.grupo, individual: false } : null;
   }
 
   /**
    * Sobe do recurso até achar o primeiro nível com papel (o mais específico vence); o acesso restrito corta a subida.
    * `nivel`: 0 na organização, 3 no POP.
    */
-  private subir(tipo: TipoDeRecurso, id: string | null, padrao: boolean): { papel: Papel; individual: boolean; nivel: number } | null {
+  private subir(tipo: TipoDeRecurso, id: string | null, padrao: boolean): { papel: Papel | null; individual: boolean; nivel: number } | null {
     if (!id || !this.e) return null;
     const aqui = (nivel: number) => { const x = this.noNivel(tipo, id, padrao); return x ? { ...x, nivel } : null; };
     if (tipo === 'organizacao') return aqui(0);
@@ -330,7 +338,8 @@ export class Acesso {
     if (this.total) return true;
     if (!this.ativo) return caps.some((c) => this.legado().includes(c));
     for (const x of this.c?.values() ?? []) {
-      const papel = x.individual ?? maiorPapel(x.grupo, x.padrao);
+      // O papel individual vence os outros dali, também quando é um papel desconhecido (que não dá nada).
+      const papel = x.barrado?.individual ? null : x.individual ?? maiorPapel(x.grupo, x.padrao);
       if (papel && caps.some((c) => podeNoPapel(papel, c))) return true;
     }
     // Quem tem um POP próprio (é responsável por ele, ou criou) edita e publica esse POP.
