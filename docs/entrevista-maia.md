@@ -114,6 +114,18 @@ Decidido em 09/11, a implementar depois do login:
 - A definir junto com o login: serviço e texto do e-mail, validade do convite, lembretes e se o convidado vê o resultado.
 - **Login feito (decisão 50, `docs/login.md`):** código por e-mail, só para quem está em "Pessoas e acessos". A entrevista já guarda quem foi entrevistado e a Maia já chama pelo nome. Falta o convite em si.
 
+## Demonstração com a câmera (protótipo, decisão 335)
+
+Um segundo jeito de conversar com a Maia, ainda em teste e só para administradores: a pessoa mostra a atividade pela câmera do telefone, e a conversa vira um rascunho de POP. Fica em `/app/laboratorio/demonstracao`. As entrevistas descritas acima não mudaram.
+
+- **Mesma voz, outra conversa.** A sessão usa o mesmo modelo de voz e o mesmo jeito de falar das entrevistas. As instruções são próprias (`lib/server/demonstracao-sessao.ts`): a Maia pede para ver, diz o que está vendo, não promete acompanhar movimento rápido, pede para contar em vez de mostrar o que é perigoso e não avalia a pessoa.
+- **O vídeo** é negociado na abertura da ligação, sem a câmera filmar. A câmera entra e sai trocando a faixa de vídeo, sem ligar de novo. A Maia é avisada por texto quando a câmera liga, desliga ou falha.
+- **A foto** é um quadro da câmera do telefone, tirado pelo navegador. A OpenAI não devolve imagem. A frase combinada é "Vou registrar essa imagem." (`lib/demonstracao/frase.ts`).
+- **Consultas** (a delegação a outro modelo) são recusadas na hora: no protótipo, a Maia só conversa.
+- **O rascunho** é gerado pelo Claude, com o texto da conversa e as fotos aprovadas (`lib/server/demonstracao-rascunho.ts`).
+- **O motor da ligação** está em `lib/demonstracao/motor.ts`, e as regras sem navegador, em `lib/demonstracao/regras.ts` e `lib/demonstracao/tipos.ts`. Os testes ficam em `scripts/biblioteca/demonstracao*.mjs`.
+- **Medidas da prova no iPhone:** a transcrição chega até 0,3 s antes de o som acabar, e a conversa com câmera gastou de 13 a 17 MB de dados por minuto.
+
 ## Pontos em aberto e próximos ajustes sugeridos
 
 1. **Acesso:** resolvido pelo login (decisão 50) quando for para produção: sem sessão, nenhuma rota abre sessão de voz. Falta o convite (decisão 49), para só o convidado iniciar a própria entrevista.

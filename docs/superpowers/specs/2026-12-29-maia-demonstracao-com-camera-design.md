@@ -343,3 +343,15 @@ As decisões que só valem para a funcionalidade final (quem convida, quem não 
 
 Lugar na sombra, sem circulação e longe de máquina ligada, com o sinal testado antes. Peças já cortadas e uma peça em cada fase. Telefones com mais de 70% de bateria, já logados, abertos no Safari ou no Chrome, com chamadas bloqueadas, economia de energia desligada, sem fone e com o volume no máximo. Ninguém tira o equipamento de proteção para falar com a Maia. O encarregado comenta depois, não durante. Parar na hora se alguém se arriscar para mostrar algo ou pedir para não ser filmado.
 
+## Depois das telas (29/12/2026)
+
+As telas do protótipo ficaram prontas, e três agentes as conferiram a pedido do Rafael: um leu a lógica de uso, um revisou o código e as rotas, e um usou o protótipo num navegador com câmera de mentira para tentar quebrá-lo. O que acharam foi corrigido numa passada, com teste antes. O resumo, o que foi verificado e o que não foi estão na decisão 335, em `docs/decisoes.md`. As escolhas feitas no caminho estão em `docs/decisoes-pendentes.md`, parte 2.
+
+O que mudou em relação ao texto acima:
+
+- "Encerrar" deixou de existir como botão. Há "Pausar", e a conversa termina pela despedida da Maia, pelo tempo ou quando a pessoa gera o rascunho.
+- Depois de uma pausa, o destaque é "Voltar à conversa", e gerar o rascunho pede confirmação enquanto houver tempo.
+- A confirmação da foto pedida pela Maia e o aviso do último minuto são falados por ela, e não mais só anotados em silêncio.
+- A conversa que a rede não levou fica guardada no telefone, e a ligação não abre se o teste mudou em outro lugar.
+
+O próximo passo é do Rafael: as decisões do piloto, o ponto 27 e o primeiro teste de verdade num telefone.

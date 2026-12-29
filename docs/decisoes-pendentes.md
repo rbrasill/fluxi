@@ -1,6 +1,6 @@
 # Decisões pendentes
 
-Pontos que dependem do Rafael, reunidos em 29/12/2026 a pedido dele: a Biblioteca, os ajustes de acesso, as abas novas do Controle de acesso e, do ponto 19 em diante, a Maia com a câmera. Nada aqui impede o uso do que está no ar.
+Pontos que dependem do Rafael, reunidos em 29/12/2026 a pedido dele: a Biblioteca, os ajustes de acesso, as abas novas do Controle de acesso e, do ponto 19 em diante, a Maia com a câmera. As escolhas do protótipo da câmera estão na parte 2. Nada aqui impede o uso do que está no ar.
 
 - A parte 1 são perguntas sem resposta. Até a resposta, vale o que está em "Hoje".
 - A parte 2 são escolhas que já estão funcionando e que o Rafael ainda não reviu. Se estiverem boas, basta confirmar.
@@ -161,6 +161,30 @@ Levantadas em 29/12/2026 pela análise de produto do protótipo. Nenhuma trava o
 Dois pontos da mesma análise que mudam regras de hoje e precisam entrar no desenho final: quem edita o POP precisa conseguir ler a conversa daquela demonstração (hoje só Gestor e Editor abrem conversas de outras pessoas), e o limite de uma conversa aberta por pessoa em cada processo passaria a ser por POP.
 
 ## Parte 2: já funciona assim, para rever
+
+### Protótipo da demonstração com a câmera (decisão 335)
+
+Antes do piloto, faltam as seis decisões do desenho ("Decisões do Rafael antes do piloto": atividade, número de conversas, como medir, as três saídas, quem segura o telefone e quem lê o aviso) e o ponto 27.
+
+Escolhas minhas no protótipo:
+- A câmera fica liberada e desligada até a pessoa tocar em "Ligar câmera". O pedido foi pedir o acesso no início, não começar filmando.
+- O teste nasce na lista (atividade e modo), e o aviso com "Ligar" fica na página do teste.
+- "Pausar" fica no alto, longe de "Foto". Não existe "Encerrar": quem termina é a despedida da Maia, o tempo ou a pessoa ao gerar o rascunho.
+- Depois de pausa, queda ou silêncio, o destaque é "Voltar à conversa". O passo seguinte só fica em destaque depois da despedida, do fim do tempo ou de uma geração que falhou.
+- Gerar o rascunho com tempo sobrando pede confirmação, menos depois da despedida.
+- Resposta de até quatro palavras depois da despedida ("obrigado, tchau") não segura a ligação. Quem diz "espera, tem mais" em três palavras também é cortado, e pode voltar à conversa.
+- No computador não dá para gerar o rascunho se as fotos estão no telefone. No telefone que não tem as fotos, "Gerar rascunho sem fotos" existe, com confirmação.
+- Uma conversa conta como "em andamento" por um minuto depois do último salvamento. Quem recarrega a página no meio da ligação, sem rede, espera até um minuto para ligar de novo.
+- A leitura sem fotos e sem marcas esconde também o que o app contou, as anotações e a conversa. Quem abriu o teste pela lista ainda sabe qual abriu: para ler sem saber, é preciso receber o endereço com `?limpo=1` de outra pessoa.
+- A lista não tem busca nem paginação.
+- Nas instruções, a Maia se despede sempre com "obrigada pela conversa", que é a frase que o app reconhece.
+
+Ficou sem fazer, por ser pequeno:
+- Atividades digitadas de jeitos diferentes ("Assentar piso" e "Assentamento de piso") viram grupos diferentes na lista.
+- As fotos de um teste excluído em outro aparelho continuam no telefone até alguém abrir o teste nele.
+- Se a troca da câmera falhar no meio da ligação, a tela pode mostrar a câmera ligada sem a Maia estar vendo.
+- A tela pode apagar enquanto as fotos sobem.
+- A tela a 200% de zoom não foi conferida.
 
 ### Aba Documentos (decisão 334)
 - Administradores aparecem na lista, com "Acessa tudo".
