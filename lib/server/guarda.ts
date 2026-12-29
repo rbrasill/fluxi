@@ -139,6 +139,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'transcricoes/[id]': { GET: { algum: ['editar'] } },
   // Biblioteca (decisão 323)
   'biblioteca': { GET: 'livre' },
+  'biblioteca/indice': { GET: 'livre' }, // só o que a pessoa consulta (a rota filtra)
   'biblioteca/processos/[id]': { GET: ['processo', 'consultar'] },
   'biblioteca/processos/[id]/svg': { GET: ['processo', 'consultar'] },
   'biblioteca/processos/[id]/pdf': { GET: ['processo', 'consultar'] },

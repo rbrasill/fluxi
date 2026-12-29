@@ -1,7 +1,7 @@
 import 'server-only';
 import { consultados, montarCatalogo } from '@/lib/biblioteca/catalogo';
 import { linksDoPdfDoPop, referenciasDaBiblioteca, vizinhosVisiveis } from '@/lib/biblioteca/documentos';
-import type { PopDaBiblioteca, ProcessoDaBiblioteca, Ref } from '@/lib/biblioteca/tipos';
+import type { Indice, PopDaBiblioteca, ProcessoDaBiblioteca, Ref } from '@/lib/biblioteca/tipos';
 import type { ConteudoPop } from '@/lib/pop/schema';
 import { referenciasDoTexto } from '@/lib/pop/texto-rico';
 import { gerarPdfDoProcesso, nomeDoPdf } from '@/lib/processo/pdf';
@@ -13,6 +13,7 @@ import { chaveDoPdf, pdfGuardado } from './pdf-guardado';
 import { arquivosDoDocumento, gerarDocumento } from './pops';
 import { paraPublico, popPublicadoPorId, type PublicacaoProcesso } from './publicacao';
 import { textosDoPop } from './referencias';
+import { textosDaBusca } from './textos-da-busca';
 import { TENANT_PADRAO, supabase } from './supabase';
 import * as telas from './telas';
 
@@ -25,6 +26,23 @@ const daPessoa = async (acesso: Acesso) => consultados(await acervo(), (t, id) =
 /** O catálogo da pessoa: o que ela pode consultar, na organização pedida. */
 export async function catalogo(acesso: Acesso, pedido: { org?: string | null; area?: string | null }) {
   return montarCatalogo(await acervo(), (t, id) => acesso.consulta(t, id), pedido);
+}
+
+const INDICE_GRANDE = 2 * 1024 * 1024; // o limite que o desenho deu para levar a busca ao servidor
+
+/** O índice da busca: os textos publicados do que está no catálogo da pessoa, na organização pedida. */
+export async function indice(acesso: Acesso, pedido: { org?: string | null }): Promise<Indice> {
+  const c = await catalogo(acesso, pedido);
+  // Processo não publicado está no catálogo só como caminho até os POPs: não tem texto.
+  const textos = await textosDaBusca([
+    ...c.processos.filter((p) => p.publicado).map((p) => ({ tipo: 'processo' as const, id: p.id, publicado_em: p.publicado_em! })),
+    ...c.pops.map((o) => ({ tipo: 'pop' as const, id: o.id, publicado_em: o.publicado_em })),
+  ]);
+  const organizacao = c.organizacao?.id ?? null;
+  const documentos = Object.fromEntries(textos);
+  const tamanho = Buffer.byteLength(JSON.stringify(documentos));
+  if (tamanho > INDICE_GRANDE) console.warn(`Índice da busca da organização ${organizacao} com ${(tamanho / 1024 / 1024).toFixed(1)} MB.`);
+  return { organizacao, documentos };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

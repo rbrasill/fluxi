@@ -8,6 +8,7 @@ import { P1, Q1, Q2 } from './dados.mjs';
 export default async function (confere) {
   const rotas = [
     ['/api/biblioteca', 'livre', null],
+    ['/api/biblioteca/indice', 'livre', null],
     [`/api/biblioteca/processos/${P1}`, ['processo', 'consultar'], P1],
     [`/api/biblioteca/processos/${P1}/svg`, ['processo', 'consultar'], P1],
     [`/api/biblioteca/processos/${P1}/pdf`, ['processo', 'consultar'], P1],
