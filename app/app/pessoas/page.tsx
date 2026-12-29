@@ -5,6 +5,7 @@ import { avisar, confirmar } from '@/components/Dialogos';
 import { Icone } from '@/components/Icone';
 import { SoAdministradores } from '@/components/SoAdministradores';
 import { QuemAcessa } from '@/components/acesso/QuemAcessa';
+import { VisaoGeral } from '@/components/acesso/VisaoGeral';
 import { NOTA_DOS_PAPEIS, TabelaDePapeis } from '@/components/acesso/TabelaDePapeis';
 import { NOME_DO_PAPEL, NOME_DO_RECURSO } from '@/lib/acesso/papeis';
 import { acessosDaPessoa, alterarGrupo, criarGrupo, excluirGrupo, listarGrupos, resumoDasPessoas, type AcessosDaPessoa, type Grupo, type ResumoDasPessoas } from '@/lib/acessos';
@@ -35,8 +36,8 @@ const AJUDA: Record<Nivel, string> = {
   admin: 'Acessa tudo e gerencia pessoas, grupos e acessos.',
 };
 
-type Aba = 'pessoas' | 'documentos' | 'grupos' | 'papeis';
-const ABAS: { id: Aba; rotulo: string; icone: string }[] = [{ id: 'pessoas', rotulo: 'Pessoas', icone: 'pessoa' }, { id: 'documentos', rotulo: 'Documentos', icone: 'pop' }, { id: 'grupos', rotulo: 'Grupos', icone: 'pessoas' }, { id: 'papeis', rotulo: 'Papéis', icone: 'escudo' }];
+type Aba = 'pessoas' | 'documentos' | 'visao' | 'grupos' | 'papeis';
+const ABAS: { id: Aba; rotulo: string; icone: string }[] = [{ id: 'pessoas', rotulo: 'Pessoas', icone: 'pessoa' }, { id: 'documentos', rotulo: 'Documentos', icone: 'pop' }, { id: 'visao', rotulo: 'Visão geral', icone: 'grade' }, { id: 'grupos', rotulo: 'Grupos', icone: 'pessoas' }, { id: 'papeis', rotulo: 'Papéis', icone: 'escudo' }];
 
 export default function PessoasPage() {
   return <SoAdministradores titulo={TITULO}><Controle /></SoAdministradores>;
@@ -44,12 +45,15 @@ export default function PessoasPage() {
 
 function Controle() {
   const [aba, setAba] = useState<Aba>('pessoas');
-  // A aba Documentos só carrega quando é aberta, e depois fica: voltar a ela mantém o documento escolhido e atualiza a lista.
+  // As abas Documentos e Visão geral só carregam quando são abertas, e depois ficam: voltar a elas mantém o que estava
+  // escolhido (o documento, a organização, a busca) e pede os dados de novo.
   const [abriuDocumentos, setAbriuDocumentos] = useState(false);
+  const [abriuVisao, setAbriuVisao] = useState(false);
   const abas = useRef<HTMLDivElement>(null);
   function irPara(a: Aba) {
     setAba(a);
     if (a === 'documentos') setAbriuDocumentos(true);
+    if (a === 'visao') setAbriuVisao(true);
     // No celular a fileira de abas rola: a escolhida fica à vista.
     abas.current?.querySelector(`#aba-${a}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
@@ -86,6 +90,7 @@ function Controle() {
         <Pessoas lista={lista} erro={erro} ativo={ativo} resumo={resumo} carregar={carregarPessoas} />
       </div>
       {ativo && abriuDocumentos && <div role="tabpanel" id="painel-documentos" aria-labelledby="aba-documentos" hidden={aba !== 'documentos'}><QuemAcessa ativa={aba === 'documentos'} /></div>}
+      {ativo && abriuVisao && <div role="tabpanel" id="painel-visao" aria-labelledby="aba-visao" hidden={aba !== 'visao'}><VisaoGeral ativa={aba === 'visao'} /></div>}
       {ativo && aba === 'grupos' && <div role="tabpanel" id="painel-grupos" aria-labelledby="aba-grupos"><Grupos grupos={grupos} pessoas={lista ?? []} recarregar={carregarGrupos} /></div>}
       {ativo && aba === 'papeis' && <div role="tabpanel" id="painel-papeis" aria-labelledby="aba-papeis"><Papeis /></div>}
     </div>
