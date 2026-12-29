@@ -12,12 +12,17 @@ import type { ConteudoPop } from '@/lib/pop/schema';
 import { garantir as garantirArea } from './areas';
 import { ErroApi } from './http';
 import { montarIcone } from './icones';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
 import type { IconeDoProcesso } from '@/lib/icones';
 import * as referencias from './referencias';
 import { TENANT_PADRAO, supabase } from './supabase';
 import * as versoes from './versoes';
 
 const CAMPOS = 'id, codigo, nome, descricao, icone, area_id, arquivado_em, link_publico, link_publico_ativo, publicado_em, criado_em, atualizado_em, area:areas(id, nome, organizacao:organizacoes(id, nome))';
+type Linha = ForaDaBiblioteca & {
+  id: string; codigo: string; nome: string; descricao: string; icone: IconeDoProcesso | null; area_id: string; arquivado_em: string | null; link_publico: string; link_publico_ativo: boolean;
+  publicado_em: string | null; criado_em: string; atualizado_em: string; area: { id: string; nome: string; organizacao: { id: string; nome: string } | null } | null;
+};
 
 /**
  * Impressão digital do que vai para a página pública do processo (decisão 129): o nome, a descrição, o desenho do
@@ -37,12 +42,13 @@ export const ativos = (x: unknown) => ((x as { arquivado_em: string | null }[] |
 
 /** Processos ativos (ou só os arquivados). As contagens só consideram POPs ativos. */
 export async function listar(arquivados = false) {
-  let q = supabase().from('processos')
-    .select(`${CAMPOS}, fluxogramas(count), gravacoes(count), pops(arquivado_em)`)
-    .eq('tenant_id', TENANT_PADRAO).order('atualizado_em', { ascending: false });
-  q = arquivados ? q.not('arquivado_em', 'is', null) : q.is('arquivado_em', null);
-  const { data, error } = await q;
-  if (error) throw error;
+  const data = await comForaDaBiblioteca(async (fora) => {
+    const q = supabase().from('processos').select(`${CAMPOS}${fora}, fluxogramas(count), gravacoes(count), pops(arquivado_em)`)
+      .eq('tenant_id', TENANT_PADRAO).order('atualizado_em', { ascending: false });
+    const { data, error } = await (arquivados ? q.not('arquivado_em', 'is', null) : q.is('arquivado_em', null));
+    if (error) throw error;
+    return data as unknown as (Linha & { fluxogramas: unknown; gravacoes: unknown; pops: unknown })[];
+  });
   const n = (x: unknown) => (x as { count: number }[])[0]?.count ?? 0;
   return data.map(({ fluxogramas, gravacoes, pops, ...p }) => ({ ...p, total: { fluxogramas: n(fluxogramas), gravacoes: n(gravacoes), pops: ativos(pops) } }));
 }
@@ -85,29 +91,37 @@ export async function obter(id: string) {
   const db = supabase();
   type Fluxo = { id: string; codigo: string; nome: string; origem: string; miniatura: string | null; link_publico: string; tem_svg: boolean; atualizado_em: string; xml: string | null };
   const [p, fluxos, g, o] = await Promise.all([
-    db.from('processos').select(`${CAMPOS}, publicacao_hash:publicacao->>versao_hash`).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle(),
+    comForaDaBiblioteca(async (fora) => {
+      const { data, error } = await db.from('processos').select(`${CAMPOS}${fora}, publicacao_hash:publicacao->>versao_hash`).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle();
+      if (error) throw error;
+      return data as unknown as (Linha & { publicacao_hash: string | null }) | null;
+    }),
     // Os dois fluxogramas (decisão 207): o As Is é o do processo publicado; o To Be é a proposta.
     fluxogramas.osDoProcesso<Fluxo>(id, 'id, codigo, nome, origem, miniatura, link_publico, tem_svg, atualizado_em, xml'),
     db.from('gravacoes').select('id, nome, status, duracao_ms, processamento, criado_em, pop_id, pop:pops!pop_id(nome), marcacoes:gravacao_marcacoes(count)')
       .eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).order('criado_em', { ascending: false }),
-    db.from('pops').select('id, nome, codigo, identificacao, versao, status, link_publico_ativo, arquivado_em, atualizado_em').eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).order('atualizado_em', { ascending: false }),
+    comForaDaBiblioteca(async (fora) => {
+      const { data, error } = await db.from('pops').select(`id, nome, codigo, identificacao, versao, status, link_publico_ativo, arquivado_em, atualizado_em${fora}`).eq('tenant_id', TENANT_PADRAO).eq('processo_id', id).order('atualizado_em', { ascending: false });
+      if (error) throw error;
+      return data as unknown as (ForaDaBiblioteca & { id: string; nome: string; codigo: string; identificacao: string; versao: string; status: string; link_publico_ativo: boolean; arquivado_em: string | null; atualizado_em: string })[];
+    }),
   ]);
-  for (const r of [p, g, o]) if (r.error) throw r.error;
-  if (!p.data) throw new ErroApi(404, 'Processo não encontrado');
+  if (g.error) throw g.error;
+  if (!p) throw new ErroApi(404, 'Processo não encontrado');
   const [refs, referenciado_em, lista, ligados, etapas] = await Promise.all([
-    referencias.resolverDosTextos([p.data.descricao as string]),
+    referencias.resolverDosTextos([p.descricao]),
     referencias.referenciadoEm({ tipo: 'processo', id }),
     versoes.doProcesso.listar(id),
     conexoes.doProcesso(id),
     etapasGuardadas.doProcesso(id),
   ]);
   // Publicado e diferente do que está na página pública (decisão 129). O XML do fluxograma só entra na conta.
-  const { publicacao_hash, ...processo } = p.data as typeof p.data & { publicacao_hash: string | null };
+  const { publicacao_hash, ...processo } = p;
   // Só o As Is entra na conta: o To Be não é publicado.
   const semXml = (f: (Fluxo & { tipo: fluxogramas.Tipo }) | null) => { if (!f) return null; const { xml: _xml, ...resto } = f; return resto; };
   const asIs = fluxos.as_is;
   const alteracoes_nao_publicadas = !!processo.publicado_em
-    && publicacao_hash !== hashDoProcesso(processo as { nome: string; descricao: string | null }, asIs ? { nome: asIs.nome, xml: asIs.xml ?? '' } : null, conexoes.paraHash(ligados), paraPublicar(etapas.guardadas?.etapas));
+    && publicacao_hash !== hashDoProcesso(processo, asIs ? { nome: asIs.nome, xml: asIs.xml ?? '' } : null, conexoes.paraHash(ligados), paraPublicar(etapas.guardadas?.etapas));
   return {
     ...processo,
     alteracoes_nao_publicadas,
@@ -120,7 +134,7 @@ export async function obter(id: string) {
     gravacoes: (g.data ?? []).map(({ marcacoes, pop, ...x }) => (
       { ...x, pop_nome: (pop as unknown as { nome: string } | null)?.nome ?? null, total_marcacoes: (marcacoes as { count: number }[])[0]?.count ?? 0 }
     )),
-    pops: o.data ?? [],
+    pops: o,
   };
 }
 

@@ -19,6 +19,7 @@ import { semColunaDoCriador } from './criador';
 import { doProcesso as fluxogramaDoProcesso } from './fluxogramas';
 import { excluir as excluirGravacao } from './gravacoes';
 import * as referencias from './referencias';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
 import { areaDoDocumento, garantir as garantirProcesso, tocar } from './processos';
 import { TENANT_PADRAO, supabase } from './supabase';
 import * as telas from './telas';
@@ -27,7 +28,7 @@ import * as versoes from './versoes';
 const dono = (id: string): telas.Dono => ({ pop_id: id });
 const CAMPOS = 'id, nome, codigo, identificacao, versao, status, autor, processo_id, arquivado_em, link_publico, link_publico_ativo, publicado_em, criado_em, atualizado_em';
 // Onde o POP está (processo › área › organização), para listas e caminho no topo das telas.
-const ONDE = 'processo:processos(id, nome, arquivado_em, area:areas(id, nome, organizacao:organizacoes(id, nome)))';
+const onde = (coluna: string) => `processo:processos(id, nome, arquivado_em${coluna}, area:areas(id, nome, organizacao:organizacoes(id, nome)))`;
 
 type Arquivavel = { arquivado_em: string | null; processo: { arquivado_em: string | null } | null };
 /** Arquivado por si ou pelo processo: some das listas e não pode ser editado. */
@@ -37,19 +38,25 @@ export const hoje = () => new Date().toLocaleDateString('pt-BR', { timeZone: 'Am
 
 /** POPs ativos (ou só os arquivados, por si ou pelo processo). */
 export async function listar(arquivados = false) {
-  const { data, error } = await supabase().from('pops').select(`${CAMPOS}, ${ONDE}`).eq('tenant_id', TENANT_PADRAO).order('atualizado_em', { ascending: false });
-  if (error) throw error;
-  return (data as unknown as Arquivavel[]).filter((p) => arquivado(p) === arquivados);
+  const linhas = await comForaDaBiblioteca(async (fora) => {
+    const { data, error } = await supabase().from('pops').select(`${CAMPOS}${fora}, ${onde(fora)}`).eq('tenant_id', TENANT_PADRAO).order('atualizado_em', { ascending: false });
+    if (error) throw error;
+    return data as unknown as Arquivavel[];
+  });
+  return linhas.filter((p) => arquivado(p) === arquivados);
 }
 
 export async function buscar(id: string) {
-  const { data, error } = await supabase().from('pops').select(`${CAMPOS}, ${ONDE}, conteudo, historico, publicacao_hash:publicacao->>versao_hash, publicacao_v:publicacao->>hash_v, publicacao_versao:publicacao->>versao, publicacao_historico:publicacao->historico`).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle();
-  if (error) throw error;
+  const data = await comForaDaBiblioteca(async (fora) => {
+    const { data, error } = await supabase().from('pops').select(`${CAMPOS}${fora}, ${onde(fora)}, conteudo, historico, publicacao_hash:publicacao->>versao_hash, publicacao_v:publicacao->>hash_v, publicacao_versao:publicacao->>versao, publicacao_historico:publicacao->historico`).eq('tenant_id', TENANT_PADRAO).eq('id', id).maybeSingle();
+    if (error) throw error;
+    return data as unknown;
+  });
   if (!data) throw new ErroApi(404, 'POP não encontrado');
-  const pop = data as unknown as {
+  const pop = data as ForaDaBiblioteca & {
     id: string; nome: string; codigo: string; identificacao: string; versao: string; status: string; autor: string;
     processo_id: string | null; arquivado_em: string | null; link_publico: string; publicado_em: string | null; criado_em: string; atualizado_em: string;
-    processo: { id: string; nome: string; arquivado_em: string | null; area?: { nome?: string; organizacao?: { nome?: string } | null } | null } | null;
+    processo: (ForaDaBiblioteca & { id: string; nome: string; arquivado_em: string | null; area?: { nome?: string; organizacao?: { nome?: string } | null } | null }) | null;
     conteudo: ConteudoPop; historico: Historico[];
     publicacao_hash: string | null; // da versão publicada, para saber se há alterações não publicadas
     // Só para comparar com as versões publicadas antes do versionamento (ver `temAlteracoes`).

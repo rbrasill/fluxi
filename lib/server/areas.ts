@@ -4,6 +4,7 @@ import { ErroApi } from './http';
 import { comIconeDaArea, semIconeDaArea } from './icone-da-area';
 import { montarIcone } from './icones';
 import { garantir as garantirOrganizacao } from './organizacoes';
+import { comForaDaBiblioteca, type ForaDaBiblioteca } from './na-biblioteca';
 import { ativos } from './processos';
 import { TENANT_PADRAO, supabase } from './supabase';
 import type { IconeDoProcesso } from '@/lib/icones';
@@ -12,6 +13,9 @@ const CAMPOS = 'id, nome, descricao, organizacao_id, criado_em, atualizado_em, o
 type Linha = {
   id: string; nome: string; descricao: string; organizacao_id: string; criado_em: string; atualizado_em: string; organizacao: { id: string; nome: string } | null;
   icone?: IconeDoProcesso | null; // ausente no banco sem a migração 0051
+};
+type ProcessoNaArea = ForaDaBiblioteca & {
+  id: string; codigo: string; nome: string; descricao: string; icone: IconeDoProcesso | null; arquivado_em: string | null; atualizado_em: string; publicado_em: string | null; link_publico_ativo: boolean;
 };
 
 export async function listar() {
@@ -53,15 +57,18 @@ export async function obter(id: string) {
       if (error) throw error;
       return data as unknown as Linha | null;
     }),
-    db.from('processos').select('id, codigo, nome, descricao, icone, arquivado_em, atualizado_em, link_publico_ativo, fluxogramas(count), gravacoes(count), pops(arquivado_em)')
-      .eq('tenant_id', TENANT_PADRAO).eq('area_id', id).order('nome'),
+    comForaDaBiblioteca(async (fora) => {
+      const { data, error } = await db.from('processos').select(`id, codigo, nome, descricao, icone, arquivado_em, atualizado_em, publicado_em, link_publico_ativo${fora}, fluxogramas(count), gravacoes(count), pops(arquivado_em)`)
+        .eq('tenant_id', TENANT_PADRAO).eq('area_id', id).order('nome');
+      if (error) throw error;
+      return data as unknown as (ProcessoNaArea & { fluxogramas: unknown; gravacoes: unknown; pops: unknown })[];
+    }),
   ]);
-  if (p.error) throw p.error;
   if (!a) throw new ErroApi(404, 'Área não encontrada');
   const n = (x: unknown) => (x as { count: number }[])[0]?.count ?? 0;
   return {
     ...a,
-    processos: (p.data ?? []).map(({ fluxogramas, gravacoes, pops, ...x }) => ({ ...x, total: { fluxogramas: n(fluxogramas), gravacoes: n(gravacoes), pops: ativos(pops) } })),
+    processos: p.map(({ fluxogramas, gravacoes, pops, ...x }) => ({ ...x, total: { fluxogramas: n(fluxogramas), gravacoes: n(gravacoes), pops: ativos(pops) } })),
   };
 }
 

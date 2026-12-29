@@ -49,6 +49,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'processos/[id]/previa': { GET: ['processo', 'ver'] },
   'processos/[id]/publicar': { POST: ['processo', 'publicar'] },
   'processos/[id]/link-publico': { PUT: ['processo', 'publicar'] },
+  'processos/[id]/biblioteca': { PUT: ['processo', 'publicar'] },
   'processos/[id]/versoes/[versao]': { GET: ['processo', 'ver'] },
   'processos/[id]/versoes/[versao]/svg': { GET: ['processo', 'ver'] },
   // Regras de negócio: quem tem leitura no processo e quem confirma as regras (o que cada um muda é conferido na rota)
@@ -97,6 +98,7 @@ export const REGRAS: Record<string, Partial<Record<Metodo, Regra>>> = {
   'pops/[id]/previa': { GET: ['pop', 'ver'] },
   'pops/[id]/publicar': { POST: ['pop', 'publicar'] },
   'pops/[id]/link-publico': { PUT: ['pop', 'publicar'] },
+  'pops/[id]/biblioteca': { PUT: ['pop', 'publicar'] },
   'pops/[id]/responsavel': { GET: ['pop', 'ver'], PUT: ['pop', 'atribuir'] },
   'pops/[id]/validador': { PUT: ['pop', 'atribuir'], POST: ['pop', 'ver'] },
   // Comentários nos passos (decisão 210): quem vê o POP lê; quem comenta e quem marca "entendi" é conferido na rota.
