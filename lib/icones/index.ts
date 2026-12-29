@@ -53,8 +53,9 @@ export type ItemDoCatalogo = [string, string, string, number, NoDoIcone[]];
 export type CatalogoDeIcones = { versao: string; categorias: readonly string[]; icones: ItemDoCatalogo[] };
 
 export const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const todasAsPalavras = (t: string) => semAcento(t).split(/[^a-z0-9]+/).filter(Boolean);
 /** As palavras de um texto, sem acento, a partir de 3 letras. */
-export const palavras = (t: string) => semAcento(t).split(/[^a-z0-9]+/).filter((p) => p.length >= 3);
+export const palavras = (t: string) => todasAsPalavras(t).filter((p) => p.length >= 3);
 /** Mesma palavra, uma começando pela outra (médico, médicos) ou com o mesmo começo longo (gerencial, gerenciais). */
 export function palavraCasa(a: string, b: string) {
   if (a === b) return true;
@@ -68,12 +69,17 @@ export function palavraCasa(a: string, b: string) {
 /** Um catálogo pronto para buscar: as palavras de cada ícone já separadas. */
 export type IndiceDeIcones = { item: ItemDoCatalogo; chaves: string[] }[];
 export const indexar = (c: CatalogoDeIcones): IndiceDeIcones =>
-  c.icones.map((item) => ({ item, chaves: palavras(`${item[1]} ${item[2]} ${item[0]}`) }));
+  c.icones.map((item) => ({ item, chaves: todasAsPalavras(`${item[1]} ${item[2]} ${item[0]}`) })); // com as curtas: "de", "x", "3d"
 
-/** Busca por nome ou palavra-chave (todas as palavras digitadas têm de bater), dentro da categoria, se houver. */
+const LIGACOES = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'no', 'na', 'ao', 'com', 'para']);
+
+/**
+ * Busca por nome ou palavra-chave (todas as palavras digitadas têm de bater), dentro da categoria, se houver. As
+ * palavras de ligação não contam quando há outras: "carrinho de loja" acha o ícone que não tem "de" em lugar nenhum.
+ */
 export function buscarIcones(indice: IndiceDeIcones, termo: string, categoria: number | null): ItemDoCatalogo[] {
-  const limpo = semAcento(termo).trim();
-  const termos = limpo.split(/[^a-z0-9]+/).filter(Boolean);
+  const digitadas = todasAsPalavras(termo), semLigacoes = digitadas.filter((t) => !LIGACOES.has(t));
+  const termos = semLigacoes.length ? semLigacoes : digitadas;
   return indice
     .filter((x) => categoria === null || x.item[3] === categoria)
     .filter((x) => termos.every((t) => x.chaves.some((c) => c.startsWith(t) || palavraCasa(t, c))))
