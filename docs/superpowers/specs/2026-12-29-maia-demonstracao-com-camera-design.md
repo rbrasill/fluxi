@@ -73,6 +73,23 @@ A página da prova fica em `/app/laboratorio/demonstracao/prova`, só para admin
 
 A resolução da câmera pode ser trocada na própria prova (1.280, 1.920 ou 3.840 pontos de largura), para a pergunta 3 não depender de outra publicação.
 
+### Resultado no Android (29/12/2026, Chrome 161, cinco ligações curtas)
+
+| Pergunta | Resposta do Rafael | O que o registro mostra |
+|---|---|---|
+| A Maia vê a câmera? | Sim | Confirmado: descreveu a sala, um grampeador, dois controles, a vista da janela e um ar-condicionado. Vídeo aceito, em H.264 |
+| A voz continua depois de ligar e desligar? | Sim | Confirmado ao **ligar**. Ao **desligar**, a faixa do microfone seguiu ativa, mas ninguém falou depois na mesma ligação |
+| A foto dá para ler? | Sim | Fotos de 1.080 × 1.920, de 118 a 357 KB |
+| Com a câmera desligada, ela diz que não vê? | Sim | Confirmado só numa ligação em que a câmera não tinha sido ligada. Falta o caso que importa: desligar depois de ela já ter visto |
+| A foto pedida por voz saiu? | Não | O pedido não aparece na conversa: não foi testado |
+| Volta de chamada ou tela bloqueada? | Sim | A página não ficou escondida em nenhum momento: não foi testado |
+
+- O navegador reduz o vídeo conforme a rede: começou em 1.080 × 1.920 e chegou a 360 × 640. A foto não muda com isso, porque é tirada no telefone.
+- O vídeo gastou cerca de 12 MB em 42 segundos. No teto de 20 minutos com a câmera ligada, seriam perto de 350 MB de dados do telefone, o que pesa em 4G de obra.
+- A Maia não avisou de foto nem pediu consulta. Nenhum evento desconhecido.
+
+O roteiro ficava solto embaixo da ligação e era fácil pular passos. A página passou a mostrar o próximo passo e a marcar sozinha cada um, pelo que aconteceu na ligação; o texto copiado diz o que foi feito e o que não foi.
+
 ## Quem usa e onde
 
 - Endereço próprio, `/app/laboratorio/demonstracao`, **só para administradores**, sem item no menu.

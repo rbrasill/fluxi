@@ -5,7 +5,7 @@ import { abrirSessaoDaProva, modeloAceitaVideo, pedidoDaSessao } from '../../lib
 import { regraDe } from '../../lib/server/guarda.ts';
 import { tamanhoDaFoto } from '../../lib/demonstracao/foto.ts';
 import { FRASE_DA_FOTO, disseQueVaiRegistrar } from '../../lib/demonstracao/frase.ts';
-import { PERGUNTAS_DA_PROVA, textoDoResultado, videoNaOferta, videoNaResposta } from '../../lib/demonstracao/prova.ts';
+import { PASSOS_DA_PROVA, PERGUNTAS_DA_PROVA, proximoPasso, textoDoResultado, videoNaOferta, videoNaResposta } from '../../lib/demonstracao/prova.ts';
 
 const statusDe = async (f) => { try { await f(); return null; } catch (e) { return e?.status ?? String(e); } };
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -91,5 +91,13 @@ export default async function (confere) {
   confere('resultado: a conversa dos dois lados', texto.includes('Maia: Oi, estou ouvindo.') && texto.includes('Pessoa: O que você vê?'));
   confere('resultado: eventos que o app não conhece', texto.includes('session.algo.novo'));
   confere('resultado: vazio não deixa "undefined"', !/undefined|null/.test(textoDoResultado({ aparelho: 'x', tela: 'y', quando: 'z', respostas: {}, registro: [], conversa: [], desconhecidos: [] })));
+  // O roteiro da prova: a página marca sozinha o que já foi feito e mostra o que falta.
+  const ids = PASSOS_DA_PROVA.map((x) => x.id);
+  confere('roteiro: começa por ligar e termina por copiar', ids[0] === 'ligar' && ids.at(-1) === 'copiar' && ['ver', 'desligada', 'foto', 'frase', 'volta'].every((i) => ids.includes(i)));
+  confere('roteiro: o próximo é o primeiro que falta, mesmo fora de ordem', proximoPasso([]).id === 'ligar' && proximoPasso(['ligar', 'ver']).id === 'desligada' && proximoPasso(['ligar', 'foto', 'frase']).id === 'ver');
+  confere('roteiro: tudo feito, nada a mostrar', proximoPasso(ids) === null);
+  const comRoteiro = textoDoResultado({ aparelho: 'x', tela: 'y', quando: 'z', respostas: {}, registro: [], conversa: [], desconhecidos: [], passos: ['ligar', 'foto'] });
+  confere('resultado: diz o que do roteiro foi feito e o que não foi', comRoteiro.includes(`Feito: ${PASSOS_DA_PROVA[0].texto}`) && comRoteiro.includes(`Não feito: ${PASSOS_DA_PROVA.find((x) => x.id === 'frase').texto}`) && comRoteiro.split('Não feito: ').length === PASSOS_DA_PROVA.length - 1, comRoteiro);
+  confere('resultado: uma ligação nova fica separada na conversa', textoDoResultado({ aparelho: 'x', tela: 'y', quando: 'z', respostas: {}, registro: [], conversa: [{ quem: 'ia', texto: 'Oi.' }, { quem: 'marca', texto: 'Nova ligação' }, { quem: 'ia', texto: 'Oi de novo.' }], desconhecidos: [] }).includes('Maia: Oi.\nNova ligação\nMaia: Oi de novo.'));
   confere('prova: as três perguntas do desenho estão entre as da prova', ['A Maia descreveu o que a câmera mostrava?', 'A voz continuou depois de ligar e desligar a câmera?', 'Dá para ler o rótulo na foto?'].every((t) => PERGUNTAS_DA_PROVA.some((q) => q.texto === t)));
 }

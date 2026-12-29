@@ -4,7 +4,7 @@ import { SoAdministradores } from '@/components/SoAdministradores';
 import { abrirSessaoDaProva } from '@/lib/demonstracao';
 import { quadroEmJpeg } from '@/lib/demonstracao/foto';
 import { disseQueVaiRegistrar } from '@/lib/demonstracao/frase';
-import { PERGUNTAS_DA_PROVA, textoDoResultado, videoNaOferta, videoNaResposta, type IdDaPergunta, type RespostaDaProva } from '@/lib/demonstracao/prova';
+import { PASSOS_DA_PROVA, PERGUNTAS_DA_PROVA, proximoPasso, textoDoResultado, videoNaOferta, videoNaResposta, type IdDaPergunta, type IdDoPasso, type RespostaDaProva } from '@/lib/demonstracao/prova';
 
 // A prova nos dois telefones (protótipo da demonstração com a câmera), só administradores e sem item no menu. Uma conversa
 // mínima com a Maia para responder, em cada aparelho, antes de o resto ser construído: ela vê a câmera? o microfone
@@ -19,9 +19,9 @@ const RESOLUCOES = [{ lado: 1280, rotulo: '1.280 × 720' }, { lado: 1920, rotulo
 const CONHECIDOS = new Set(['session.started', 'session.input_transcript.delta', 'session.output_transcript.delta', 'session.usage.updated', 'session.closed', 'session.delegation.created', 'session.thinking.appended', 'session.commentary.appended', 'session.instructions.appended', 'session.updated', 'error']);
 
 type Fase = 'parada' | 'conectando' | 'ligada' | 'encerrada';
-type Turno = { quem: 'pessoa' | 'ia'; texto: string };
+type Turno = { quem: 'pessoa' | 'ia' | 'marca'; texto: string };
 type Foto = { n: number; url: string; largura: number; altura: number; kb: number; origem: string };
-type Mensagem = { type: string; delta?: string; end_ms?: number; delegation?: { id?: string }; error?: { message?: string } };
+type Mensagem = { type: string; delta?: string; start_ms?: number; end_ms?: number; delegation?: { id?: string }; error?: { message?: string } };
 type Trava = { release: () => Promise<void> };
 
 const relogio = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -40,6 +40,7 @@ function Prova() {
   const [desconhecidos, setDesconhecidos] = useState<string[]>([]);
   const [respostas, setRespostas] = useState<Partial<Record<IdDaPergunta, RespostaDaProva>>>({});
   const [copiado, setCopiado] = useState(false);
+  const [feitos, setFeitos] = useState<IdDoPasso[]>([]);
   const [quando, setQuando] = useState('');
   const [aparelho, setAparelho] = useState({ nome: '', tela: '' });
 
@@ -49,6 +50,8 @@ function Prova() {
     microfone: null as MediaStream | null, imagem: null as MediaStream | null, som: null as HTMLAudioElement | null,
     ctx: null as AudioContext | null, medidor: null as AnalyserNode | null, trava: null as Trava | null,
     zero: 0, inicio: 0, falaDaMaia: '', fotos: 0, camera: false, ligada: false,
+    // Em ms da ligação: quando a câmera mudou e quando a página voltou. Só vale a fala que começou depois.
+    cameraLigouEm: null as number | null, cameraDesligouEm: null as number | null, sumiuEm: null as number | null, voltouEm: null as number | null,
     relogios: [] as ReturnType<typeof setTimeout>[], urls: [] as string[],
   });
 
@@ -56,6 +59,7 @@ function Prova() {
     const s = r.current.zero ? (performance.now() - r.current.zero) / 1000 : 0;
     setRegistro((antes) => [...antes, { s, texto }]);
   }, []);
+  const fazer = useCallback((passo: IdDoPasso) => setFeitos((antes) => (antes.includes(passo) ? antes : [...antes, passo])), []);
   const enviar = useCallback((m: Record<string, unknown>) => {
     // Cada aviso leva um identificador próprio, como a OpenAI pede; o pedido de encerrar vai sem.
     try { if (r.current.dc?.readyState === 'open') r.current.dc.send(JSON.stringify(m.type === 'session.close' ? m : { event_id: crypto.randomUUID(), ...m })); } catch { /* canal fechado */ }
@@ -116,11 +120,14 @@ function Prova() {
     setFotos((antes) => [...antes, { n, url, largura: quadro.largura, altura: quadro.altura, kb, origem }]);
     anotar(`Foto ${n} ${origem}: ${quadro.largura} × ${quadro.altura}, ${kb} KB`);
     avisarAMaia(`Foto ${n} registrada.`);
-  }, [anotar, avisarAMaia]);
+    fazer(origem === 'pelo botão' ? 'foto' : 'frase');
+  }, [anotar, avisarAMaia, fazer]);
 
   const desligarCamera = useCallback(async (porque: string) => {
     if (!r.current.camera) return;
     r.current.camera = false;
+    r.current.cameraLigouEm = null;
+    r.current.cameraDesligouEm = performance.now() - r.current.inicio;
     await videoEnviado('até desligar a câmera');
     try { await r.current.envio?.replaceTrack(null); } catch (e) { anotar(`Câmera: erro ao parar o envio (${motivoDe(e)})`); }
     r.current.imagem?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
@@ -147,6 +154,8 @@ function Prova() {
     try { await r.current.envio?.replaceTrack(faixa); } catch (e) { anotar(`Câmera: erro ao começar o envio (${motivoDe(e)})`); }
     r.current.imagem = imagem;
     r.current.camera = true;
+    r.current.cameraLigouEm = performance.now() - r.current.inicio;
+    r.current.cameraDesligouEm = null;
     if (video.current) { video.current.srcObject = imagem; void video.current.play().catch(() => {}); }
     const c = faixa.getSettings();
     anotar(`Câmera ligada: ${c.width ?? '?'} × ${c.height ?? '?'}, ${c.facingMode === 'environment' ? 'traseira' : c.facingMode === 'user' ? 'frontal' : 'lado não informado'}`);
@@ -200,11 +209,20 @@ function Prova() {
     });
     switch (m.type) {
       case 'session.input_transcript.delta':
-        if (m.delta) { r.current.falaDaMaia = ''; junta('pessoa', m.delta); }
+        if (!m.delta) break;
+        r.current.falaDaMaia = '';
+        junta('pessoa', m.delta);
+        if (m.delta.trim()) {
+          const x = r.current, comecou = m.start_ms ?? performance.now() - x.inicio;
+          if (x.cameraLigouEm !== null && comecou > x.cameraLigouEm) fazer('ver');
+          if (x.cameraDesligouEm !== null && comecou > x.cameraDesligouEm) fazer('desligada');
+          if (x.voltouEm !== null && comecou > x.voltouEm) fazer('volta');
+        }
         break;
       case 'session.output_transcript.delta':
         if (!m.delta) break;
         junta('ia', m.delta);
+        fazer('ligar');
         r.current.falaDaMaia += m.delta;
         if (disseQueVaiRegistrar(r.current.falaDaMaia)) {
           r.current.falaDaMaia = '';
@@ -225,7 +243,7 @@ function Prova() {
         anotar(`Erro da OpenAI: ${m.error?.message ?? 'sem mensagem'}`);
         break;
     }
-  }, [anotar, depois, enviar, tirarFoto]);
+  }, [anotar, depois, enviar, fazer, tirarFoto]);
 
   const ligar = useCallback(async () => {
     setErro(null);
@@ -234,6 +252,8 @@ function Prova() {
     const x = r.current;
     if (!x.zero) { x.zero = performance.now(); setQuando(new Date().toISOString()); }
     anotar(x.fotos || registro.length ? 'Nova ligação pedida' : 'Ligação pedida');
+    Object.assign(x, { cameraLigouEm: null, cameraDesligouEm: null, sumiuEm: null, voltouEm: null });
+    setConversa((antes) => (antes.length ? [...antes, { quem: 'marca', texto: 'Nova ligação' }] : antes));
     try {
       x.ctx = new AudioContext(); // nasce dentro do toque, para o som sair
       void x.ctx.resume().catch(() => {});
@@ -310,7 +330,10 @@ function Prova() {
   useEffect(() => {
     const aoMudar = () => {
       if (!r.current.ligada) return;
-      if (document.hidden) { anotar('Página escondida'); return; }
+      const x = r.current, agora = performance.now() - x.inicio;
+      if (document.hidden) { x.sumiuEm = agora; anotar('Página escondida'); return; }
+      if (x.sumiuEm !== null && agora - x.sumiuEm >= 5_000) x.voltouEm = agora; // uma saída rápida não prova nada
+      x.sumiuEm = null;
       anotar(`Página de volta. Microfone: ${microfoneAgora()}. Conexão: ${r.current.pc?.connectionState ?? 'sem conexão'}`);
       void manterATelaAcesa();
     };
@@ -326,9 +349,12 @@ function Prova() {
     return () => { window.removeEventListener('pagehide', aoSair); aoSair(); desligarTudo(); x.urls.forEach((u) => URL.revokeObjectURL(u)); };
   }, [desligarTudo]);
 
-  const resultado = useMemo(() => textoDoResultado({ aparelho: aparelho.nome, tela: aparelho.tela, quando: quando || 'Ainda não ligou', respostas, registro, conversa, desconhecidos }), [aparelho, conversa, desconhecidos, quando, registro, respostas]);
+  const resultado = useMemo(() => textoDoResultado({ aparelho: aparelho.nome, tela: aparelho.tela, quando: quando || 'Ainda não ligou', respostas, registro, conversa, desconhecidos, passos: feitos }), [aparelho, conversa, desconhecidos, feitos, quando, registro, respostas]);
+  const passo = proximoPasso(feitos);
   const copiar = async () => {
-    try { await navigator.clipboard.writeText(resultado); setCopiado(true); }
+    // O texto copiado já conta este passo como feito.
+    const texto = textoDoResultado({ aparelho: aparelho.nome, tela: aparelho.tela, quando: quando || 'Ainda não ligou', respostas, registro, conversa, desconhecidos, passos: [...feitos, 'copiar'] });
+    try { await navigator.clipboard.writeText(texto); fazer('copiar'); setCopiado(true); }
     catch { setCopiado(false); setErro('Não foi possível copiar. Selecione o texto do resultado e copie.'); }
   };
 
@@ -344,6 +370,7 @@ function Prova() {
           {fase === 'ligada' && `Ligada · ${relogio(segundos)} · câmera ${camera ? 'ligada' : 'desligada'}`}
           {fase === 'encerrada' && 'Encerrada'}
         </p>
+        {passo && <p className="prova-passo" role="status"><strong>Passo {PASSOS_DA_PROVA.indexOf(passo) + 1} de {PASSOS_DA_PROVA.length}</strong> {passo.texto}</p>}
         <video ref={video} className="prova-video" hidden={!camera} muted playsInline autoPlay aria-label="O que a câmera mostra" />
         {medindo && <p className="aviso" role="status">Fale agora. O microfone está sendo medido por 5 segundos.</p>}
         <div className="prova-botoes">
@@ -368,13 +395,7 @@ function Prova() {
       <section className="cartao">
         <h2>Roteiro</h2>
         <ol className="prova-roteiro">
-          <li>Toque em Ligar e espere a Maia falar.</li>
-          <li>Ligue a câmera, aponte para um objeto e pergunte: "o que você vê?"</li>
-          <li>Desligue a câmera e pergunte de novo.</li>
-          <li>Ligue a câmera, aponte para um rótulo e toque em Foto.</li>
-          <li>Com a câmera ligada, diga: "tira uma foto".</li>
-          <li>Bloqueie a tela por 10 segundos e volte. Se puder, receba uma chamada.</li>
-          <li>Encerre, responda às perguntas e copie o resultado.</li>
+          {PASSOS_DA_PROVA.map((x) => <li key={x.id} data-feito={feitos.includes(x.id) || undefined}>{x.texto}{feitos.includes(x.id) && <strong> Feito</strong>}</li>)}
         </ol>
       </section>
 
@@ -382,7 +403,7 @@ function Prova() {
         <section className="cartao">
           <h2>Conversa</h2>
           <div className="prova-conversa" aria-live="polite">
-            {conversa.map((t, i) => <p key={i}><strong>{t.quem === 'ia' ? 'Maia' : 'Pessoa'}:</strong> {t.texto}</p>)}
+            {conversa.map((t, i) => t.quem === 'marca' ? <p key={i} className="notice">{t.texto}</p> : <p key={i}><strong>{t.quem === 'ia' ? 'Maia' : 'Pessoa'}:</strong> {t.texto}</p>)}
           </div>
         </section>
       )}
