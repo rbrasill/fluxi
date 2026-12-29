@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { type ReactNode } from 'react';
 import { Icone } from '@/components/Icone';
+import { BotaoDoPdf } from './BotaoDoPdf';
 
 // A faixa no alto da página do documento: o caminho, o tipo, o nome, para que serve e os dados, cada um com o ícone num
 // círculo. No processo, o papel e a textura do PDF; no POP, a faixa verde.
@@ -47,7 +48,7 @@ export function CabecalhoDoDocumento({ tipo, caminho, nome, texto, fatos, pdf, e
         )}
         {(pdf || editar) && (
           <div className="acoes">
-            {pdf && <a className="btn" href={pdf}><Icone nome="baixar" tamanho={20} />Baixar em PDF</a>}
+            {pdf && <BotaoDoPdf url={pdf} />}
             {editar && <Link className="btn s" href={editar}><Icone nome="editar" tamanho={20} />Abrir no INCFlow</Link>}
           </div>
         )}

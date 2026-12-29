@@ -1,16 +1,27 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Icone } from '@/components/Icone';
+import { buscarNoCatalogo, codigoAchado, realcar } from '@/lib/biblioteca/busca';
+import { ondeEsta } from '@/lib/biblioteca/catalogo';
+import { enderecoNaBiblioteca } from '@/lib/biblioteca/enderecos';
+import { useBiblioteca } from './Contexto';
 
 // O campo de busca da Biblioteca, nos três lugares: no topo, grande no início (com o botão "Buscar") e grande na página
-// de busca. Sem `aoMudar`, o Enter leva a /biblioteca/busca?q=; com `aoMudar`, a busca é a cada letra e o Enter só
-// recolhe o teclado.
+// de busca. Sem `aoMudar`, sugere documentos enquanto a pessoa digita, e o Enter leva ao escolhido ou a
+// /biblioteca/busca?q=; com `aoMudar`, a página mostra os resultados a cada letra, e o Enter só recolhe o teclado.
+// As sugestões seguem o padrão "combobox com lista" do W3C: o foco fica no campo, e as setas mudam a opção marcada.
+
+const SUGESTOES = 6;
+const enderecoDaBusca = (q: string) => `/biblioteca/busca?q=${encodeURIComponent(q)}`;
 
 export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string; grande?: boolean; valorInicial?: string; aoMudar?: (valor: string) => void }) {
   const router = useRouter();
+  const { catalogo, estado } = useBiblioteca();
   const campo = useRef<HTMLInputElement>(null);
   const [valor, setValor] = useState(valorInicial ?? '');
+  const [aberta, setAberta] = useState(false);
+  const [marcada, setMarcada] = useState(-1);
   // O que a própria pessoa digitou e a tela devolve em `valorInicial` (pelo endereço) não pode apagar o que veio depois.
   const emitidos = useRef<string[]>([]);
   useEffect(() => {
@@ -21,27 +32,68 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
     setValor(novo);
   }, [valorInicial]);
 
+  const q = valor.trim();
+  const sugere = !aoMudar;
+  const visivel = sugere && aberta && q.length >= 2 && estado === 'pronto' && !!catalogo;
+  const opcoes = useMemo(() => {
+    if (!visivel || !catalogo) return [];
+    const achados = buscarNoCatalogo(catalogo, q);
+    return [
+      ...achados.slice(0, SUGESTOES).map((item) => ({ item, codigo: codigoAchado(item, q), href: enderecoNaBiblioteca(item.tipo, item.id), todos: 0 })),
+      ...(achados.length > SUGESTOES ? [{ item: null, codigo: null, href: enderecoDaBusca(q), todos: achados.length }] : []),
+    ];
+  }, [visivel, catalogo, q]);
+  const lista = `${id}-sugestoes`, idDaOpcao = (i: number) => `${lista}-${i}`;
+
+  const fechar = () => { setAberta(false); setMarcada(-1); };
+  const abrir = () => { setAberta(true); setMarcada(-1); };
+
   function mudar(v: string) {
     setValor(v);
+    abrir();
     if (!aoMudar) return;
     emitidos.current.push(v);
     aoMudar(v);
   }
 
+  function ir(href: string) {
+    fechar();
+    campo.current?.blur();
+    router.push(href);
+  }
+
   function enviar(e: FormEvent) {
     e.preventDefault();
     if (aoMudar) { campo.current?.blur(); return; }
-    const q = valor.trim();
-    if (q) router.push(`/biblioteca/busca?q=${encodeURIComponent(q)}`);
+    if (opcoes[marcada]) ir(opcoes[marcada].href);
+    else if (q) ir(enderecoDaBusca(q));
     else campo.current?.focus();
   }
 
+  function tecla(e: KeyboardEvent) {
+    if (!sugere || e.nativeEvent.isComposing) return;
+    if (e.key === 'Escape' && visivel) { e.preventDefault(); fechar(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (!visivel) { if (q.length >= 2) { e.preventDefault(); abrir(); } return; }
+    if (!opcoes.length) return;
+    e.preventDefault();
+    const n = opcoes.length;
+    setMarcada((m) => (e.key === 'ArrowDown' ? (m + 1) % n : m <= 0 ? n - 1 : m - 1));
+  }
+
   return (
-    <form className={grande ? 'busca g' : 'busca'} role="search" onSubmit={enviar}>
+    <form className={grande ? 'busca g' : 'busca'} role="search" onSubmit={enviar} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) fechar(); }}>
       <label className="vh" htmlFor={id}>Buscar processo ou POP</label>
       <div className="campo">
         <Icone nome="busca" tamanho={20} />
-        <input ref={campo} id={id} type="search" placeholder="Nome, código ou área" autoComplete="off" enterKeyHint="search" value={valor} onChange={(e) => mudar(e.target.value)} />
+        <input
+          ref={campo} id={id} type="search" placeholder="Nome, código ou área" autoComplete="off" enterKeyHint="search" value={valor}
+          onChange={(e) => mudar(e.target.value)} onFocus={abrir} onKeyDown={tecla}
+          {...(sugere ? {
+            role: 'combobox', 'aria-autocomplete': 'list' as const, 'aria-expanded': opcoes.length > 0,
+            'aria-controls': lista, 'aria-activedescendant': opcoes[marcada] ? idDaOpcao(marcada) : undefined,
+          } : {})}
+        />
         {valor && (
           <button type="button" className="limpa" aria-label="Limpar busca" onClick={() => { mudar(''); campo.current?.focus(); }}>
             <Icone nome="fechar" tamanho={18} />
@@ -49,6 +101,27 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
         )}
       </div>
       {grande && !aoMudar && <button type="submit" className="btn">Buscar</button>}
+      {/* O clique na lista não tira o foco do campo. */}
+      {visivel && (
+        <div className="sug" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
+          {opcoes.length ? (
+            <div role="listbox" id={lista} aria-label="Sugestões">
+              {opcoes.map(({ item, codigo, href, todos }, i) => (
+                <div key={href} id={idDaOpcao(i)} role="option" aria-selected={i === marcada} className={item ? undefined : 'todos'} onClick={() => ir(href)}>
+                  {item ? (
+                    <>
+                      <span className={item.tipo === 'pop' ? 'tag po' : 'tag'}>{item.tipo === 'pop' ? 'POP' : 'Processo'}</span>
+                      <b>{codigo ? item.nome : realcar(item.nome, q).map((p, k) => (p.marcado ? <mark key={k}>{p.texto}</mark> : p.texto))}</b>
+                      <small>{codigo && <><mark>{codigo}</mark> · </>}{ondeEsta(item, catalogo)}</small>
+                    </>
+                  ) : `Ver os ${todos} resultados`}
+                </div>
+              ))}
+            </div>
+          ) : <p className="nada">Nada encontrado.</p>}
+        </div>
+      )}
+      {sugere && <span className="vh" role="status">{!visivel ? '' : opcoes.length ? `${Math.min(opcoes.length, SUGESTOES)} ${opcoes.length === 1 ? 'sugestão' : 'sugestões'}` : 'Nada encontrado.'}</span>}
     </form>
   );
 }

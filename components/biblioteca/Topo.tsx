@@ -8,6 +8,7 @@ import { vigiarSessao } from '@/lib/auth/vigiar-sessao';
 import { iniciais } from '@/lib/iniciais';
 import { CampoDeBusca } from './CampoDeBusca';
 import { useBiblioteca } from './Contexto';
+import { useVoltarComSecao } from './useVoltarComSecao';
 
 // O topo da Biblioteca: o logo, a busca (menos no início e na própria busca), o seletor de organização (só com mais de
 // uma) e o menu da conta.
@@ -61,6 +62,7 @@ export function Topo() {
   const router = useRouter();
   const { catalogo, organizacaoEscolhida, escolherOrganizacao } = useBiblioteca();
   useEffect(() => { vigiarSessao(); }, []);
+  useVoltarComSecao();
   const semBusca = caminho === '/biblioteca' || caminho === '/biblioteca/busca';
 
   function trocar(id: string) {

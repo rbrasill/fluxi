@@ -1,10 +1,15 @@
 // A busca por nome da Biblioteca (lib/biblioteca/busca.ts): nome, código, identificação, processo do POP e área.
-import { buscarNoCatalogo, casa, norm } from '../../lib/biblioteca/busca.ts';
+import { buscarNoCatalogo, casa, norm, realcar, codigoAchado } from '../../lib/biblioteca/busca.ts';
 import { A1, CODIGO_ANTIGO_P1, CODIGO_ANTIGO_Q1, catalogoDeExemplo as c } from './dados.mjs';
 
 export default async function (confere) {
   confere('norm: minúsculas, sem acento', norm('Renegociação ÁGIL') === 'renegociacao agil');
   confere('casa: igual, começo, mesma raiz, um erro, nada', casa('folha', 'folha') === 1 && casa('fol', 'folha') === 0.9 && casa('cadastrar', 'cadastro') === 0.7 && casa('renegociasao', 'renegociacao') === 0.6 && casa('abc', 'xyz') === 0);
+  const marcas = (nome, q) => realcar(nome, q).filter((p) => p.marcado).map((p) => p.texto).join('|');
+  confere('realcar: a palavra inteira, sem acento e com erro de digitação', marcas('Renegociação de dívidas', 'renegociacao divdas') === 'Renegociação|dívidas' && marcas('Compra de materiais', 'com') === 'Compra', marcas('Renegociação de dívidas', 'renegociacao divdas'));
+  confere('realcar: o nome não muda, e o que não casa fica sem marca', realcar('Compra (urgente), v2', 'compra').map((p) => p.texto).join('') === 'Compra (urgente), v2' && marcas('Compra de materiais', 'de xyz') === '');
+  const q1 = { tipo: 'pop', ...c.pops[0] };
+  confere('código achado: o que a pessoa procurou, quando não foi o nome', codigoAchado(q1, 'comp001') === 'COMP-001' && codigoAchado(q1, CODIGO_ANTIGO_Q1) === CODIGO_ANTIGO_Q1 && codigoAchado(q1, 'compra') === null && codigoAchado(q1, 'compras') === null, [codigoAchado(q1, 'comp001'), codigoAchado(q1, 'compra')]);
   const nomes = (q, f) => buscarNoCatalogo(c, q, f).map((x) => x.nome);
   confere('sem acento e com erro de digitação', nomes('recebimento')[0] === 'Recebimento' && nomes('compra de materiais')[0] === 'Compra de materiais' && nomes('conpra materiais')[0] === 'Compra de materiais');
   confere('por código e por identificação, com ou sem traço', nomes('COMP-001')[0] === 'Abrir pedido de compra no sistema' && nomes('comp001')[0] === 'Abrir pedido de compra no sistema' && nomes('PR-AAA-BBB-222')[0] === 'Compra de materiais');

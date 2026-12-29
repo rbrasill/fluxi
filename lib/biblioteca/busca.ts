@@ -38,6 +38,17 @@ const termos = (q: string) => {
 const porNome = (a: ItemDoCatalogo, b: ItemDoCatalogo) => a.nome.localeCompare(b.nome, 'pt-BR');
 const ordemDoTipo = (i: ItemDoCatalogo) => (i.tipo === 'processo' ? 0 : 1);
 
+/** Os códigos do documento, cada um por si: juntos, o fim de um e o começo do outro dariam um achado falso. */
+const codigosDe = (i: ItemDoCatalogo) => [i.codigo, i.codigo_publicado ?? '', i.tipo === 'pop' ? i.identificacao : ''];
+const temCodigo = (codigo: string, procurado: string) => procurado.length >= 3 && semPontuacao(codigo).includes(procurado);
+
+/** O código que explica o achado; nulo quando as palavras procuradas já estão no nome. */
+export function codigoAchado(i: ItemDoCatalogo, q: string): string | null {
+  const nome = pal(i.nome);
+  if (termos(q).every((t) => melhor(t, nome) > 0)) return null;
+  return codigosDe(i).find((c) => temCodigo(c, semPontuacao(q))) ?? null;
+}
+
 export function buscarNoCatalogo(c: Catalogo, q: string, filtros: { tipo?: 'processo' | 'pop' | ''; area?: string } = {}): ItemDoCatalogo[] {
   const itens = [
     ...c.processos.map((p): ItemDoCatalogo => ({ tipo: 'processo', ...p })),
@@ -55,9 +66,7 @@ export function buscarNoCatalogo(c: Catalogo, q: string, filtros: { tipo?: 'proc
 
   /** A nota do item; zero quando algum termo não casa. */
   const nota = (i: ItemDoCatalogo) => {
-    // Cada código por si: juntos, o fim de um e o começo do outro dariam um achado falso.
-    const codigos = [i.codigo, i.codigo_publicado ?? '', i.tipo === 'pop' ? i.identificacao : ''];
-    if (codigo.length >= 3 && codigos.some((c) => semPontuacao(c).includes(codigo))) return 60;
+    if (codigosDe(i).some((c) => temCodigo(c, codigo))) return 60;
     const nome = pal(i.nome);
     if (letra) return nome.some((p) => p.startsWith(letra)) ? 1 : 0;
     const processo = pal((i.tipo === 'pop' && processos.get(i.processo_id)) || ''), area = pal(areas.get(i.area_id) ?? '');
@@ -75,4 +84,10 @@ export function buscarNoCatalogo(c: Catalogo, q: string, filtros: { tipo?: 'proc
     .filter((x) => x.pontos)
     .sort((a, b) => b.pontos - a.pontos || ordemDoTipo(a.item) - ordemDoTipo(b.item) || porNome(a.item, b.item))
     .map((x) => x.item);
+}
+
+/** O nome em pedaços, com as palavras que a busca encontrou marcadas. */
+export function realcar(nome: string, q: string): { texto: string; marcado: boolean }[] {
+  const ts = termos(q);
+  return nome.split(/([\p{L}\p{N}\p{M}]+)/u).filter(Boolean).map((texto) => ({ texto, marcado: pal(texto).some((p) => ts.some((t) => casa(t, p) > 0)) }));
 }

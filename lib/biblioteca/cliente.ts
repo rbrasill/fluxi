@@ -25,3 +25,24 @@ export const obterPop = (id: string) => api<PopDaBiblioteca>(caminho('pop', id))
 export const abrirArquivoDoPop = (popId: string, arquivoId: string) => api<Abertura>(`${caminho('pop', popId)}/arquivos/${encodeURIComponent(arquivoId)}`);
 export const urlDoSvg = (id: string) => `${caminho('processo', id)}/svg`;
 export const urlDoPdf = (tipo: 'processo' | 'pop', id: string) => `${caminho(tipo, id)}/pdf`;
+
+/** O nome do arquivo que o servidor mandou (`filename*=UTF-8''…`). */
+const nomeDoArquivo = (cabecalho: string | null) => {
+  const nome = cabecalho?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  try { return nome ? decodeURIComponent(nome) : 'documento.pdf'; } catch { return 'documento.pdf'; }
+};
+
+/** Baixa um PDF da Biblioteca. Quando a rede ou o servidor falham, tenta mais uma vez antes de desistir. */
+export async function baixarPdf(url: string): Promise<{ arquivo: Blob; nome: string }> {
+  for (let vez = 1; ; vez++) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new ErroCliente((await r.json().catch(() => ({}))).erro || `Erro ${r.status}`, r.status);
+      return { arquivo: await r.blob(), nome: nomeDoArquivo(r.headers.get('content-disposition')) };
+    } catch (e) {
+      const passageira = !(e instanceof ErroCliente) || e.status >= 500;
+      if (!passageira || vez === 2) throw e;
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+  }
+}

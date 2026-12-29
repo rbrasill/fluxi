@@ -28,9 +28,10 @@ export default function AreaDaBiblioteca() {
   useEffect(() => {
     if (estado !== 'pronto') return;
     if (catalogo?.areas.some((a) => a.id === id)) { vista.current = { id, org: catalogo.organizacao?.id }; return; }
-    // A área estava à vista e a organização mudou: a pessoa trocou no topo, que já está indo para o início. Na mesma
-    // organização, ela saiu numa releitura: o pedido por área diz se ainda existe.
-    if (vista.current?.id === id && vista.current.org !== catalogo?.organizacao?.id) return;
+    // A área estava à vista e a organização mudou, com a anterior ainda na lista: a pessoa trocou no topo, que já está indo
+    // para o início. Se a área ou a organização saiu numa releitura, o pedido por área diz se ainda existe.
+    const antes = vista.current?.id === id ? vista.current.org : undefined;
+    if (antes && antes !== catalogo?.organizacao?.id && catalogo?.organizacoes.some((o) => o.id === antes)) return;
     let valendo = true;
     obterCatalogo({ area: id }).then((c) => {
       if (!valendo) return;
