@@ -3122,6 +3122,8 @@ html[data-menu='recolhido'] .side .nav-selo { position: absolute; top: 2px; righ
 /* Controle de acesso, aba "Visão geral" (decisão 334): pessoas por áreas. No celular, uma área por vez. */
 .visao { display: flex; flex-direction: column; gap: 20px; padding: 24px; }
 .visao > .notice, .visao > .form-erro { margin: 0; }
+.visao-erro { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.visao-erro .form-erro { margin: 0; }
 .visao-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
 .visao-orgs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .visao-orgs::-webkit-scrollbar { display: none; }

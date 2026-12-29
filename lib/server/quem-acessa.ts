@@ -129,14 +129,14 @@ export const textoDaParte = (p: Parte) => lista([p.areas && plural(p.areas, 'ár
 /** Do menor para o maior; sem papel, zero. */
 const peso = (p: Papel | null) => (p ? PAPEIS.length - PAPEIS.findIndex((x) => x.id === p) : 0);
 /** Onde, dentro de um lugar, o papel da pessoa sobe, por papel; e de quantos processos dali ela confirma as regras. */
-type Subidas = { porPapel: Map<Papel, Parte>; confirma: number };
+type Subidas = { porPapel: Map<Papel, Parte>; confirma: number; lugares: Set<string> };
 
 /**
  * O que a pessoa tem dentro do lugar acima do papel que tem nele. Cada ponto em que o papel sobe conta uma vez, pelo papel
  * de lá: Editor de uma área dentro da organização é "1 área", e os processos dela não contam de novo.
  */
 function subidasDe(a: Acesso, m: Mapa, tipo: TipoDeRecurso, id: string): Subidas {
-  const s: Subidas = { porPapel: new Map(), confirma: 0 };
+  const s: Subidas = { porPapel: new Map(), confirma: 0, lugares: new Set() };
   /** Conta o lugar se o papel nele passa do que a pessoa já tinha acima; devolve o novo teto. */
   const sobe = (t: 'area' | 'processo' | 'pop', i: string, teto: number) => {
     const papel = papelEm(a, t, i);
@@ -144,10 +144,11 @@ function subidasDe(a: Acesso, m: Mapa, tipo: TipoDeRecurso, id: string): Subidas
     const conta = s.porPapel.get(papel) ?? { areas: 0, processos: 0, pops: 0 };
     conta[t === 'area' ? 'areas' : t === 'processo' ? 'processos' : 'pops']++;
     s.porPapel.set(papel, conta);
+    s.lugares.add(`${t}:${i}`);
     return peso(papel);
   };
   const doProcesso = (p: string, teto: number) => {
-    if (a.confirma(p)) s.confirma++;
+    if (a.confirma(p)) { s.confirma++; s.lugares.add(`processo:${p}`); }
     const novo = sobe('processo', p, teto);
     for (const q of m.popsDoProcesso.get(p) ?? []) sobe('pop', q, novo);
   };
@@ -158,7 +159,8 @@ function subidasDe(a: Acesso, m: Mapa, tipo: TipoDeRecurso, id: string): Subidas
   else if (tipo === 'processo') for (const q of m.popsDoProcesso.get(id) ?? []) sobe('pop', q, aqui);
   return s;
 }
-const quantasSubidas = (s: Subidas) => s.confirma + [...s.porPapel.values()].reduce((n, c) => n + c.areas + c.processos + c.pops, 0);
+/** Em quantos itens a pessoa tem mais: o processo em que o papel sobe e de que ela também confirma as regras é um só. */
+const quantasSubidas = (s: Subidas) => s.lugares.size;
 /** "Editor em 1 área, Leitor em 2 POPs, Confirma as regras em 1 processo". */
 const textoDasSubidas = (s: Subidas) => [
   ...PAPEIS.flatMap((p) => { const c = s.porPapel.get(p.id); return c ? [`${NOME_DO_PAPEL[p.id]} em ${textoDaParte(c)}`] : []; }),
@@ -267,7 +269,8 @@ export async function visaoGeral(org?: string | null): Promise<{
 
 /**
  * O detalhe de uma casa: o papel da pessoa na área, com a origem, e os processos e POPs de dentro em que ela tem um acesso
- * próprio dali (dado no item ou por uma tarefa). O que só herda da área não é repetido.
+ * próprio dali (dado no item ou por uma tarefa). O que só herda da área não é repetido. Tudo o que o "+N" da casa conta
+ * (`subidasDe`) está entre esses itens.
  */
 export async function detalheDaCasa(pessoaId: string, areaId: string): Promise<{
   pessoa: Ref; area: Ref;
@@ -289,8 +292,10 @@ export async function detalheDaCasa(pessoaId: string, areaId: string): Promise<{
   };
   const doNome = <T extends Ref>(ids: string[], de: Map<string, T>) => ids.map((i) => de.get(i)!).sort(porNome);
   for (const p of doNome(m.processosDaArea.get(areaId) ?? [], m.processos)) {
-    const doProcesso = proprio('processo', p.id);
-    if (doProcesso) itens.push({ tipo: 'processo', id: p.id, nome: p.nome, ...doProcesso });
+    // A confirmação das regras aparece sempre: com papel dado no processo, junto dele; com papel herdado ou sem papel, sozinha.
+    const doProcesso = proprio('processo', p.id), confirma = a.confirma(p.id);
+    if (doProcesso) itens.push({ tipo: 'processo', id: p.id, nome: p.nome, papel: doProcesso.papel, detalhe: confirma && doProcesso.papel ? `${doProcesso.detalhe} · ${CONFIRMA}` : doProcesso.detalhe });
+    else if (confirma) itens.push({ tipo: 'processo', id: p.id, nome: p.nome, papel: null, detalhe: CONFIRMA });
     for (const q of doNome(m.popsDoProcesso.get(p.id) ?? [], m.pops)) { const doPop = proprio('pop', q.id); if (doPop) itens.push({ tipo: 'pop', id: q.id, nome: q.nome, ...doPop }); }
   }
   return {

@@ -93,7 +93,9 @@ export function QuemAcessa({ ativa = true }: { ativa?: boolean }) {
     for (const l of dados?.pessoas ?? []) c[filtroDe(l)]++;
     return c;
   }, [dados]);
-  const visiveis = (dados?.pessoas ?? []).filter((l) => filtro === 'todas' || filtroDe(l) === filtro);
+  // Na volta à aba a lista muda: se o filtro escolhido ficou sem ninguém, ele some, e a tela volta a "Todas".
+  const filtroAtual = filtro !== 'todas' && contagem[filtro] === 0 ? 'todas' : filtro;
+  const visiveis = (dados?.pessoas ?? []).filter((l) => filtroAtual === 'todas' || filtroDe(l) === filtroAtual);
 
   return (
     <section className="cartao quem" aria-label="Quem acessa cada documento">
@@ -137,11 +139,11 @@ export function QuemAcessa({ ativa = true }: { ativa?: boolean }) {
           </div>
           <div className="segmented filtro-pops quem-filtros" role="tablist" aria-label="Filtrar pessoas">
             {FILTROS.filter((f) => f.id === 'todas' || contagem[f.id] > 0).map((f) => (
-              <button key={f.id} type="button" role="tab" aria-selected={filtro === f.id} onClick={() => setFiltro(f.id)}>{f.rotulo}<span className="conta-aba">{contagem[f.id]}</span></button>
+              <button key={f.id} type="button" role="tab" aria-selected={filtroAtual === f.id} onClick={() => setFiltro(f.id)}>{f.rotulo}<span className="conta-aba">{contagem[f.id]}</span></button>
             ))}
           </div>
           {visiveis.length === 0
-            ? <p className="notice">{dados.pessoas.length ? 'Ninguém neste filtro.' : 'Ninguém com acesso.'}</p>
+            ? <p className="notice">Ninguém com acesso.</p>
             : (
               <ul className="quem-linhas">
                 {visiveis.map((l) => (

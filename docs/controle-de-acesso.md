@@ -108,9 +108,10 @@ Não há lista de acessos por aba. O que é sensível é uma capacidade do papel
 
 ## Onde se gerencia
 
-- **Controle de acesso** (antiga "Pessoas e acessos", só administradores): abas Pessoas, Documentos, Grupos e Papéis. O Histórico saiu por enquanto (decisão 185).
+- **Controle de acesso** (antiga "Pessoas e acessos", só administradores): abas Pessoas, Documentos, Visão geral, Grupos e Papéis. O Histórico saiu por enquanto (decisão 185).
   - Pessoas: o nível passa a ser Usuário ou Administrador. Quem ainda não recebeu acesso aparece com a marca "Sem acesso". Com um acesso padrão definido em alguma organização, mesmo Leitor da biblioteca, ninguém aparece com a marca.
   - Documentos (decisão 334): busca um POP, processo, área ou organização e mostra quem tem acesso, com o papel que vale e de onde ele vem. Só consulta. Quem tem um papel maior em algo de dentro (Editor de uma área, responsável por um POP) aparece com "Também", e fica no filtro "Com mais acesso".
+  - Visão geral (decisão 334): as pessoas nas linhas e as áreas de uma organização nas colunas, com o papel de cada pessoa em cada área. "2 POPs" é quem só tem itens de dentro; "+2" ao lado do papel é quem tem mais em itens da área. O clique na casa mostra o motivo. No celular, uma área por vez. Só consulta, e sem os administradores.
   - **Por que esta pessoa tem acesso:** o botão de escudo em cada pessoa lista tudo o que dá acesso a ela, com a origem (acesso padrão, grupo, papel individual ou atribuição).
 - **Botão "Acessos"** na página da Organização, da Área, do Processo e do POP (para quem é Gestor ali): define o acesso padrão, inclui pessoas e grupos com um papel, muda ou tira, liga o acesso restrito e mostra o que vem herdado e o que nasce de atribuição. A escolha é por busca, em duas abas (Pessoas e Grupos), e o link "Ver o que cada papel pode" abre a tabela de papéis ali mesmo.
 - Quem restringe uma área ou processo sem estar na lista dele entra como Gestor, para não se trancar do lado de fora.
@@ -162,7 +163,7 @@ A Biblioteca (`/biblioteca`, decisões 323, 324, 327 e 328) é o lugar de consul
 | **Regra de cada rota de API**, num lugar só (o endereço fixo vence o com parâmetro) | `lib/server/guarda.ts` |
 | Chamada da regra antes de toda rota | `proxy.ts` (`conferirAcesso`) |
 | Grupos, acessos e restrição | `lib/server/gestao-de-acessos.ts` |
-| Quem acessa cada documento, com o papel e a origem (`Acesso.explicar`) | `lib/server/quem-acessa.ts` e `components/acesso/QuemAcessa.tsx` |
+| Quem acessa cada documento e a visão geral de pessoas por áreas, com o papel e a origem (`Acesso.explicar`) | `lib/server/quem-acessa.ts`, `components/acesso/QuemAcessa.tsx` e `components/acesso/VisaoGeral.tsx` |
 | Leitura da Biblioteca (catálogo, índice da busca, processo, POP, PDFs e arquivos) | `lib/server/biblioteca.ts`, sobre `lib/server/acervo.ts` e `lib/server/textos-da-busca.ts` |
 | Entrada depois do login e desvio para a Biblioteca | `lib/server/entrada.ts`, `app/page.tsx`, `proxy.ts` (`paraABiblioteca`), `components/DesvioParaABiblioteca.tsx` e `lib/auth/incflow.ts` |
 | Tabelas | `supabase/migrations/0039_controle_de_acesso.sql`, `0040_acesso_no_pop_e_padrao.sql` e `0050_leitor_da_biblioteca.sql` |

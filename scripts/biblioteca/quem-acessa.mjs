@@ -168,6 +168,18 @@ async function conferirVisao(confere, pedidos) {
   confere('rotas da visão: só administradores', regraDe('/api/acessos/visao', 'GET').regra === 'admin' && regraDe('/api/acessos/visao/casa', 'GET').regra === 'admin');
 }
 
+const PESO = ['leitor_biblioteca', 'leitor', 'colaborador', 'editor', 'gestor'];
+/** O "+N" de cada casa com papel é o número de itens do detalhe que têm um papel maior que o da área ou a confirmação das regras. */
+async function conferirOMais(confere, nome) {
+  const errados = [];
+  for (const org of [O1, O2]) { const v = await visaoGeral(org); for (const area of v.areas) for (const p of v.pessoas) {
+    const casa = p.casas[area.id]; if (!casa || !('papel' in casa)) continue;
+    const d = await detalheDaCasa(p.id, area.id), explicam = d.itens.filter((i) => PESO.indexOf(i.papel) > PESO.indexOf(casa.papel) || i.detalhe.includes('Confirma as regras')).length;
+    if (explicam !== (casa.mais ?? 0) || d.naArea?.papel !== casa.papel) errados.push([NOMES[p.id], area.nome, casa, d.itens]);
+  } }
+  confere(`${nome}: todo "+N" da casa tem N itens no detalhe que o explicam`, errados.length === 0, errados);
+}
+
 /** Com o acesso padrão na organização, todo mundo tem papel em tudo: a linha diz também o que a pessoa tem de maior dentro. */
 async function conferirComPadrao(confere) {
   const igual = (nome, veio, esperado) => confere(nome, isDeepStrictEqual(veio, esperado), veio);
@@ -180,6 +192,17 @@ async function conferirComPadrao(confere) {
   igual('com padrão: o restrito continua fechado', [resumo(await quemAcessa('area', A2)), resumo(await quemAcessa('processo', P2))], [[ADMIN], [ADMIN, ['Diego', 'total', 'colaborador', 'Papel individual', 'neste processo']]]);
   const casas = Object.fromEntries((await visaoGeral(O1)).pessoas.map((p) => [NOMES[p.id].split(' ')[1], p.casas[A1]])), biblioteca = { papel: 'leitor_biblioteca', mais: 1 };
   igual('com padrão, visão: a casa marca quem tem mais dentro da área', casas, { Ana: { papel: 'editor' }, Bruno: { papel: 'gestor' }, Carla: biblioteca, Diego: { papel: 'editor' }, Elisa: biblioteca, Fabio: biblioteca, Gabi: biblioteca });
+  const deFabio = await detalheDaCasa(FABIO, A1);
+  igual('com padrão, casa: o detalhe mostra a confirmação das regras que o "+1" promete', [deFabio.naArea, deFabio.itens], [{ papel: 'leitor_biblioteca', detalhe: 'Acesso padrão', onde: 'na organização Empresa Exemplo' }, [{ tipo: 'processo', id: P1, nome: 'Compra de materiais', papel: null, detalhe: 'Confirma as regras' }]]);
+  await conferirOMais(confere, 'com padrão');
+}
+
+/** Papel dado no processo e também a confirmação das regras dele: o detalhe diz os dois, e a casa conta um item só. */
+async function conferirPapelEConfirmacao(confere) {
+  const igual = (nome, veio, esperado) => confere(nome, isDeepStrictEqual(veio, esperado), veio);
+  igual('papel no processo e confirma as regras: um item, com os dois motivos', [(await visaoGeral(O1)).pessoas.find((p) => p.id === CARLA).casas[A1], (await detalheDaCasa(CARLA, A1)).itens],
+    [{ papel: 'leitor_biblioteca', mais: 1 }, [{ tipo: 'processo', id: P1, nome: 'Compra de materiais', papel: 'leitor', detalhe: 'Papel individual · Confirma as regras' }]]);
+  await conferirOMais(confere, 'papel e confirmação');
 }
 
 /** Quem confirma as regras e também cuida de um POP do processo: as duas coisas aparecem. */
@@ -202,11 +225,15 @@ export default async function (confere) {
     globalThis.fetch = bancoDeMentira(dados, pedidos); esquecerAcessos();
     await conferir(confere, pedidos, dados);
     await conferirVisao(confere, pedidos);
+    await conferirOMais(confere, 'sem padrão');
     const outro = (mudar) => { const d = banco(); mudar(d); globalThis.fetch = bancoDeMentira(d); esquecerAcessos(); };
     outro((d) => d.acessos.push(acesso(9, 'organizacao', O1, { grupo_id: G_PADRAO }, 'leitor_biblioteca')));
     await conferirComPadrao(confere);
+    outro((d) => { d.acessos.push(acesso(9, 'organizacao', O1, { grupo_id: G_PADRAO }, 'leitor_biblioteca')); d.processos.find((x) => x.id === P1).confirmador_regras_id = CARLA; });
+    await conferirPapelEConfirmacao(confere);
     outro((d) => { d.pops.find((q) => q.id === Q2).responsavel_id = FABIO; });
     await conferirConfirmadorComPop(confere);
+    await conferirOMais(confere, 'confirmador com POP');
     // Sem organizações cadastradas, a visão vem vazia, sem quebrar.
     globalThis.fetch = bancoDeMentira({ ...banco(), organizacoes: [], areas: [], processos: [], pops: [], acessos: [] }); esquecerAcessos();
     const vazia = await visaoGeral();

@@ -61,12 +61,13 @@ export function VisaoGeral({ ativa = true }: { ativa?: boolean }) {
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
+  const [escolhida, setEscolhida] = useState<string | null>(null); // a organização escolhida; vale na hora, antes de os dados dela chegarem
   const [busca, setBusca] = useState('');
   const [areaEscolhida, setAreaEscolhida] = useState<string | null>(null); // no celular
   const [aberta, setAberta] = useState<Aberta | null>(null);
   const [detalhe, setDetalhe] = useState<DetalheDaCasa | null>(null);
   const [erroDoDetalhe, setErroDoDetalhe] = useState('');
-  const org = useRef<string | null>(null); // a organização escolhida; sem escolha, o servidor dá a primeira
+  const org = useRef<string | null>(null); // a mesma escolha, para o pedido; sem escolha, o servidor dá a primeira
   const pedido = useRef(0), pedidoDoDetalhe = useRef(0); // a resposta atrasada não toma o lugar da atual
   const gatilho = useRef<HTMLButtonElement | null>(null), painel = useRef<HTMLDivElement>(null);
 
@@ -78,16 +79,17 @@ export function VisaoGeral({ ativa = true }: { ativa?: boolean }) {
   const carregar = useCallback(() => {
     const meu = ++pedido.current;
     setCarregando(true);
-    visaoGeral(org.current).then((d) => { if (pedido.current === meu) { setDados(d); setErro(''); org.current = d.organizacao?.id ?? null; } })
-      .catch((e) => { if (pedido.current === meu) { setDados(null); setErro(msg(e)); } })
+    // Se o pedido falha, os dados e a escolha de organização que já estavam na tela continuam: dá para tentar de novo ou voltar.
+    visaoGeral(org.current).then((d) => { if (pedido.current === meu) { setDados(d); setErro(''); org.current = d.organizacao?.id ?? null; setEscolhida(org.current); } })
+      .catch((e) => { if (pedido.current === meu) setErro(msg(e)); })
       .finally(() => { if (pedido.current === meu) setCarregando(false); });
   }, []);
   useEffect(() => { if (ativa) carregar(); else fechar(); }, [ativa, carregar, fechar]);
 
   function trocarOrganizacao(o: string) {
-    if (o === org.current) return;
-    org.current = o;
-    fechar(); setAreaEscolhida(null);
+    if (o === org.current && !erro) return;
+    org.current = o; setEscolhida(o);
+    fechar(); setAreaEscolhida(null); setErro('');
     carregar();
   }
   function abrir(pessoa: Ref, area: Ref, onde: Aberta['onde'], botao: HTMLButtonElement) {
@@ -103,6 +105,8 @@ export function VisaoGeral({ ativa = true }: { ativa?: boolean }) {
   const posicionar = useCallback(() => {
     const p = painel.current, b = gatilho.current;
     if (!p || !b) return true;
+    // A casa saiu da página (outra organização chegou) ou deixou de ser desenhada (a janela estreitou e a tabela sumiu).
+    if (!b.isConnected || !b.offsetWidth) return false;
     const r = b.getBoundingClientRect(), MARGEM = 8, alto = p.offsetHeight, largo = p.offsetWidth;
     // A casa pode ter rolado para fora da janela ou para baixo da coluna das pessoas, que fica presa.
     const quadro = b.closest('.visao-rolagem')?.getBoundingClientRect(), presa = b.closest('tr')?.querySelector('.visao-col-pessoa')?.getBoundingClientRect();
@@ -132,6 +136,9 @@ export function VisaoGeral({ ativa = true }: { ativa?: boolean }) {
     return () => { document.removeEventListener('keydown', tecla); document.removeEventListener('pointerdown', fora); window.removeEventListener('scroll', acompanhar, true); window.removeEventListener('resize', acompanhar); };
   }, [aberta, fechar, posicionar]);
 
+  // Enquanto os dados da organização escolhida não chegam, os da anterior não aparecem sob o nome da nova.
+  const organizacao = escolhida ?? dados?.organizacao?.id ?? null;
+  const trocando = !!dados && organizacao !== (dados.organizacao?.id ?? null);
   const termo = semAcento(busca.trim());
   const areas = dados?.areas ?? [], pessoas = dados?.pessoas ?? [];
   const visiveis = termo ? pessoas.filter((p) => semAcento(`${p.nome} ${p.email}`).includes(termo)) : pessoas;
@@ -139,20 +146,20 @@ export function VisaoGeral({ ativa = true }: { ativa?: boolean }) {
   const daArea = area ? pessoas.filter((p) => p.casas[area.id]) : [];
   const temMais = pessoas.some((p) => Object.values(p.casas).some((c) => 'papel' in c && !!c.mais));
   const variasOrganizacoes = (dados?.organizacoes.length ?? 0) > 1;
-  const vazio = !dados ? '' : !dados.organizacao ? 'Nenhuma organização cadastrada.' : !areas.length ? 'Nenhuma área nesta organização.' : !pessoas.length ? 'Nenhuma pessoa além dos administradores.' : '';
+  const vazio = !dados || trocando ? '' : !dados.organizacao ? 'Nenhuma organização cadastrada.' : !areas.length ? 'Nenhuma área nesta organização.' : !pessoas.length ? 'Nenhuma pessoa além dos administradores.' : '';
   const ehAberta = (p: Pessoa, a: Ref, onde: Aberta['onde']) => !!aberta && aberta.onde === onde && aberta.pessoa.id === p.id && aberta.area.id === a.id;
 
   return (
     <section className="cartao visao" aria-label="Visão geral" aria-busy={carregando}>
-      {dados && (variasOrganizacoes || (!vazio && areas.length > 0)) && (
+      {dados && (variasOrganizacoes || (!vazio && !trocando && areas.length > 0)) && (
         <>
           <div className="visao-topo">
             {variasOrganizacoes && (
               <div className="segmented visao-orgs" role="tablist" aria-label="Organização">
-                {dados.organizacoes.map((o) => <button key={o.id} type="button" role="tab" aria-selected={o.id === dados.organizacao?.id} onClick={() => trocarOrganizacao(o.id)}>{o.nome}</button>)}
+                {dados.organizacoes.map((o) => <button key={o.id} type="button" role="tab" aria-selected={o.id === organizacao} onClick={() => trocarOrganizacao(o.id)}>{o.nome}</button>)}
               </div>
             )}
-            {!vazio && (
+            {!vazio && !trocando && (
               <label className="campo-busca visao-busca">
                 <Icone nome="busca" tamanho={18} />
                 <input aria-label="Buscar pessoa" placeholder="Buscar pessoa" autoComplete="off" value={busca} onChange={(e) => { setBusca(e.target.value); fechar(); }} />
@@ -161,11 +168,11 @@ export function VisaoGeral({ ativa = true }: { ativa?: boolean }) {
           </div>
           <div className="visao-escolhas">
             {variasOrganizacoes && (
-              <select aria-label="Organização" value={dados.organizacao?.id ?? ''} onChange={(e) => trocarOrganizacao(e.target.value)}>
+              <select aria-label="Organização" value={organizacao ?? ''} onChange={(e) => trocarOrganizacao(e.target.value)}>
                 {dados.organizacoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
               </select>
             )}
-            {!vazio && area && (
+            {!vazio && !trocando && area && (
               <select aria-label="Área" value={area.id} onChange={(e) => { setAreaEscolhida(e.target.value); fechar(); }}>
                 {areas.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
               </select>
@@ -174,10 +181,15 @@ export function VisaoGeral({ ativa = true }: { ativa?: boolean }) {
         </>
       )}
 
-      {erro && <p className="form-erro" role="alert">{erro}</p>}
-      {!dados && !erro && <p className="notice">Carregando…</p>}
+      {erro && (
+        <div className="visao-erro">
+          <p className="form-erro" role="alert">{erro}</p>
+          <button type="button" className="btn" onClick={carregar} disabled={carregando}>Tentar de novo</button>
+        </div>
+      )}
+      {(!dados || trocando) && !erro && <p className="notice">Carregando…</p>}
       {vazio && <p className="notice">{vazio}</p>}
-      {dados && !vazio && area && (
+      {dados && !trocando && !vazio && area && (
         <>
           {visiveis.length === 0
             ? <p className="notice visao-so-tabela">Nenhuma pessoa com “{busca.trim()}”.</p>
