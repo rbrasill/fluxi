@@ -19,9 +19,11 @@ const CAMPOS_DE_BUSCA = ['q-inicio', 'q-busca', 'q-topo'];
 function useAtalhoDaBusca() {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      if (e.key !== '/' || e.metaKey || e.defaultPrevented) return;
+      // No Windows, o AltGr (que escreve a barra em alguns teclados) chega como Ctrl e Alt apertados.
+      if ((e.ctrlKey || e.altKey) && !e.getModifierState('AltGraph')) return;
       const alvo = e.target as HTMLElement;
-      if (alvo.isContentEditable || alvo.matches?.('input, textarea, select')) return;
+      if (alvo.isContentEditable || alvo.matches?.('input:not([type=radio], [type=checkbox]), textarea, select')) return; // as opções não recebem texto
       // Com uma janela aberta (imagem ampliada, arquivo), o foco é dela. Procura na página toda, caso saia de `.bib`.
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       for (const id of CAMPOS_DE_BUSCA) {

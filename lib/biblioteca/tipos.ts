@@ -37,7 +37,10 @@ export type PopDaBiblioteca = {
 
 // --- Índice da busca ---
 
-/** Um trecho buscável de um documento. `ancora` vazia: o topo dele. */
-export type ParteDoIndice = { ancora: string; rotulo: string; texto: string };
-/** `documentos` usa a chave de `chaveDoDocumento` (lib/biblioteca/indice.ts). */
-export type Indice = { organizacao: string | null; documentos: Record<string, ParteDoIndice[]> };
+/** Um trecho buscável de um documento. `ancora` vazia: o topo dele. `executor`: o texto é quem executa a etapa ou atividade do rótulo. */
+export type ParteDoIndice = { ancora: string; rotulo: string; texto: string; executor?: true };
+/**
+ * `documentos` usa a chave de `chaveDoDocumento` (lib/biblioteca/indice.ts). `assinatura` é a do catálogo de que o
+ * servidor montou o índice (`assinaturaDoCatalogo`): a tela compara com a do catálogo dela.
+ */
+export type Indice = { organizacao: string | null; assinatura: string; documentos: Record<string, ParteDoIndice[]> };

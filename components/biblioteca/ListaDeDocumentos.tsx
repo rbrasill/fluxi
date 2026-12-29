@@ -35,14 +35,22 @@ export function ListaDeDocumentos({ itens, mostrarTipo = true, descricao, direit
         const linha = (descricao ?? onde)(i);
         const extra = complemento?.(i);
         // No achado pelo código, o nome não é o que explica o resultado: fica sem destaque.
-        const nome = termo && !codigoAchado(i, termo) ? destacado(realcar(i.nome, termo)) : i.nome;
+        // A linha de onde ele está, também; e o código aparece nela quando não é o que já está à direita.
+        const codigo = termo ? codigoAchado(i, termo) : null;
+        const nome = termo && !codigo ? destacado(realcar(i.nome, termo)) : i.nome;
+        const codigoNaLinha = codigo && codigo !== direita?.(i) ? codigo : null;
         return (
           <li key={`${i.tipo}:${i.id}`}>
             <Link href={enderecoNaBiblioteca(i.tipo, i.id, ancora?.(i))}>
               <span className={pop ? 'ic po' : 'ic'}><Icone nome={pop ? 'pop' : 'processos'} tamanho={24} /></span>
               <div>
                 <div className="nm">{mostrarTipo && <><span className={pop ? 'tag po' : 'tag'}>{pop ? 'POP' : 'Processo'}</span>{' '}</>}{nome}</div>
-                {linha && <p className="duas">{termo && !descricao ? destacado(realcar(linha, termo)) : linha}</p>}
+                {(codigoNaLinha || linha) && (
+                  <p className="duas">
+                    {codigoNaLinha && <><mark>{codigoNaLinha}</mark>{linha && ' · '}</>}
+                    {termo && !codigo && !descricao ? destacado(realcar(linha, termo)) : linha}
+                  </p>
+                )}
                 {extra && <p className="achado">{extra}</p>}
               </div>
               <div className="d">{direita?.(i)}</div>

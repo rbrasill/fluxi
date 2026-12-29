@@ -1,8 +1,12 @@
 // O índice da busca no servidor (lib/server/textos-da-busca.ts e `indice`) com um banco de mentira: só o publicado que a
 // pessoa consulta, e quando o texto é relido. A classe `Acesso` é a de verdade.
+// Esta parte deixa as memórias do servidor (o acervo e os textos) com a data adiantada. Uma parte nova que rode depois
+// dela (a ordem é a alfabética) e use o servidor precisa adiantar o relógio também, senão recebe o banco de mentira daqui.
+import { isDeepStrictEqual } from 'node:util';
 import { GET as rotaDoIndice } from '../../app/api/biblioteca/indice/route.ts';
 import { Acesso } from '../../lib/server/acesso.ts';
-import { indice } from '../../lib/server/biblioteca.ts';
+import { assinaturaDoCatalogo } from '../../lib/biblioteca/catalogo.ts';
+import { catalogo, indice } from '../../lib/server/biblioteca.ts';
 import { TENANT_PADRAO } from '../../lib/server/supabase.ts';
 import { criarTextos } from '../../lib/server/textos-da-busca.ts';
 import { A1, A2, A_DA_O2, O1, O2, P1, P2, P_ARQUIVADO, P_DA_O2, Q1, Q2, Q_ARQUIVADO, Q_RASCUNHO, linhas } from './dados.mjs';
@@ -89,6 +93,13 @@ export default async function (confere) {
     confere('índice: sem acesso, vazio', Object.keys((await indice(semNada, {})).documentos).length === 0);
     confere('índice: outra organização, quando pedida', (await indice(admin, { org: O2 })).organizacao === O2);
 
+    const deOutra = await indice(daOrganizacao, { org: O2 });
+    confere('índice: a organização que a pessoa não vê dá a dela, e nada da outra', deOutra.organizacao === O1 && isDeepStrictEqual(deOutra, semORestrito) && !JSON.stringify(deOutra).includes(P_DA_O2), deOutra);
+    const soDoPop = await indice(leitorEm(`pop:${Q1}`), {});
+    confere('índice: quem só tem um POP recebe ele e o processo publicado dele', Object.keys(soDoPop.documentos).sort().join() === [`pop:${Q1}`, `processo:${P1}`].join(), Object.keys(soDoPop.documentos));
+    const assinaturaDeAntes = doAdmin.assinatura;
+    confere('índice: diz de qual catálogo é', !!assinaturaDeAntes && assinaturaDeAntes === assinaturaDoCatalogo(await catalogo(admin, {})), assinaturaDeAntes);
+
     // Sem o segredo do login, a rota roda no modo aberto do desenvolvimento.
     const daRota = await (await rotaDoIndice(new Request(`https://x.test/api/biblioteca/indice?org=${O2}`))).json();
     confere('rota do índice: a organização do endereço', daRota.organizacao === O2 && `processo:${P_DA_O2}` in daRota.documentos, daRota);
@@ -105,6 +116,27 @@ export default async function (confere) {
     const novo = await indice(admin, {});
     const relidos = deTexto(desde);
     confere('índice: publicação nova aparece, e só ela é relida', relidos.length === 1 && relidos[0].ids.join() === Q1 && novo.documentos[`pop:${Q1}`].some((p) => p.texto === 'Texto novo.'), relidos);
+
+    confere('índice: a assinatura muda com a publicação nova', !!novo.assinatura && novo.assinatura !== assinaturaDeAntes && novo.assinatura === assinaturaDoCatalogo(await catalogo(admin, {})), novo.assinatura);
+
+    const q2 = banco.pops.find((o) => o.id === Q2);
+    q2.arquivado_em = '2026-12-20T11:00:00.000Z';
+    agora += 31_000;
+    const semOArquivado = await indice(admin, {});
+    confere('índice: o documento arquivado depois de guardado sai', `pop:${Q2}` in novo.documentos && !(`pop:${Q2}` in semOArquivado.documentos) && `pop:${Q1}` in semOArquivado.documentos, Object.keys(semOArquivado.documentos));
+    q2.arquivado_em = null;
+
+    // Uma publicação fora do formato (a etapa sem nome) fica sem texto, e só ela.
+    const certa = structuredClone(q2.publicacao);
+    q2.publicado_em = q2.publicacao.publicado_em = '2026-12-20T12:00:00.000Z';
+    q2.publicacao.conteudo.procedimentos = [{ passos: [{ texto: 'Texto que não vai para o aviso.' }] }];
+    agora += 31_000;
+    const comUmaRuim = await indice(admin, {}).catch((e) => ({ erro: e.message, documentos: {} }));
+    confere('índice: publicação fora do formato fica sem texto e não derruba as outras', comUmaRuim.documentos[`pop:${Q2}`]?.length === 0 && [`pop:${Q1}`, `pop:${Q_RESTRITO}`, `processo:${P1}`].every((k) => comUmaRuim.documentos[k]?.length > 0), comUmaRuim);
+    confere('índice: o aviso diz o tipo e o id, sem o texto', avisos.length === 1 && avisos[0].includes('pop') && avisos[0].includes(Q2) && !avisos[0].includes('Texto que'), avisos);
+    avisos.length = 0;
+    Object.assign(q2, { publicacao: { ...certa, publicado_em: '2026-12-20T13:00:00.000Z' }, publicado_em: '2026-12-20T13:00:00.000Z' });
+    agora += 31_000;
 
     // Daqui em diante, instâncias próprias, para conferir a memória dos textos.
     const doc = (publicado_em) => ({ tipo: 'pop', id: Q1, publicado_em });

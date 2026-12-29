@@ -41,5 +41,7 @@ export default async function (confere) {
     && a0 !== assinaturaDoCatalogo({ ...c, pops: c.pops.slice(1) })
     && a0 !== assinaturaDoCatalogo(montarCatalogo(acervo, () => true, { org: O2 })));
   confere('assinatura: não depende da ordem das listas', a0 === assinaturaDoCatalogo({ ...c, processos: [...c.processos].reverse(), pops: [...c.pops].reverse() }));
+  // Um valor fixo: o servidor e o navegador precisam chegar ao mesmo.
+  confere('assinatura: curta, com o valor de sempre', a0 === '2clfdgl4l2w' && cComSeis.processos.length === 7 && assinaturaDoCatalogo(cComSeis).length <= 11, a0);
   confere('assinatura: sem catálogo, vazia', assinaturaDoCatalogo(null) === '');
 }

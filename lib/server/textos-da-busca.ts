@@ -19,6 +19,17 @@ type Lido = Map<string, ParteDoIndice[]>;
 type ProcessoCru = { id: string; descricao: string | null; etapas: EtapaPublica[] | null };
 type PopCru = { id: string; conteudo: ConteudoPop | null };
 
+/** As partes de um documento. A publicação fora do formato fica sem texto, para não derrubar o índice da organização. */
+function partesDe(tipo: Tipo, l: ProcessoCru & PopCru): ParteDoIndice[] {
+  try {
+    if (tipo === 'processo') return partesDoProcesso({ descricao: l.descricao ?? '', etapas: l.etapas ?? [] });
+    return l.conteudo ? partesDoPop(l.conteudo) : []; // sem conteúdo: saiu do ar depois da leitura do acervo
+  } catch {
+    console.warn(`Índice da busca: a publicação do ${tipo} ${l.id} está fora do formato e ficou sem texto.`);
+    return [];
+  }
+}
+
 /** Só o que foi publicado: nenhum campo de trabalho é pedido. */
 async function ler(tipo: Tipo, ids: string[]): Promise<Lido> {
   const [tabela, campos] = tipo === 'processo'
@@ -27,9 +38,7 @@ async function ler(tipo: Tipo, ids: string[]): Promise<Lido> {
   const { data, error } = await supabase().from(tabela).select(campos).eq('tenant_id', TENANT_PADRAO).in('id', ids);
   if (error) throw error;
   const linhas = (data ?? []) as unknown as (ProcessoCru & PopCru)[];
-  return new Map(linhas.map((l) => [l.id, tipo === 'processo'
-    ? partesDoProcesso({ descricao: l.descricao ?? '', etapas: l.etapas ?? [] })
-    : l.conteudo ? partesDoPop(l.conteudo) : []])); // saiu do ar depois da leitura do acervo
+  return new Map(linhas.map((l) => [l.id, partesDe(tipo, l)]));
 }
 
 /** Os textos com a memória deles. O servidor usa um só (`textosDaBusca`); os testes criam os seus. */

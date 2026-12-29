@@ -20,7 +20,7 @@ const enderecoDaBusca = (q: string) => `/biblioteca/busca?q=${encodeURIComponent
 const realcado = (texto: string, q: string) => realcar(texto, q).map((p, k) => (p.marcado ? <mark key={k}>{p.texto}</mark> : p.texto));
 
 // A etapa ou atividade do achado, com destaque só no nome: "Etapa 1:" não é buscável.
-const daEtapa = (parte: ParteDoIndice | null) => !!parte && /^(Etapa|Atividade)/.test(parte.rotulo);
+const daEtapa = (parte: ParteDoIndice | null) => !!parte?.ancora;
 function rotuloRealcado(rotulo: string, q: string) {
   const nome = nomeDoRotulo(rotulo);
   return <>{rotulo.slice(0, rotulo.length - nome.length)}{realcado(nome, q)}</>;
@@ -28,7 +28,7 @@ function rotuloRealcado(rotulo: string, q: string) {
 
 export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string; grande?: boolean; valorInicial?: string; aoMudar?: (valor: string) => void }) {
   const router = useRouter();
-  const { catalogo, estado, indice, pedirIndice } = useBiblioteca();
+  const { catalogo, estado, indice, indiceACaminho, pedirIndice } = useBiblioteca();
   const campo = useRef<HTMLInputElement>(null);
   const [valor, setValor] = useState(valorInicial ?? '');
   const [aberta, setAberta] = useState(false);
@@ -57,6 +57,7 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
   // O índice que chega reordena a lista: a opção marcada com as setas já não seria a mesma.
   useEffect(() => { setMarcada(-1); }, [indice]);
   const onde = useMemo(() => localizador(catalogo), [catalogo]);
+  const semOpcoes = indiceACaminho ? 'Buscando…' : 'Nada encontrado.';
   const lista = `${id}-sugestoes`, idDaOpcao = (i: number) => `${lista}-${i}`;
 
   const fechar = () => { setAberta(false); setMarcada(-1); };
@@ -135,10 +136,10 @@ export function CampoDeBusca({ id, grande, valorInicial, aoMudar }: { id: string
                 </div>
               ))}
             </div>
-          ) : <p className="nada">Nada encontrado.</p>}
+          ) : <p className="nada">{semOpcoes}</p>}
         </div>
       )}
-      {sugere && <span className="vh" role="status">{!visivel ? '' : opcoes.length ? `${Math.min(opcoes.length, SUGESTOES)} ${opcoes.length === 1 ? 'sugestão' : 'sugestões'}` : 'Nada encontrado.'}</span>}
+      {sugere && <span className="vh" role="status">{!visivel ? '' : opcoes.length ? `${Math.min(opcoes.length, SUGESTOES)} ${opcoes.length === 1 ? 'sugestão' : 'sugestões'}` : semOpcoes}</span>}
     </form>
   );
 }

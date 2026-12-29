@@ -137,6 +137,19 @@ export function localizador(c: Catalogo | null): (i: ItemDoCatalogo) => string {
   ].filter(Boolean).join(' · ');
 }
 
+/** Um resumo curto de um texto (cyrb53, 53 bits), igual no servidor e no navegador. Não serve para segredo. */
+function resumoDe(texto: string): string {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < texto.length; i++) {
+    const letra = texto.charCodeAt(i);
+    a = Math.imul(a ^ letra, 2654435761);
+    b = Math.imul(b ^ letra, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
 /** Muda com outra organização, documento que entra ou sai e publicação nova: é quando o índice da busca fica velho. */
 export function assinaturaDoCatalogo(c: Catalogo | null): string {
   if (!c) return '';
@@ -144,7 +157,7 @@ export function assinaturaDoCatalogo(c: Catalogo | null): string {
     ...c.processos.map((p) => `processo:${p.id}:${p.publicado_em ?? ''}`),
     ...c.pops.map((o) => `pop:${o.id}:${o.publicado_em}`),
   ];
-  return [c.organizacao?.id ?? '', ...documentos.sort()].join('|');
+  return resumoDe([c.organizacao?.id ?? '', ...documentos.sort()].join('|'));
 }
 
 /** Processos e POPs publicados, a publicação mais recente primeiro. */

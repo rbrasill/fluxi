@@ -1,5 +1,5 @@
 import 'server-only';
-import { consultados, montarCatalogo } from '@/lib/biblioteca/catalogo';
+import { assinaturaDoCatalogo, consultados, montarCatalogo } from '@/lib/biblioteca/catalogo';
 import { linksDoPdfDoPop, referenciasDaBiblioteca, vizinhosVisiveis } from '@/lib/biblioteca/documentos';
 import type { Indice, PopDaBiblioteca, ProcessoDaBiblioteca, Ref } from '@/lib/biblioteca/tipos';
 import type { ConteudoPop } from '@/lib/pop/schema';
@@ -42,7 +42,7 @@ export async function indice(acesso: Acesso, pedido: { org?: string | null }): P
   const documentos = Object.fromEntries(textos);
   const tamanho = Buffer.byteLength(JSON.stringify(documentos));
   if (tamanho > INDICE_GRANDE) console.warn(`Índice da busca da organização ${organizacao} com ${(tamanho / 1024 / 1024).toFixed(1)} MB.`);
-  return { organizacao, documentos };
+  return { organizacao, assinatura: assinaturaDoCatalogo(c), documentos };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
