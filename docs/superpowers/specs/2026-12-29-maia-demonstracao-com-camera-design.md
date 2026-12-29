@@ -305,7 +305,7 @@ O protótipo não depende disso: continua com o nome da atividade digitado e nã
 
 ## Depois das três análises (29/12/2026)
 
-A pedido do Rafael, três agentes leram este desenho e o plano antes das telas: um para a lógica de uso, um para a lógica de produto e um para as situações de uso. Nenhum achado impede a prova nos dois telefones. O que segue é **proposta**, à espera do Rafael: nada disto muda o desenho aprovado até ele responder.
+A pedido do Rafael, três agentes leram este desenho e o plano antes das telas: um para a lógica de uso, um para a lógica de produto e um para as situações de uso. Nenhum achado impede a prova nos dois telefones. **Os oito ajustes abaixo foram aprovados pelo Rafael em 29/12/2026** e valem sobre o texto das seções anteriores onde houver diferença. As decisões do piloto continuam em aberto.
 
 ### O que as três apontaram em comum
 
@@ -315,7 +315,7 @@ A pedido do Rafael, três agentes leram este desenho e o plano antes das telas: 
 - **O silêncio e o teto cortam quem segue o que a Maia pede:** quem vai buscar o material com a câmera desligada cai em 2 minutos, e aos 20 minutos a conversa corta sem aviso, talvez sem cargo, tempo e frequência.
 - **O piloto mostra se a câmera funciona, mas não prova que ela ajudou.** "Surgiu da imagem" mede de onde veio a pergunta, não o que a câmera acrescentou.
 
-### Ajustes propostos para o protótipo
+### Ajustes aprovados para o protótipo
 
 | # | Ajuste | De onde veio |
 |---|---|---|
