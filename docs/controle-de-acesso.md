@@ -165,7 +165,7 @@ A Biblioteca (`/biblioteca`, decisões 323, 324, 327 e 328) é o lugar de consul
 | Grupos, acessos e restrição | `lib/server/gestao-de-acessos.ts` |
 | Quem acessa cada documento e a visão geral de pessoas por áreas, com o papel e a origem (`Acesso.explicar`) | `lib/server/quem-acessa.ts`, `components/acesso/QuemAcessa.tsx` e `components/acesso/VisaoGeral.tsx` |
 | Leitura da Biblioteca (catálogo, índice da busca, processo, POP, PDFs e arquivos) | `lib/server/biblioteca.ts`, sobre `lib/server/acervo.ts` e `lib/server/textos-da-busca.ts` |
-| Entrada depois do login e desvio para a Biblioteca | `lib/server/entrada.ts`, `app/page.tsx`, `proxy.ts` (`paraABiblioteca`), `components/DesvioParaABiblioteca.tsx` e `lib/auth/incflow.ts` |
+| Entrada depois do login e desvio para a Biblioteca | `lib/server/entrada.ts`, `app/page.tsx`, `proxy.ts` (`desviarPagina`), `components/DesvioParaABiblioteca.tsx` e `lib/auth/incflow.ts` |
 | Tabelas | `supabase/migrations/0039_controle_de_acesso.sql`, `0040_acesso_no_pop_e_padrao.sql` e `0050_leitor_da_biblioteca.sql` |
 
 - **Negado por padrão:** rota de API sem regra em `guarda.ts` responde 403. Rota nova precisa entrar na tabela. `node scripts/conferir-regras-de-acesso.mjs` confere se toda rota tem regra para cada método.
@@ -213,6 +213,7 @@ A regra vale para qualquer papel que venha a ser criado: ele só entra no banco 
 - As contagens (áreas de uma organização, processos de uma área) incluem o que a pessoa não vê.
 - Em "Áreas", o botão "Nova área" lista todas as organizações que a pessoa vê; o servidor recusa as em que ela não pode criar.
 - Com vários clientes (ver `docs/multitenant.md`), o "administrador" de hoje vira administrador do cliente; a regra por rota em `guarda.ts` já é o ponto único para ligar o cliente da sessão.
+- Mudar o nível de uma pessoa (por exemplo, promover a administrador) derruba as sessões dela. Ao abrir uma página do INCFlow com a sessão antiga, ela vai para o login e volta depois para a mesma página.
 - Quem não tem nada no INCFlow não alcança "Meu perfil": todo endereço do INCFlow leva à Biblioteca. Quem é convidado para uma conversa com a Maia volta a alcançar. A revisão de texto com IA do perfil segue a mesma regra.
 - Ao abrir um endereço do INCFlow sem ter nada lá, a moldura do INCFlow aparece por um instante antes de a Biblioteca abrir.
 - Quem ganha ou perde acesso com a aba aberta só vê "Ir para o INCFlow" aparecer ou sumir do menu da conta da Biblioteca depois de recarregar a página.

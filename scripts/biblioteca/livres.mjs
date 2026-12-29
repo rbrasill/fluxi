@@ -223,6 +223,16 @@ async function conferir(confere) {
   lidas.length = 0;
   confere('página: a Biblioteca e o pedido feito pela própria tela passam, sem ler o banco', await pagina('/biblioteca') === 'abre' && await pagina('/app/tarefas', { 'sec-fetch-mode': 'cors', accept: '*/*' }) === 'abre' && await pagina('/apps') === 'abre' && !lidas.length, lidas);
   for (const email of ['tarefa@exemplo.com', 'leitor@exemplo.com']) { await entrar(email); const veio = [await pagina('/app/tarefas'), await pagina(`/app/pops/${Q1}`)]; confere(`página: ${email} abre o INCFlow`, veio.join() === 'abre,abre', veio); }
+  // Sessão que deixou de valer (nível mudado, saiu, foi removida): a página não abre presa em "Carregando…".
+  await entrar('leitor@exemplo.com');
+  const valendo = globalThis.__cookies[COOKIE_SESSAO];
+  globalThis.__cookies[COOKIE_SESSAO] = await assinarSessao('leitor@exemplo.com', -1, process.env.INC_AUTH_SECRET);
+  const caida = [await pagina('/app/laboratorio/demonstracao/prova?x=1'), await pagina('/app/tarefas', { accept: 'text/html,*/*' }), await pagina('/login')];
+  confere('página: sessão que não vale mais vai para o login e volta depois', caida.join('|') === '307 /login?next=%2Fapp%2Flaboratorio%2Fdemonstracao%2Fprova%3Fx%3D1 no-store|307 /login?next=%2Fapp%2Ftarefas no-store|abre', caida);
+  globalThis.__cookies[COOKIE_SESSAO] = await assinarSessao('removida@exemplo.com', 0, process.env.INC_AUTH_SECRET);
+  confere('página: quem saiu do cadastro também vai para o login', await pagina('/app/tarefas') === '307 /login?next=%2Fapp%2Ftarefas no-store');
+  globalThis.__cookies[COOKIE_SESSAO] = valendo;
+  confere('página: com a sessão valendo, abre', await pagina('/app/tarefas') === 'abre');
   await entrar('consulta@exemplo.com'); registrados.length = 0; quebradas.add('entrevistas');
   const semSaber = await pagina('/app/tarefas');
   confere('página: a conferência que falha não prende a pessoa, e o erro vai para o registro', semSaber === 'abre' && registrados.length === 1, { semSaber, registrados });

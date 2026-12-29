@@ -61,7 +61,7 @@ function mesmaOrigem(req: NextRequest) {
 }
 
 export async function proxy(req: NextRequest) {
-  const { pathname, search } = req.nextUrl;
+  const { pathname } = req.nextUrl;
   const segredo = process.env.INC_AUTH_SECRET || '';
   if (!segredo) {
     if (process.env.NODE_ENV === 'production') return json(503, 'O login ainda não está configurado (falta INC_AUTH_SECRET).');
@@ -71,11 +71,16 @@ export async function proxy(req: NextRequest) {
   if (api && ESCRITA.has(req.method) && !mesmaOrigem(req)) return json(403, 'Pedido de outra origem recusado.');
   if (PUBLICAS.some((r) => r.test(pathname)) || ESTATICO.test(pathname)) return NextResponse.next();
   const token = req.cookies.get(COOKIE_SESSAO)?.value;
-  if (await lerSessao(token, segredo)) return (api ? await conferirAcesso(req, pathname, token) : await paraABiblioteca(req, pathname, token)) ?? NextResponse.next();
+  if (await lerSessao(token, segredo)) return (api ? await conferirAcesso(req, pathname, token) : await desviarPagina(req, pathname, token)) ?? NextResponse.next();
   if (api) return paraOLogin(req) ?? json(401, 'Faça login para continuar.');
+  return NextResponse.redirect(loginComVolta(req));
+}
+
+/** A tela de login que, depois de entrar, volta para o endereço pedido. */
+function loginComVolta(req: NextRequest) {
   const login = new URL('/login', req.url);
-  login.searchParams.set('next', pathname + search);
-  return NextResponse.redirect(login);
+  login.searchParams.set('next', req.nextUrl.pathname + req.nextUrl.search);
+  return login;
 }
 
 /**
@@ -83,13 +88,14 @@ export async function proxy(req: NextRequest) {
  * e 333), antes de a tela sair do servidor. Só na abertura pelo navegador: a troca de tela dentro do app não passa por aqui,
  * para não custar uma leitura a cada link, e fica com components/DesvioParaABiblioteca.tsx. As páginas não levam dados, que
  * vêm das rotas de API e são conferidos lá: por isso a conferência que falha deixa a página abrir. `null`: segue.
+ * Sessão que deixou de valer (nível mudado, saiu, foi removida) vai para o login: a página abriria presa em "Carregando…".
  */
-async function paraABiblioteca(req: NextRequest, caminho: string, token: string | undefined) {
+async function desviarPagina(req: NextRequest, caminho: string, token: string | undefined) {
   if (!/^\/app(\/|$)/.test(caminho) || !abreNoNavegador(req)) return null;
   try {
     const pessoa = await pessoaDaSessao(token);
-    if (!pessoa || await usaOIncflow(pessoa, await acessoDe(pessoa))) return null;
-    const desvio = NextResponse.redirect(new URL(naBibliotecaEmVezDe(caminho), req.url));
+    if (pessoa && await usaOIncflow(pessoa, await acessoDe(pessoa))) return null;
+    const desvio = NextResponse.redirect(pessoa ? new URL(naBibliotecaEmVezDe(caminho), req.url) : loginComVolta(req));
     desvio.headers.set('Cache-Control', 'no-store'); // quem ganhar acesso depois não fica preso na resposta de hoje
     return desvio;
   } catch (e) {
