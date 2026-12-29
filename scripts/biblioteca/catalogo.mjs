@@ -1,6 +1,6 @@
 // Conferências do catálogo da Biblioteca (lib/biblioteca/catalogo.ts): o que aparece para cada pessoa.
 import { isDeepStrictEqual } from 'node:util';
-import { consultados, exemplosDeBusca, indexar, localizador, montarCatalogo, processosDaArea, recentes, resumir } from '../../lib/biblioteca/catalogo.ts';
+import { assinaturaDoCatalogo, consultados, exemplosDeBusca, indexar, localizador, montarCatalogo, processosDaArea, recentes, resumir } from '../../lib/biblioteca/catalogo.ts';
 import {
   A1, A_DA_O2, A_VAZIA, CODIGO_ANTIGO_P1, O1, O2, P1, P2, P_ARQUIVADO, Q2, Q_ARQUIVADO, Q_RASCUNHO, catalogoDeExemplo, linhas, linhasComSeis,
 } from './dados.mjs';
@@ -33,4 +33,13 @@ export default async function (confere) {
   confere('processos da área, com o resto contado', (() => { const r = processosDaArea(cComSeis, A1); return r.nomes.length === 4 && r.mais === 2; })());
   confere('onde está: área, processo do POP e a marca do não publicado', localizador(c)({ tipo: 'pop', ...c.pops[0] }) === 'Compras · Compra de materiais' && localizador(c)({ tipo: 'processo', ...c.processos.find((p) => p.id === P2) }) === 'Almoxarifado · Processo não publicado' && localizador(null)({ tipo: 'pop', ...c.pops[0] }) === '');
   confere('resumir corta em 240 com reticências', resumir('a'.repeat(300)).length === 241 && resumir('curto') === 'curto');
+  // A assinatura diz quando o índice da busca ficou velho.
+  const a0 = assinaturaDoCatalogo(c);
+  confere('assinatura: igual para o mesmo catálogo', a0 === assinaturaDoCatalogo(structuredClone(c)));
+  confere('assinatura: muda com publicação nova, documento a menos e outra organização',
+    a0 !== assinaturaDoCatalogo({ ...c, pops: c.pops.map((o, i) => (i ? o : { ...o, publicado_em: '2027-01-01T00:00:00.000Z' })) })
+    && a0 !== assinaturaDoCatalogo({ ...c, pops: c.pops.slice(1) })
+    && a0 !== assinaturaDoCatalogo(montarCatalogo(acervo, () => true, { org: O2 })));
+  confere('assinatura: não depende da ordem das listas', a0 === assinaturaDoCatalogo({ ...c, processos: [...c.processos].reverse(), pops: [...c.pops].reverse() }));
+  confere('assinatura: sem catálogo, vazia', assinaturaDoCatalogo(null) === '');
 }

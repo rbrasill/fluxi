@@ -1,14 +1,16 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { obterCatalogo } from '@/lib/biblioteca/cliente';
-import type { Catalogo } from '@/lib/biblioteca/tipos';
+import { assinaturaDoCatalogo } from '@/lib/biblioteca/catalogo';
+import { obterCatalogo, obterIndice } from '@/lib/biblioteca/cliente';
+import type { Catalogo, Indice } from '@/lib/biblioteca/tipos';
 
 // O catálogo da organização escolhida, lido uma vez e partilhado pelas telas da Biblioteca. A escolha fica no navegador.
 // Enquanto `estado` é 'carregando', `catalogo` pode ainda ser o da organização anterior (ou nulo): as telas só mostram
 // listas e mensagens de vazio com `estado === 'pronto'`.
 // Numa aba que fica aberta, a cópia com mais de um minuto é pedida de novo ao mudar de página ou ao voltar para a aba,
 // sem passar por 'carregando'.
+// O índice da busca (os textos de dentro) só é pedido quando a busca é usada, e sai quando o catálogo muda de assinatura.
 
 const CHAVE = 'biblioteca.org';
 const VALIDADE = 60_000;
@@ -26,6 +28,10 @@ type Valor = {
   recarregar(): void;
   /** A tela atual veio de uma navegação dentro do app, e não do carregamento da página. */
   navegou(): boolean;
+  /** Os textos de dentro, para a busca; nulo enquanto não chegam. */
+  indice: Indice | null;
+  /** Pede o índice, se ainda não há um para este catálogo. A busca chama no primeiro uso. */
+  pedirIndice(): void;
 };
 
 const Contexto = createContext<Valor | null>(null);
@@ -51,6 +57,32 @@ export function ProvedorDaBiblioteca({ children }: { children: ReactNode }) {
   if (rota !== chegada) mudouDeRota.current = true;
   const navegou = useCallback(() => mudouDeRota.current, []);
 
+  // Em refs, para `pedirIndice` ser sempre a mesma função e valer já no efeito da tela que o chama.
+  const [indice, setIndice] = useState<Indice | null>(null);
+  const noAr = useRef<{ org: string | null; assinatura: string } | null>(null); // o catálogo pronto; nulo enquanto carrega
+  const assinaturaDoIndice = useRef<string | null>(null); // de qual catálogo é o índice guardado
+  const pedidoDoIndice = useRef<{ assinatura: string } | null>(null); // o último pedido ainda sem resposta
+  const usouABusca = useRef(false);
+
+  const pedirIndice = useCallback(() => {
+    usouABusca.current = true; // sem catálogo pronto, `receber` pede quando ele chegar
+    const atual = noAr.current;
+    if (!atual) return;
+    const { org, assinatura } = atual;
+    // Um pedido de outra assinatura não segura este: a resposta dele vai ser descartada.
+    if (assinaturaDoIndice.current === assinatura || pedidoDoIndice.current?.assinatura === assinatura) return;
+    const pedido = { assinatura };
+    pedidoDoIndice.current = pedido;
+    obterIndice(org)
+      .then((i) => {
+        if (noAr.current?.assinatura !== assinatura) return;
+        assinaturaDoIndice.current = assinatura;
+        setIndice(i);
+      })
+      .catch(() => { /* a busca segue por nome; o próximo uso tenta de novo */ })
+      .finally(() => { if (pedidoDoIndice.current === pedido) pedidoDoIndice.current = null; });
+  }, []);
+
   const receber = useCallback((c: Catalogo) => {
     pedida.current = c.organizacao?.id ?? null;
     visiveis.current = c.organizacoes.map((o) => o.id);
@@ -58,12 +90,20 @@ export function ProvedorDaBiblioteca({ children }: { children: ReactNode }) {
     setEscolhida(pedida.current);
     setCatalogo(c);
     setEstado('pronto');
-  }, []);
+    const assinatura = assinaturaDoCatalogo(c);
+    noAr.current = { org: pedida.current, assinatura };
+    if (assinaturaDoIndice.current !== assinatura) {
+      assinaturaDoIndice.current = null;
+      setIndice(null); // junto com o catálogo novo, para o índice velho nunca aparecer com ele
+    }
+    if (usouABusca.current) pedirIndice();
+  }, [pedirIndice]);
 
   const carregar = useCallback((org: string | null) => {
     const minha = ++vez.current;
     comecou.current = true;
     lidoEm.current = 0;
+    noAr.current = null;
     pedida.current = org;
     setEscolhida(org);
     setEstado('carregando');
@@ -112,8 +152,8 @@ export function ProvedorDaBiblioteca({ children }: { children: ReactNode }) {
   const recarregar = useCallback(() => carregar(pedida.current), [carregar]);
 
   const valor = useMemo(
-    () => ({ catalogo, estado, organizacaoEscolhida: escolhida, escolherOrganizacao, garantirOrganizacao, recarregar, navegou }),
-    [catalogo, estado, escolhida, escolherOrganizacao, garantirOrganizacao, recarregar, navegou],
+    () => ({ catalogo, estado, organizacaoEscolhida: escolhida, escolherOrganizacao, garantirOrganizacao, recarregar, navegou, indice, pedirIndice }),
+    [catalogo, estado, escolhida, escolherOrganizacao, garantirOrganizacao, recarregar, navegou, indice, pedirIndice],
   );
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

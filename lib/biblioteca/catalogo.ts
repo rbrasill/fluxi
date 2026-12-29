@@ -137,6 +137,16 @@ export function localizador(c: Catalogo | null): (i: ItemDoCatalogo) => string {
   ].filter(Boolean).join(' · ');
 }
 
+/** Muda com outra organização, documento que entra ou sai e publicação nova: é quando o índice da busca fica velho. */
+export function assinaturaDoCatalogo(c: Catalogo | null): string {
+  if (!c) return '';
+  const documentos = [
+    ...c.processos.map((p) => `processo:${p.id}:${p.publicado_em ?? ''}`),
+    ...c.pops.map((o) => `pop:${o.id}:${o.publicado_em}`),
+  ];
+  return [c.organizacao?.id ?? '', ...documentos.sort()].join('|');
+}
+
 /** Processos e POPs publicados, a publicação mais recente primeiro. */
 export function recentes(c: Catalogo, n = 5): ItemDoCatalogo[] {
   const itens: ItemDoCatalogo[] = [

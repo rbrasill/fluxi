@@ -1,7 +1,7 @@
 // Cliente das rotas da Biblioteca (/api/biblioteca*), usado pelas telas em app/biblioteca.
 import type { Abertura } from '@/lib/anexos';
 import { ErroCliente } from '@/lib/fluxogramas';
-import type { Catalogo, PopDaBiblioteca, ProcessoDaBiblioteca } from './tipos';
+import type { Catalogo, Indice, PopDaBiblioteca, ProcessoDaBiblioteca } from './tipos';
 
 const BASE = '/api/biblioteca';
 
@@ -19,6 +19,11 @@ export function obterCatalogo(p: { org?: string | null; area?: string | null } =
   if (p.org) q.set('org', p.org);
   if (p.area) q.set('area', p.area);
   return api<Catalogo>(q.size ? `${BASE}?${q}` : BASE);
+}
+export function obterIndice(org: string | null): Promise<Indice> {
+  const q = new URLSearchParams();
+  if (org) q.set('org', org);
+  return api<Indice>(q.size ? `${BASE}/indice?${q}` : `${BASE}/indice`);
 }
 export const obterProcesso = (id: string) => api<ProcessoDaBiblioteca>(caminho('processo', id));
 export const obterPop = (id: string) => api<PopDaBiblioteca>(caminho('pop', id));
