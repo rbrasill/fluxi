@@ -33,7 +33,9 @@ As etapas 1, 2 e 3 já estão em produção (decisões 324 a 329).
 - O ícone de um processo guardado ocupa 249 caracteres em média e 889 no maior: não pesa nas listas nem no catálogo da Biblioteca.
 - **Defeito que já está em produção:** no celular, o menu "…" da página da área e o da organização abrem 41 px para fora da tela, à esquerda, e cortam o ícone de cada item.
 
-## Para o Rafael decidir antes de começar: onde se escolhe
+## Onde se escolhe: decidido pelo Rafael
+
+**Decisão (29/12/2026):** opção A, no menu de ações, com o item chamado **"Personalizar"**, para não confundir com o caminho do processo. O texto abaixo fica como registro das opções; onde ele diz "Escolher ícone", leia-se "Personalizar".
 
 O desenho aprovado põe "Escolher ícone" no menu de ações. Montando a tela, apareceu um problema: a página da área não mostra o ícone em lugar nenhum, então a pessoa salva e nada muda à vista dela.
 
@@ -50,7 +52,7 @@ Compras          [Acessos] […] [Novo]        [ícone] Compras      [Acessos] [
 - **A:** "Escolher ícone" no menu, com o ícone atual da área ao lado do texto. A escolha só se vê ao abrir o menu de novo ou nos cartões.
 - **B (recomendo):** o quadro com o ícone fica ao lado do nome da área, na cor do cartão dela, e clicar nele abre a escolha. É o padrão que a página do processo já usa (decisão 133). O item do menu deixa de existir.
 
-De uma opção para a outra só muda o passo 5 da tarefa 3 (e onde o roteiro de tela clica).
+A opção B ficou de fora.
 
 ## Decisões deste plano, para o Rafael rever
 
@@ -296,10 +298,10 @@ A página do processo passa a chamar `alvo={{ tipo: 'processo', id: p.id, nome: 
 
 - [ ] **Step 5: Onde se escolhe, na página da área**
 
-`const escolheIcone = organiza && a.icone !== undefined`. Ao salvar, `setA((x) => x && { ...x, icone })` e a janela fecha. Depois, só a opção que o Rafael escolher:
+`const escolheIcone = organiza && a.icone !== undefined`. Ao salvar, `setA((x) => x && { ...x, icone })` e a janela fecha.
 
-- **Opção A:** `<IconeDaArea icone={a.icone} tamanho={18} />Escolher ícone` como primeiro item do menu, quando `escolheIcone`. A linha que separa "Excluir área" aparece quando há item antes dela. Em `app/globals.css`, `.menu-com-icones .menu-perigo { gap: 12px; }`, para o texto de "Excluir área" alinhar com os outros.
-- **Opção B:** o nome da área fica numa `.proc-nome-linha`, depois de um `<button className="proc-icone" disabled={!escolheIcone}>` com `<span className={`pasta-cor com-icone avatar-${corDoAvatar(a.id)}`}><IconeDaArea icone={a.icone} tamanho={22} /></span>`. Dica e `aria-label`: "Trocar o ícone da área" quando há ícone e "Escolher um ícone para a área" quando não há, como no processo. Sem CSS novo.
+- `<IconeDaArea icone={a.icone} tamanho={18} />Personalizar` como primeiro item do menu, quando `escolheIcone`. A linha que separa "Excluir área" aparece quando há item antes dela.
+- Em `app/globals.css`, `.menu-com-icones .menu-perigo { gap: 12px; }`, para o texto de "Excluir área" alinhar com os outros.
 
 - [ ] **Step 6: O menu no celular**
 
@@ -339,9 +341,9 @@ Bloqueando o que não for GET e sem imprimir nomes, no banco de hoje, ainda sem 
 
 - [ ] **Step 4: Documentar**
 
-- `docs/decisoes.md`: decisão 330, com a opção escolhida pelo Rafael, as decisões deste plano, o que foi conferido e o que não foi. Em "Em aberto", sai a "próxima etapa" da Biblioteca e entra a aplicação da 0051.
+- `docs/decisoes.md`: decisão 330, com a escolha do Rafael (no menu, "Personalizar"), as decisões deste plano, o que foi conferido e o que não foi. Em "Em aberto", sai a "próxima etapa" da Biblioteca e entra a aplicação da 0051.
 - `docs/controle-de-acesso.md`: escolher o ícone da área entra em "organizar".
-- O desenho: as quatro etapas implementadas e, se for a opção B, onde ficou a escolha.
+- O desenho: as quatro etapas implementadas e o nome "Personalizar" no menu.
 - A descrição do PR ganha a seção da etapa 4.
 
 - [ ] **Step 5: Commit e envio**
