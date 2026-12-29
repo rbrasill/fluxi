@@ -33,6 +33,7 @@ Toda conferência é feita no servidor, antes de qualquer rota de API rodar. A t
 - **Colaborador:** colabora sem ser dono do conteúdo. Valida POPs, propõe e confirma regras de negócio, e cria POPs, editando e publicando só os próprios.
 - **POP próprio:** o que a pessoa criou (sendo pelo menos Colaborador ali) ou de que é responsável pela criação (decisão 175), com as gravações dele.
 - **POP atribuído:** o POP de que a pessoa é responsável pela criação. Vale para qualquer papel, e até para quem não tem papel nenhum (ver "O acesso que nasce da atribuição").
+- Escolher o ícone da área ("Personalizar", decisão 330) entra em "organizar".
 - Arquivar e restaurar um POP entra em "editar". Excluir um POP e mover para outro processo entram em "organizar".
 - Só administradores criam e excluem organizações, cadastram pessoas e gerenciam grupos.
 

@@ -1,6 +1,6 @@
 # Biblioteca de processos e POPs: desenho
 
-Data: 28/12/2026. Situação: aprovado pelo Rafael em 28/12/2026. Etapas 1, 2 e 3 implementadas (decisões 324, 325, 327, 328 e 329); a etapa 4 ainda não tem código.
+Data: 28/12/2026. Situação: aprovado pelo Rafael em 28/12/2026. As quatro etapas implementadas (decisões 324, 325, 327, 328, 329 e 330).
 
 ## Para que serve
 
@@ -193,7 +193,7 @@ Como no protótipo: campo, filtros de tipo e de área, quantidade de resultados,
 ### Ícone da área
 
 - **Campo novo:** `areas.icone`, no mesmo formato do ícone do processo. Migração `0051_icone_da_area.sql`, aplicada pelo Rafael.
-- **Onde se escolhe:** na página da área no INCFlow, no menu de ações, "Escolher ícone", para quem pode organizar a área. Reaproveita o seletor de ícone do processo, sem a escolha de cor.
+- **Onde se escolhe:** na página da área no INCFlow, no menu de ações, "Personalizar" (nome escolhido pelo Rafael na aprovação do plano; aqui era "Escolher ícone"), para quem pode organizar a área. Reaproveita o seletor de ícone do processo, sem a escolha de cor.
 - **Onde aparece:** nos cartões de área da biblioteca, na cor da marca. No INCFlow, no cartão da área, no lugar do ícone fixo.
 - **Sem ícone ou sem a migração:** o ícone padrão de área.
 
