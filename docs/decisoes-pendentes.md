@@ -158,6 +158,11 @@ Levantadas em 29/12/2026 pela análise de produto do protótipo. Nenhuma trava o
 - Enquanto não for feito: o protótipo é construído contando que o microfone pode parar. A tela avisa e oferece "Ligar de novo", sem perder a conversa nem as fotos.
 - Prazo: antes do piloto.
 
+**28. O volume no Android, nas entrevistas de hoje** (30/12/2026)
+- Na demonstração, as teclas de volume do Android mexiam no volume de chamada e o som da Maia saía no de mídia. O ajuste foi abrir o som só depois do microfone (decisão 335).
+- As entrevistas abrem o som do mesmo jeito e devem ter o mesmo comportamento. Não foram alteradas.
+- Sugestão: se o seu teste confirmar que o ajuste resolve na demonstração, aplicar o mesmo nas entrevistas. É uma mudança de poucas linhas em `lib/entrevista/motor.ts`.
+
 Dois pontos da mesma análise que mudam regras de hoje e precisam entrar no desenho final: quem edita o POP precisa conseguir ler a conversa daquela demonstração (hoje só Gestor e Editor abrem conversas de outras pessoas), e o limite de uma conversa aberta por pessoa em cada processo passaria a ser por POP.
 
 ## Parte 2: já funciona assim, para rever

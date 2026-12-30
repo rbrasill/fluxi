@@ -6,6 +6,7 @@ import { pedirAcesso } from '@/lib/demonstracao/acesso';
 import { quadroEmJpeg } from '@/lib/demonstracao/foto';
 import { disseQueVaiRegistrar } from '@/lib/demonstracao/frase';
 import { PASSOS_DA_PROVA, PERGUNTAS_DA_PROVA, RESPOSTAS_DA_PROVA, proximoPasso, textoDoResultado, videoNaOferta, videoNaResposta, type IdDaPergunta, type IdDoPasso, type RespostaDaProva } from '@/lib/demonstracao/prova';
+import { aparelhoDe } from '@/lib/demonstracao/tipos';
 
 // A prova nos dois telefones (protótipo da demonstração com a câmera), só administradores e sem item no menu. Uma conversa
 // mínima com a Maia para responder, em cada aparelho, antes de o resto ser construído: ela vê a câmera? o microfone
@@ -258,11 +259,15 @@ function Prova() {
     Object.assign(x, { cameraLigouEm: null, cameraDesligouEm: null, sumiuEm: null, voltouEm: null });
     setConversa((antes) => (antes.length ? [...antes, { quem: 'marca', texto: 'Nova ligação' }] : antes));
     try {
-      x.ctx = new AudioContext(); // nasce dentro do toque, para o som sair
-      void x.ctx.resume().catch(() => {});
+      // No Android o som só é aberto depois do microfone, para sair no volume de chamada, que é o que as teclas do telefone
+      // controlam durante a ligação (ver lib/demonstracao/motor.ts). No iPhone, nasce dentro do toque.
+      const somDepoisDoMicrofone = aparelhoDe(navigator.userAgent) === 'Android';
+      const abrirSom = () => { const novo = new AudioContext(); x.ctx = novo; void novo.resume().catch(() => {}); return novo; };
+      let ctx = somDepoisDoMicrofone ? null : abrirSom();
       // Microfone e câmera pedidos juntos, uma vez só; a câmera fica liberada e desligada.
       const acesso = await pedirAcesso({ audio: MICROFONE, video: daCamera(resolucao) });
       x.microfone = acesso.microfone;
+      ctx ??= abrirSom();
       anotar(acesso.camera ? 'Acesso: microfone e câmera liberados juntos' : `Acesso: só o microfone, câmera não liberada (${acesso.motivo})`);
       if (!acesso.camera) setErro('A câmera não foi liberada. A conversa segue por voz. Para usar a câmera, libere-a para este site nas configurações do navegador.');
       const pc = new RTCPeerConnection();
@@ -270,8 +275,8 @@ function Prova() {
       x.microfone.getTracks().forEach((t) => pc.addTrack(t, x.microfone!));
       // O vídeo é negociado já na oferta, sem abrir a câmera: ela só liga no botão.
       x.envio = pc.addTransceiver('video', { direction: 'sendonly' }).sender;
-      x.medidor = x.ctx.createAnalyser();
-      x.ctx.createMediaStreamSource(x.microfone).connect(x.medidor);
+      x.medidor = ctx.createAnalyser();
+      ctx.createMediaStreamSource(x.microfone).connect(x.medidor);
       const faixa = x.microfone.getAudioTracks()[0];
       faixa.onmute = () => anotar('Microfone: ficou mudo');
       faixa.onunmute = () => anotar('Microfone: voltou a ter som');

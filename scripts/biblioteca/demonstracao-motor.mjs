@@ -9,7 +9,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const TETO_S = LIMITES_DA_DEMONSTRACAO.teste_min * 60;
 
 function mundoDeMentira() {
-  const w = { faixas: [], enviados: [], guardadas: [], emCurso: 0, maiorEmCurso: 0, canal: null, atrasoDaMidia: 0, atrasoAoGuardar: 0, negaCamera: false, salto: 0, confirmaOFim: true };
+  const w = { faixas: [], enviados: [], guardadas: [], emCurso: 0, maiorEmCurso: 0, canal: null, atrasoDaMidia: 0, atrasoAoGuardar: 0, negaCamera: false, salto: 0, confirmaOFim: true, aparelho: 'iPhone', ordem: [] };
   const faixa = (kind) => { const f = { kind, readyState: 'live', enabled: true, muted: false, onended: null, stop() { this.readyState = 'ended'; } }; w.faixas.push(f); return f; };
   const fluxo = (o) => {
     const fs = [...(o.audio ? [faixa('audio')] : []), ...(o.video ? [faixa('video')] : [])];
@@ -19,11 +19,11 @@ function mundoDeMentira() {
   const real = performance.now.bind(performance);
   performance.now = () => real() + w.salto;
   globalThis.setInterval = () => 0; // o tique e o salvamento periódico são chamados pelo teste, na hora que ele quiser
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'iPhone', mediaDevices: { getUserMedia: async (o) => { await espera(w.atrasoDaMidia); if (o.video && w.negaCamera) throw new DOMException('recusado', 'NotAllowedError'); return fluxo(o); } } } });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { get userAgent() { return w.aparelho; }, mediaDevices: { getUserMedia: async (o) => { await espera(w.atrasoDaMidia); if (o.video && w.negaCamera) throw new DOMException('recusado', 'NotAllowedError'); if (o.audio) w.ordem.push('microfone'); return fluxo(o); } } } });
   w.ouvintes = {};
   globalThis.window = { addEventListener(nome, f) { w.ouvintes[nome] = f; }, removeEventListener(nome) { delete w.ouvintes[nome]; } };
   globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: () => ({ getContext: () => ({ drawImage() {} }), toBlob(pronto) { pronto(new Blob(['jpeg'])); } }) };
-  globalThis.AudioContext = class { currentTime = 0; destination = {}; resume() { return Promise.resolve(); } close() { return Promise.resolve(); } createOscillator() { return { frequency: {}, connect: (x) => x, start() {}, stop() {} }; } createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (x) => x }; } };
+  globalThis.AudioContext = class { constructor() { w.ordem.push('som'); } currentTime = 0; destination = {}; resume() { return Promise.resolve(); } close() { return Promise.resolve(); } createOscillator() { return { frequency: {}, connect: (x) => x, start() {}, stop() {} }; } createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (x) => x }; } };
   globalThis.RTCPeerConnection = class {
     iceGatheringState = 'complete'; connectionState = 'connected'; localDescription = null;
     addTrack() {} addEventListener() {}
@@ -168,6 +168,22 @@ export default async function (confere) {
       w.ouvintes.pagehide?.();
       const saida = eventos.find((e) => e.tipo === 'saida');
       confere('sair da página: a tela recebe a conversa, para guardar no telefone se a rede não levar', saida?.conversa.ligacoes.at(-1).fim === 'pagina' && saida.conversa.ligacoes.at(-1).duracao_s >= 20 && saida.conversa.turnos.some((t) => t.quem === 'pessoa'), saida);
+      await m.encerrar(); }
+    // No Android, o Chrome decide na hora de abrir cada saída de som se ela é "de chamada" ou "de mídia", e só passa a ser de
+    // chamada depois que o microfone liga. Som aberto antes fica no volume de mídia, e as teclas mexem no volume de chamada.
+    { w.aparelho = 'Android'; w.ordem.length = 0;
+      const { m, eventos } = await novo(); await m.ligarCamera(); await m.tirarFoto('pessoa');
+      confere('Android: nenhum som é aberto antes de o microfone ligar', w.ordem.join() === 'microfone,som', w.ordem);
+      confere('Android: com o som aberto depois, a foto sai e a ligação segue', eventos.some((e) => e.tipo === 'foto') && eventos.some((e) => e.tipo === 'fase' && e.fase === 'conversa'));
+      await m.encerrar(); }
+    { w.aparelho = 'Android'; w.ordem.length = 0; w.atrasoDaMidia = 30;
+      const { m } = await novo({ liga: false });
+      const ligando = m.iniciar().then(() => 'abriu', (e) => e.constructor.name); await espera(5); await m.encerrar();
+      confere('Android: quem desiste enquanto o telefone pede o microfone não deixa som aberto', await ligando === 'LigacaoCancelada' && !w.ordem.includes('som') && w.vivas() === 'nenhuma', w.ordem);
+      w.atrasoDaMidia = 0; }
+    { w.aparelho = 'iPhone'; w.ordem.length = 0;
+      const { m } = await novo();
+      confere('iPhone: o som continua nascendo dentro do toque, antes do pedido do microfone', w.ordem.join() === 'som,microfone', w.ordem);
       await m.encerrar(); }
   } finally {
     w.desfazer();

@@ -9,7 +9,7 @@ import { quadroEmJpeg } from './foto';
 import { guardarFoto, type FotoGuardada } from './fotos-guardadas';
 import { disseQueVaiRegistrar } from './frase';
 import { TEXTO_DO_AVISO_DE_TEMPO, avisoDeTempo, disseADespedida, ehCortesia, oQueFazerNoSilencio } from './regras';
-import { LIMITES_DA_DEMONSTRACAO, esperaDaFotoMs, limiteDeSilencioS, usadoS, type Contagens, type FimDaLigacao, type Ligacao, type Teste } from './tipos';
+import { LIMITES_DA_DEMONSTRACAO, aparelhoDe, esperaDaFotoMs, limiteDeSilencioS, usadoS, type Contagens, type FimDaLigacao, type Ligacao, type Teste } from './tipos';
 
 const MICROFONE: MediaTrackConstraints = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 const CAMERA: MediaTrackConstraints = { facingMode: { ideal: 'environment' }, width: { ideal: LIMITES_DA_DEMONSTRACAO.lado_px }, height: { ideal: 1080 } };
@@ -109,11 +109,16 @@ export class MotorDaDemonstracao {
     desistencia.catch(() => {});
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') throw new SemMidia();
-      this.ctx = new AudioContext(); // nasce dentro do toque, para o som sair
-      void this.ctx.resume().catch(() => {});
+      // No Android, o Chrome decide ao abrir cada saída de som se ela é de chamada ou de mídia, e só abre como chamada depois
+      // que o microfone liga. Um som aberto antes fica no volume de mídia, enquanto as teclas do telefone passam a mexer no
+      // volume de chamada: a pessoa aperta e nada muda. Por isso, no Android, nenhum som é aberto antes do microfone.
+      // No iPhone o som continua nascendo dentro do toque, que é o que libera o som lá.
+      const somDepoisDoMicrofone = aparelhoDe(navigator.userAgent) === 'Android';
+      if (!somDepoisDoMicrofone) this.abrirSom();
       const acesso = await pedirAcesso(this.comCamera ? { audio: MICROFONE, video: CAMERA } : { audio: MICROFONE });
       this.microfone = acesso.microfone;
       seguir(null);
+      if (somDepoisDoMicrofone) this.abrirSom();
       if (this.comCamera && !acesso.camera) this.avisar('camera_negada', true);
       const pc = new RTCPeerConnection();
       this.pc = pc;
@@ -357,6 +362,11 @@ export class MotorDaDemonstracao {
   }
 
   /** Um som curto quando a foto sai: quem mostra a atividade não está olhando para a tela. */
+  /** Abre a saída dos sons do app (o bipe da foto e o som de problema). */
+  private abrirSom() {
+    this.ctx = new AudioContext();
+    void this.ctx.resume().catch(() => {});
+  }
   private bipe() { this.tocar([[1320, 0, 0.18]]); }
   /** Dois tons graves: algo parou (a ligação caiu, o microfone emudeceu). Com vibração, onde o telefone tiver. */
   private somDeProblema() {

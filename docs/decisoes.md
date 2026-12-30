@@ -3802,6 +3802,14 @@ Projeto novo, pedido pelo Rafael: a Maia vê pela câmera do telefone enquanto a
 - **Verificado:** 886 conferências automáticas, checagem de tipos, 130 rotas com regra e `next build`. O motor da ligação roda nos testes com navegador, ligação e servidor de mentira. Telas com câmera e ligação de mentira, a 390 px: 61 conferências no caminho inteiro, 23 de tempo, queda e silêncio, 47 dos outros caminhos e 62 da prova.
 - **Não conferido:** nenhuma conversa de verdade com a Maia foi feita nas telas do teste, só na prova. O som da foto, a voz da Maia confirmando a foto, a despedida e o rascunho gerado pelo Claude com fotos reais só serão vistos no primeiro teste num telefone. A tela a 200% de zoom também não foi conferida.
 
+**Primeiro teste do Rafael num Android (30/12/2026), já com o protótipo no ar:** as teclas de volume mostravam o volume de chamada, mas o som da Maia não mudava. Para abaixar, era preciso abrir o controle de som do Android e mexer no volume de mídia.
+
+- **Causa provável:** no Android, o Chrome decide ao abrir cada saída de som se ela é de chamada ou de mídia, e só abre como chamada depois que o microfone liga (`media/audio/android/audio_manager_android.cc`, no código do Chromium). O app abria a saída dos seus sons dentro do toque em "Ligar", antes do microfone. O problema é conhecido e está aberto no Chromium (443255997).
+- **Ajuste:** no Android, nenhum som é aberto antes de o microfone ligar, na demonstração e na prova. No iPhone nada mudou: lá o som precisa nascer dentro do toque.
+- **Verificado:** 890 conferências automáticas, checagem de tipos, 130 rotas e `next build`. O teste novo confere a ordem (microfone antes do som no Android, som antes no iPhone).
+- **Não conferido:** num Android de verdade. Só o teste do Rafael diz se as teclas passaram a mudar o som da Maia, e se o volume de chamada no máximo é alto o bastante para um lugar com barulho.
+- **As entrevistas de hoje** abrem o som do mesmo jeito e devem ter o mesmo comportamento no Android. Não mexi nelas: é o ponto 28 de `docs/decisoes-pendentes.md`.
+
 O que ficou para o Rafael decidir ou rever está em `docs/decisoes-pendentes.md`: as decisões do piloto, o ponto 27 e as escolhas do protótipo.
 
 ## Em aberto
