@@ -1,0 +1,183 @@
+{
+ "org": "Empresa Exemplo",
+ "areas": [
+  {
+   "id": "a1",
+   "nome": "Compras",
+   "desc": "Compra de materiais e serviços para as outras áreas.",
+   "i": "moeda"
+  },
+  {
+   "id": "a2",
+   "nome": "Almoxarifado",
+   "desc": "",
+   "i": "fluxo"
+  }
+ ],
+ "processos": [
+  {
+   "c": "PR-AAA-BBB-222",
+   "nome": "Compra de materiais",
+   "area": "a1",
+   "desc": "<p>O processo atende os pedidos de material das áreas. Começa com o pedido da área e termina com o material entregue e conferido.</p>",
+   "resumo": "O processo atende os pedidos de material das áreas. Começa com o pedido da área e termina com o material entregue e conferido.",
+   "versao": "1.2.0",
+   "data": "2026-12-20T12:00:00+00:00",
+   "fluxo": true,
+   "antes": [],
+   "depois": [
+    "PR-CCC-DDD-333"
+   ],
+   "etapas": [
+    {
+     "n": "Receber o pedido da área",
+     "q": "Assistente de compras",
+     "o": "Compras",
+     "t": "A área envia o pedido com a quantidade e o prazo. O assistente confere se o pedido está completo.",
+     "s": []
+    },
+    {
+     "n": "Cotar com os fornecedores",
+     "q": "Comprador",
+     "o": "Compras",
+     "t": "O comprador pede a cotação a três fornecedores e compara preço e prazo.",
+     "s": [
+      {
+       "n": "Pedir as cotações",
+       "q": "Comprador",
+       "o": "Compras",
+       "t": "O comprador envia o pedido de cotação aos fornecedores cadastrados.",
+       "s": []
+      },
+      {
+       "n": "Aprovar a compra",
+       "q": "Gerente de compras",
+       "o": "Compras",
+       "t": "Compras acima de R$ 5.000 passam pelo gerente antes do pedido.",
+       "s": []
+      }
+     ]
+    },
+    {
+     "n": "Emitir o pedido de compra",
+     "q": "Comprador",
+     "o": "Compras",
+     "t": "O comprador emite o pedido no sistema e envia ao fornecedor escolhido.",
+     "s": []
+    }
+   ]
+  },
+  {
+   "c": "PR-CCC-DDD-333",
+   "nome": "Recebimento de materiais",
+   "area": "a2",
+   "desc": "<p>O almoxarifado recebe o material, confere com o pedido e guarda no estoque.</p>",
+   "resumo": "O almoxarifado recebe o material, confere com o pedido e guarda no estoque.",
+   "versao": "1.0.0",
+   "data": "2026-12-10T12:00:00+00:00",
+   "fluxo": false,
+   "antes": [
+    "PR-AAA-BBB-222"
+   ],
+   "depois": [],
+   "etapas": []
+  }
+ ],
+ "pops": [
+  {
+   "c": "PO-EEE-FFF-444",
+   "ident": "COMP-001",
+   "nome": "Abrir pedido de compra no sistema",
+   "p": "PR-AAA-BBB-222",
+   "versao": "1.1.0",
+   "data": "2026-12-21T12:00:00+00:00",
+   "quem": "Comprador",
+   "obj": "<p>Registrar o pedido de compra no sistema, com os dados da cotação aprovada.</p>",
+   "resumo": "Registrar o pedido de compra no sistema, com os dados da cotação aprovada.",
+   "tempo": "15 minutos",
+   "freq": "Diariamente",
+   "env": [
+    [
+     "Compras",
+     "Comprador"
+    ],
+    [
+     "Financeiro",
+     "Analista financeiro"
+    ]
+   ],
+   "et": [
+    {
+     "n": "Abrir o pedido",
+     "s": [
+      {
+       "h": "<p>Acesse <strong>Compras</strong> e clique em <strong>Novo pedido</strong>.</p>",
+       "t": "Acesse  Compras  e clique em  Novo pedido .",
+       "i": [
+        1280,
+        720
+       ]
+      },
+      {
+       "h": "<p>Escolha o fornecedor da cotação aprovada.</p>",
+       "t": "Escolha o fornecedor da cotação aprovada.",
+       "i": null
+      }
+     ]
+    },
+    {
+     "n": "Enviar ao fornecedor",
+     "s": [
+      {
+       "h": "<ol><li><p>Confira os itens e o prazo.</p></li><li><p>Clique em <strong>Enviar</strong>.</p></li></ol>",
+       "t": "Confira os itens e o prazo.    Clique em  Enviar .",
+       "i": [
+        1280,
+        720
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "c": "PO-GGG-HHH-555",
+   "ident": "ALMX-001",
+   "nome": "Conferir a entrega do fornecedor",
+   "p": "PR-CCC-DDD-333",
+   "versao": "1.0.0",
+   "data": "2026-12-11T12:00:00+00:00",
+   "quem": "Almoxarife",
+   "obj": "<p>Conferir o material entregue com o pedido de compra. Ver também <a class=\"ref\" href=\"#/pop/PO-EEE-FFF-444\">POP COMP-001 · Abrir pedido de compra no sistema</a>.</p>",
+   "resumo": "Conferir o material entregue com o pedido de compra.",
+   "tempo": "",
+   "freq": "",
+   "env": [
+    [
+     "Almoxarifado",
+     "Almoxarife"
+    ]
+   ],
+   "et": [
+    {
+     "n": "Conferir",
+     "s": [
+      {
+       "h": "<p>Compare a nota com o pedido de compra.</p>",
+       "t": "Compare a nota com o pedido de compra.",
+       "i": null
+      },
+      {
+       "h": "<p>Conte os volumes e registre a entrada.</p>",
+       "t": "Conte os volumes e registre a entrada.",
+       "i": [
+        900,
+        1200
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

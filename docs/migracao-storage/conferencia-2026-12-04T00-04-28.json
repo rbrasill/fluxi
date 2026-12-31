@@ -1,0 +1,114 @@
+{
+ "quando": "2026-12-04T00:04:51.547Z",
+ "origem": {
+  "arquivos": 1696,
+  "bytes": 1266541692
+ },
+ "destino": {
+  "arquivos": 1696,
+  "bytes": 1266541692,
+  "versoes": 1696,
+  "marcas_de_exclusao": 0
+ },
+ "por_pasta": {
+  "audios": {
+   "origem": 2,
+   "bytes_origem": 49021648,
+   "destino": 2,
+   "bytes_destino": 49021648
+  },
+  "entrevistas": {
+   "origem": 48,
+   "bytes_origem": 213274115,
+   "destino": 48,
+   "bytes_destino": 213274115
+  },
+  "gravacoes": {
+   "origem": 514,
+   "bytes_origem": 735124231,
+   "destino": 514,
+   "bytes_destino": 735124231
+  },
+  "pops": {
+   "origem": 767,
+   "bytes_origem": 179361012,
+   "destino": 767,
+   "bytes_destino": 179361012
+  },
+  "publicacoes": {
+   "origem": 365,
+   "bytes_origem": 89760686,
+   "destino": 365,
+   "bytes_destino": 89760686
+  }
+ },
+ "conferidos_por_md5": 1693,
+ "conferidos_por_sha256": 3,
+ "releitura": {
+  "arquivos": 141,
+  "bytes": 430107134
+ },
+ "banco": {
+  "referencias": 3358,
+  "caminhos_distintos": 1659,
+  "por_fonte": {
+   "entrevistas.audio_caminho": {
+    "referencias": 13,
+    "caminhos": 13,
+    "sem_arquivo_no_backblaze": 0,
+    "ja_sem_arquivo_na_origem": 0
+   },
+   "gravacao_marcacoes.imagem_anotada_caminho": {
+    "referencias": 379,
+    "caminhos": 379,
+    "sem_arquivo_no_backblaze": 0,
+    "ja_sem_arquivo_na_origem": 0
+   },
+   "gravacao_marcacoes.imagem_caminho": {
+    "referencias": 791,
+    "caminhos": 791,
+    "sem_arquivo_no_backblaze": 0,
+    "ja_sem_arquivo_na_origem": 0
+   },
+   "gravacao_segmentos.caminho": {
+    "referencias": 109,
+    "caminhos": 109,
+    "sem_arquivo_no_backblaze": 0,
+    "ja_sem_arquivo_na_origem": 0
+   },
+   "pop_arquivos.caminho": {
+    "referencias": 2,
+    "caminhos": 2,
+    "sem_arquivo_no_backblaze": 0,
+    "ja_sem_arquivo_na_origem": 0
+   },
+   "pop_versoes.copias": {
+    "referencias": 596,
+    "caminhos": 556,
+    "sem_arquivo_no_backblaze": 0,
+    "ja_sem_arquivo_na_origem": 1
+   },
+   "pop_versoes.publicacao": {
+    "referencias": 388,
+    "caminhos": 364,
+    "sem_arquivo_no_backblaze": 0,
+    "ja_sem_arquivo_na_origem": 0
+   },
+   "pops.conteudo": {
+    "referencias": 721,
+    "caminhos": 717,
+    "sem_arquivo_no_backblaze": 0,
+    "ja_sem_arquivo_na_origem": 0
+   },
+   "pops.publicacao": {
+    "referencias": 359,
+    "caminhos": 355,
+    "sem_arquivo_no_backblaze": 0,
+    "ja_sem_arquivo_na_origem": 0
+   }
+  }
+ },
+ "a_mais_no_backblaze": [],
+ "problemas": [],
+ "aprovado": true
+}

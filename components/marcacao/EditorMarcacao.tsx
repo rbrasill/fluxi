@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Arrow, Circle, Group, Image as KImage, Label, Layer, Rect, Stage, Tag, Text, Transformer } from 'react-konva';
 import { Icone } from '@/components/Icone';
 import { confirmar } from '@/components/Dialogos';
-import { CORES, COR_PADRAO, anotacoesVazias, espessura, tamanhoBloco, temAnotacao, type Anotacoes, type Forma, type Recorte } from '@/lib/marcacao/anotacoes';
+import { CORES, COR_PADRAO, ESPESSURA_MAX, ESPESSURA_MIN, ESPESSURA_PASSO, anotacoesVazias, espessura, tamanhoBloco, temAnotacao, type Anotacoes, type Forma, type Recorte } from '@/lib/marcacao/anotacoes';
 
 // Editor de marcações sobre o print de uma tela: caixa, seta, número, texto, borrão e recorte.
 // As formas ficam em pixels da imagem original; o Stage só é escalado para caber na tela.
@@ -63,6 +63,7 @@ export default function EditorMarcacao({ imagemUrl, anotacoes, titulo, aoSalvar,
   const futuro = useRef<Anotacoes[]>([]);
   const [ferramenta, setFerramenta] = useState<Ferramenta>('caixa');
   const [cor, setCor] = useState(COR_PADRAO);
+  const [grossura, setGrossura] = useState(1); // barra deslizante de espessura (decisão 159)
   const [sel, setSel] = useState<string | null>(null);
   const [temp, setTemp] = useState<Forma | Recorte | null>(null);
   const inicio = useRef<{ x: number; y: number } | null>(null);
@@ -99,7 +100,7 @@ export default function EditorMarcacao({ imagemUrl, anotacoes, titulo, aoSalvar,
   const W = img?.naturalWidth ?? 1;
   const H = img?.naturalHeight ?? 1;
   const esc = Math.min(area.w / W, area.h / H, 1);
-  const esp = espessura(W);
+  const espBase = espessura(W);
   const bloco = tamanhoBloco(W);
 
   // O quadriculado depende só da posição e do tamanho: guarda o último de cada borrão.
@@ -165,6 +166,13 @@ export default function EditorMarcacao({ imagemUrl, anotacoes, titulo, aoSalvar,
     tr.getLayer()?.batchDraw();
   }, [ferramenta, doc.recorte]);
 
+  // Trocar para uma ferramenta de desenho tira a seleção: a cor e a espessura escolhidas valem para a próxima
+  // marcação, e não mudam a que acabou de ser desenhada (decisão 159). "Selecionar" mantém a seleção.
+  const escolherFerramenta = useCallback((f: Ferramenta) => {
+    setFerramenta(f);
+    if (f !== 'selecionar') setSel(null);
+  }, []);
+
   // --- teclado ---
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -175,11 +183,11 @@ export default function EditorMarcacao({ imagemUrl, anotacoes, titulo, aoSalvar,
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return excluirSel(); }
       if (e.key === 'Escape') return setSel(null);
       const f = FERRAMENTAS.find((x) => x.tecla === e.key.toLowerCase());
-      if (f && !e.ctrlKey && !e.metaKey && !e.altKey) setFerramenta(f.id);
+      if (f && !e.ctrlKey && !e.metaKey && !e.altKey) escolherFerramenta(f.id);
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [desfazer, refazer, excluirSel]);
+  }, [desfazer, refazer, excluirSel, escolherFerramenta]);
 
   // --- desenho ---
   const ponto = () => {
@@ -196,21 +204,21 @@ export default function EditorMarcacao({ imagemUrl, anotacoes, titulo, aoSalvar,
     setSel(null);
     if (ferramenta === 'numero') {
       const n = Math.max(0, ...docRef.current.formas.map((f) => (f.tipo === 'numero' ? f.n : 0))) + 1;
-      const f: Forma = { id: novoId(), tipo: 'numero', x: p.x, y: p.y, n: Math.min(n, 99), cor };
+      const f: Forma = { id: novoId(), tipo: 'numero', x: p.x, y: p.y, n: Math.min(n, 99), cor, espessura: grossura };
       aplicar({ ...docRef.current, formas: [...docRef.current.formas, f] });
       return setSel(f.id);
     }
     if (ferramenta === 'texto') {
-      const f: Forma = { id: novoId(), tipo: 'texto', x: p.x, y: p.y, texto: 'Clique aqui', cor };
+      const f: Forma = { id: novoId(), tipo: 'texto', x: p.x, y: p.y, texto: 'Clique aqui', cor, espessura: grossura };
       aplicar({ ...docRef.current, formas: [...docRef.current.formas, f] });
       setSel(f.id);
       setFerramenta('selecionar'); // evita criar outro texto num clique sem querer
       setTimeout(() => { textoRef.current?.focus(); textoRef.current?.select(); }, 0);
       return;
     }
-    if (ferramenta === 'caixa') setTemp({ id: novoId(), tipo: 'caixa', x: p.x, y: p.y, w: 0, h: 0, cor });
+    if (ferramenta === 'caixa') setTemp({ id: novoId(), tipo: 'caixa', x: p.x, y: p.y, w: 0, h: 0, cor, espessura: grossura });
     if (ferramenta === 'borrar') setTemp({ id: novoId(), tipo: 'borrar', x: p.x, y: p.y, w: 0, h: 0 });
-    if (ferramenta === 'seta') setTemp({ id: novoId(), tipo: 'seta', x1: p.x, y1: p.y, x2: p.x, y2: p.y, cor });
+    if (ferramenta === 'seta') setTemp({ id: novoId(), tipo: 'seta', x1: p.x, y1: p.y, x2: p.x, y2: p.y, cor, espessura: grossura });
     if (ferramenta === 'recortar') setTemp({ x: p.x, y: p.y, w: 0, h: 0 });
     inicio.current = p;
   }
@@ -279,6 +287,16 @@ export default function EditorMarcacao({ imagemUrl, anotacoes, titulo, aoSalvar,
     aoFechar();
   }
 
+  // Espessura: vale para as próximas marcações e, se houver uma selecionada, muda a dela (como a cor).
+  const temEspessura = (f: Forma | null): f is Exclude<Forma, { tipo: 'borrar' }> => !!f && f.tipo !== 'borrar';
+  function trocarEspessura(v: number) {
+    setGrossura(v);
+    if (temEspessura(selecionada)) atualizar(selecionada.id, { espessura: v }, false);
+  }
+  const grossuraVista = temEspessura(selecionada) ? selecionada.espessura ?? 1 : grossura;
+  const rotuloEspessura = selecionada?.tipo === 'numero' || selecionada?.tipo === 'texto' || (!selecionada && (ferramenta === 'numero' || ferramenta === 'texto')) ? 'Tamanho' : 'Espessura';
+  const semEspessura = selecionada ? !temEspessura(selecionada) : ferramenta === 'borrar' || ferramenta === 'recortar';
+
   function trocarCor(c: string) {
     setCor(c);
     if (selecionada && selecionada.tipo !== 'borrar') atualizar(selecionada.id, { cor: c });
@@ -294,6 +312,7 @@ export default function EditorMarcacao({ imagemUrl, anotacoes, titulo, aoSalvar,
 
   function desenhar(f: Forma, provisoria = false) {
     const c = provisoria ? {} : comum(f);
+    const esp = 'espessura' in f ? espBase * (f.espessura ?? 1) : espBase;
     switch (f.tipo) {
       case 'caixa': {
         const n = normalizar(f.x, f.y, f.w, f.h);
@@ -363,7 +382,7 @@ export default function EditorMarcacao({ imagemUrl, anotacoes, titulo, aoSalvar,
         <strong className="em-titulo">{titulo ?? 'Marcar tela'}</strong>
         <div className="em-grupo" role="toolbar" aria-label="Ferramentas">
           {FERRAMENTAS.map((f) => (
-            <button key={f.id} className="em-ferr" aria-pressed={ferramenta === f.id} onClick={() => { setFerramenta(f.id); if (f.id === 'recortar') setSel(null); }} title={`${f.rotulo} (${f.tecla.toUpperCase()})`}>
+            <button key={f.id} className="em-ferr" aria-pressed={ferramenta === f.id} onClick={() => escolherFerramenta(f.id)} title={`${f.rotulo} (${f.tecla.toUpperCase()})`}>
               <Icone nome={f.icone} tamanho={18} /><span>{f.rotulo}</span>
             </button>
           ))}
@@ -372,6 +391,17 @@ export default function EditorMarcacao({ imagemUrl, anotacoes, titulo, aoSalvar,
           {CORES.map((c) => (
             <button key={c} className="em-cor" style={{ background: c }} aria-pressed={(selecionada && 'cor' in selecionada ? selecionada.cor : cor) === c} aria-label={`Cor ${c}`} onClick={() => trocarCor(c)} />
           ))}
+        </div>
+        <div className={`em-grupo em-espessura${semEspessura ? ' desligada' : ''}`} title={semEspessura ? 'O borrão e o recorte não têm espessura' : `${rotuloEspessura} da marcação`}>
+          <span className="em-esp-rotulo">{rotuloEspessura}</span>
+          <span className="em-esp-fino" aria-hidden="true" />
+          <input type="range" min={ESPESSURA_MIN} max={ESPESSURA_MAX} step={ESPESSURA_PASSO} value={grossuraVista} disabled={semEspessura}
+            aria-label={`${rotuloEspessura} da marcação`} aria-valuetext={`${Math.round(grossuraVista * 100)}%`}
+            style={{ ['--preenchido' as string]: `${((grossuraVista - ESPESSURA_MIN) / (ESPESSURA_MAX - ESPESSURA_MIN)) * 100}%` }}
+            onPointerDown={() => temEspessura(selecionada) && marcarHistorico()}
+            onKeyDown={(e) => temEspessura(selecionada) && e.key.startsWith('Arrow') && marcarHistorico()}
+            onChange={(e) => trocarEspessura(Number(e.target.value))} />
+          <span className="em-esp-grosso" aria-hidden="true" />
         </div>
         <div className="em-grupo">
           <button className="btn btn-ghost btn-icon" onClick={desfazer} disabled={!passado.current.length} title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><Icone nome="desfazer" tamanho={18} /></button>

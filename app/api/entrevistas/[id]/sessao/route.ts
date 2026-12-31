@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IDS_DOS_RITMOS } from '@/lib/entrevista/topicos';
 import { abrirSessao } from '@/lib/server/entrevistas';
 import { responder } from '@/lib/server/http';
 import { pessoaLogada } from '@/lib/server/sessao';
@@ -11,4 +12,7 @@ export const GET = () => Response.json({ pronto: true });
 
 /** Abre a sessão de voz no GPT-Live: recebe a oferta WebRTC do navegador e devolve a resposta (SDP). */
 export const POST = (req: Request, { params }: Ctx) =>
-  responder(async () => abrirSessao((await params).id, z.object({ sdp: z.string().min(10).max(50_000) }).parse(await req.json()).sdp, await pessoaLogada()));
+  responder(async () => {
+    const { sdp, ritmo } = z.object({ sdp: z.string().min(10).max(50_000), ritmo: z.enum(IDS_DOS_RITMOS).optional() }).parse(await req.json());
+    return abrirSessao((await params).id, sdp, await pessoaLogada(), ritmo);
+  });

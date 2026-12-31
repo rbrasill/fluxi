@@ -1,0 +1,2 @@
+Origem: https://github.com/content-designer/ux-writing-skill (commit 98cacde4ba2dd10ed28df43a8d53eef1e321c539, 2026-05-26 19:23:35 -0400). Licença MIT.
+Fora daqui: docs/ (guia de instalação do Figma MCP), vídeos, index.html e o zip de distribuição.

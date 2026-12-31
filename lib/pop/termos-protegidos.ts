@@ -4,7 +4,8 @@
 //    com maiúscula no meio (eSocial) precisam continuar no texto;
 //  - esses termos e os nomes com inicial maiúscula no meio da frase (Fluig, Agidesk, Salvar) não
 //    podem aparecer deformados: palavra nova parecida com um deles (uma letra trocada, letras a mais
-//    ou a menos). Acento corrigido e plural não contam.
+//    ou a menos). Acento corrigido e plural não contam;
+//  - o erro de digitação que a Maia corrigiu num desses nomes, e declarou, é aceito (decisão 293).
 
 const BORDA_ANTES = '(?<![\\p{L}\\d])';
 const BORDA_DEPOIS = '(?![\\p{L}\\d])';
@@ -52,12 +53,42 @@ function parecida(nova: string, termo: string) {
   return Math.abs(a.length - b.length) <= 3 && (a.length > b.length ? subsequencia(b, a) : subsequencia(a, b));
 }
 
+/** Um nome de tela que a Maia corrigiu porque tinha erro de digitação (decisão 293): como estava e como ficou. */
+export type CorrecaoDeNome = { de: string; para: string };
+
+/**
+ * As correções de nome que a Maia declarou e que são mesmo de digitação: poucas letras de diferença, sem mexer em
+ * número, código, palavra curta (sigla) nem nome com maiúscula no meio (eSocial), e só se o nome estava no texto e
+ * saiu corrigido. Devolve também o texto original já com elas, para `termosAlterados` conferir todo o resto. O que não
+ * passa aqui continua sendo tratado como nome deformado.
+ */
+export function aplicarCorrecoes(antes: string, depois: string, correcoes: CorrecaoDeNome[]): { antes: string; aceitas: CorrecaoDeNome[] } {
+  const limpar = (s: string) => s.trim().replace(/^["“”']+|["“”']+$/g, '').trim();
+  const inteiro = (t: string) => new RegExp(`${BORDA_ANTES}${escapar(t)}${BORDA_DEPOIS}`, 'gu');
+  const aceitas: CorrecaoDeNome[] = [];
+  for (const c of correcoes) {
+    const de = limpar(c.de), para = limpar(c.para);
+    if (!de || !para || de === para || aceitas.some((a) => a.de === de)) continue;
+    const a = de.split(/\s+/), b = para.split(/\s+/);
+    if (a.length !== b.length) continue;
+    const mudou = a.map((w, i) => [w, b[i]] as const).filter(([x, y]) => x !== y);
+    const digitacao = mudou.every(([x, y]) => x.length >= 4 && !/\d/.test(x + y) && !/\p{Ll}\p{Lu}/u.test(x + y) && distancia(semAcento(x.toLowerCase()), semAcento(y.toLowerCase())) <= 2);
+    if (!digitacao || !inteiro(de).test(antes) || !inteiro(para).test(depois)) continue;
+    antes = antes.replace(inteiro(de), () => para);
+    aceitas.push({ de, para });
+  }
+  return { antes, aceitas };
+}
+
 export function termosAlterados(antes: string, depois: string): string[] {
   const deformados = new Map<string, string>();
   const termos = new Set([...nomesNoMeio(antes), ...marcados(antes)].filter((t) => t.length >= 3 && !soNumero(t)));
   const conhecidas = new Set([...(antes.match(/[\p{L}\d]+/gu) ?? []), ...marcados(antes)]);
+  // Palavra que o autor já escreveu certa em outro ponto (mesmo em minúscula ou sem acento) não é deformação:
+  // a IA só consertou o erro de digitação ("Pedio" → "Pedido", com "pedido" escrito certo no mesmo texto).
+  const escritasCertas = new Set((antes.match(/[\p{L}\d]+/gu) ?? []).map((w) => semAcento(w.toLowerCase())));
   for (const nova of new Set([...nomesNoMeio(depois), ...marcados(depois)])) {
-    if (conhecidas.has(nova) || soNumero(nova)) continue;
+    if (conhecidas.has(nova) || soNumero(nova) || escritasCertas.has(semAcento(nova.toLowerCase()))) continue;
     for (const t of termos) if (!deformados.has(t) && parecida(nova, t)) deformados.set(t, nova);
   }
 
